@@ -10,8 +10,11 @@ use opendraft_core::plot_settings::{DEVICE_PDF, DEVICE_SVG};
 
 use crate::layouts::PageDraft;
 use crate::plot_controls::control_state;
+use opendraft_ui::i18n::{tr, tr_in};
+use opendraft_ui::key;
+use rust_i18n::t;
 
-const CUSTOM: &str = "Custom";
+const CUSTOM: &str = key!("Custom");
 
 /// Where the plot puts the drawing: the offset from the printable corner of
 /// the page as it is read, and paper millimetres per drawing unit
@@ -46,9 +49,9 @@ pub(in crate::app) fn left_column(
     draft: &mut PageDraft,
     placed: Option<Placed>,
 ) {
-    widgets::group_box(ui, theme, "Printer/plotter", |ui| {
+    widgets::group_box(ui, theme, &t!("Printer/plotter"), |ui| {
         let shown = if draft.plot.device_name == "none_device" {
-            "None".to_owned()
+            key!("None").to_owned()
         } else {
             draft.plot.device_name.clone()
         };
@@ -56,16 +59,16 @@ pub(in crate::app) fn left_column(
             ui,
             theme,
             "plot_device",
-            &shown,
+            &tr(&shown),
             ui.available_width(),
             |ui| {
                 for (name, stored) in [
-                    ("None", "none_device"),
+                    (key!("None"), "none_device"),
                     (DEVICE_PDF, DEVICE_PDF),
                     (DEVICE_SVG, DEVICE_SVG),
                 ] {
                     if ui
-                        .selectable_label(draft.plot.device_name == stored, name)
+                        .selectable_label(draft.plot.device_name == stored, tr(name))
                         .clicked()
                     {
                         draft.plot.device_name = stored.into();
@@ -73,7 +76,7 @@ pub(in crate::app) fn left_column(
                 }
             },
         );
-        ui.small("System printers are chosen in the Plot dialog.");
+        ui.small(t!("System printers are chosen in the Plot dialog."));
     });
     ui.add_space(6.0);
     paper_box(ui, theme, draft);
@@ -103,46 +106,52 @@ pub(in crate::app) fn options_box(
     draft: &mut PageDraft,
     full: bool,
 ) {
-    widgets::group_box(ui, theme, "Options", |ui| {
+    widgets::group_box(ui, theme, &t!("Options"), |ui| {
         let controls = controls_of(draft);
         ui.columns(2, |columns| {
             flag_checkbox(
                 &mut columns[0],
                 draft,
                 flags::PRINT_LINEWEIGHTS,
-                "Plot lineweights",
+                &t!("Plot lineweights"),
             );
             flag_checkbox(
                 &mut columns[0],
                 draft,
                 flags::SCALE_LINEWEIGHTS,
-                "Scale lineweights",
+                &t!("Scale lineweights"),
             );
             let mut paper_last = !has_flag(draft, flags::DRAW_VIEWPORTS_FIRST);
             let changed = columns[1]
                 .add_enabled_ui(controls.can_paperspace_order, |ui| {
-                    ui.checkbox(&mut paper_last, "Paperspace last").changed()
+                    ui.checkbox(&mut paper_last, t!("Paperspace last"))
+                        .changed()
                 })
                 .inner;
             if changed {
                 set_flag(draft, flags::DRAW_VIEWPORTS_FIRST, !paper_last);
             }
             columns[1].add_enabled_ui(controls.can_paperspace_order, |ui| {
-                flag_checkbox(ui, draft, flags::PLOT_VIEWPORT_BORDERS, "Viewport borders");
+                flag_checkbox(
+                    ui,
+                    draft,
+                    flags::PLOT_VIEWPORT_BORDERS,
+                    &t!("Viewport borders"),
+                );
             });
             if full {
                 columns[0]
                     .add_enabled_ui(controls.can_edit_styles, |ui| {
-                        flag_checkbox(ui, draft, flags::PLOT_PLOT_STYLES, "Use plot styles");
+                        flag_checkbox(ui, draft, flags::PLOT_PLOT_STYLES, &t!("Use plot styles"));
                     })
                     .response
-                    .on_disabled_hover_text("Plot style tables are not applied yet.");
+                    .on_disabled_hover_text(t!("Plot style tables are not applied yet."));
                 columns[1]
                     .add_enabled_ui(controls.can_hide_paperspace, |ui| {
-                        flag_checkbox(ui, draft, flags::PLOT_HIDDEN, "Hide paperspace");
+                        flag_checkbox(ui, draft, flags::PLOT_HIDDEN, &t!("Hide paperspace"));
                     })
                     .response
-                    .on_disabled_hover_text("There are no hidden lines to remove in 2D.");
+                    .on_disabled_hover_text(t!("There are no hidden lines to remove in 2D."));
             }
         });
     });
@@ -160,7 +169,7 @@ pub(in crate::app) fn paper_box(
     theme: &opendraft_ui::Theme,
     draft: &mut PageDraft,
 ) {
-    widgets::group_box(ui, theme, "Paper", |ui| {
+    widgets::group_box(ui, theme, &t!("Paper"), |ui| {
         let custom = is_custom(draft);
         let landscape = draft.width >= draft.height;
         let current = if custom {
@@ -169,10 +178,10 @@ pub(in crate::app) fn paper_box(
             paper_size_name(draft.width, draft.height).unwrap_or(CUSTOM)
         };
         ui.horizontal(|ui| {
-            widgets::dropdown(ui, theme, "paper_size", current, 130.0, |ui| {
+            widgets::dropdown(ui, theme, "paper_size", &tr(current), 130.0, |ui| {
                 for (name, ..) in PAPER_SIZES {
                     if ui
-                        .selectable_label(!custom && *name == current, *name)
+                        .selectable_label(!custom && *name == current, tr(name))
                         .clicked()
                     {
                         if let Some((w, h)) = paper_size(name, landscape) {
@@ -181,7 +190,7 @@ pub(in crate::app) fn paper_box(
                         }
                     }
                 }
-                if ui.selectable_label(custom, CUSTOM).clicked() {
+                if ui.selectable_label(custom, tr(CUSTOM)).clicked() {
                     draft.plot.canonical_media_name = CUSTOM.into();
                 }
             });
@@ -214,8 +223,8 @@ fn orientation_row(ui: &mut egui::Ui, draft: &mut PageDraft) {
     let landscape = (draft.width >= draft.height) != quarter;
     ui.horizontal(|ui| {
         let (portrait_clicked, landscape_clicked) = (
-            ui.radio(!landscape, "Portrait").clicked(),
-            ui.radio(landscape, "Landscape").clicked(),
+            ui.radio(!landscape, t!("Portrait")).clicked(),
+            ui.radio(landscape, t!("Landscape")).clicked(),
         );
         if (portrait_clicked && landscape) || (landscape_clicked && !landscape) {
             turn_page(draft);
@@ -224,7 +233,7 @@ fn orientation_row(ui: &mut egui::Ui, draft: &mut PageDraft) {
             draft.plot.rotation,
             PlotRotation::Degrees180 | PlotRotation::Clockwise90
         );
-        if ui.checkbox(&mut upside, "Upside-down").changed() {
+        if ui.checkbox(&mut upside, t!("Upside-down")).changed() {
             draft.plot.rotation = match (draft.plot.rotation, upside) {
                 (PlotRotation::Degrees0 | PlotRotation::Degrees180, true) => {
                     PlotRotation::Degrees180
@@ -253,28 +262,30 @@ pub(in crate::app) fn plot_box(
     file: bool,
     placed: Option<Placed>,
 ) {
-    widgets::group_box(ui, theme, "Plot", |ui| {
+    widgets::group_box(ui, theme, &t!("Plot"), |ui| {
         let controls = controls_of(draft);
         let wide = (ui.available_width() - LABEL_WIDTH - 8.0).max(120.0);
         egui::Grid::new("plot_form")
             .num_columns(2)
             .spacing([8.0, 6.0])
             .show(ui, |ui| {
-                widgets::field_label(ui, theme, "Area");
+                widgets::field_label(ui, theme, &tr_in(key!("plot: Area")));
                 let window = matches!(draft.plot.area, PlotArea::Window { .. });
                 ui.horizontal(|ui| {
                     let room = if pick.is_some() && window { 70.0 } else { 0.0 };
                     area_dropdown(ui, theme, draft, wide - room);
                     if let (Some(pick), true) = (pick, window) {
-                        if widgets::secondary_button(ui, theme, "Pick").clicked() {
+                        if widgets::secondary_button(ui, theme, &t!("Pick")).clicked() {
                             *pick = true;
                         }
                     }
                 });
                 ui.end_row();
                 if let PlotArea::Window { first, second } = &mut draft.plot.area {
-                    for (caption, point) in [("From", first), ("To", second)] {
-                        widgets::field_label(ui, theme, caption);
+                    for (caption, point) in
+                        [(key!("plot: From"), first), (key!("plot: To"), second)]
+                    {
+                        widgets::field_label(ui, theme, &tr_in(caption));
                         ui.horizontal(|ui| {
                             widgets::number_field_width(ui, theme, &mut point.x, "", 1.0, 90.0);
                             widgets::number_field_width(ui, theme, &mut point.y, "", 1.0, 90.0);
@@ -282,10 +293,10 @@ pub(in crate::app) fn plot_box(
                         ui.end_row();
                     }
                 }
-                widgets::field_label(ui, theme, "Scale");
+                widgets::field_label(ui, theme, &t!("Scale"));
                 scale_offset::scale_row(ui, theme, draft, &controls, placed);
                 ui.end_row();
-                widgets::field_label(ui, theme, "Offset");
+                widgets::field_label(ui, theme, &tr_in(key!("plot: Offset")));
                 scale_offset::offset_row(ui, theme, draft, &controls, placed);
                 ui.end_row();
                 if file {
@@ -295,9 +306,13 @@ pub(in crate::app) fn plot_box(
             });
         let (.., m) = draft.page_as_read();
         if !file && m.iter().any(|v| *v != 0.0) {
-            ui.small(format!(
-                "Printable margins L {:.1}, B {:.1}, R {:.1}, T {:.1} mm",
-                m[0], m[1], m[2], m[3]
+            let mm = |v: f64| format!("{v:.1}");
+            ui.small(t!(
+                "Printable margins L %{l}, B %{b}, R %{r}, T %{t} mm",
+                l = mm(m[0]),
+                b = mm(m[1]),
+                r = mm(m[2]),
+                t = mm(m[3])
             ));
         }
     });
@@ -310,17 +325,22 @@ fn area_dropdown(
     width: f32,
 ) {
     let current = area_name(&draft.plot.area);
-    widgets::dropdown(ui, theme, "plot_area", current, width, |ui| {
+    widgets::dropdown(ui, theme, "plot_area", &tr(current), width, |ui| {
         // Display and named views cannot be plotted yet, so they are not
         // offered; a model has no sheet to plot and no limits.
         let model = draft.space == opendraft_core::plot::PlotSpace::Model;
         let choices: &[&str] = if model {
-            &["Extents", "Window"]
+            &[key!("Extents"), key!("Window")]
         } else {
-            &["Layout", "Extents", "Limits", "Window"]
+            &[
+                key!("Layout"),
+                key!("Extents"),
+                key!("Limits"),
+                key!("Window"),
+            ]
         };
         for name in choices {
-            if ui.selectable_label(*name == current, *name).clicked() {
+            if ui.selectable_label(*name == current, tr(name)).clicked() {
                 draft.plot.area = match *name {
                     "Extents" => PlotArea::Extents,
                     "Limits" => PlotArea::Limits,
@@ -350,12 +370,12 @@ fn turn_page(draft: &mut PageDraft) {
 
 pub(super) fn area_name(area: &PlotArea) -> &'static str {
     match area {
-        PlotArea::Display => "Display",
-        PlotArea::Extents => "Extents",
-        PlotArea::Limits => "Limits",
-        PlotArea::View(_) => "View",
-        PlotArea::Window { .. } => "Window",
-        PlotArea::Layout => "Layout",
+        PlotArea::Display => key!("Display"),
+        PlotArea::Extents => key!("Extents"),
+        PlotArea::Limits => key!("Limits"),
+        PlotArea::View(_) => key!("View"),
+        PlotArea::Window { .. } => key!("Window"),
+        PlotArea::Layout => key!("Layout"),
     }
 }
 

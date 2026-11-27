@@ -62,6 +62,8 @@ mod corners;
 mod crash_log;
 mod defaults;
 mod detached;
+#[cfg(test)]
+mod dialog_language_tests;
 mod dialogs;
 mod dim_override_cmd;
 mod dim_style_draft;

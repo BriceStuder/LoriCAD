@@ -6,6 +6,8 @@ use opendraft_ui::widgets;
 
 use super::OpenDraftApp;
 use crate::files::{After, Choice};
+use opendraft_ui::key;
+use rust_i18n::t;
 
 impl OpenDraftApp {
     /// Asks what to do with a block's unsaved changes before the Block
@@ -27,28 +29,28 @@ impl OpenDraftApp {
         widgets::dialog(
             ctx,
             &self.theme,
-            "Save block changes",
+            &t!("Save block changes"),
             &mut open,
             420.0,
             |ui| {
                 ui.label(format!("Save changes to block \"{name}\"?"));
                 ui.add_space(4.0);
                 ui.label(
-                    egui::RichText::new(
-                        "Your changes to the block will be lost if you do not save them.",
-                    )
+                    egui::RichText::new(t!(
+                        "Your changes to the block will be lost if you do not save them."
+                    ))
                     .color(self.theme.colors.text_weak),
                 );
                 ui.add_space(14.0);
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if widgets::primary_button(ui, &self.theme, "Save").clicked() {
+                        if widgets::primary_button(ui, &self.theme, &t!("Save")).clicked() {
                             choice = Some(Choice::Save);
                         }
-                        if widgets::secondary_button(ui, &self.theme, "Don't Save").clicked() {
+                        if widgets::secondary_button(ui, &self.theme, &t!("Don't Save")).clicked() {
                             choice = Some(Choice::Discard);
                         }
-                        if widgets::secondary_button(ui, &self.theme, "Cancel").clicked() {
+                        if widgets::secondary_button(ui, &self.theme, &t!("Cancel")).clicked() {
                             choice = Some(Choice::Cancel);
                         }
                     });
@@ -72,28 +74,41 @@ impl OpenDraftApp {
         let (name, size) = (held.name(), crate::large_file::megabytes(held.bytes));
         let mut open = true;
         let mut choice = None;
-        widgets::dialog(ctx, &self.theme, "Large drawing", &mut open, 420.0, |ui| {
-            ui.label(format!("\"{name}\" is {size}. Open it anyway?"));
-            ui.add_space(4.0);
-            ui.label(
-                egui::RichText::new(
-                    "OpenDraft is early in development: a drawing this large may be slow \
+        widgets::dialog(
+            ctx,
+            &self.theme,
+            &t!("Large drawing"),
+            &mut open,
+            420.0,
+            |ui| {
+                ui.label(format!("\"{name}\" is {size}. Open it anyway?"));
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(
+                        "OpenDraft is early in development: a drawing this large may be slow \
                      to open and use a lot of memory.",
-                )
-                .color(self.theme.colors.text_weak),
-            );
-            ui.add_space(14.0);
-            ui.horizontal(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if widgets::primary_button(ui, &self.theme, "Open").clicked() {
-                        choice = Some(true);
-                    }
-                    if widgets::secondary_button(ui, &self.theme, "Cancel").clicked() {
-                        choice = Some(false);
-                    }
+                    )
+                    .color(self.theme.colors.text_weak),
+                );
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if widgets::primary_button(
+                            ui,
+                            &self.theme,
+                            &opendraft_ui::i18n::tr_in(key!("file: Open")),
+                        )
+                        .clicked()
+                        {
+                            choice = Some(true);
+                        }
+                        if widgets::secondary_button(ui, &self.theme, &t!("Cancel")).clicked() {
+                            choice = Some(false);
+                        }
+                    });
                 });
-            });
-        });
+            },
+        );
         if !open {
             choice = Some(false);
         }
@@ -131,32 +146,34 @@ impl OpenDraftApp {
         widgets::dialog(
             ctx,
             &self.theme,
-            "Unsaved changes",
+            &t!("Unsaved changes"),
             &mut open,
             420.0,
             |ui| {
                 ui.label(format!("Save changes to \"{name}\" before {leaving}?"));
                 ui.add_space(4.0);
                 ui.label(
-                    egui::RichText::new("Your changes will be lost if you do not save them.")
+                    egui::RichText::new(t!("Your changes will be lost if you do not save them."))
                         .color(self.theme.colors.text_weak),
                 );
                 ui.add_space(14.0);
                 if saving {
-                    ui.label(egui::RichText::new("Saving...").color(self.theme.colors.text_weak));
+                    ui.label(
+                        egui::RichText::new(t!("Saving...")).color(self.theme.colors.text_weak),
+                    );
                     return;
                 }
                 // Wrapped in horizontal so the right-to-left layout is one row
                 // tall instead of stretching the dialog.
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if widgets::primary_button(ui, &self.theme, "Save").clicked() {
+                        if widgets::primary_button(ui, &self.theme, &t!("Save")).clicked() {
                             choice = Some(Choice::Save);
                         }
-                        if widgets::secondary_button(ui, &self.theme, "Don't Save").clicked() {
+                        if widgets::secondary_button(ui, &self.theme, &t!("Don't Save")).clicked() {
                             choice = Some(Choice::Discard);
                         }
-                        if widgets::secondary_button(ui, &self.theme, "Cancel").clicked() {
+                        if widgets::secondary_button(ui, &self.theme, &t!("Cancel")).clicked() {
                             choice = Some(Choice::Cancel);
                         }
                     });

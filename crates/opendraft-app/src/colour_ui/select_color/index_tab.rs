@@ -8,6 +8,7 @@ use opendraft_ui::{widgets, Theme};
 
 use super::super::names::{from_index, index_of};
 use super::{half_and_half, Pick, State};
+use rust_i18n::t;
 
 const CELL: f32 = 18.0;
 const HUES: u8 = 24;
@@ -21,7 +22,7 @@ const SHADE_ROWS: [u8; 10] = [0, 2, 4, 6, 8, 9, 7, 5, 3, 1];
 /// confirmed).
 pub fn show(ui: &mut Ui, theme: &Theme, state: &mut State) -> bool {
     let chosen = chosen_index(state);
-    widgets::field_label(ui, theme, "Index colors");
+    widgets::field_label(ui, theme, &t!("Index colors"));
     let grid: Vec<Vec<u8>> = SHADE_ROWS
         .iter()
         .map(|shade| (0..HUES).map(|hue| 10 + hue * 10 + shade).collect())
@@ -52,10 +53,18 @@ fn chosen_index(state: &State) -> Option<u8> {
 /// "Index color: 34   Red, Green, Blue: 255,170,0".
 fn describe(index: Option<u8>) -> String {
     match index {
-        Some(7) => "Index color: 7   White or black, whichever shows on the background".to_owned(),
+        Some(7) => {
+            t!("Index color: 7   White or black, whichever shows on the background").into_owned()
+        }
         Some(i) => {
             let (r, g, b) = aci_rgb(i);
-            format!("Index color: {i}   Red, Green, Blue: {r},{g},{b}")
+            let rgb = format!("{r},{g},{b}");
+            t!(
+                "Index color: %{index}   Red, Green, Blue: %{rgb}",
+                index = i,
+                rgb = rgb
+            )
+            .into_owned()
         }
         None => " ".to_owned(),
     }

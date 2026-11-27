@@ -14,6 +14,7 @@ use super::OpenDraftApp;
 use crate::plot_controls::control_state;
 use crate::plot_job::{PlotDialog, Printers, Target};
 use crate::plot_zoom::{self, Zoom};
+use rust_i18n::t;
 
 const WIDTH: f32 = 1040.0;
 const LEFT: f32 = 340.0;
@@ -75,7 +76,7 @@ impl OpenDraftApp {
         let speed = self.state.settings.zoom_speed as f32 / 100.0;
         let (mut open, mut action) = (true, None);
         let body_height = (ctx.screen_rect().height() - 190.0).max(240.0);
-        widgets::dialog(ctx, theme, "Plot", &mut open, WIDTH, |ui| {
+        widgets::dialog(ctx, theme, &t!("Plot"), &mut open, WIDTH, |ui| {
             egui::ScrollArea::vertical()
                 .max_height(body_height)
                 .auto_shrink([false, true])
@@ -124,22 +125,22 @@ impl OpenDraftApp {
                 ui.checkbox(
                     &mut dialog.save_changes,
                     if model {
-                        "Save changes to Model tab"
+                        t!("Save changes to Model tab")
                     } else {
-                        "Save changes to layout"
+                        t!("Save changes to layout")
                     },
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                    if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                         action = Some(Action::Cancel);
                     }
                     if widgets::secondary_button(
                         ui,
                         theme,
-                        if model {
-                            "Apply to Model"
+                        &if model {
+                            t!("Apply to Model")
                         } else {
-                            "Apply to Layout"
+                            t!("Apply to Layout")
                         },
                     )
                     .clicked()
@@ -147,7 +148,7 @@ impl OpenDraftApp {
                         action = Some(Action::Apply);
                     }
                     ui.add_enabled_ui(controls.can_submit, |ui| {
-                        if widgets::primary_button(ui, theme, "Plot").clicked() {
+                        if widgets::primary_button(ui, theme, &t!("Plot")).clicked() {
                             action = Some(Action::Plot);
                         }
                     });
@@ -224,7 +225,7 @@ fn preview_box(
     speed: f32,
     blocked: bool,
 ) {
-    widgets::group_box(ui, theme, "Preview", |ui| {
+    widgets::group_box(ui, theme, &t!("Preview"), |ui| {
         let size = egui::vec2(ui.available_width(), PREVIEW_HEIGHT);
         let (canvas, response) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
         let painter = ui.painter_at(canvas);
@@ -262,9 +263,9 @@ fn preview_box(
                     canvas.center(),
                     egui::Align2::CENTER_CENTER,
                     if blocked {
-                        "No preview for these settings"
+                        t!("No preview for these settings")
                     } else {
-                        "Drawing the preview..."
+                        t!("Drawing the preview...")
                     },
                     egui::FontId::proportional(13.0),
                     ui.visuals().weak_text_color(),
@@ -273,7 +274,7 @@ fn preview_box(
         }
         let stale = dialog.previewed.as_ref() != Some(&dialog.draft);
         if dialog.preview.is_some() && stale {
-            ui.small("Updating the preview...");
+            ui.small(t!("Updating the preview..."));
         } else if let Some(preview) = &dialog.preview {
             for note in &preview.notes {
                 ui.small(note);
@@ -285,12 +286,14 @@ fn preview_box(
 /// How to zoom the preview, or how far it is zoomed, in its bottom corner.
 fn zoom_caption(ui: &egui::Ui, painter: &egui::Painter, canvas: egui::Rect, zoom: &Zoom) {
     let text = if zoom.view.is_whole() {
-        "Scroll to zoom".to_owned()
+        t!("Scroll to zoom").into_owned()
     } else {
-        format!(
-            "{:.0}% · drag to move · double-click for the whole page",
-            zoom.view.zoom * 100.0
+        let percent = format!("{:.0}", zoom.view.zoom * 100.0);
+        t!(
+            "%{percent}% · drag to move · double-click for the whole page",
+            percent = percent
         )
+        .into_owned()
     };
     let colour = ui.visuals().weak_text_color();
     let galley = painter.layout_no_wrap(text, egui::FontId::proportional(11.0), colour);
@@ -334,7 +337,7 @@ fn printable_outline(painter: &egui::Painter, paper: egui::Rect, dialog: &PlotDi
 /// The device the plot goes to: OpenDraft's own PDF and SVG, or one of the
 /// machine's printers. Copies and resolution appear only for a printer.
 fn output_box(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, dialog: &mut PlotDialog) {
-    widgets::group_box(ui, theme, "Printer/plotter", |ui| {
+    widgets::group_box(ui, theme, &t!("Printer/plotter"), |ui| {
         let shown = dialog.target.device_name();
         let width = ui.available_width();
         widgets::dropdown(ui, theme, "plot_device", &shown, width, |ui| {
@@ -350,7 +353,7 @@ fn output_box(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, dialog: &mut PlotD
             if let Printers::Ready(list) = &dialog.printers {
                 if !list.is_empty() {
                     ui.separator();
-                    ui.small("System printers");
+                    ui.small(t!("System printers"));
                 }
                 for p in list {
                     let chosen = dialog.target == Target::Printer(p.id.clone());
@@ -362,7 +365,7 @@ fn output_box(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, dialog: &mut PlotD
         });
         match &dialog.printers {
             Printers::Asking(_) => {
-                ui.small("Looking for system printers...");
+                ui.small(t!("Looking for system printers..."));
             }
             Printers::Failed(why) => {
                 ui.small(format!("System printers are not available: {why}"));
@@ -370,14 +373,14 @@ fn output_box(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, dialog: &mut PlotD
             Printers::Ready(_) => {}
         }
         if matches!(dialog.target, Target::Pdf | Target::Svg) {
-            ui.checkbox(&mut dialog.view_when_done, "Open in viewer when done");
+            ui.checkbox(&mut dialog.view_when_done, t!("Open in viewer when done"));
         }
         if matches!(dialog.target, Target::Printer(_)) {
             ui.horizontal(|ui| {
-                widgets::field_label(ui, theme, "Copies");
+                widgets::field_label(ui, theme, &t!("Copies"));
                 ui.add(egui::DragValue::new(&mut dialog.copies).range(1..=999));
                 ui.add_space(8.0);
-                widgets::field_label(ui, theme, "Resolution");
+                widgets::field_label(ui, theme, &t!("Resolution"));
                 ui.add(
                     egui::DragValue::new(&mut dialog.dpi)
                         .range(72..=1200)

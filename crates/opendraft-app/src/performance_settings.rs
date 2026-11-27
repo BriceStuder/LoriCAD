@@ -12,6 +12,7 @@ use opendraft_ui::{widgets, Theme};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::Settings;
+use rust_i18n::t;
 
 /// The least and most, in megabytes, the kept picture of one drawing may use.
 pub const MEMORY_LIMIT_MB_RANGE: (u32, u32) = (64, 2048);
@@ -88,7 +89,7 @@ pub fn page(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
 
 fn cache_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     let p = &mut draft.performance;
-    widgets::group_box(ui, theme, "Drawing cache", |ui| {
+    widgets::group_box(ui, theme, &t!("Drawing cache"), |ui| {
         hint(
             ui,
             theme,
@@ -98,32 +99,32 @@ fn cache_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         ui.add_space(4.0);
         let automatic = format!("Automatic: for drawings of {AUTO_MIN_OBJECTS} objects or more");
         ui.radio_value(&mut p.drawing_cache, CacheMode::Automatic, automatic);
-        ui.radio_value(&mut p.drawing_cache, CacheMode::On, "Always on");
+        ui.radio_value(&mut p.drawing_cache, CacheMode::On, t!("Always on"));
         ui.radio_value(
             &mut p.drawing_cache,
             CacheMode::Off,
-            "Off: paint the drawing afresh every frame",
+            t!("Off: paint the drawing afresh every frame"),
         );
         hint(
             ui,
             theme,
-            "Turn it off if a drawing ever looks wrong, and tell us what you saw.",
+            &t!("Turn it off if a drawing ever looks wrong, and tell us what you saw."),
         );
         ui.add_space(6.0);
         ui.radio_value(
             &mut p.draw_as,
             Render::Image,
-            "Draw it as an image: the fastest, and uses little memory",
+            t!("Draw it as an image: the fastest, and uses little memory"),
         );
         ui.radio_value(
             &mut p.draw_as,
             Render::Triangles,
-            "Draw it as triangles: exact, but slower for large drawings",
+            t!("Draw it as triangles: exact, but slower for large drawings"),
         );
         ui.add_space(6.0);
         let (min, max) = MEMORY_LIMIT_MB_RANGE;
         ui.horizontal(|ui| {
-            ui.label("Memory limit");
+            ui.label(t!("Memory limit"));
             ui.add(
                 egui::Slider::new(&mut p.memory_limit_mb, min..=max)
                     .logarithmic(true)
@@ -138,26 +139,26 @@ fn cache_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         );
     });
     ui.add_space(6.0);
-    widgets::group_box(ui, theme, "Diagnostics", |ui| {
+    widgets::group_box(ui, theme, &t!("Diagnostics"), |ui| {
         ui.checkbox(
             &mut p.show_frame_time,
-            "Show frame time and cache use on the canvas",
+            t!("Show frame time and cache use on the canvas"),
         );
         hint(
             ui,
             theme,
-            "Off by default; nothing is measured while it is off.",
+            &t!("Off by default; nothing is measured while it is off."),
         );
     });
     ui.add_space(6.0);
-    if widgets::secondary_button(ui, theme, "Reset to defaults").clicked() {
+    if widgets::secondary_button(ui, theme, &t!("Reset to defaults")).clicked() {
         *p = PerformanceSettings::default();
     }
 }
 
 fn motion_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     let p = &mut draft.performance;
-    widgets::group_box(ui, theme, "While zooming or panning", |ui| {
+    widgets::group_box(ui, theme, &t!("While zooming or panning"), |ui| {
         hint(
             ui,
             theme,
@@ -173,12 +174,12 @@ fn motion_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         ui.radio_value(
             &mut p.while_moving,
             Motion::Smooth,
-            "Smooth: always show the old picture, moved, until the new one is ready",
+            t!("Smooth: always show the old picture, moved, until the new one is ready"),
         );
         ui.radio_value(
             &mut p.while_moving,
             Motion::Exact,
-            "Exact: make a new picture every frame",
+            t!("Exact: make a new picture every frame"),
         );
         hint(
             ui,
@@ -193,7 +194,7 @@ fn motion_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         let sliced = p.while_moving != Motion::Exact && p.draw_as == Render::Triangles;
         ui.add_enabled_ui(sliced, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Settle delay");
+                ui.label(t!("Settle delay"));
                 ui.add(egui::Slider::new(&mut p.settle_delay_ms, least..=most).suffix(" ms"));
             });
         });

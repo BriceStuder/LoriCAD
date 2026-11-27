@@ -4,6 +4,7 @@
 
 use opendraft_core::aci::{aci_rgb, nearest_aci};
 use opendraft_core::Color;
+use opendraft_ui::i18n::tr;
 use opendraft_ui::key;
 
 use super::Pick;
@@ -54,16 +55,22 @@ pub fn name(color: Color) -> String {
 }
 
 /// What the user typed: a colour name, an index number (1 to 255), "R,G,B",
-/// "#RRGGBB", or ByLayer and ByBlock when `by_layer` allows them.
+/// "#RRGGBB", or ByLayer and ByBlock when `by_layer` allows them. A name is
+/// read in English and in the language of the interface ("rouge").
 pub fn parse(text: &str, by_layer: bool) -> Option<Pick> {
-    let text = text.trim().to_ascii_lowercase();
-    match text.as_str() {
-        "bylayer" if by_layer => return Some(Pick::ByLayer),
-        "byblock" if by_layer => return Some(Pick::ByBlock),
-        "foreground" | "white" => return Some(Pick::Color(Color::Foreground)),
-        _ => {}
+    let text = text.trim().to_lowercase();
+    let is =
+        |english: &str| english.eq_ignore_ascii_case(&text) || tr(english).to_lowercase() == text;
+    if by_layer && is(key!("ByLayer")) {
+        return Some(Pick::ByLayer);
     }
-    if let Some((i, _)) = NAMED.iter().find(|(_, n)| n.eq_ignore_ascii_case(&text)) {
+    if by_layer && is(key!("ByBlock")) {
+        return Some(Pick::ByBlock);
+    }
+    if is(key!("Foreground")) || is(key!("White")) {
+        return Some(Pick::Color(Color::Foreground));
+    }
+    if let Some((i, _)) = NAMED.iter().find(|(_, n)| is(n)) {
         return Some(Pick::Color(from_index(*i)));
     }
     if let Ok(i) = text.parse::<u8>() {

@@ -17,6 +17,9 @@ use purge_tree::{blocked_list, purgeable_tree};
 use super::OpenDraftApp;
 use crate::purge_cmd::{block_picture, purge_run, Dialog, Purge, Tab};
 use crate::purge_memory::Memory;
+use opendraft_ui::i18n::tr;
+use opendraft_ui::key;
+use rust_i18n::t;
 
 const WIDTH: f32 = 700.0;
 const LEFT: f32 = 310.0;
@@ -34,7 +37,7 @@ struct Clicks {
 }
 
 fn tab_button(ui: &mut egui::Ui, dialog: &mut Dialog, tab: Tab, text: &str) {
-    let button = egui::Button::new(text)
+    let button = egui::Button::new(tr(text))
         .selected(dialog.tab == tab)
         .min_size(egui::vec2(200.0, 28.0));
     if ui.add(button).clicked() {
@@ -63,19 +66,19 @@ fn top_right(ui: &mut egui::Ui, dialog: &Dialog, select: &mut bool) {
                 for reason in &b.reasons {
                     ui.label(format!("  \u{2022} {reason}"));
                 }
-                *select = ui.button("Select Objects").clicked();
+                *select = ui.button(t!("Select Objects")).clicked();
             } else {
-                ui.label("Pick an item to see why it stays.");
+                ui.label(t!("Pick an item to see why it stays."));
             }
         }
     }
 }
 
 fn options(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, o: &mut Memory, dialog: &Dialog) {
-    ui.checkbox(&mut o.confirm, "Confirm each item to be purged");
-    ui.checkbox(&mut o.nested, "Purge nested items");
+    ui.checkbox(&mut o.confirm, t!("Confirm each item to be purged"));
+    ui.checkbox(&mut o.nested, t!("Purge nested items"));
     ui.add_space(4.0);
-    widgets::group_box(ui, theme, "Purge Unnamed Objects", |ui| {
+    widgets::group_box(ui, theme, &t!("Purge Unnamed Objects"), |ui| {
         let zero = format!("Zero-length geometry ({})", dialog.zero_length);
         ui.add_enabled(
             dialog.zero_length > 0,
@@ -87,8 +90,8 @@ fn options(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, o: &mut Memory, dialo
             egui::Checkbox::new(&mut o.empty_text, empty),
         );
         let mut off = false;
-        ui.add_enabled(false, egui::Checkbox::new(&mut off, "Orphaned data"))
-            .on_disabled_hover_text("OpenDraft does not store this.");
+        ui.add_enabled(false, egui::Checkbox::new(&mut off, t!("Orphaned data")))
+            .on_disabled_hover_text(t!("OpenDraft does not store this."));
     });
 }
 
@@ -111,69 +114,78 @@ impl OpenDraftApp {
         let mut picked = None;
         let theme = &self.theme;
         let width = LEFT + RIGHT + 12.0;
-        widgets::dialog(ctx, theme, "Purge", &mut open, width.max(WIDTH), |ui| {
-            ui.horizontal(|ui| {
-                tab_button(ui, &mut dialog, Tab::Purgeable, "Purgeable Items");
-                tab_button(
-                    ui,
-                    &mut dialog,
-                    Tab::NonPurgeable,
-                    "Find Non-Purgeable Items",
-                );
-            });
-            ui.add_space(6.0);
-            ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(LEFT);
-                    let title = match dialog.tab {
-                        Tab::Purgeable => "Named Items Not Used",
-                        Tab::NonPurgeable => "Named Items That Stay",
-                    };
-                    ui.strong(title);
-                    egui::Frame::group(ui.style()).show(ui, |ui| {
-                        ui.set_width(LEFT - 20.0);
-                        egui::ScrollArea::vertical()
-                            .id_salt("purge_tree")
-                            .auto_shrink([false, false])
-                            .max_height(PANE)
-                            .min_scrolled_height(PANE)
-                            .show(ui, |ui| match dialog.tab {
-                                Tab::Purgeable => picked = purgeable_tree(ui, &mut dialog).0,
-                                Tab::NonPurgeable => blocked_list(ui, &mut dialog),
-                            });
+        widgets::dialog(
+            ctx,
+            theme,
+            &t!("Purge"),
+            &mut open,
+            width.max(WIDTH),
+            |ui| {
+                ui.horizontal(|ui| {
+                    tab_button(ui, &mut dialog, Tab::Purgeable, key!("Purgeable Items"));
+                    tab_button(
+                        ui,
+                        &mut dialog,
+                        Tab::NonPurgeable,
+                        key!("Find Non-Purgeable Items"),
+                    );
+                });
+                ui.add_space(6.0);
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(LEFT);
+                        let title = match dialog.tab {
+                            Tab::Purgeable => key!("Named Items Not Used"),
+                            Tab::NonPurgeable => key!("Named Items That Stay"),
+                        };
+                        ui.strong(tr(title));
+                        egui::Frame::group(ui.style()).show(ui, |ui| {
+                            ui.set_width(LEFT - 20.0);
+                            egui::ScrollArea::vertical()
+                                .id_salt("purge_tree")
+                                .auto_shrink([false, false])
+                                .max_height(PANE)
+                                .min_scrolled_height(PANE)
+                                .show(ui, |ui| match dialog.tab {
+                                    Tab::Purgeable => picked = purgeable_tree(ui, &mut dialog).0,
+                                    Tab::NonPurgeable => blocked_list(ui, &mut dialog),
+                                });
+                        });
+                    });
+                    ui.vertical(|ui| {
+                        ui.set_width(RIGHT);
+                        let title = match dialog.tab {
+                            Tab::Purgeable => key!("Preview"),
+                            Tab::NonPurgeable => key!("Why it stays"),
+                        };
+                        widgets::group_box(ui, theme, &tr(title), |ui| {
+                            top_right(ui, &dialog, &mut clicks.select);
+                        });
+                        ui.add_space(6.0);
+                        widgets::group_box(ui, theme, &t!("Options"), |ui| {
+                            options(ui, theme, &mut o, &dialog);
+                        });
                     });
                 });
-                ui.vertical(|ui| {
-                    ui.set_width(RIGHT);
-                    let title = match dialog.tab {
-                        Tab::Purgeable => "Preview",
-                        Tab::NonPurgeable => "Why it stays",
-                    };
-                    widgets::group_box(ui, theme, title, |ui| {
-                        top_right(ui, &dialog, &mut clicks.select);
+                ui.add_space(8.0);
+                let ticked = dialog.items.iter().any(|(_, on)| *on);
+                let loose = (o.zero_length && dialog.zero_length > 0)
+                    || (o.empty_text && dialog.empty_text > 0);
+                let anything = !dialog.items.is_empty() || loose;
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    clicks.close = widgets::secondary_button(ui, theme, &t!("Close")).clicked();
+                    ui.add_enabled_ui(anything, |ui| {
+                        clicks.all =
+                            widgets::secondary_button(ui, theme, &t!("Purge All")).clicked();
                     });
-                    ui.add_space(6.0);
-                    widgets::group_box(ui, theme, "Options", |ui| {
-                        options(ui, theme, &mut o, &dialog);
+                    ui.add_enabled_ui(ticked || loose, |ui| {
+                        clicks.purge =
+                            widgets::primary_button(ui, theme, &t!("Purge Checked Items"))
+                                .clicked();
                     });
                 });
-            });
-            ui.add_space(8.0);
-            let ticked = dialog.items.iter().any(|(_, on)| *on);
-            let loose = (o.zero_length && dialog.zero_length > 0)
-                || (o.empty_text && dialog.empty_text > 0);
-            let anything = !dialog.items.is_empty() || loose;
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                clicks.close = widgets::secondary_button(ui, theme, "Close").clicked();
-                ui.add_enabled_ui(anything, |ui| {
-                    clicks.all = widgets::secondary_button(ui, theme, "Purge All").clicked();
-                });
-                ui.add_enabled_ui(ticked || loose, |ui| {
-                    clicks.purge =
-                        widgets::primary_button(ui, theme, "Purge Checked Items").clicked();
-                });
-            });
-        });
+            },
+        );
         self.state.defaults().purge.change(|m| *m = o);
         open &= !clicks.close;
         if let Some(item) = picked {
@@ -232,7 +244,7 @@ impl OpenDraftApp {
         let users = users_of(self.state.session().document(), &item);
         if users.is_empty() {
             self.state.message =
-                "Nothing to select: it is used inside a block or another style.".to_owned();
+                key!("Nothing to select: it is used inside a block or another style.").to_owned();
             return;
         }
         let count = users.len();
