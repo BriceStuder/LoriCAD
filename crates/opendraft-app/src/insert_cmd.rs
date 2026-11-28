@@ -10,6 +10,7 @@ use opendraft_ui::key;
 
 use crate::attribute_prompt::ask_values;
 use crate::block_cmd::{ask_block_name, list_blocks, NameAnswer};
+use crate::blocks_palette::recent::RecentBlock;
 use opendraft_commands::Wording;
 
 pub(crate) fn placed(
@@ -187,7 +188,9 @@ fn place_block(ed: &mut Editor, block: Arc<BlockDef>) -> Result<(), Cancelled> {
     ed.transaction("Insert", move |tx| {
         tx.add(entity);
         Ok(())
-    })
+    })?;
+    crate::blocks_palette::recent::note(ed, RecentBlock::Drawing(block.name.clone()));
+    Ok(())
 }
 
 #[cfg(test)]

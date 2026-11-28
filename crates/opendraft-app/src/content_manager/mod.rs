@@ -226,6 +226,12 @@ impl Window {
         self.apply(vec![action], env);
     }
 
+    /// Opens the window on library block `id`, in its `folder`, chosen.
+    pub fn show_library_block(&mut self, id: BlockUuid, folder: String) {
+        self.open_on(Place::Mine(folder));
+        self.selected = Selected::Block(id);
+    }
+
     /// Opens the window on `place`.
     pub fn open_on(&mut self, place: Place) {
         self.open = true;
@@ -249,8 +255,7 @@ impl Window {
         }
         let snapshot = Snapshot::take(self, env);
         self.unit_menu = false;
-        self.thumbs
-            .keep_current(snapshot.stamp, env.document, env.revision);
+        self.thumbs.keep_current(env);
         let mut actions = Vec::new();
         let mut open = true;
         let c = &theme.colors;

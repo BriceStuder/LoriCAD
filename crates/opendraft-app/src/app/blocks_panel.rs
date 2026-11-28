@@ -5,6 +5,7 @@ use std::sync::Arc;
 use eframe::egui;
 
 use super::panels::PanelViewer;
+use crate::blocks_palette::recent::RecentBlock;
 use crate::blocks_palette::{place, LiveOptions, Request};
 use crate::content_manager::Env;
 use crate::state::AppState;
@@ -21,7 +22,10 @@ impl PanelViewer<'_> {
         let dialogs = &mut self.state.command_dialogs;
         let thumbs = dialogs.content.thumbnails();
         let kept = &mut self.state.settings.blocks_palette;
-        let requests = dialogs.blocks.show(ui, self.theme, &env, thumbs, kept);
+        let recents = defaults.recent_blocks.get();
+        let requests = dialogs
+            .blocks
+            .show(ui, self.theme, &env, thumbs, kept, &recents);
         for request in requests {
             self.state.palette_request(request);
         }
@@ -61,6 +65,25 @@ impl AppState {
                 self.command_dialogs.blocks.renamed(result);
             }
             Request::Edit(id) => self.open_block_editor(id),
+            Request::InsertLibrary(id) => {
+                let options = self.settings.blocks_palette.insert;
+                let live = self.command_dialogs.blocks.live(options);
+                self.start_command("INSERT", move |ed| {
+                    crate::blocks_palette::place_from_library(ed, id, live)
+                });
+            }
+            Request::Favourite(id, on) => {
+                let library = &self.defaults().library;
+                if let Err(why) = library.with(|lib| lib.set_favourite(id, on)) {
+                    self.command_dialogs.blocks.say(why.to_string());
+                }
+            }
+            Request::ShowInManager(id) => {
+                let library = &self.defaults().library;
+                let folder = library.with(|lib| lib.block(id).map(|b| b.folder));
+                let folder = folder.ok().flatten().unwrap_or_default();
+                self.command_dialogs.content.show_library_block(id, folder);
+            }
             Request::ContentManager => {
                 let place = crate::content_manager::Place::default();
                 self.command_dialogs.content.open_on(place);
@@ -85,7 +108,10 @@ impl AppState {
         self.start_command("INSERT", move |ed| {
             let lookup = name.clone();
             match ed.read(move |doc| doc.block_named(&lookup).cloned())? {
-                Some(block) => place::place(ed, block, options),
+                Some(block) => {
+                    let recent = RecentBlock::Drawing(block.name.clone());
+                    place::place(ed, block, options, recent)
+                }
                 None => {
                     ed.say(opendraft_commands::Wording::new(
                         opendraft_ui::key!("Block \"%{name}\" not found."),

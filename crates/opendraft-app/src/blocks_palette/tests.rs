@@ -12,7 +12,7 @@ fn p(x: f64, y: f64) -> Point {
 
 /// A drawing with block `name`: a 2 by 1 rectangle based at its lower left
 /// corner, (10, 10).
-fn with_block(state: &mut AppState, name: &str) {
+pub(super) fn with_block(state: &mut AppState, name: &str) {
     state.docs[state.active].selection.clear();
     state.add_entity(Entity::Rectangle {
         min: p(10.0, 10.0),
@@ -55,8 +55,11 @@ fn inserts(state: &AppState) -> Vec<Insert> {
         .collect()
 }
 
-fn names(listed: &[Listed]) -> Vec<&str> {
-    listed.iter().map(|b| b.name.as_str()).collect()
+fn names(doc: &opendraft_core::Document, filter: &str) -> Vec<String> {
+    lists::filtered(lists::drawing_tiles(doc), filter)
+        .iter()
+        .map(|t| t.name().to_owned())
+        .collect()
 }
 
 #[test]
@@ -66,10 +69,10 @@ fn the_drawing_tab_lists_named_blocks_by_name_and_the_filter_ignores_accents_and
         with_block(&mut state, name);
     }
     let doc = state.session().document();
-    assert_eq!(names(&drawing_blocks(doc, "")), ["évier", "Porte", "Vanne"]);
-    assert_eq!(names(&drawing_blocks(doc, "EVI")), ["évier"]);
-    assert_eq!(names(&drawing_blocks(doc, "  ")).len(), 3);
-    assert!(drawing_blocks(doc, "chaise").is_empty());
+    assert_eq!(names(doc, ""), ["évier", "Porte", "Vanne"]);
+    assert_eq!(names(doc, "EVI"), ["évier"]);
+    assert_eq!(names(doc, "  ").len(), 3);
+    assert!(names(doc, "chaise").is_empty());
 }
 
 #[test]
@@ -235,9 +238,11 @@ fn inserting_a_block_keeps_the_pictures_and_a_changed_block_alone_is_drawn_again
             document: doc,
             revision: state.session().revision(),
         };
-        thumbs.keep_current(0, doc, env.revision);
-        for b in drawing_blocks(doc, "") {
-            let _ = thumbs.drawing_block(&ctx, &env, &b.name, b.id);
+        thumbs.keep_current(&env);
+        for tile in lists::drawing_tiles(doc) {
+            if let lists::Tile::Drawing { id, name } = tile {
+                let _ = thumbs.drawing_block(&ctx, &env, &name, id);
+            }
         }
     };
     frame(&state, &mut thumbs);
@@ -252,7 +257,7 @@ fn inserting_a_block_keeps_the_pictures_and_a_changed_block_alone_is_drawn_again
         document: doc,
         revision: state.session().revision(),
     };
-    thumbs.keep_current(0, doc, env.revision);
+    thumbs.keep_current(&env);
     assert_eq!(
         thumbs.drawing_pictures(),
         ["Box", "Crate"],
@@ -262,8 +267,12 @@ fn inserting_a_block_keeps_the_pictures_and_a_changed_block_alone_is_drawn_again
     let crate_id = doc.block_named("Crate").map(|b| b.id).unwrap_or(BlockId(0));
     let unit = InsertUnits::from_code(4).unwrap_or(InsertUnits::UNITLESS);
     assert!(state.set_block_unit(crate_id, unit).is_ok());
-    let doc = state.session().document();
-    thumbs.keep_current(0, doc, state.session().revision());
+    let env = LibraryEnv {
+        library: &defaults.library,
+        document: state.session().document(),
+        revision: state.session().revision(),
+    };
+    thumbs.keep_current(&env);
     assert_eq!(
         thumbs.drawing_pictures(),
         ["Box"],
