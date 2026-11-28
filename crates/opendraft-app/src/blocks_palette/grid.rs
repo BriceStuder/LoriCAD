@@ -68,7 +68,7 @@ pub fn tiles(
                         tip.push(info.description.trim().to_owned());
                     }
                     if *in_drawing {
-                        tip.push(t!("Already in this drawing").into_owned());
+                        tip.push(t!("In the library and in the drawing").into_owned());
                     }
                     let tip = tip.join(NEWLINE);
                     let response = response.on_hover_text(tip);
