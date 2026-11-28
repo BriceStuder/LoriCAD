@@ -8,7 +8,7 @@
 
 use eframe::egui;
 use opendraft_content::library::fold;
-use opendraft_core::{BlockId, Document, InsertUnits};
+use opendraft_core::{BlockId, Document};
 use opendraft_ui::{icons, Theme};
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
@@ -49,7 +49,6 @@ pub enum Request {
     /// Rename a block of the drawing; the answer comes back through
     /// [`Palette::renamed`].
     Rename(BlockId, String),
-    SetUnit(BlockId, InsertUnits),
     /// Open the Block Editor on it.
     Edit(BlockId),
     /// Add it to the library (the Content Manager takes it from there).
@@ -79,7 +78,6 @@ pub struct Palette {
 pub struct Listed {
     pub id: BlockId,
     pub name: String,
-    pub unit: InsertUnits,
 }
 
 /// The named blocks of `doc` whose name has every word of `filter`
@@ -97,7 +95,6 @@ pub fn drawing_blocks(doc: &Document, filter: &str) -> Vec<Listed> {
         .map(|b| Listed {
             id: b.id,
             name: b.name.clone(),
-            unit: b.unit,
         })
         .collect();
     found.sort_by_key(|b| fold(&b.name));
@@ -120,11 +117,6 @@ impl Palette {
             }
             Err(why) => self.status = why,
         }
-    }
-
-    /// Puts a line under the thumbnails.
-    pub fn say(&mut self, text: String) {
-        self.status = text;
     }
 
     /// Draws the palette into a dock tab.

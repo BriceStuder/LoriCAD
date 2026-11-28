@@ -2,7 +2,6 @@
 //! click inserts; the right-click menu offers the rest.
 
 use eframe::egui;
-use opendraft_core::InsertUnits;
 use opendraft_ui::Theme;
 use rust_i18n::t;
 
@@ -74,19 +73,6 @@ fn menu(ui: &mut egui::Ui, block: &Listed, palette: &mut Palette, requests: &mut
         });
         ui.close_menu();
     }
-    ui.menu_button(t!("Unit"), |ui| {
-        egui::ScrollArea::vertical()
-            .max_height(260.0)
-            .show(ui, |ui| {
-                for unit in InsertUnits::all() {
-                    let label = opendraft_ui::i18n::tr(unit.label());
-                    if ui.selectable_label(unit == block.unit, label).clicked() {
-                        requests.push(Request::SetUnit(block.id, unit));
-                        ui.close_menu();
-                    }
-                }
-            });
-    });
     if ui.button(t!("Edit Block")).clicked() {
         requests.push(Request::Edit(block.id));
         ui.close_menu();

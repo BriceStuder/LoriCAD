@@ -217,11 +217,11 @@ impl Window {
     }
 
     /// Adds block `name` of the drawing to the library, as This drawing's
-    /// right-click menu does: the window opens on This drawing to say how
-    /// it went, or to ask what to do when the library has the name already.
+    /// right-click menu does: the window opens on My blocks, where the
+    /// block lands, to say how it went, or to ask what to do when the
+    /// library has the name already.
     pub fn add_drawing_block(&mut self, name: &str, env: &Env) {
-        self.open_on(Place::Drawing);
-        self.selected = Selected::Drawing(name.to_owned());
+        self.open_on(Place::Mine(String::new()));
         let action = Action::AddFromDrawing(name.to_owned(), actions::Taken::Cancel);
         self.apply(vec![action], env);
     }

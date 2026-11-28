@@ -46,20 +46,6 @@ impl AppState {
                 }
                 self.command_dialogs.blocks.renamed(result);
             }
-            Request::SetUnit(id, unit) => {
-                let before = self.session().revision();
-                let result = self.set_block_unit(id, unit);
-                let after = self.session().revision();
-                let thumbs = self.command_dialogs.content.thumbnails();
-                match result {
-                    Ok(Some(said)) => {
-                        thumbs.drawing_unchanged((before, after));
-                        self.command_dialogs.blocks.say(said);
-                    }
-                    Ok(None) => {}
-                    Err(why) => self.command_dialogs.blocks.say(why),
-                }
-            }
             Request::Edit(id) => self.open_block_editor(id),
             Request::AddToLibrary(name) => {
                 let defaults = Arc::clone(self.defaults());
