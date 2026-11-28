@@ -12,7 +12,7 @@ fn a_system_tag_gives_its_language_when_offered() {
     assert_eq!(from_tag(Some("fr_CA.UTF-8")), "fr");
     assert_eq!(from_tag(Some("FR")), "fr");
     assert_eq!(from_tag(Some("en-GB")), ENGLISH);
-    assert_eq!(from_tag(Some("de-DE")), ENGLISH);
+    assert_eq!(from_tag(Some("de-DE")), "de");
     assert_eq!(from_tag(Some("")), ENGLISH);
     assert_eq!(from_tag(None), ENGLISH);
 }
