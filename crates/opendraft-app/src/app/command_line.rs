@@ -31,17 +31,16 @@ const SCROLL_BAR_ROOM: f32 = 12.0;
 /// compact.
 pub(super) const INPUT_ROW_HEIGHT: f32 = 16.0;
 
-/// Behind the log: the window's darkest tone, below the panels'.
+/// Behind the log: the theme's raised tone, a step lighter than the panels,
+/// so the output stands out from the dark input row under it.
 pub(super) fn log_fill(theme: &Theme) -> egui::Color32 {
-    theme.colors.window_bg
+    theme.colors.raised
 }
 
-/// Behind the input row: lighter than any of the theme's panel tones (half
-/// way from `raised_high` to `border_strong`), so it stays a step above
-/// the active layout tab under it.
+/// Behind the input row: the window's own tone, the same as the drawing's
+/// background, so the line being typed into reads as recessed.
 fn input_band_fill(theme: &Theme) -> egui::Color32 {
-    let c = &theme.colors;
-    c.raised_high.lerp_to_gamma(c.border_strong, 0.5)
+    theme.colors.window_bg
 }
 
 /// Where the log and the input row go in a panel's inside: the row keeps
@@ -62,8 +61,8 @@ impl PanelViewer<'_> {
             // A strip shows whatever history fits: one line or more.
             self.command_line_body(ui, rows.height(1) - rows.tabs - 0.5);
         } else {
-            // The log is recessed, darker than the panels, as output to
-            // read. (A strip fills its own, grip and all.)
+            // The log is the light area, above the dark input row. (A strip
+            // fills its own, grip and all.)
             ui.painter()
                 .rect_filled(ui.max_rect(), 0.0, log_fill(self.theme));
             self.command_line_body(ui, 90.0);
@@ -132,8 +131,8 @@ impl PanelViewer<'_> {
             LOG_CLEARANCE,
         );
         let log_rect = log_rect.with_max_x(panel.right() - SCROLL_BAR_EDGE);
-        // The input line sits on a lighter band than the recessed log, as
-        // in AutoCAD, so it reads as the line being typed into.
+        // The input line sits on a darker band than the log, so it
+        // reads as the line being typed into.
         let bar_rect = egui::Rect::from_min_max(
             egui::pos2(panel.left(), row_rect.top() - INPUT_BAR_PAD),
             panel.right_bottom(),
@@ -153,7 +152,7 @@ impl PanelViewer<'_> {
                         ui.label(
                             egui::RichText::new(line)
                                 .size(theme.font_size_small)
-                                .color(theme.colors.text_weak),
+                                .color(theme.colors.text),
                         );
                     }
                 });
@@ -401,6 +400,35 @@ fn suggestion_popup(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// WCAG relative luminance.
+    fn luminance(c: egui::Color32) -> f64 {
+        let channel = |v: u8| {
+            let s = f64::from(v) / 255.0;
+            if s <= 0.03928 {
+                s / 12.92
+            } else {
+                ((s + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * channel(c.r()) + 0.7152 * channel(c.g()) + 0.0722 * channel(c.b())
+    }
+
+    fn contrast(a: egui::Color32, b: egui::Color32) -> f64 {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn the_readout_is_lighter_than_the_input_row_and_its_text_reads_on_it() {
+        for palette in opendraft_ui::Palette::ALL {
+            let theme = Theme::with_palette(palette);
+            let (log, input) = (log_fill(&theme), input_band_fill(&theme));
+            assert!(luminance(log) > luminance(input), "{palette:?}");
+            assert!(contrast(theme.colors.text, log) >= 4.5, "{palette:?}");
+            assert!(contrast(theme.colors.text, input) >= 4.5, "{palette:?}");
+        }
+    }
 
     #[test]
     fn the_input_row_keeps_the_bottom_of_the_panel_at_any_height() {
