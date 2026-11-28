@@ -51,6 +51,14 @@ fn rules() -> HashMap<&'static str, Rule> {
             },
         ),
         (
+            "opendraft-raster",
+            Rule {
+                level: 0,
+                only: Some(&[]),
+                never: UI,
+            },
+        ),
+        (
             "opendraft-commands",
             Rule {
                 level: 1,

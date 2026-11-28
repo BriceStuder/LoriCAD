@@ -8,6 +8,7 @@ members = [
     "crates/opendraft-canvas",
     "crates/opendraft-files",
     "crates/opendraft-dwg",
+    "crates/opendraft-raster",
     "crates/opendraft-api",
     "crates/opendraft-mcp",
     "crates/opendraft-agent",
@@ -38,6 +39,7 @@ opendraft-commands = { path = "crates/opendraft-commands" }
 opendraft-canvas = { path = "crates/opendraft-canvas" }
 opendraft-files = { path = "crates/opendraft-files" }
 opendraft-dwg = { path = "crates/opendraft-dwg" }
+opendraft-raster = { path = "crates/opendraft-raster" }
 opendraft-api = { path = "crates/opendraft-api" }
 opendraft-agent = { path = "crates/opendraft-agent" }
 opendraft-content = { path = "crates/opendraft-content" }

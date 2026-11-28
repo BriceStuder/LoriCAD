@@ -1954,6 +1954,8 @@ dependencies = [
  "num-traits 0.2.19",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -2940,6 +2942,13 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "opendraft-raster"
+version = "0.4.2"
+dependencies = [
+ "image",
 ]
 
 [[package]]
