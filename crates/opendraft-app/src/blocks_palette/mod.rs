@@ -21,7 +21,7 @@ mod grid;
 mod options_ui;
 pub mod place;
 
-pub use place::InsertOptions;
+pub use place::{InsertOptions, LiveOptions};
 
 /// The palette's tabs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +71,8 @@ pub struct Palette {
     renaming: Option<Renaming>,
     /// A line under the thumbnails: why a rename was refused, say.
     status: String,
+    /// The insertion options as shown, which a placement under way reads.
+    live: LiveOptions,
 }
 
 /// A block the Drawing tab lists.
@@ -102,6 +104,15 @@ pub fn drawing_blocks(doc: &Document, filter: &str) -> Vec<Listed> {
 }
 
 impl Palette {
+    /// The insertion options as they are now, set to `options`, for a
+    /// placement to follow.
+    pub fn live(&self, options: InsertOptions) -> LiveOptions {
+        if let Ok(mut live) = self.live.lock() {
+            *live = options;
+        }
+        std::sync::Arc::clone(&self.live)
+    }
+
     /// A block's name is being typed: the keys are the palette's.
     pub fn renaming(&self) -> bool {
         self.renaming.is_some()
@@ -141,6 +152,7 @@ impl Palette {
                     ui.label(&self.status);
                 }
                 options_ui::show(ui, &mut kept.insert);
+                self.live(kept.insert);
             });
         egui::CentralPanel::default()
             .frame(frame)

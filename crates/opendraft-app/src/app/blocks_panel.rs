@@ -5,7 +5,7 @@ use std::sync::Arc;
 use eframe::egui;
 
 use super::panels::PanelViewer;
-use crate::blocks_palette::{place, InsertOptions, Request};
+use crate::blocks_palette::{place, LiveOptions, Request};
 use crate::content_manager::Env;
 use crate::state::AppState;
 
@@ -34,7 +34,8 @@ impl AppState {
         match request {
             Request::Insert(name) => {
                 let options = self.settings.blocks_palette.insert;
-                self.insert_from_palette(name, options);
+                let live = self.command_dialogs.blocks.live(options);
+                self.insert_from_palette(name, live);
             }
             Request::Rename(id, name) => {
                 let before = self.session().revision();
@@ -60,9 +61,10 @@ impl AppState {
         }
     }
 
-    /// Places the drawing's block `name` with the palette's options. Any
-    /// command running is ended first, as a ribbon button does.
-    pub(crate) fn insert_from_palette(&mut self, name: String, options: InsertOptions) {
+    /// Places the drawing's block `name` with the palette's options, read
+    /// as they change. Any command running is ended first, as a ribbon
+    /// button does.
+    pub(crate) fn insert_from_palette(&mut self, name: String, options: LiveOptions) {
         self.start_command("INSERT", move |ed| {
             let lookup = name.clone();
             match ed.read(move |doc| doc.block_named(&lookup).cloned())? {

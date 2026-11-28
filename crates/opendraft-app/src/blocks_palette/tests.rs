@@ -29,6 +29,10 @@ fn with_block(state: &mut AppState, name: &str) {
     assert!(!state.command_running());
 }
 
+fn live(options: InsertOptions) -> LiveOptions {
+    std::sync::Arc::new(std::sync::Mutex::new(options))
+}
+
 fn submit_all(state: &mut AppState, answers: &[&str]) {
     for answer in answers {
         state.cmd_submit(answer);
@@ -95,7 +99,7 @@ fn a_click_places_the_block_with_the_palettes_scale_and_angle_in_one_undo_step()
         angle: 90.0,
         ..InsertOptions::default()
     };
-    state.insert_from_palette("Box".into(), options);
+    state.insert_from_palette("Box".into(), live(options));
     state.settle_command();
     submit_all(&mut state, &["100,0"]);
     assert!(!state.command_running(), "one block, then done");
@@ -117,7 +121,7 @@ fn repeat_placement_offers_the_block_again_until_enter_each_one_its_own_undo_ste
         repeat: true,
         ..InsertOptions::default()
     };
-    state.insert_from_palette("Box".into(), options);
+    state.insert_from_palette("Box".into(), live(options));
     state.settle_command();
     submit_all(&mut state, &["0,0", "10,0", "20,0"]);
     assert!(state.command_running(), "still offering the block");
@@ -138,7 +142,7 @@ fn rotate_on_screen_asks_the_angle_after_the_point() {
         angle: 10.0,
         ..InsertOptions::default()
     };
-    state.insert_from_palette("Box".into(), options);
+    state.insert_from_palette("Box".into(), live(options));
     state.settle_command();
     submit_all(&mut state, &["5,5", "45"]);
     assert!(!state.command_running());
@@ -158,7 +162,7 @@ fn rotate_at_the_point_prompt_is_not_asked_again_on_screen() {
         rotate_on_screen: true,
         ..InsertOptions::default()
     };
-    state.insert_from_palette("Box".into(), options);
+    state.insert_from_palette("Box".into(), live(options));
     state.settle_command();
     submit_all(&mut state, &["R", "30", "S", "4", "5,5"]);
     assert!(!state.command_running());
@@ -171,7 +175,7 @@ fn rotate_at_the_point_prompt_is_not_asked_again_on_screen() {
 fn enter_at_the_first_point_places_nothing() {
     let mut state = AppState::new();
     with_block(&mut state, "Box");
-    state.insert_from_palette("Box".into(), InsertOptions::default());
+    state.insert_from_palette("Box".into(), live(InsertOptions::default()));
     state.settle_command();
     state.answer_enter();
     state.settle_command();
@@ -185,7 +189,7 @@ fn starting_from_the_palette_ends_the_command_running() {
     with_block(&mut state, "Box");
     state.start_command("LINE", crate::draw::draw_line);
     state.settle_command();
-    state.insert_from_palette("Box".into(), InsertOptions::default());
+    state.insert_from_palette("Box".into(), live(InsertOptions::default()));
     state.settle_command();
     assert!(state.is_running("INSERT"));
 }
@@ -239,7 +243,7 @@ fn inserting_a_block_keeps_the_pictures_and_a_changed_block_alone_is_drawn_again
     frame(&state, &mut thumbs);
     assert_eq!(thumbs.drawing_pictures(), ["Box", "Crate"]);
 
-    state.insert_from_palette("Box".into(), InsertOptions::default());
+    state.insert_from_palette("Box".into(), live(InsertOptions::default()));
     state.settle_command();
     submit_all(&mut state, &["50,50"]);
     let doc = state.session().document();
@@ -265,4 +269,32 @@ fn inserting_a_block_keeps_the_pictures_and_a_changed_block_alone_is_drawn_again
         ["Box"],
         "the changed block is drawn again"
     );
+}
+
+#[test]
+fn a_change_in_the_palette_counts_for_the_block_following_the_pointer() {
+    let mut state = AppState::new();
+    with_block(&mut state, "Box");
+    let options = live(InsertOptions::default());
+    state.insert_from_palette("Box".into(), std::sync::Arc::clone(&options));
+    state.settle_command();
+    if let Ok(mut o) = options.lock() {
+        o.scale_x = 3.0;
+        o.repeat = true;
+    }
+    submit_all(&mut state, &["0,0"]);
+    assert!(
+        state.command_running(),
+        "Repeat ticked meanwhile: offered again"
+    );
+    if let Ok(mut o) = options.lock() {
+        o.repeat = false;
+        o.angle = 90.0;
+    }
+    submit_all(&mut state, &["20,0"]);
+    assert!(!state.command_running());
+    let placed = inserts(&state);
+    assert_eq!(placed.len(), 2);
+    assert_eq!((placed[0].scale_x, placed[0].scale_y), (3.0, 3.0));
+    assert!((placed[1].rotation - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
 }

@@ -3,7 +3,7 @@
 //! block offered again after each one when Repeat placement is ticked.
 //! Each block placed is its own undo step.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use opendraft_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions};
 use opendraft_core::{BlockDef, InsertUnits, Point};
@@ -73,6 +73,16 @@ impl InsertOptions {
     }
 }
 
+/// The palette's options as they are now: the palette writes them each
+/// frame and a placement reads them at each step, so a change made in the
+/// palette while a block follows the pointer counts for that block.
+pub type LiveOptions = Arc<Mutex<InsertOptions>>;
+
+/// The options the palette shows at this moment.
+fn now(live: &LiveOptions) -> InsertOptions {
+    live.lock().map(|o| *o).unwrap_or_default()
+}
+
 /// Where one block goes and how, before its attributes are asked.
 struct Placement {
     at: Point,
@@ -82,21 +92,36 @@ struct Placement {
     turned: bool,
 }
 
-/// Places `block` as the palette's `options` say, once or until Enter.
-pub fn place(
-    ed: &mut Editor,
-    block: Arc<BlockDef>,
-    options: InsertOptions,
-) -> Result<(), Cancelled> {
+/// What was typed at the point prompt for the block being placed; it wins
+/// over the palette for that block only.
+#[derive(Clone, Copy, Default)]
+struct Typed {
+    scale: Option<f64>,
+    rotation: Option<f64>,
+}
+
+impl Typed {
+    fn scale(&self, options: &InsertOptions) -> (f64, f64) {
+        self.scale.map_or_else(|| options.scale(), |f| (f, f))
+    }
+
+    fn rotation(&self, options: &InsertOptions, level: f64) -> f64 {
+        self.rotation
+            .unwrap_or_else(|| level + options.angle_radians())
+    }
+}
+
+/// Places `block` as the palette's options say, once or until Enter.
+pub fn place(ed: &mut Editor, block: Arc<BlockDef>, live: LiveOptions) -> Result<(), Cancelled> {
     let from = block.unit;
     let units = ed.read(move |doc| InsertUnits::ratio(from, doc.units().insert))?;
     // Level with the coordinate system's X axis, then turned by the palette's angle.
     let level = ed.read(|doc| doc.ccs().angle)?;
     loop {
-        let Some(mut placement) = ask_point(ed, &block, &options, level, units)? else {
+        let Some(mut placement) = ask_point(ed, &block, &live, level, units)? else {
             return Ok(());
         };
-        if options.rotate_on_screen && !placement.turned {
+        if now(&live).rotate_on_screen && !placement.turned {
             placement.rotation = ask_angle(ed, &block, &placement, level, units)?;
         }
         let attributes = ask_values(ed, &block)?;
@@ -106,7 +131,7 @@ pub fn place(
             tx.add(entity);
             Ok(())
         })?;
-        if !options.repeat {
+        if !now(&live).repeat {
             return Ok(());
         }
     }
@@ -117,39 +142,42 @@ pub fn place(
 fn ask_point(
     ed: &Editor,
     block: &Arc<BlockDef>,
-    options: &InsertOptions,
+    live: &LiveOptions,
     level: f64,
     units: f64,
 ) -> Result<Option<Placement>, Cancelled> {
-    let mut scale = options.scale();
-    let mut rotation = level + options.angle_radians();
-    let mut turned = false;
+    let mut typed = Typed::default();
     loop {
-        let (shown, s, r) = (block.clone(), (scale.0 * units, scale.1 * units), rotation);
+        let (shown, options) = (block.clone(), Arc::clone(live));
         let prompt = PointOptions::new(key!("Specify insertion point"))
             .keyword("Scale", "S")
             .keyword("Rotate", "R")
             .ghost(move |at| {
+                let options = now(&options);
+                let s = typed.scale(&options);
+                let r = typed.rotation(&options, level);
                 let defaults = shown.new_references(|d| d.default_value.clone());
-                vec![placed(&shown, at, s, r, defaults)]
+                vec![placed(&shown, at, (s.0 * units, s.1 * units), r, defaults)]
             });
         match ed.ask_point(prompt)? {
             Answer::Value(at) => {
+                let options = now(live);
                 return Ok(Some(Placement {
                     at,
-                    scale,
-                    rotation,
-                    turned,
-                }))
+                    scale: typed.scale(&options),
+                    rotation: typed.rotation(&options, level),
+                    turned: typed.rotation.is_some(),
+                }));
             }
             Answer::Keyword(k) if k == "Scale" => {
-                let f = get_factor(ed, key!("Specify scale factor for XY axes"), scale.0)?;
-                scale = (f, f);
+                let current = typed.scale(&now(live)).0;
+                let f = get_factor(ed, key!("Specify scale factor for XY axes"), current)?;
+                typed.scale = Some(f);
             }
             Answer::Keyword(_) => {
-                let asked = NumberOptions::new(key!("Specify rotation angle")).default(rotation);
-                rotation = ed.get_angle(asked)?;
-                turned = true;
+                let current = typed.rotation(&now(live), level);
+                let asked = NumberOptions::new(key!("Specify rotation angle")).default(current);
+                typed.rotation = Some(ed.get_angle(asked)?);
             }
             Answer::Enter => return Ok(None),
         }
