@@ -34,11 +34,11 @@ fn french_translates_and_a_missing_text_stays_english() {
     assert_eq!(rust_i18n::t!("Language", locale = "en"), "Language");
     assert_eq!(
         rust_i18n::t!(
-            "Same as the system (%{language})",
+            "A text nobody translated (%{what})",
             locale = "fr",
-            language = "Français"
+            what = "x"
         ),
-        "Same as the system (Français)"
+        "A text nobody translated (x)"
     );
 }
 

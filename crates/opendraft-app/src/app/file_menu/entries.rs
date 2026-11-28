@@ -163,7 +163,7 @@ pub(super) const APP_ROWS: usize = 7;
 /// The row whose pane shows when the menu opens: Open, with the recent files.
 pub(super) const OPEN_ROW: usize = 1;
 
-pub(super) const LEFT_W: f32 = 232.0;
+pub(super) const LEFT_W: f32 = 264.0;
 pub(super) const PANE_W: f32 = 360.0;
 pub(super) const PAD: f32 = 6.0;
 pub(super) const ROW_H: f32 = 34.0;

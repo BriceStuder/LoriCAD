@@ -13,7 +13,7 @@ use super::Pick;
 use crate::home::size_text;
 use crate::home_scan::{FileState, RecentEntry};
 use crate::recent::RecentView;
-use crate::text::{age_text, plural};
+use crate::text::age_text;
 
 const ROW_HEIGHT: f32 = 46.0;
 
@@ -34,14 +34,22 @@ pub(super) fn recent_section(ui: &mut egui::Ui, s: &Section, pick: &mut Option<P
     bar(
         ui,
         |ui| {
-            widgets::section_header(ui, theme, "Recent drawings");
+            widgets::section_header(ui, theme, &rust_i18n::t!("Recent drawings"));
         },
         |ui| {
             // One group, in reading order, whichever way the bar runs.
             ui.horizontal(|ui| {
                 let mut views = [
-                    (RecentView::Grid, icons::HOME_VIEW_GRID, "Show as cards"),
-                    (RecentView::List, icons::HOME_VIEW_LIST, "Show as a list"),
+                    (
+                        RecentView::Grid,
+                        icons::HOME_VIEW_GRID,
+                        rust_i18n::t!("Show as cards"),
+                    ),
+                    (
+                        RecentView::List,
+                        icons::HOME_VIEW_LIST,
+                        rust_i18n::t!("Show as a list"),
+                    ),
                 ];
                 // A group inside a right-to-left bar runs right to left too.
                 if ui.layout().main_dir() == egui::Direction::RightToLeft {
@@ -63,21 +71,23 @@ pub(super) fn recent_section(ui: &mut egui::Ui, s: &Section, pick: &mut Option<P
                 return;
             }
             if confirming {
-                if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                if widgets::secondary_button(ui, theme, &rust_i18n::t!("Cancel")).clicked() {
                     ui.data_mut(|d| d.insert_temp(confirm_id, false));
                 }
-                if widgets::primary_button(ui, theme, "Remove").clicked() {
+                if widgets::primary_button(ui, theme, &rust_i18n::t!("Remove")).clicked() {
                     ui.data_mut(|d| d.insert_temp(confirm_id, false));
                     *pick = Some(Pick::ClearUnpinned);
                 }
                 ui.label(
-                    egui::RichText::new(format!(
-                        "Remove {} from the list?",
-                        plural(unpinned, "drawing")
+                    egui::RichText::new(rust_i18n::t!(
+                        "Remove %{drawings} from the list?",
+                        drawings = crate::text::shown(&crate::text::drawings(unpinned))
                     ))
                     .color(theme.colors.text_weak),
                 );
-            } else if widgets::secondary_button(ui, theme, "Clear unpinned").clicked() {
+            } else if widgets::secondary_button(ui, theme, &rust_i18n::t!("Clear unpinned"))
+                .clicked()
+            {
                 if unpinned > 1 {
                     ui.data_mut(|d| d.insert_temp(confirm_id, true));
                 } else {
@@ -90,7 +100,7 @@ pub(super) fn recent_section(ui: &mut egui::Ui, s: &Section, pick: &mut Option<P
     ui.add_space(10.0);
     if entries.is_empty() {
         ui.label(
-            egui::RichText::new("Drawings you open or save will appear here.")
+            egui::RichText::new(rust_i18n::t!("Drawings you open or save will appear here."))
                 .color(theme.colors.text_weak),
         );
         return;
@@ -137,10 +147,10 @@ fn recent_row(
             .map_or_else(String::new, |p| p.display().to_string());
         let mut notes = Vec::new();
         if entry.pinned {
-            notes.push("Pinned".to_owned());
+            notes.push(rust_i18n::t!("Pinned").into_owned());
         }
         if entry.open_uid.is_some() {
-            notes.push("Open".to_owned());
+            notes.push(rust_i18n::t!("Open").into_owned());
         }
         let missing = entry.state == FileState::Missing;
         notes.push(meta_text(entry));
@@ -174,7 +184,7 @@ fn recent_row(
 fn modified_text(at: SystemTime) -> String {
     SystemTime::now()
         .duration_since(at)
-        .map_or_else(|_| "just now".to_owned(), age_text)
+        .map_or_else(|_| rust_i18n::t!("just now").into_owned(), age_text)
 }
 
 /// What a [`row`] says.

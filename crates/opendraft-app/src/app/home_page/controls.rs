@@ -52,9 +52,15 @@ pub(super) fn entry_controls(
         !pin_disabled,
     );
     let pin = if pin_disabled {
-        pin.on_hover_text(format!("You can pin up to {MAX_PINNED} drawings"))
+        pin.on_hover_text(
+            rust_i18n::t!("You can pin up to %{max} drawings", max = MAX_PINNED).into_owned(),
+        )
     } else {
-        pin.on_hover_text(if entry.pinned { "Unpin" } else { "Pin" })
+        pin.on_hover_text(if entry.pinned {
+            rust_i18n::t!("Unpin")
+        } else {
+            rust_i18n::t!("Pin")
+        })
     };
     if pin.clicked() {
         *pick = Some(if entry.pinned {
@@ -71,7 +77,7 @@ pub(super) fn entry_controls(
         false,
         true,
     )
-    .on_hover_text("More actions");
+    .on_hover_text(&*rust_i18n::t!("More actions"));
     let menu = menu::popup(ui, theme, ui.id().with("more"), &more, MENU_WIDTH, |ui| {
         menu_items(ui, theme, entry, pinned_full)
     });
@@ -133,18 +139,18 @@ fn menu_items(
     pinned_full: bool,
 ) -> Option<Pick> {
     let mut chosen = None;
-    if menu::menu_row(ui, theme, "Open", false) {
+    if menu::menu_row(ui, theme, &rust_i18n::t!("Open"), false) {
         chosen = Some(Pick::Recent(entry.id));
     }
     if entry.pinned {
-        if menu::menu_row(ui, theme, "Unpin", false) {
+        if menu::menu_row(ui, theme, &rust_i18n::t!("Unpin"), false) {
             chosen = Some(Pick::Unpin(entry.id));
         }
     } else {
         let label = if pinned_full {
-            format!("Pin (up to {MAX_PINNED} drawings)")
+            rust_i18n::t!("Pin (up to %{max} drawings)", max = MAX_PINNED).into_owned()
         } else {
-            "Pin".to_owned()
+            rust_i18n::t!("Pin").into_owned()
         };
         let clicked = ui
             .add_enabled_ui(!pinned_full, |ui| menu::menu_row(ui, theme, &label, false))
@@ -153,21 +159,23 @@ fn menu_items(
             chosen = Some(Pick::Pin(entry.id));
         }
     }
-    if menu::menu_row(ui, theme, "Copy path", false) {
+    if menu::menu_row(ui, theme, &rust_i18n::t!("Copy path"), false) {
         ui.ctx().copy_text(entry.path.display().to_string());
         // Done already; this closes the menu.
         chosen = Some(Pick::Copied);
     }
     if entry.path.parent().is_some_and(std::path::Path::is_dir)
-        && menu::menu_row(ui, theme, "Show in folder", false)
+        && menu::menu_row(ui, theme, &rust_i18n::t!("Show in folder"), false)
     {
         chosen = Some(Pick::ShowInFolder(entry.path.clone()));
     }
-    if entry.state == FileState::Missing && menu::menu_row(ui, theme, "Locate...", false) {
+    if entry.state == FileState::Missing
+        && menu::menu_row(ui, theme, &rust_i18n::t!("Locate..."), false)
+    {
         chosen = Some(Pick::Locate(entry.id));
     }
     ui.separator();
-    if menu::menu_row(ui, theme, "Remove from list", false) {
+    if menu::menu_row(ui, theme, &rust_i18n::t!("Remove from list"), false) {
         chosen = Some(Pick::Forget(entry.id));
     }
     chosen

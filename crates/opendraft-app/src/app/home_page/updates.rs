@@ -14,11 +14,12 @@ use crate::updates::View;
 /// "Checked 3 hours ago", or nothing before the first answer.
 fn checked_text(checked: Option<u64>, now: u64) -> String {
     match checked {
-        Some(t) => format!(
-            "Checked {}.",
-            age_text(Duration::from_secs(now.saturating_sub(t)))
-        ),
-        None => "Not checked yet.".to_owned(),
+        Some(t) => rust_i18n::t!(
+            "Checked %{age}.",
+            age = age_text(Duration::from_secs(now.saturating_sub(t)))
+        )
+        .into_owned(),
+        None => rust_i18n::t!("Not checked yet.").into_owned(),
     }
 }
 
@@ -30,7 +31,7 @@ pub(super) fn updates_section(
     pick: &mut Option<Pick>,
 ) {
     let c = &theme.colors;
-    widgets::section_header(ui, theme, "Updates");
+    widgets::section_header(ui, theme, &rust_i18n::t!("Updates"));
     egui::Frame::new()
         .fill(c.panel_raised)
         .stroke(egui::Stroke::new(1.0_f32, c.border))
@@ -48,72 +49,70 @@ pub(super) fn updates_section(
             match view {
                 View::Disabled => {
                     let why = if crate::updates::handled_by_the_store() {
-                        "Flathub keeps OpenDraft up to date."
+                        rust_i18n::t!("Flathub keeps OpenDraft up to date.")
                     } else {
-                        "Update checks are off in development builds."
+                        rust_i18n::t!("Update checks are off in development builds.")
                     };
-                    weak(ui, why.into());
+                    weak(ui, why.into_owned());
                 }
                 View::Unasked => {
-                    strong(ui, "Check for new versions?".into());
+                    strong(ui, rust_i18n::t!("Check for new versions?").into_owned());
                     weak(
                         ui,
-                        "OpenDraft can ask GitHub once a day whether a newer version exists. \
-                         It sends no drawings or personal details, and installs nothing. You can \
-                         change this later in Settings."
-                            .into(),
+                        rust_i18n::t!("OpenDraft can ask GitHub once a day whether a newer version exists. It sends no drawings or personal details, and installs nothing. You can change this later in Settings.")
+                            .into_owned(),
                     );
                     ui.add_space(8.0);
                     ui.horizontal_wrapped(|ui| {
-                        if widgets::secondary_button(ui, theme, "Check automatically").clicked() {
+                        if widgets::secondary_button(ui, theme, &rust_i18n::t!("Check automatically")).clicked() {
                             *pick = Some(Pick::UpdatesAllow(true));
                         }
-                        if widgets::secondary_button(ui, theme, "Don't check").clicked() {
+                        if widgets::secondary_button(ui, theme, &rust_i18n::t!("Don't check")).clicked() {
                             *pick = Some(Pick::UpdatesAllow(false));
                         }
                     });
                 }
                 View::Off => {
-                    strong(ui, "Automatic update checks are off.".into());
-                    weak(ui, format!("You are running OpenDraft {version}."));
+                    strong(ui, rust_i18n::t!("Automatic update checks are off.").into_owned());
+                    weak(ui, rust_i18n::t!("You are running OpenDraft %{version}.", version = version).into_owned());
                     ui.add_space(8.0);
-                    if widgets::secondary_button(ui, theme, "Turn on").clicked() {
+                    if widgets::secondary_button(ui, theme, &rust_i18n::t!("Turn on")).clicked() {
                         *pick = Some(Pick::UpdatesAllow(true));
                     }
                 }
                 View::Checking => {
-                    strong(ui, "Checking for a new version\u{2026}".into());
-                    weak(ui, format!("You are running OpenDraft {version}."));
+                    strong(ui, rust_i18n::t!("Checking for a new version…").into_owned());
+                    weak(ui, rust_i18n::t!("You are running OpenDraft %{version}.", version = version).into_owned());
                 }
                 View::Current { checked } => {
-                    strong(ui, format!("OpenDraft {version} is up to date."));
+                    strong(ui, rust_i18n::t!("OpenDraft %{version} is up to date.", version = version).into_owned());
                     weak(ui, checked_text(*checked, now));
                     ui.add_space(8.0);
                     check_buttons(ui, theme, pick);
                 }
                 View::Offline { checked } => {
-                    strong(ui, "Could not check for a new version.".into());
+                    strong(ui, rust_i18n::t!("Could not check for a new version.").into_owned());
                     weak(
                         ui,
-                        format!("{} It will try again later.", checked_text(*checked, now)),
+                        rust_i18n::t!("%{checked} It will try again later.", checked = checked_text(*checked, now)).into_owned(),
                     );
                     ui.add_space(8.0);
                     check_buttons(ui, theme, pick);
                 }
                 View::Available { version: newer } => {
-                    strong(ui, format!("Version {newer} is available."));
-                    weak(ui, format!("You are running OpenDraft {version}."));
+                    strong(ui, rust_i18n::t!("Version %{newer} is available.", newer = newer).into_owned());
+                    weak(ui, rust_i18n::t!("You are running OpenDraft %{version}.", version = version).into_owned());
                     ui.add_space(8.0);
-                    if widgets::primary_button(ui, theme, "View changes").clicked() {
+                    if widgets::primary_button(ui, theme, &rust_i18n::t!("View changes")).clicked() {
                         *pick = Some(Pick::UpdatesView(newer.clone()));
                     }
                     ui.add_space(4.0);
                     // Their own row: three buttons are wider than the side column.
                     ui.horizontal_wrapped(|ui| {
-                        if widgets::secondary_button(ui, theme, "Remind me later").clicked() {
+                        if widgets::secondary_button(ui, theme, &rust_i18n::t!("Remind me later")).clicked() {
                             *pick = Some(Pick::UpdatesRemind);
                         }
-                        if widgets::secondary_button(ui, theme, "Skip this version").clicked() {
+                        if widgets::secondary_button(ui, theme, &rust_i18n::t!("Skip this version")).clicked() {
                             *pick = Some(Pick::UpdatesSkip(newer.clone()));
                         }
                     });
@@ -124,10 +123,10 @@ pub(super) fn updates_section(
 
 fn check_buttons(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, pick: &mut Option<Pick>) {
     ui.horizontal_wrapped(|ui| {
-        if widgets::secondary_button(ui, theme, "Check now").clicked() {
+        if widgets::secondary_button(ui, theme, &rust_i18n::t!("Check now")).clicked() {
             *pick = Some(Pick::UpdatesCheckNow);
         }
-        if widgets::secondary_button(ui, theme, "Turn off").clicked() {
+        if widgets::secondary_button(ui, theme, &rust_i18n::t!("Turn off")).clicked() {
             *pick = Some(Pick::UpdatesAllow(false));
         }
     });

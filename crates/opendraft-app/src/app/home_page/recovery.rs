@@ -29,12 +29,12 @@ pub(super) fn recovery_section(
     bar(
         ui,
         |ui| {
-            widgets::section_header(ui, theme, "Recovered drawings");
+            widgets::section_header(ui, theme, &rust_i18n::t!("Recovered drawings"));
         },
         |ui| {
             if !orphans.is_empty()
-                && widgets::secondary_button(ui, theme, "Decide later")
-                    .on_hover_text("Ask again next time; nothing is deleted")
+                && widgets::secondary_button(ui, theme, &rust_i18n::t!("Decide later"))
+                    .on_hover_text(&*rust_i18n::t!("Ask again next time; nothing is deleted"))
                     .clicked()
             {
                 *pick = Some(Pick::DeferRecovery);
@@ -43,9 +43,9 @@ pub(super) fn recovery_section(
     );
     if !orphans.is_empty() {
         ui.label(
-            egui::RichText::new(
-                "OpenDraft closed unexpectedly. These drawings had unsaved changes.",
-            )
+            egui::RichText::new(rust_i18n::t!(
+                "OpenDraft closed unexpectedly. These drawings had unsaved changes."
+            ))
             .color(theme.colors.text_weak),
         );
         ui.add_space(6.0);
@@ -75,9 +75,9 @@ fn session(
         ui,
         |ui| {
             ui.label(
-                egui::RichText::new(format!(
-                    "Recovered session  ·  {}",
-                    plural(count, "drawing")
+                egui::RichText::new(rust_i18n::t!(
+                    "Recovered session  ·  %{drawings}",
+                    drawings = crate::text::shown(&crate::text::drawings(count))
                 ))
                 .strong()
                 .color(theme.colors.text),
@@ -85,10 +85,10 @@ fn session(
         },
         |ui| {
             if confirming {
-                if widgets::secondary_button(ui, theme, "Keep").clicked() {
+                if widgets::secondary_button(ui, theme, &rust_i18n::t!("Keep")).clicked() {
                     ui.data_mut(|d| d.insert_temp(confirm_id, false));
                 }
-                if widgets::primary_button(ui, theme, "Discard").clicked() {
+                if widgets::primary_button(ui, theme, &rust_i18n::t!("Discard")).clicked() {
                     ui.data_mut(|d| d.insert_temp(confirm_id, false));
                     *pick = Some(Pick::DiscardSession(index));
                 }
@@ -97,10 +97,11 @@ fn session(
                         .color(theme.colors.text_weak),
                 );
             } else {
-                if widgets::primary_button(ui, theme, "Recover session").clicked() {
+                if widgets::primary_button(ui, theme, &rust_i18n::t!("Recover session")).clicked() {
                     *pick = Some(Pick::RecoverSession(index));
                 }
-                if widgets::secondary_button(ui, theme, "Discard session").clicked() {
+                if widgets::secondary_button(ui, theme, &rust_i18n::t!("Discard session")).clicked()
+                {
                     ui.data_mut(|d| d.insert_temp(confirm_id, true));
                 }
             }
@@ -120,7 +121,7 @@ fn item_row(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, item: &Recovered) {
     );
     let pad = 12.0;
     let from = item.original.as_ref().map_or_else(
-        || "Not saved before the interruption".to_owned(),
+        || rust_i18n::t!("Not saved before the interruption").into_owned(),
         |p| p.display().to_string(),
     );
     let when = saved_text(item.saved);
@@ -164,7 +165,7 @@ fn item_row(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, item: &Recovered) {
 /// "23-10-2026 19:40  ·  5 minutes ago", in local time; or that it is not known.
 fn saved_text(saved: Option<SystemTime>) -> String {
     let Some(at) = saved else {
-        return "Time unavailable".to_owned();
+        return rust_i18n::t!("Time unavailable").into_owned();
     };
     let local: chrono::DateTime<chrono::Local> = at.into();
     let absolute = local.format("%d-%m-%Y %H:%M");
@@ -178,10 +179,10 @@ fn saved_text(saved: Option<SystemTime>) -> String {
 fn outcome(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, report: &RecoveryReport) {
     let c = &theme.colors;
     ui.label(
-        egui::RichText::new(format!(
-            "Recovered {}, {} could not be read.",
-            plural(report.recovered, "drawing"),
-            report.failed.len()
+        egui::RichText::new(rust_i18n::t!(
+            "Recovered %{drawings}, %{failed} could not be read.",
+            drawings = crate::text::shown(&crate::text::drawings(report.recovered)),
+            failed = report.failed.len()
         ))
         .strong()
         .color(c.text),
@@ -189,14 +190,14 @@ fn outcome(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, report: &RecoveryRepo
     for (title, error) in &report.failed {
         ui.horizontal_wrapped(|ui| {
             ui.label(egui::RichText::new(title).color(c.text));
-            ui.label(egui::RichText::new("Recovery failed").color(c.text_weak));
+            ui.label(egui::RichText::new(rust_i18n::t!("Recovery failed")).color(c.text_weak));
             ui.label(egui::RichText::new(error).color(c.text_weak));
         });
     }
     ui.label(
-        egui::RichText::new(
-            "The recovery copies of drawings that could not be read were removed after the attempt.",
-        )
+        egui::RichText::new(rust_i18n::t!(
+            "The recovery copies of drawings that could not be read were removed after the attempt."
+        ))
         .color(c.text_weak),
     );
 }
