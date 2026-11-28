@@ -67,6 +67,7 @@ mod new_style;
 mod point_style;
 mod polyline_curve;
 mod properties;
+mod raster;
 pub(crate) mod spline;
 mod text;
 mod units;
@@ -311,6 +312,18 @@ struct DrawingDto {
     /// What PEDIT keeps beside polylines.
     #[serde(flatten)]
     polyline_curves: polyline_curve::TableDto,
+    /// The image definitions, in table order.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "limits::raster_defs"
+    )]
+    raster_defs: Vec<raster::RasterDefDto>,
+    #[serde(default)]
+    next_raster_def_id: u64,
+    /// The raster display settings; absent means the defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    raster: Option<raster::RasterSettingsDto>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -438,6 +451,15 @@ impl DrawingDto {
             ccs: ccs::TableDto::of(document),
             arrays: array::TableDto::of(document),
             polyline_curves: polyline_curve::TableDto::of(document),
+            raster_defs: document
+                .raster_defs()
+                .iter()
+                .map(raster::RasterDefDto::from_def)
+                .collect(),
+            next_raster_def_id: document.next_raster_def_id(),
+            raster: Some(raster::RasterSettingsDto::from_settings(
+                document.raster_settings(),
+            )),
         })
     }
 }
@@ -660,6 +682,115 @@ mod tests {
     fn everything_survives_a_round_trip() {
         let document = rich();
         assert_eq!(roundtrip(&document), document);
+    }
+
+    #[test]
+    fn raster_images_survive_a_round_trip() {
+        use opendraft_core::{
+            ImageClip, ImageClipBoundary, ImageFrameMode, ImageQuality, RasterImageDef,
+            RasterImageDefId, RasterResolutionUnits, RasterUnits,
+        };
+
+        let mut document = Document::default();
+        // A used, unloaded definition and an unused one with an unusual unit.
+        document.push_raster_def(RasterImageDef {
+            id: RasterImageDefId(1),
+            name: "scan".into(),
+            path: "scan.png".into(),
+            size_px: (10, 20),
+            pixel_size: (1.0, 1.0),
+            loaded: false,
+            resolution_units: RasterResolutionUnits::Centimeter,
+        });
+        document.push_raster_def(RasterImageDef {
+            id: RasterImageDefId(2),
+            name: "unused".into(),
+            path: "C:\\scans\\unused.tif".into(),
+            size_px: (0, 0),
+            pixel_size: (0.0, 0.0),
+            loaded: true,
+            resolution_units: RasterResolutionUnits::Other(9),
+        });
+
+        // Two entities sharing the first definition: one rectangular clip, one
+        // inverted polygonal clip with every display flag.
+        let mut image = opendraft_core::ImageEntity::new(
+            RasterImageDefId(1),
+            Point::new(0.0, 0.0),
+            Point::new(1.0, 0.0),
+            Point::new(0.0, 1.0),
+            (10, 20),
+        )
+        .unwrap();
+        image.clip = Some(ImageClip {
+            boundary: ImageClipBoundary::Rectangle {
+                first: Point::new(1.0, 2.0),
+                second: Point::new(8.0, 18.0),
+            },
+            inside: false,
+        });
+        image.clipping = true;
+        image.brightness = 70;
+        image.contrast = 40;
+        image.fade = 10;
+        image.transparency = true;
+        document.add(Entity::Image(Box::new(image)));
+
+        let mut poly = opendraft_core::ImageEntity::new(
+            RasterImageDefId(1),
+            Point::new(5.0, 5.0),
+            Point::new(0.5, 0.0),
+            Point::new(0.0, 0.5),
+            (10, 20),
+        )
+        .unwrap();
+        poly.clip = Some(ImageClip {
+            boundary: ImageClipBoundary::Polygon(vec![
+                Point::new(0.0, 0.0),
+                Point::new(4.0, 0.0),
+                Point::new(4.0, 4.0),
+            ]),
+            inside: true,
+        });
+        poly.clipping = true;
+        poly.show = false;
+        document.add(Entity::Image(Box::new(poly)));
+
+        let mut settings = document.raster_settings();
+        settings.frame = ImageFrameMode::DisplayOnly;
+        settings.quality = ImageQuality::Draft;
+        settings.user_units = RasterUnits::Inch;
+        document.set_raster_settings(settings);
+        assert_eq!(settings, document.raster_settings());
+
+        let loaded = roundtrip(&document);
+        assert_eq!(loaded, document);
+        assert_eq!(loaded.raster_defs().len(), 2);
+        assert_eq!(loaded.next_raster_def_id(), 3);
+    }
+
+    #[test]
+    fn an_image_without_its_definition_is_refused() {
+        let image = r#""objects": [ { "id": 1, "layer": 0, "entity": { "type": "image",
+            "def": 9, "insertion": [0, 0], "u": [1, 0], "v": [0, 1], "size": [10, 20] } } ]"#;
+        let bad = MINIMAL.replace("\"objects\": []", image);
+        assert!(matches!(read(&bad), Err(FileError::Invalid(_))));
+    }
+
+    #[test]
+    fn a_clip_with_too_many_vertices_is_refused() {
+        let vertices: Vec<String> = (0..5000).map(|i| format!("[{i}, {i}]")).collect();
+        let image = format!(
+            r#""objects": [ {{ "id": 1, "layer": 0, "entity": {{ "type": "image",
+                "def": 1, "insertion": [0, 0], "u": [1, 0], "v": [0, 1], "size": [10, 20],
+                "clipping": true,
+                "clip": {{ "boundary": {{ "shape": "polygon", "points": [{}] }} }} }} }} ]"#,
+            vertices.join(", ")
+        );
+        let def = r#""raster_defs": [ { "id": 1, "name": "a", "path": "a.png",
+            "size": [10, 20], "pixel_size": [1, 1], "units": 0 } ]"#;
+        let text = MINIMAL.replace("\"objects\": []", &format!("{image}, {def}"));
+        assert!(read(&text).is_err());
     }
 
     #[test]

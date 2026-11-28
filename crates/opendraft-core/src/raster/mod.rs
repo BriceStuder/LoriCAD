@@ -8,6 +8,7 @@
 mod def;
 mod image;
 mod settings;
+mod validate;
 
 pub use def::{RasterImageDef, RasterImageDefId, RasterResolutionUnits};
 pub use image::{ImageClip, ImageClipBoundary, ImageEntity, RasterImageError};

@@ -135,6 +135,7 @@ fn needs_r2000(document: &Document) -> bool {
                     | Entity::AttributeDefinition(_)
                     | Entity::Xline { .. }
                     | Entity::Ray { .. }
+                    | Entity::Image(_)
             )
         })
 }
@@ -283,6 +284,11 @@ pub(super) fn write_r12(document: &Document) -> Result<Encoded, FileError> {
             Entity::Hatch(_) => {
                 return Err(FileError::Unsupported(
                     "R12 DXF cannot hold hatches; this drawing needs R2000".into(),
+                ))
+            }
+            Entity::Image(_) => {
+                return Err(FileError::Unsupported(
+                    "R12 DXF cannot hold raster images; this drawing needs R2000".into(),
                 ))
             }
             Entity::Xline { .. } | Entity::Ray { .. } => {

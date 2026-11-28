@@ -67,6 +67,17 @@ impl DrawingDto {
         self.new_style.load(&mut document);
         self.point_style.load(&mut document);
         self.modify_settings.load(&mut document);
+        if let Some(raster) = self.raster {
+            document.set_raster_settings(raster.to_settings()?);
+        }
+        let mut raster_ids = HashSet::new();
+        for def in self.raster_defs {
+            if !raster_ids.insert(def.id) {
+                return invalid(format!("image definition {} appears twice", def.id));
+            }
+            document.push_raster_def(def.to_def());
+        }
+        document.reserve_raster_def_ids(self.next_raster_def_id.max(1));
         self.ccs.load(&mut document)?;
         // Local definitions first: a root's snapshot inserts them, and they
         // are not host blocks.
