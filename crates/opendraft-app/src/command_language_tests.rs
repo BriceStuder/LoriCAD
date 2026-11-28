@@ -65,6 +65,18 @@ fn french_names_and_aliases_work_and_english_needs_an_underscore() {
 }
 
 #[test]
+fn german_names_can_be_typed_with_umlauts() {
+    for (typed, id) in [
+        ("LÖSCHEN", "modify.erase"),
+        ("löschen", "modify.erase"),
+        ("RÜCKGÄNGIG", "edit.undo"),
+        ("loeschen", "modify.erase"),
+    ] {
+        assert_eq!(command_for(typed, "de"), Some(id), "{typed}");
+    }
+}
+
+#[test]
 fn no_two_commands_share_a_name_in_any_language() {
     let mut sets = vec![("English after _".to_owned(), english_names())];
     sets.extend(locales().into_iter().map(|l| (l.clone(), local_names(&l))));
