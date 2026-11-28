@@ -31,6 +31,7 @@ pub enum PanelTab {
     Layers,
     CommandLine,
     Assistant,
+    Blocks,
 }
 
 impl PanelTab {
@@ -42,6 +43,7 @@ impl PanelTab {
             PanelTab::Layers => key!("Layers"),
             PanelTab::CommandLine => key!("Command Line"),
             PanelTab::Assistant => key!("Assistant"),
+            PanelTab::Blocks => key!("Blocks"),
         }
     }
 
@@ -58,6 +60,8 @@ pub enum LayoutRequest {
     Reset,
     /// Show the panel if hidden, hide it if shown.
     Toggle(PanelTab),
+    /// Show the panel and bring it to the front, hidden or not.
+    Show(PanelTab),
     /// Take a docked panel out into a window of its own.
     Float(PanelTab),
     /// Put the windows of the app (detached panels, dialogs) back where they
@@ -241,6 +245,14 @@ pub fn apply(dock: &mut DockState<PanelTab>, places: &mut Places, request: Layou
                 restore(dock, panel);
             }
         }
+        LayoutRequest::Show(panel) => match dock.find_tab(&panel) {
+            Some(found) => dock.set_active_tab(found),
+            None => {
+                if !places.restore(dock, panel) {
+                    restore(dock, panel);
+                }
+            }
+        },
         LayoutRequest::Float(panel) => float(dock, panel),
         LayoutRequest::BringBack => {}
     }
@@ -285,8 +297,9 @@ fn restore(dock: &mut DockState<PanelTab>, panel: PanelTab) {
             return;
         }
     }
-    // The assistant is a tab beside Layers, the tallest place in the column.
-    if panel == PanelTab::Assistant {
+    // The assistant and Blocks are tabs beside Layers, the tallest place in
+    // the column.
+    if matches!(panel, PanelTab::Assistant | PanelTab::Blocks) {
         if let Some((surface, node, _)) = dock.find_tab(&PanelTab::Layers) {
             dock.set_focused_node_and_surface((surface, node));
             dock.push_to_focused_leaf(panel);
@@ -388,6 +401,7 @@ pub fn panel_of(command: &str) -> Option<PanelTab> {
         "view.panel_layers" | "layer.properties" => Some(PanelTab::Layers),
         "view.command_line" => Some(PanelTab::CommandLine),
         "view.assistant" => Some(PanelTab::Assistant),
+        "block.palette" => Some(PanelTab::Blocks),
         _ => None,
     }
 }

@@ -138,7 +138,7 @@ fn insert() -> Tab {
             Panel {
                 title: "Block",
                 columns: vec![
-                    Column::Large(Item::new("block.insert", "Insert", icons::BLOCK_INSERT)),
+                    Column::Large(Item::new("block.palette", "Blocks", icons::BLOCK_INSERT)),
                     Column::Large(Item::new("block.create", "Create", icons::BLOCK_CREATE)),
                     Column::Large(Item::new("block.edit", "Edit", icons::BLOCK_EDIT)),
                     Column::Large(Item::new("block.purge", "Purge", icons::BLOCK_PURGE)),

@@ -16,7 +16,9 @@ impl OpenDraftApp {
     /// window sees the key, and Escape must close the field or the list, not
     /// cancel in the drawing).
     pub(in crate::app) fn typing_a_name_or_text(&self) -> bool {
-        self.state.mtext_editing() || self.state.command_dialogs.content.typing_a_name()
+        self.state.mtext_editing()
+            || self.state.command_dialogs.content.typing_a_name()
+            || self.state.command_dialogs.blocks.renaming()
     }
 
     /// The Content Manager, while it is open. It is modeless: the drawing

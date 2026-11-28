@@ -113,6 +113,8 @@ pub struct Settings {
     /// The interface language (a code of `language::LANGUAGES`); `None`
     /// follows the system's.
     pub language: Option<String>,
+    /// The Blocks palette: its tab, thumbnail size and insertion options.
+    pub blocks_palette: crate::blocks_palette::Remembered,
 }
 
 impl Default for Settings {
@@ -152,6 +154,7 @@ impl Default for Settings {
             update_checks: None,
             performance: Default::default(),
             language: None,
+            blocks_palette: Default::default(),
         }
     }
 }
@@ -438,6 +441,18 @@ mod tests {
                 show_frame_time: true,
             },
             language: Some("fr".into()),
+            blocks_palette: crate::blocks_palette::Remembered {
+                tab: crate::blocks_palette::Tab::Drawing,
+                large: true,
+                insert: crate::blocks_palette::InsertOptions {
+                    scale_x: 2.0,
+                    scale_y: -0.5,
+                    uniform: false,
+                    rotate_on_screen: true,
+                    angle: 30.0,
+                    repeat: true,
+                },
+            },
         };
         settings.save(&mut storage);
         assert_eq!(Settings::load(Some(&storage)), settings);

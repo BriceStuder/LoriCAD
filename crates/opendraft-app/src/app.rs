@@ -8,6 +8,7 @@ mod attribute_editor_table;
 mod automation_update;
 mod badge;
 mod block_dialog;
+mod blocks_panel;
 mod chrome;
 mod command_line;
 mod command_line_strip;

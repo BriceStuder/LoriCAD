@@ -17,7 +17,7 @@ use opendraft_ui::{icons, Theme};
 use crate::content_library::LibraryHandle;
 
 mod actions;
-mod chrome;
+pub(crate) mod chrome;
 mod contents;
 mod details;
 mod drawing;
@@ -26,7 +26,7 @@ mod import;
 mod list;
 mod name_edit;
 mod snapshot;
-mod thumbnails;
+pub(crate) mod thumbnails;
 mod tree;
 mod unit_menu;
 
@@ -209,6 +209,21 @@ impl Window {
             self.editing,
             Some(Editing::RenameBlock { .. } | Editing::RenameDrawingBlock { .. })
         )
+    }
+
+    /// The pictures of blocks, which the Blocks palette shares.
+    pub fn thumbnails(&mut self) -> &mut thumbnails::Thumbnails {
+        &mut self.thumbs
+    }
+
+    /// Adds block `name` of the drawing to the library, as This drawing's
+    /// right-click menu does: the window opens on This drawing to say how
+    /// it went, or to ask what to do when the library has the name already.
+    pub fn add_drawing_block(&mut self, name: &str, env: &Env) {
+        self.open_on(Place::Drawing);
+        self.selected = Selected::Drawing(name.to_owned());
+        let action = Action::AddFromDrawing(name.to_owned(), actions::Taken::Cancel);
+        self.apply(vec![action], env);
     }
 
     /// Opens the window on `place`.
