@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 
 use eframe::egui;
-use opendraft_ui::{icon_set, icons, menu, widgets};
+use opendraft_ui::i18n::tr;
+use opendraft_ui::{icon_set, icons, key, menu, widgets};
 
 use super::Pick;
 use crate::templates::{scan, starters, Source, Template};
@@ -82,7 +83,7 @@ pub(super) fn start_section(
     folder: Option<&Path>,
     pick: &mut Option<Pick>,
 ) {
-    widgets::section_header(ui, theme, "Start");
+    widgets::section_header(ui, theme, &rust_i18n::t!("Start"));
     let width = ui.available_width();
     let across = if width >= STACK_BELOW { 3 } else { 1 };
     let tile_w = (width - GAP * (across - 1) as f32) / across as f32;
@@ -94,24 +95,24 @@ pub(super) fn start_section(
         Tile {
             id: "new",
             icon: icons::FILE_NEW,
-            title: "New drawing",
-            subtitle: "A blank drawing",
+            title: key!("New drawing"),
+            subtitle: key!("A blank drawing"),
             primary: true,
             dropdown: false,
         },
         Tile {
             id: "open",
             icon: icons::FILE_OPEN,
-            title: "Open...",
-            subtitle: "ODRAFT, DXF or DWG",
+            title: key!("Open..."),
+            subtitle: key!("ODRAFT, DXF or DWG"),
             primary: false,
             dropdown: false,
         },
         Tile {
             id: "template",
             icon: icons::HOME_TEMPLATE,
-            title: "From template",
-            subtitle: "Starters and your own",
+            title: key!("From template"),
+            subtitle: key!("Starters and your own"),
             primary: false,
             dropdown: true,
         },
@@ -205,14 +206,14 @@ impl Tile {
         clipped.text(
             egui::pos2(text_left, rect.center().y - 10.0),
             egui::Align2::LEFT_CENTER,
-            self.title,
+            tr(self.title),
             egui::FontId::proportional(theme.font_size_body),
             title,
         );
         clipped.text(
             egui::pos2(text_left, rect.center().y + 10.0),
             egui::Align2::LEFT_CENTER,
-            self.subtitle,
+            tr(self.subtitle),
             egui::FontId::proportional(theme.font_size_small),
             subtitle,
         );
@@ -244,19 +245,21 @@ fn template_menu(
         ui.label(egui::RichText::new(text).small().color(weak));
         ui.add_space(2.0);
     };
-    label(ui, "STARTERS");
+    label(ui, &rust_i18n::t!("STARTERS"));
     for template in &list.starters {
         if template_row(ui, theme, template).clicked() {
             chosen = Some(Pick::NewFromTemplate(template.clone()));
         }
     }
-    label(ui, "YOUR TEMPLATES");
+    label(ui, &rust_i18n::t!("YOUR TEMPLATES"));
     match &list.user {
         None => {
-            ui.label(egui::RichText::new("  Looking...").color(weak));
+            ui.label(egui::RichText::new(rust_i18n::t!("  Looking...")).color(weak));
         }
         Some(found) if found.is_empty() => {
-            ui.label(egui::RichText::new("  None yet: use Save as Template").color(weak));
+            ui.label(
+                egui::RichText::new(rust_i18n::t!("  None yet: use Save as Template")).color(weak),
+            );
         }
         Some(found) => {
             for template in found {
@@ -268,7 +271,7 @@ fn template_menu(
     }
     if folder.is_some() {
         ui.separator();
-        if menu::menu_row(ui, theme, "Open templates folder", false) {
+        if menu::menu_row(ui, theme, &rust_i18n::t!("Open templates folder"), false) {
             chosen = Some(Pick::OpenTemplatesFolder);
         }
     }
@@ -316,7 +319,7 @@ fn template_row(
     };
     let detail = match &template.summary {
         Ok(summary) => summary.clone(),
-        Err(why) => format!("Unavailable: {why}"),
+        Err(why) => rust_i18n::t!("Unavailable: %{why}", why = why).into_owned(),
     };
     let painter = ui.painter().with_clip_rect(rect);
     painter.text(

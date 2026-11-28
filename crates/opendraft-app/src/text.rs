@@ -18,15 +18,37 @@ pub fn plural(count: usize, noun: &str) -> String {
     format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
 }
 
+/// "1 drawing", "3 drawings", translated where it is shown.
+pub fn drawings(count: usize) -> Wording {
+    Wording::count(count, key!("%{count} drawing"), key!("%{count} drawings"))
+}
+
+/// A wording in the language of the interface.
+pub fn shown(wording: &Wording) -> String {
+    wording.shown(&|text| opendraft_ui::i18n::tr(text))
+}
+
 /// How long ago something was, in words: "just now", "5 minutes ago".
 pub fn age_text(age: std::time::Duration) -> String {
     let minutes = age.as_secs() / 60;
-    let ago = |n: u64, unit: &str| format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" });
+    let ago = |n: u64, one: &str, many: &str| shown(&Wording::count(n as usize, one, many));
     match minutes {
-        0 => "just now".to_owned(),
-        1..=59 => ago(minutes, "minute"),
-        60..=1439 => ago(minutes / 60, "hour"),
-        _ => ago(minutes / 1440, "day"),
+        0 => rust_i18n::t!("just now").into_owned(),
+        1..=59 => ago(
+            minutes,
+            key!("%{count} minute ago"),
+            key!("%{count} minutes ago"),
+        ),
+        60..=1439 => ago(
+            minutes / 60,
+            key!("%{count} hour ago"),
+            key!("%{count} hours ago"),
+        ),
+        _ => ago(
+            minutes / 1440,
+            key!("%{count} day ago"),
+            key!("%{count} days ago"),
+        ),
     }
 }
 
