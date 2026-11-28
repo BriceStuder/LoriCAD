@@ -491,7 +491,7 @@ mod tests {
             },
             language: Some("fr".into()),
             blocks_palette: crate::blocks_palette::Remembered {
-                tab: crate::blocks_palette::Tab::Drawing,
+                tab: crate::blocks_palette::Tab::Library,
                 large: true,
                 insert: crate::blocks_palette::InsertOptions {
                     scale_x: 2.0,
@@ -501,6 +501,8 @@ mod tests {
                     angle: 30.0,
                     repeat: true,
                 },
+                shelf: "Plumbing".into(),
+                chip: Some("Valves".into()),
             },
             xref_overlay: true,
             ref_path_type: RefPathDefault::Full,

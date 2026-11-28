@@ -5,7 +5,11 @@ use eframe::egui;
 use opendraft_ui::Theme;
 use rust_i18n::t;
 
-use super::{Listed, Palette, Renaming, Request};
+use opendraft_content::library::BlockInfo;
+use opendraft_core::BlockId;
+
+use super::lists::Tile;
+use super::{Palette, Renaming, Request};
 use crate::content_manager::thumbnails::Thumbnails;
 use crate::content_manager::Env as LibraryEnv;
 
@@ -26,59 +30,106 @@ impl Size {
     }
 }
 
-/// The blocks of the drawing as tiles.
+/// The tiles, in rows that wrap.
 #[allow(clippy::too_many_arguments)]
-pub fn drawing(
+pub fn tiles(
     ui: &mut egui::Ui,
     theme: &Theme,
     env: &LibraryEnv,
     thumbs: &mut Thumbnails,
-    blocks: &[Listed],
+    tiles: &[Tile],
     size: Size,
     palette: &mut Palette,
     requests: &mut Vec<Request>,
 ) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
-        for block in blocks {
-            let picture = thumbs.drawing_block(ui.ctx(), env, &block.name, block.id);
-            let picture = match picture {
-                Ok(Some(t)) => Some(t.id()),
-                Ok(None) | Err(()) => None,
-            };
-            let response = tile(ui, theme, size, &block.name, picture);
-            let editing = palette.renaming.as_ref().is_some_and(|r| r.id == block.id);
-            if editing {
-                name_field(ui, size, response.rect, palette, requests);
-            } else if response.clicked() {
-                requests.push(Request::Insert(block.name.clone()));
+        for t in tiles {
+            match t {
+                Tile::Drawing { id, name } => {
+                    let picture = thumbs.drawing_block(ui.ctx(), env, name, *id);
+                    let picture = picture.ok().flatten().map(|t| t.id());
+                    let response = tile(ui, theme, size, name, picture, false);
+                    let response = response.on_hover_text(name.as_str());
+                    let editing = palette.renaming.as_ref().is_some_and(|r| r.id == *id);
+                    if editing {
+                        name_field(ui, size, response.rect, palette, requests);
+                    } else if response.clicked() {
+                        requests.push(Request::Insert(name.clone()));
+                    }
+                    response.context_menu(|ui| drawing_menu(ui, *id, name, palette, requests));
+                }
+                Tile::Library { info, in_drawing } => {
+                    let picture = thumbs.library_block(ui.ctx(), env, info.id);
+                    let picture = picture.ok().flatten().map(|t| t.id());
+                    let response = tile(ui, theme, size, &info.name, picture, *in_drawing);
+                    let mut tip = vec![info.name.clone()];
+                    if !info.description.trim().is_empty() {
+                        tip.push(info.description.trim().to_owned());
+                    }
+                    if *in_drawing {
+                        tip.push(t!("In the library and in the drawing").into_owned());
+                    }
+                    let tip = tip.join(NEWLINE);
+                    let response = response.on_hover_text(tip);
+                    if response.clicked() {
+                        requests.push(Request::InsertLibrary(info.id));
+                    }
+                    response.context_menu(|ui| library_menu(ui, info, requests));
+                }
             }
-            response.context_menu(|ui| menu(ui, block, palette, requests));
         }
     });
 }
 
-/// The right-click menu of a block of the drawing.
-fn menu(ui: &mut egui::Ui, block: &Listed, palette: &mut Palette, requests: &mut Vec<Request>) {
+/// The right-click menu of a library block.
+fn library_menu(ui: &mut egui::Ui, info: &BlockInfo, requests: &mut Vec<Request>) {
     if ui.button(t!("Insert")).clicked() {
-        requests.push(Request::Insert(block.name.clone()));
+        requests.push(Request::InsertLibrary(info.id));
+        ui.close_menu();
+    }
+    let favourite = if info.favourite {
+        t!("Remove from favourites")
+    } else {
+        t!("Add to favourites")
+    };
+    if ui.button(favourite).clicked() {
+        requests.push(Request::Favourite(info.id, !info.favourite));
+        ui.close_menu();
+    }
+    if ui.button(t!("Show in the Content Manager")).clicked() {
+        requests.push(Request::ShowInManager(info.id));
+        ui.close_menu();
+    }
+}
+
+/// The right-click menu of a block of the drawing.
+fn drawing_menu(
+    ui: &mut egui::Ui,
+    id: BlockId,
+    name: &str,
+    palette: &mut Palette,
+    requests: &mut Vec<Request>,
+) {
+    if ui.button(t!("Insert")).clicked() {
+        requests.push(Request::Insert(name.to_owned()));
         ui.close_menu();
     }
     if ui.button(t!("Rename")).clicked() {
         palette.status.clear();
         palette.renaming = Some(Renaming {
-            id: block.id,
-            text: block.name.clone(),
+            id,
+            text: name.to_owned(),
             focused: false,
         });
         ui.close_menu();
     }
     if ui.button(t!("Edit Block")).clicked() {
-        requests.push(Request::Edit(block.id));
+        requests.push(Request::Edit(id));
         ui.close_menu();
     }
     if ui.button(t!("Add to library")).clicked() {
-        requests.push(Request::AddToLibrary(block.name.clone()));
+        requests.push(Request::AddToLibrary(name.to_owned()));
         ui.close_menu();
     }
 }
@@ -122,6 +173,7 @@ fn tile(
     size: Size,
     name: &str,
     picture: Option<egui::TextureId>,
+    in_drawing: bool,
 ) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(size.tile, egui::Sense::click());
     let c = &theme.colors;
@@ -162,5 +214,17 @@ fn tile(
         rect.max.y - galley.size().y - 5.0,
     );
     painter.galley(at, galley, c.text);
-    response.on_hover_text(name)
+    if in_drawing {
+        // A green dot in the corner: the drawing has this block already.
+        let dot = egui::pos2(rect.max.x - 8.0, rect.min.y + 8.0);
+        painter.circle_filled(dot, 4.0, IN_DRAWING);
+        painter.circle_stroke(dot, 4.0, egui::Stroke::new(1.0_f32, c.panel_bg));
+    }
+    response
 }
+
+/// Between the lines of a tooltip.
+const NEWLINE: &str = "\n";
+
+/// The dot on a library block the drawing has already.
+const IN_DRAWING: egui::Color32 = egui::Color32::from_rgb(60, 190, 90);

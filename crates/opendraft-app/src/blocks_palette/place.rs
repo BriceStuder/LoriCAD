@@ -10,6 +10,7 @@ use opendraft_core::{BlockDef, InsertUnits, Point};
 use opendraft_ui::key;
 use serde::{Deserialize, Serialize};
 
+use super::recent::{note, RecentBlock};
 use crate::attribute_prompt::ask_values;
 use crate::insert_cmd::{get_factor, placed};
 
@@ -84,10 +85,10 @@ fn now(live: &LiveOptions) -> InsertOptions {
 }
 
 /// Where one block goes and how, before its attributes are asked.
-struct Placement {
-    at: Point,
-    scale: (f64, f64),
-    rotation: f64,
+pub struct Placement {
+    pub at: Point,
+    pub scale: (f64, f64),
+    pub rotation: f64,
     /// Rotate was chosen at the point prompt: the angle is not asked again.
     turned: bool,
 }
@@ -111,30 +112,77 @@ impl Typed {
     }
 }
 
-/// Places `block` as the palette's options say, once or until Enter.
-pub fn place(ed: &mut Editor, block: Arc<BlockDef>, live: LiveOptions) -> Result<(), Cancelled> {
-    let from = block.unit;
-    let units = ed.read(move |doc| InsertUnits::ratio(from, doc.units().insert))?;
-    // Level with the coordinate system's X axis, then turned by the palette's angle.
-    let level = ed.read(|doc| doc.ccs().angle)?;
+/// Places `block` (the drawing's) as the palette's options say, once or
+/// until Enter; each block placed is noted as `recent`.
+pub fn place(
+    ed: &mut Editor,
+    block: Arc<BlockDef>,
+    live: LiveOptions,
+    recent: RecentBlock,
+) -> Result<(), Cancelled> {
+    let ratio = units_of(ed, &block)?;
     loop {
-        let Some(mut placement) = ask_point(ed, &block, &live, level, units)? else {
+        let Some(placement) = ask_placement(ed, &block, &live, ratio)? else {
             return Ok(());
         };
-        if now(&live).rotate_on_screen && !placement.turned {
-            placement.rotation = ask_angle(ed, &block, &placement, level, units)?;
-        }
         let attributes = ask_values(ed, &block)?;
-        let scale = (placement.scale.0 * units, placement.scale.1 * units);
-        let entity = placed(&block, placement.at, scale, placement.rotation, attributes);
+        let entity = placed(
+            &block,
+            placement.at,
+            placement.scale,
+            placement.rotation,
+            attributes,
+        );
         ed.transaction("Insert", move |tx| {
             tx.add(entity);
             Ok(())
         })?;
-        if !now(&live).repeat {
+        note(ed, recent.clone());
+        if !again(&live) {
             return Ok(());
         }
     }
+}
+
+/// Whether Repeat placement is ticked now.
+pub fn again(live: &LiveOptions) -> bool {
+    now(live).repeat
+}
+
+/// The ratio of the block's unit to the drawing's, and the angle of the
+/// coordinate system's X axis.
+#[derive(Clone, Copy)]
+pub struct Ratio {
+    units: f64,
+    level: f64,
+}
+
+pub fn units_of(ed: &Editor, block: &BlockDef) -> Result<Ratio, Cancelled> {
+    let from = block.unit;
+    let units = ed.read(move |doc| InsertUnits::ratio(from, doc.units().insert))?;
+    // Level with the coordinate system's X axis, then turned by the palette's angle.
+    let level = ed.read(|doc| doc.ccs().angle)?;
+    Ok(Ratio { units, level })
+}
+
+/// Where the block goes, at what scale (the unit's ratio included) and
+/// turn: the point, then the angle on screen if the palette says so.
+/// `None` when the user presses Enter at the point.
+pub fn ask_placement(
+    ed: &Editor,
+    block: &Arc<BlockDef>,
+    live: &LiveOptions,
+    ratio: Ratio,
+) -> Result<Option<Placement>, Cancelled> {
+    let Ratio { units, level } = ratio;
+    let Some(mut placement) = ask_point(ed, block, live, level, units)? else {
+        return Ok(None);
+    };
+    if now(live).rotate_on_screen && !placement.turned {
+        placement.rotation = ask_angle(ed, block, &placement, level, units)?;
+    }
+    placement.scale = (placement.scale.0 * units, placement.scale.1 * units);
+    Ok(Some(placement))
 }
 
 /// The insertion point, with Scale and Rotate before it for this block only.
