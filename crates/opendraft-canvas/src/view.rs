@@ -40,6 +40,7 @@ mod paper;
 mod path_stroke;
 mod point_paint;
 mod previous;
+mod raster_paint;
 mod select_gesture;
 #[cfg(test)]
 mod select_gesture_tests;
@@ -60,6 +61,7 @@ mod types;
 
 use layout::LayoutInput;
 pub use layout::Space;
+pub use raster_paint::{ImageSlot, ImageSlots};
 pub use select_gesture::SelectionStyle;
 use types::Request;
 pub use types::{
@@ -159,6 +161,7 @@ pub struct View {
     slice_spent: std::cell::Cell<std::time::Duration>,
     /// What each block reference draws, kept while the drawing is as it was.
     insert_pieces: std::cell::RefCell<insert_pieces::InsertPieces>,
+    pictures: raster_paint::Pictures,
     cache_config: CacheConfig,
     /// What the drawing is now, as `Session::draw_token` says; none until the
     /// app gives it, and then nothing is kept.

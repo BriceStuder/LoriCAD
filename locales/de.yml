@@ -2186,3 +2186,8 @@
 "The scale factor must be above zero.": "Der Maßstabsfaktor muss größer als null sein."
 "Attached image \"%{name}\" (%{width} x %{height} pixels)": "Bild „%{name}“ angehängt (%{width} x %{height} Pixel)"
 "$IMAGEATTACH": "BILDANHAENGEN, BAH"
+
+# Picture display
+"Image not found: %{name}": "Bild nicht gefunden: %{name}"
+"Images cannot be read here": "Bilder können hier nicht gelesen werden"
+"Image cannot be shown: %{why}": "Das Bild kann nicht angezeigt werden: %{why}"

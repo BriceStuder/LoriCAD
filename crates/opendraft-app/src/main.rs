@@ -196,6 +196,7 @@ mod purge_cmd;
 mod purge_delete;
 mod purge_line;
 mod purge_memory;
+mod raster_cache;
 mod recent;
 mod recovery;
 mod rect_memory;

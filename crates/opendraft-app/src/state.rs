@@ -14,7 +14,7 @@ use crate::properties::{self, Field};
 use crate::recent::RecentFiles;
 use crate::recovery::{Orphan, Recovery};
 use crate::settings::Settings;
-use opendraft_canvas::{RegionSelect, View};
+use opendraft_canvas::View;
 use opendraft_commands::Wording;
 use opendraft_commands::{Action, ModifyEntities, Runner, Session};
 use opendraft_core::{EntityId, EntityKind, Point};
@@ -168,6 +168,8 @@ pub struct AppState {
     /// Where to ask for a Home-page picture after a drawing opens or saves;
     /// none in tests.
     pub previews: Option<crate::previews::PreviewHandle>,
+    /// The textures of the raster pictures in the open drawings.
+    pub rasters: crate::raster_cache::RasterCache,
     /// Where the user's templates are kept.
     pub templates_dir: Option<std::path::PathBuf>,
     pub(crate) picker: Box<dyn FilePicker>,
@@ -259,6 +261,7 @@ impl AppState {
             recent: RecentFiles::default(),
             locate: Vec::new(),
             previews: None,
+            rasters: Default::default(),
             templates_dir: None,
             picker: crate::files::default_picker(),
             confirm: None,
@@ -350,18 +353,6 @@ impl AppState {
             .perform(ModifyEntities::new(format!("Change {label}"), changes));
         let said = Wording::new(key!("%{label} set to %{value}"), &[("value", &value)]);
         self.set_message(said.part("label", Wording::plain(label)));
-    }
-
-    /// Select what a finished region (box, polygon or fence) covers.
-    pub fn apply_region(&mut self, found: RegionSelect) {
-        let hits = opendraft_canvas::select_in(self.session().document(), &found.region);
-        let text = if found.remove {
-            key!("%{objects} deselected")
-        } else {
-            key!("%{objects} selected")
-        };
-        self.tell(Wording::new(text, &[]).part("objects", crate::text::objects(hits.len())));
-        self.select_ids(hits, found.remove);
     }
 
     pub fn undo(&mut self) -> Option<String> {

@@ -14,6 +14,7 @@ pub mod layer_cache;
 #[cfg(test)]
 mod layer_cache_tests;
 pub mod nav_gizmo;
+mod picture_mesh;
 #[cfg(test)]
 mod picture_tests;
 pub mod preview;
@@ -28,6 +29,7 @@ pub use grips::{grip_at, gripped, keep_selected, press_grip, GripHit, GRIP_OBJEC
 pub use hatch_cache::HatchCache;
 pub use hit::{distance_to_entity, pick};
 pub use layer_cache::{CacheConfig, CacheMode, CacheStats, Motion, Render};
+pub use picture_mesh::{mesh_of, PictureMesh};
 pub use select::{select, select_in, Region};
 pub use snap::{
     candidates, snap, snap_all, snap_all_in, Acquired, Guide, Origin, Probe, SnapId, SnapKind,
@@ -36,7 +38,7 @@ pub use snap::{
 pub use snap_axis::Ortho;
 pub use view::{
     paint_text, CanvasOutput, CanvasStyle, Click, Crosshair, Ghost, GhostStyle, GridSettings,
-    PointPrompt, PointerSizes, RegionSelect, SelectionStyle, Space, View,
+    ImageSlot, ImageSlots, PointPrompt, PointerSizes, RegionSelect, SelectionStyle, Space, View,
 };
 
 /// Helpers shared by the unit tests.

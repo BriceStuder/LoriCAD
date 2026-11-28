@@ -2184,3 +2184,8 @@
 "The scale factor must be above zero.": "Il fattore di scala deve essere maggiore di zero."
 "Attached image \"%{name}\" (%{width} x %{height} pixels)": "Immagine \"%{name}\" attaccata (%{width} x %{height} pixel)"
 "$IMAGEATTACH": "ATTACCAIMMAGINE, AIM"
+
+# Picture display
+"Image not found: %{name}": "Immagine non trovata: %{name}"
+"Images cannot be read here": "Le immagini non possono essere lette qui"
+"Image cannot be shown: %{why}": "L'immagine non può essere mostrata: %{why}"

@@ -151,6 +151,18 @@ impl crate::state::AppState {
         }
     }
 
+    /// Select what a finished region (box, polygon or fence) covers.
+    pub fn apply_region(&mut self, found: opendraft_canvas::RegionSelect) {
+        let hits = opendraft_canvas::select_in(self.session().document(), &found.region);
+        let text = if found.remove {
+            key!("%{objects} deselected")
+        } else {
+            key!("%{objects} selected")
+        };
+        self.tell(Wording::new(text, &[]).part("objects", crate::text::objects(hits.len())));
+        self.select_ids(hits, found.remove);
+    }
+
     /// Select every selectable object of the same kind and layer as one that
     /// is selected.
     pub fn select_similar(&mut self) {
