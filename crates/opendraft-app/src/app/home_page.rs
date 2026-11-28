@@ -19,7 +19,6 @@ mod updates;
 use super::OpenDraftApp;
 use crate::home_scan::ScanRequest;
 use crate::recent::{RecentId, RecentView, MAX_PINNED};
-use crate::text::plural;
 use layout::{layout, Layout, COLUMN_GAP};
 use news::whats_new_section;
 use recent::{recent_section, row, RowText, Section};
@@ -206,13 +205,14 @@ impl OpenDraftApp {
         if open.is_empty() {
             return;
         }
-        widgets::section_header(ui, &self.theme, "Open now");
+        widgets::section_header(ui, &self.theme, &rust_i18n::t!("Open now"));
         for (i, doc) in open {
             let detail = match &doc.path {
                 Some(path) => path.display().to_string(),
-                None => "Not saved yet".to_owned(),
+                None => rust_i18n::t!("Not saved yet").into_owned(),
             };
-            let right = plural(doc.session.document().len_here(), "object");
+            let right =
+                crate::text::shown(&crate::text::objects(doc.session.document().len_here()));
             if row(
                 ui,
                 &self.theme,
@@ -276,7 +276,7 @@ impl OpenDraftApp {
                 .state
                 .recent
                 .dismiss_whats_new(env!("CARGO_PKG_VERSION")),
-            Some(Pick::Copied) => self.state.message = "Path copied".to_owned(),
+            Some(Pick::Copied) => self.state.message = rust_i18n::t!("Path copied").into_owned(),
             Some(Pick::Show(i)) => self.state.show_document(i),
             Some(Pick::UpdatesAllow(on)) => self.state.settings.update_checks = Some(on),
             Some(Pick::UpdatesCheckNow) => self.updates.check_now(),
@@ -302,15 +302,17 @@ fn header_section(ui: &mut egui::Ui, theme: &opendraft_ui::Theme) {
             .color(c.text),
     );
     ui.label(
-        egui::RichText::new(format!(
-            "2D drafting  \u{b7}  version {}",
-            crate::build_info::display()
+        egui::RichText::new(rust_i18n::t!(
+            "2D drafting  ·  version %{version}",
+            version = crate::build_info::display()
         ))
         .color(c.text_weak),
     );
     ui.label(
-        egui::RichText::new("Drop a .odraft, .dxf or .dwg file on the window to open it.")
-            .color(c.text_weak),
+        egui::RichText::new(rust_i18n::t!(
+            "Drop a .odraft, .dxf or .dwg file on the window to open it."
+        ))
+        .color(c.text_weak),
     );
     ui.add_space(26.0);
 }

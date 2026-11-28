@@ -261,15 +261,10 @@ impl egui_dock::TabViewer for PanelViewer<'_> {
             PanelTab::Canvas => self.drawing(ui),
             PanelTab::Properties => self.properties(ui),
             PanelTab::Layers => self.layers(ui),
+            PanelTab::Blocks => self.blocks(ui),
             PanelTab::Xrefs => self.xrefs(ui),
             PanelTab::CommandLine => self.command_line(ui),
-            PanelTab::Assistant => crate::assistant::show_panel(
-                ui,
-                self.theme,
-                &mut self.automation.assistant,
-                &self.automation.core,
-                self.state,
-            ),
+            PanelTab::Assistant => self.assistant(ui),
         }
     }
 }

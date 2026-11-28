@@ -207,7 +207,7 @@ fn block() -> Panel {
     Panel {
         title: "Block",
         columns: vec![
-            Column::Large(item("block.insert", "Insert", icons::BLOCK_INSERT)),
+            Column::Large(item("block.palette", "Insert", icons::BLOCK_INSERT)),
             Column::Rows(vec![
                 vec![button("block.create", "Create", icons::BLOCK_CREATE)],
                 vec![button("block.edit", "Edit", icons::BLOCK_EDIT)],

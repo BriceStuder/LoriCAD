@@ -60,9 +60,9 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](block-close.svg) | `block-close.svg` | x | Close Block Editor |
 | ![](block-create.svg) | `block-create.svg` | component | Create |
 | ![](block-eattedit.svg) | `block-eattedit.svg` | list | Multiple |
-| ![](block-edit.svg) | `block-edit.svg` | pencil | Edit |
-| ![](block-insert.svg) | `block-insert.svg` | box | Insert |
-| ![](block-library.svg) | `block-library.svg` | library | Content Manager, content_manager/list.rs |
+| ![](block-edit.svg) | `block-edit.svg` | pencil | Clip, Edit |
+| ![](block-insert.svg) | `block-insert.svg` | box | Attach, Blocks, Insert |
+| ![](block-library.svg) | `block-library.svg` | library | Content Manager, External References, blocks_palette/mod.rs, content_manager/list.rs |
 | ![](block-parameter.svg) | `block-parameter.svg` | ruler | Parameter |
 | ![](block-purge.svg) | `block-purge.svg` | eraser | Purge |
 | ![](block-reset.svg) | `block-reset.svg` | rotate-ccw | Reset |
@@ -141,7 +141,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](draw-rectangle-center.svg) | `draw-rectangle-center.svg` | square | Rectangle, Center |
 | ![](draw-spline.svg) | `draw-spline.svg` | spline | Spline |
 | ![](draw-xline.svg) | `draw-xline.svg` | slash | Construction Line (Lucide's slash: a line that runs on both ways.) |
-| ![](dropdown-arrow.svg) | `dropdown-arrow.svg` | chevron-down | widgets.rs |
+| ![](dropdown-arrow.svg) | `dropdown-arrow.svg` | chevron-down | app/panels/xref_panel/layout.rs, widgets.rs |
 | ![](dynamic-input-locked.svg) | `dynamic-input-locked.svg` | lock | app/dynamic_overlay/boxes.rs |
 | ![](dynamic-input-options.svg) | `dynamic-input-options.svg` | chevron-down | app/dynamic_overlay/boxes.rs |
 | ![](edit-copy-base.svg) | `edit-copy-base.svg` | copy-plus | Copy with Base Point |
@@ -157,6 +157,18 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](file-open.svg) | `file-open.svg` | folder-open | app.rs, app/home_page/start.rs |
 | ![](file-plot.svg) | `file-plot.svg` | printer | Plot, app.rs, layer_columns.rs, ribbon_slots.rs |
 | ![](file-save.svg) | `file-save.svg` | save | app.rs, theme.rs |
+| ![](file-menu-chevron.svg) | `file-menu-chevron.svg` | chevron-right | (not used) |
+| ![](file-menu-close.svg) | `file-menu-close.svg` | file-x | (not used) |
+| ![](file-menu-crash-log.svg) | `file-menu-crash-log.svg` | bug | (not used) |
+| ![](file-menu-exit.svg) | `file-menu-exit.svg` | log-out | (not used) |
+| ![](file-menu-export.svg) | `file-menu-export.svg` | file-output | (not used) |
+| ![](file-menu-export-dxf.svg) | `file-menu-export-dxf.svg` | file-code | (not used) |
+| ![](file-menu-new-drawing.svg) | `file-menu-new-drawing.svg` | file-plus | (not used) |
+| ![](file-menu-no-recent.svg) | `file-menu-no-recent.svg` | history | (not used) |
+| ![](file-menu-page-setup.svg) | `file-menu-page-setup.svg` | file-cog | (not used) |
+| ![](file-menu-plot-preview.svg) | `file-menu-plot-preview.svg` | eye | (not used) |
+| ![](file-menu-recent-file.svg) | `file-menu-recent-file.svg` | file-text | (not used) |
+| ![](file-menu-save-as.svg) | `file-menu-save-as.svg` | save-all | (not used) |
 | ![](format-linetype.svg) | `format-linetype.svg` | ellipsis | Linetypes |
 | ![](format-properties.svg) | `format-properties.svg` | file-text | Properties |
 | ![](format-units.svg) | `format-units.svg` | ruler | Units |
@@ -172,7 +184,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](home-more.svg) | `home-more.svg` | ellipsis | app/home_page/controls.rs |
 | ![](home-pin.svg) | `home-pin.svg` | pin | app/home_page/cards.rs, app/home_page/controls.rs |
 | ![](home-template.svg) | `home-template.svg` | layout-template | app/home_page/start.rs |
-| ![](home-view-grid.svg) | `home-view-grid.svg` | layout-grid | app/home_page/recent.rs, content_manager/mod.rs |
+| ![](home-view-grid.svg) | `home-view-grid.svg` | layout-grid | app/home_page/recent.rs, blocks_palette/mod.rs, content_manager/mod.rs |
 | ![](home-view-list.svg) | `home-view-list.svg` | list | app/home_page/recent.rs, content_manager/mod.rs |
 | ![](inquiry-angle.svg) | `inquiry-angle.svg` | triangle-right | Angle |
 | ![](inquiry-area.svg) | `inquiry-area.svg` | square | Area |
@@ -182,7 +194,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](inquiry-volume.svg) | `inquiry-volume.svg` | box | Volume |
 | ![](insert-export.svg) | `insert-export.svg` | upload | Export File |
 | ![](insert-field.svg) | `insert-field.svg` | text-cursor-input | Field |
-| ![](insert-import.svg) | `insert-import.svg` | download | Import File |
+| ![](insert-import.svg) | `insert-import.svg` | download | Import File, blocks_palette/mod.rs |
 | ![](insert-updatefield.svg) | `insert-updatefield.svg` | refresh-ccw-dot | Update Fields |
 | ![](layer-freeze.svg) | `layer-freeze.svg` | snowflake | Freeze |
 | ![](layer-hide.svg) | `layer-hide.svg` | lightbulb-off | Off |
@@ -259,6 +271,17 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](osnap-quadrant.svg) | `osnap-quadrant.svg` | grid-3x3 | app/status_toggles.rs |
 | ![](osnap-tangent.svg) | `osnap-tangent.svg` | grid-3x3 | app/status_toggles.rs |
 | ![](panel-dock.svg) | `panel-dock.svg` | dock | app/detached_drag.rs (Dock a panel that is in a window of its own back into the main window.) |
+| ![](xref-panel-attach.svg) | `xref-panel-attach.svg` | file-plus | app/panels/xref_panel/actions.rs |
+| ![](xref-panel-bind.svg) | `xref-panel-bind.svg` | link | app/panels/xref_panel/actions.rs |
+| ![](xref-panel-clip.svg) | `xref-panel-clip.svg` | scissors | app/panels/xref_panel/actions.rs |
+| ![](xref-panel-detach.svg) | `xref-panel-detach.svg` | trash-2 | app/panels/xref_panel/actions.rs |
+| ![](xref-panel-file.svg) | `xref-panel-file.svg` | file | app/panels/xref_panel/table.rs |
+| ![](xref-panel-file-missing.svg) | `xref-panel-file-missing.svg` | file-warning | app/panels/xref_panel/table.rs |
+| ![](xref-panel-list.svg) | `xref-panel-list.svg` | list | app/panels/xref_panel.rs |
+| ![](xref-panel-path.svg) | `xref-panel-path.svg` | pencil | app/panels/xref_panel/actions.rs |
+| ![](xref-panel-reload.svg) | `xref-panel-reload.svg` | refresh-cw | app/panels/xref_panel/actions.rs |
+| ![](xref-panel-tree.svg) | `xref-panel-tree.svg` | list-tree | app/panels/xref_panel.rs |
+| ![](xref-panel-unload.svg) | `xref-panel-unload.svg` | unlink | app/panels/xref_panel/actions.rs |
 | ![](panel-window-close.svg) | `panel-window-close.svg` | x | app/detached_drag.rs (Close the window of a panel that is in a window of its own.) |
 | ![](panel-section-closed.svg) | `panel-section-closed.svg` | chevron-right | properties_ui.rs |
 | ![](panel-section-open.svg) | `panel-section-open.svg` | chevron-down | properties_ui.rs |

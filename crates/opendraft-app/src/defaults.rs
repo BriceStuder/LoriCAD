@@ -56,6 +56,8 @@ pub struct CommandDefaults {
     pub plot_margins: Slot<f64>,
     /// The block library of the Content Manager, opened on first use.
     pub library: crate::content_library::LibraryHandle,
+    /// The blocks last inserted, for the Blocks palette's Recent tab.
+    pub recent_blocks: Slot<Vec<crate::blocks_palette::recent::RecentBlock>>,
 }
 
 impl CommandDefaults {
@@ -77,6 +79,7 @@ impl CommandDefaults {
             trim: Slot::new(trim_memory::load(storage)),
             plot_margins: Slot::default(),
             library: Default::default(),
+            recent_blocks: Slot::new(crate::blocks_palette::recent::load(storage)),
         }
     }
 
@@ -91,6 +94,7 @@ impl CommandDefaults {
         spline_memory::save(&self.spline.get(), storage);
         text_memory::save(&self.text.get(), storage);
         trim_memory::save(&self.trim.get(), storage);
+        crate::blocks_palette::recent::save(&self.recent_blocks.get(), storage);
     }
 }
 

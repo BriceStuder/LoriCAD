@@ -1,12 +1,20 @@
 //! Pictures of blocks, drawn by the canvas's CPU rasteriser and kept as
-//! textures until the block, the library or the drawing changes. A few are
-//! made each frame so opening a big library does not stall the window.
+//! textures until the block, the library or what the pictures show changes.
+//! A picture of a drawing block is kept through changes of the drawing that
+//! leave its definition and the layers, linetypes and text styles alone (a
+//! block inserted, a line drawn). A picture of a library block is kept
+//! through changes of the library that leave its blocks alone (one noted as
+//! recent, a favourite, a block renamed or moved). A few are made each frame
+//! so opening a big library does not stall the window.
 
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use eframe::egui;
 use opendraft_canvas::preview::Preview;
 use opendraft_content::blocks_payload::BlockUuid;
+use opendraft_content::library::BlockInfo;
 use opendraft_core::{BlockId, Document};
 
 use super::Env;
@@ -17,10 +25,68 @@ const PER_FRAME: usize = 4;
 /// A picture, or `None` for a block that has nothing to draw.
 type Slot = Option<egui::TextureHandle>;
 
+/// A drawing block's picture and the definition it was made from (its
+/// address: a changed definition is a new one).
+type Made = (usize, Slot);
+
+/// A picture kept through a change no picture shows, whose definition's
+/// address is noted at the next frame.
+const UNNOTED: usize = 0;
+
+/// The address of a block's definition, which changes with the definition.
+fn address(doc: &Document, name: &str) -> Option<usize> {
+    doc.block_named(name).map(|b| Arc::as_ptr(b) as usize)
+}
+
+/// What every picture of the drawing's blocks takes from the drawing besides
+/// the block itself: the layers, linetypes and text styles.
+fn look_of(doc: &Document) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    format!(
+        "{:?}{:?}{:?}",
+        doc.layers(),
+        doc.linetypes(),
+        doc.text_styles()
+    )
+    .hash(&mut hasher);
+    hasher.finish()
+}
+
+/// What a library block's picture shows of its row: not its name, folder,
+/// description, tags or favourite mark.
+fn shape_of(info: &BlockInfo) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (info.unit.code(), info.dynamic, info.has_attributes).hash(&mut hasher);
+    info.components.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// The library's blocks and Trash as the pictures see them: each block's
+/// `shape_of`, and one number for the Trash. A block replaced by a new one
+/// of the same id passes through the Trash, so a changed Trash lets every
+/// picture go.
+fn library_look(env: &Env) -> Option<(HashMap<BlockUuid, u64>, u64)> {
+    env.library
+        .with(|lib| {
+            let shapes = lib.blocks().iter().map(|b| (b.id, shape_of(b))).collect();
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            for item in lib.trash_items() {
+                item.id.hash(&mut hasher);
+            }
+            (shapes, hasher.finish())
+        })
+        .ok()
+}
+
 #[derive(Default)]
 pub struct Thumbnails {
-    library: HashMap<BlockUuid, Slot>,
-    drawing: HashMap<String, Slot>,
+    /// Each library block's picture and the `shape_of` it was made from.
+    library: HashMap<BlockUuid, (u64, Slot)>,
+    /// The library's Trash when its pictures were last checked.
+    trash: u64,
+    drawing: HashMap<String, Made>,
+    /// `look_of` the drawing the pictures were made from.
+    look: u64,
     library_stamp: u64,
     drawing_revision: u64,
     made: usize,
@@ -28,13 +94,39 @@ pub struct Thumbnails {
 
 impl Thumbnails {
     /// Lets go of pictures that no longer match the library or the drawing.
-    pub fn keep_current(&mut self, library_stamp: u64, drawing_revision: u64) {
+    pub fn keep_current(&mut self, env: &Env) {
+        let (doc, drawing_revision) = (env.document, env.revision);
+        let library_stamp = env.library.stamp();
         if self.library_stamp != library_stamp {
-            self.library.clear();
+            // The high half is the library's folder: another folder, another library.
+            let same_folder = self.library_stamp >> 32 == library_stamp >> 32;
+            match library_look(env) {
+                Some((shapes, trash)) if same_folder && trash == self.trash => {
+                    self.library
+                        .retain(|id, (shape, _)| shapes.get(id) == Some(shape));
+                }
+                look => {
+                    self.library.clear();
+                    self.trash = look.map_or(0, |(_, trash)| trash);
+                }
+            }
             self.library_stamp = library_stamp;
         }
-        if self.drawing_revision != drawing_revision {
-            self.drawing.clear();
+        if self.drawing_revision == drawing_revision {
+            for (name, (made, _)) in self.drawing.iter_mut() {
+                if *made == UNNOTED {
+                    *made = address(doc, name).unwrap_or(UNNOTED);
+                }
+            }
+        } else {
+            let look = look_of(doc);
+            if look == self.look {
+                self.drawing
+                    .retain(|name, (made, _)| address(doc, name) == Some(*made));
+            } else {
+                self.drawing.clear();
+                self.look = look;
+            }
             self.drawing_revision = drawing_revision;
         }
         self.made = 0;
@@ -48,10 +140,19 @@ impl Thumbnails {
         if self.drawing_revision != before {
             return;
         }
-        if let Some(slot) = self.drawing.remove(from) {
-            self.drawing.insert(to.to_owned(), slot);
+        if let Some((_, slot)) = self.drawing.remove(from) {
+            // Its definition is a new one: its address is noted next frame.
+            self.drawing.insert(to.to_owned(), (UNNOTED, slot));
         }
         self.drawing_revision = after;
+    }
+
+    /// The drawing blocks that have a picture, by name.
+    #[cfg(test)]
+    pub fn drawing_pictures(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.drawing.keys().cloned().collect();
+        names.sort_unstable();
+        names
     }
 
     /// Keeps every picture through a change of the drawing from revision
@@ -59,6 +160,9 @@ impl Thumbnails {
     pub fn drawing_unchanged(&mut self, (before, after): (u64, u64)) {
         if self.drawing_revision == before {
             self.drawing_revision = after;
+            for (made, _) in self.drawing.values_mut() {
+                *made = UNNOTED;
+            }
         }
     }
 
@@ -76,17 +180,18 @@ impl Thumbnails {
                 return Err(());
             }
             self.made += 1;
-            let picture = env
+            let (shape, picture) = env
                 .library
                 .with(|lib| {
-                    let (doc, block) = lib.source(id)?;
-                    picture_of(&doc, block)
+                    let shape = lib.block(id).map_or(0, |b| shape_of(&b));
+                    let picture = lib.source(id).and_then(|(doc, b)| picture_of(&doc, b));
+                    (shape, picture)
                 })
-                .ok()
-                .flatten();
-            self.library.insert(id, upload(ctx, "cm_lib", picture));
+                .unwrap_or((0, None));
+            let slot = upload(ctx, "cm_lib", picture);
+            self.library.insert(id, (shape, slot));
         }
-        Ok(self.library.get(&id).and_then(Option::as_ref))
+        Ok(self.library.get(&id).and_then(|(_, slot)| slot.as_ref()))
     }
 
     /// As `library_block`, for a block of the open drawing.
@@ -104,10 +209,11 @@ impl Thumbnails {
             }
             self.made += 1;
             let picture = picture_of(env.document, id);
-            self.drawing
-                .insert(name.to_owned(), upload(ctx, "cm_drawing", picture));
+            let made = address(env.document, name).unwrap_or(UNNOTED);
+            let slot = upload(ctx, "cm_drawing", picture);
+            self.drawing.insert(name.to_owned(), (made, slot));
         }
-        Ok(self.drawing.get(name).and_then(Option::as_ref))
+        Ok(self.drawing.get(name).and_then(|(_, slot)| slot.as_ref()))
     }
 }
 
@@ -201,6 +307,18 @@ mod tests {
         assert!(on > 140, "line faded to {on}");
     }
 
+    fn env_at<'a>(
+        library: &'a crate::content_library::LibraryHandle,
+        document: &'a Document,
+        revision: u64,
+    ) -> Env<'a> {
+        Env {
+            library,
+            document,
+            revision,
+        }
+    }
+
     fn a_picture(ctx: &egui::Context) -> Slot {
         let rgba = vec![200; 8 * 8 * 4];
         let picture = Preview {
@@ -214,20 +332,26 @@ mod tests {
     #[test]
     fn renaming_a_drawing_block_keeps_every_picture_instead_of_making_them_again() {
         let ctx = egui::Context::default();
+        let doc = Document::default();
+        let handle = crate::content_library::LibraryHandle::default();
         let mut thumbs = Thumbnails::default();
-        thumbs.keep_current(0, 5);
-        thumbs.drawing.insert("Box".into(), a_picture(&ctx));
-        thumbs.drawing.insert("Other".into(), a_picture(&ctx));
+        thumbs.keep_current(&env_at(&handle, &doc, 5));
+        thumbs
+            .drawing
+            .insert("Box".into(), (UNNOTED, a_picture(&ctx)));
+        thumbs
+            .drawing
+            .insert("Other".into(), (UNNOTED, a_picture(&ctx)));
 
         thumbs.drawing_block_renamed("Box", "Crate", (5, 6));
-        thumbs.keep_current(0, 6);
+        thumbs.keep_current(&env_at(&handle, &doc, 6));
         let mut kept: Vec<&str> = thumbs.drawing.keys().map(String::as_str).collect();
         kept.sort_unstable();
         assert_eq!(kept, ["Crate", "Other"]);
 
         // Pictures made before another change are let go, as for any change.
         thumbs.drawing_block_renamed("Crate", "Tile", (5, 7));
-        thumbs.keep_current(0, 7);
+        thumbs.keep_current(&env_at(&handle, &doc, 7));
         assert!(thumbs.drawing.is_empty());
     }
 }

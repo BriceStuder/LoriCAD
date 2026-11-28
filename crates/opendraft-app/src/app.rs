@@ -8,6 +8,7 @@ mod attribute_editor_table;
 mod automation_update;
 mod badge;
 mod block_dialog;
+mod blocks_panel;
 mod chrome;
 mod command_line;
 mod command_line_strip;
@@ -30,6 +31,7 @@ mod dynamic_overlay;
 mod dynamic_tests;
 mod field_dialog;
 mod file_dialogs;
+mod file_menu;
 mod history_keys;
 mod home_page;
 mod linetype_dialog;
@@ -129,6 +131,8 @@ pub struct OpenDraftApp {
     home_scan: crate::home_scan::HomeScan,
     home_previews: crate::preview_textures::PreviewTextures,
     templates: home_page::TemplateList,
+    /// The File menu behind the badge button is open.
+    file_menu_open: bool,
     /// Whether a newer version exists, once the user has allowed asking.
     updates: crate::updates::Updates,
 }
@@ -171,6 +175,7 @@ impl OpenDraftApp {
             updates,
             home_previews,
             templates: Default::default(),
+            file_menu_open: false,
             theme,
             settings_draft: None,
             settings_tab: 0,
@@ -397,6 +402,7 @@ impl eframe::App for OpenDraftApp {
         self.state.sync_mtext_editor();
         self.state.sync_xref_load();
         self.handle_files_and_exit(ctx);
+        self.file_menu_shortcut(ctx);
         self.route_typing_to_command_line(ctx);
         self.handle_shortcuts(ctx);
         self.title_bar(ctx);

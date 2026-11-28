@@ -113,7 +113,14 @@ pub fn document_tabs(
                 event = Some(DocumentTabEvent::Select(i));
             }
         }
-        if icon_button(ui, theme, icons::DOCUMENT_TAB_NEW, "New drawing").clicked() {
+        if icon_button(
+            ui,
+            theme,
+            icons::DOCUMENT_TAB_NEW,
+            &crate::i18n::tr(crate::key!("New drawing")),
+        )
+        .clicked()
+        {
             event = Some(DocumentTabEvent::New);
         }
     });

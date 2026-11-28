@@ -154,6 +154,7 @@ impl OpenDraftApp {
             && !self.state.command_running()
             && !self.state.mtext_editing()
             && !self.state.modal_open()
+            && !self.file_menu_open
             && self.state.confirm.is_none()
             && (!ctx.wants_keyboard_input()
                 || ctx.memory(|m| m.has_focus(egui::Id::new("command_line_input"))))
@@ -173,6 +174,7 @@ impl OpenDraftApp {
             || self.state.mtext_editing()
             || self.state.dynamic_ask().is_none()
             || self.state.modal_open()
+            || self.file_menu_open
             || self.state.confirm.is_some()
             || self.state.cmdline.focus
             || !self.state.cmdline.input.is_empty()

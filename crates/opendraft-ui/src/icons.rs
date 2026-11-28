@@ -181,6 +181,18 @@ icons! {
     FILE_OPEN = '\u{e246}';
     FILE_PLOT = '\u{e144}';
     FILE_SAVE = '\u{e150}';
+    FILE_MENU_CHEVRON = '\u{e073}';
+    FILE_MENU_CLOSE = '\u{e0d1}';
+    FILE_MENU_CRASH_LOG = '\u{e20b}';
+    FILE_MENU_EXIT = '\u{e111}';
+    FILE_MENU_EXPORT = '\u{e0cc}';
+    FILE_MENU_EXPORT_DXF = '\u{e0c7}';
+    FILE_MENU_NEW_DRAWING = '\u{e0cd}';
+    FILE_MENU_NO_RECENT = '\u{e1f4}';
+    FILE_MENU_PAGE_SETUP = '\u{e318}';
+    FILE_MENU_PLOT_PREVIEW = '\u{e0be}';
+    FILE_MENU_RECENT_FILE = '\u{e0d0}';
+    FILE_MENU_SAVE_AS = '\u{e413}';
     FORMAT_LINETYPE = '\u{e0ba}';
     FORMAT_PROPERTIES = '\u{e0d0}';
     FORMAT_UNITS = '\u{e14e}';
@@ -286,6 +298,17 @@ icons! {
     OSNAP_TANGENT = '\u{e0ec}';
     /// Dock a panel that is in a window of its own back into the main window.
     PANEL_DOCK = '\u{e5d7}';
+    XREF_PANEL_ATTACH = '\u{e0cd}';
+    XREF_PANEL_BIND = '\u{e107}';
+    XREF_PANEL_CLIP = '\u{e151}';
+    XREF_PANEL_DETACH = '\u{e18d}';
+    XREF_PANEL_FILE = '\u{e0c4}';
+    XREF_PANEL_FILE_MISSING = '\u{e32f}';
+    XREF_PANEL_LIST = '\u{e10b}';
+    XREF_PANEL_PATH = '\u{e1f8}';
+    XREF_PANEL_RELOAD = '\u{e148}';
+    XREF_PANEL_TREE = '\u{e40c}';
+    XREF_PANEL_UNLOAD = '\u{e19b}';
     /// Close the window of a panel that is in a window of its own.
     PANEL_WINDOW_CLOSE = '\u{e1b1}';
     PANEL_SECTION_CLOSED = '\u{e073}';

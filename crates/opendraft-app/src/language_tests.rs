@@ -12,7 +12,8 @@ fn a_system_tag_gives_its_language_when_offered() {
     assert_eq!(from_tag(Some("fr_CA.UTF-8")), "fr");
     assert_eq!(from_tag(Some("FR")), "fr");
     assert_eq!(from_tag(Some("en-GB")), ENGLISH);
-    assert_eq!(from_tag(Some("de-DE")), ENGLISH);
+    assert_eq!(from_tag(Some("de-DE")), "de");
+    assert_eq!(from_tag(Some("it-IT")), "it");
     assert_eq!(from_tag(Some("")), ENGLISH);
     assert_eq!(from_tag(None), ENGLISH);
 }
@@ -33,11 +34,11 @@ fn french_translates_and_a_missing_text_stays_english() {
     assert_eq!(rust_i18n::t!("Language", locale = "en"), "Language");
     assert_eq!(
         rust_i18n::t!(
-            "Same as the system (%{language})",
+            "A text nobody translated (%{what})",
             locale = "fr",
-            language = "Français"
+            what = "x"
         ),
-        "Same as the system (Français)"
+        "A text nobody translated (x)"
     );
 }
 

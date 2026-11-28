@@ -11,6 +11,7 @@ mod content_rename;
 mod ctrl;
 mod dim_styles;
 mod enter_repeats;
+mod file_menu;
 mod grips_at_select_objects;
 mod home_keyboard;
 mod home_layout;
@@ -61,6 +62,7 @@ fn app() -> OpenDraftApp {
         home_scan: Default::default(),
         home_previews: Default::default(),
         templates: Default::default(),
+        file_menu_open: false,
         updates: crate::updates::Updates::new(Default::default()),
     }
 }

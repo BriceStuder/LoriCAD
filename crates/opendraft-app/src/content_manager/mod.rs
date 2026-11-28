@@ -17,7 +17,7 @@ use opendraft_ui::{icons, Theme};
 use crate::content_library::LibraryHandle;
 
 mod actions;
-mod chrome;
+pub(crate) mod chrome;
 mod contents;
 mod details;
 mod drawing;
@@ -26,7 +26,7 @@ mod import;
 mod list;
 mod name_edit;
 mod snapshot;
-mod thumbnails;
+pub(crate) mod thumbnails;
 mod tree;
 mod unit_menu;
 
@@ -195,6 +195,17 @@ impl Window {
         }
     }
 
+    /// Opens the window on My blocks with a new folder being named there, as
+    /// its New folder button does.
+    #[cfg(test)]
+    pub(crate) fn start_new_folder(&mut self) {
+        self.open_on(Place::Mine(String::new()));
+        self.editing = Some(Editing::NewFolder {
+            parent: String::new(),
+            text: String::new(),
+        });
+    }
+
     /// Opens the window on This drawing with block `name` chosen.
     #[cfg(test)]
     pub(crate) fn show_drawing_block(&mut self, name: &str) {
@@ -209,6 +220,27 @@ impl Window {
             self.editing,
             Some(Editing::RenameBlock { .. } | Editing::RenameDrawingBlock { .. })
         )
+    }
+
+    /// The pictures of blocks, which the Blocks palette shares.
+    pub fn thumbnails(&mut self) -> &mut thumbnails::Thumbnails {
+        &mut self.thumbs
+    }
+
+    /// Adds block `name` of the drawing to the library, as This drawing's
+    /// right-click menu does: the window opens on My blocks, where the
+    /// block lands, to say how it went, or to ask what to do when the
+    /// library has the name already.
+    pub fn add_drawing_block(&mut self, name: &str, env: &Env) {
+        self.open_on(Place::Mine(String::new()));
+        let action = Action::AddFromDrawing(name.to_owned(), actions::Taken::Cancel);
+        self.apply(vec![action], env);
+    }
+
+    /// Opens the window on library block `id`, in its `folder`, chosen.
+    pub fn show_library_block(&mut self, id: BlockUuid, folder: String) {
+        self.open_on(Place::Mine(folder));
+        self.selected = Selected::Block(id);
     }
 
     /// Opens the window on `place`.
@@ -234,7 +266,7 @@ impl Window {
         }
         let snapshot = Snapshot::take(self, env);
         self.unit_menu = false;
-        self.thumbs.keep_current(snapshot.stamp, env.revision);
+        self.thumbs.keep_current(env);
         let mut actions = Vec::new();
         let mut open = true;
         let c = &theme.colors;

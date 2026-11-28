@@ -18,6 +18,7 @@ impl OpenDraftApp {
             || self.state.mtext_editing()
             || self.state.modal_open()
             || self.state.confirm.is_some()
+            || self.file_menu_open
             || !(self.state.cmdline.input.is_empty() || self.state.cmdline.history_at.is_some())
         {
             return false;

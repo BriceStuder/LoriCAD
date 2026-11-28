@@ -110,7 +110,7 @@ fn settle_clashes(
 /// How every block of the source that the drawing already has is settled:
 /// the ones that are the same (objects, base point and unit) use the drawing's
 /// without asking, and the others are asked about.
-fn settle_all(
+pub(crate) fn settle_all(
     ed: &Editor,
     source: &Document,
     clashes: Vec<BlockNameClash>,
@@ -231,6 +231,10 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
     }
     // Recent is a courtesy: a failure to note it is not worth saying.
     let _ = defaults.library.with(|lib| lib.touch_recent(id));
+    crate::blocks_palette::recent::note(
+        ed,
+        crate::blocks_palette::recent::RecentBlock::Library(id),
+    );
     Ok(())
 }
 

@@ -112,3 +112,44 @@ fn escape_closes_the_list_of_units_without_cancelling_in_the_drawing() {
     );
     assert!(!app.state.command_dialogs.content.typing_a_name());
 }
+
+/// An app with the Content Manager naming a new folder in My blocks.
+fn naming_a_folder(dir: &std::path::Path) -> (OpenDraftApp, egui::Context) {
+    let mut app = app();
+    app.state = crate::library_cmd_tests::drawing_with_box(dir, 5.0);
+    app.state.command_dialogs.content.start_new_folder();
+    let ctx = egui::Context::default();
+    frame_with_windows(&mut app, &ctx, Vec::new(), 0.0);
+    frame_with_windows(&mut app, &ctx, Vec::new(), 0.02);
+    (app, ctx)
+}
+
+fn library_folders(app: &OpenDraftApp) -> Vec<String> {
+    let defaults = std::sync::Arc::clone(app.state.defaults());
+    defaults
+        .library
+        .with(|lib| lib.folders())
+        .expect("the library")
+}
+
+#[test]
+fn enter_makes_the_folder_named() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (mut app, ctx) = naming_a_folder(dir.path());
+    frame_with_windows(&mut app, &ctx, vec![Event::Text("Doors".into())], 0.04);
+    frame_with_windows(&mut app, &ctx, key(Key::Enter), 0.06);
+    frame_with_windows(&mut app, &ctx, Vec::new(), 0.08);
+    assert_eq!(library_folders(&app), ["Doors"]);
+    assert!(!app.state.command_dialogs.content.typing_a_name());
+}
+
+#[test]
+fn escape_makes_no_folder() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (mut app, ctx) = naming_a_folder(dir.path());
+    frame_with_windows(&mut app, &ctx, vec![Event::Text("Doors".into())], 0.04);
+    frame_with_windows(&mut app, &ctx, key(Key::Escape), 0.06);
+    frame_with_windows(&mut app, &ctx, Vec::new(), 0.08);
+    assert!(library_folders(&app).is_empty());
+    assert!(!app.state.command_dialogs.content.typing_a_name());
+}

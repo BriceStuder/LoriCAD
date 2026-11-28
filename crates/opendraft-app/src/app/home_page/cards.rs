@@ -187,7 +187,7 @@ fn picture_or_placeholder(
         painter.text(
             picture.center() + egui::vec2(0.0, 26.0),
             egui::Align2::CENTER_CENTER,
-            "Missing",
+            rust_i18n::t!("Missing"),
             egui::FontId::proportional(s.theme.font_size_body),
             c.text,
         );
@@ -210,7 +210,7 @@ fn badges(ui: &mut egui::Ui, s: &Section, entry: &RecentEntry, picture: egui::Re
     let mut x = picture.left() + 8.0;
     let mut labels = vec![format_name(entry)];
     if entry.open_uid.is_some() {
-        labels.push("Open".to_owned());
+        labels.push(rust_i18n::t!("Open").into_owned());
     }
     for label in labels {
         let galley = ui.painter().layout_no_wrap(label, font.clone(), c.text);

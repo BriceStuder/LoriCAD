@@ -128,9 +128,11 @@ impl PanelViewer<'_> {
         over.interact(tab_bar, id.with("cover"), egui::Sense::click_and_drag())
             .on_hover_cursor(egui::CursorIcon::Default);
         let painter = over.painter().clone();
-        // Grip and log share one recessed tone, with a line along the top
-        // to part the strip from the drawing, as along the layout tabs.
+        // The log is the light area; the grip keeps the panels' tone, as the
+        // layout tabs under it do. A line along the top parts the strip from
+        // the drawing, as along the layout tabs.
         painter.rect_filled(whole, 0.0, super::command_line::log_fill(theme));
+        painter.rect_filled(grip, 0.0, theme.colors.panel_bg);
         let edge = egui::Stroke::new(1.0_f32, colors.border);
         painter.hline(whole.x_range(), whole.top() + 0.5, edge);
         painter.rect_filled(tabs, 0.0, crate::layout_tabs::bar_fill(theme));
