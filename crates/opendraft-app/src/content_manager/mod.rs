@@ -195,6 +195,17 @@ impl Window {
         }
     }
 
+    /// Opens the window on My blocks with a new folder being named there, as
+    /// its New folder button does.
+    #[cfg(test)]
+    pub(crate) fn start_new_folder(&mut self) {
+        self.open_on(Place::Mine(String::new()));
+        self.editing = Some(Editing::NewFolder {
+            parent: String::new(),
+            text: String::new(),
+        });
+    }
+
     /// Opens the window on This drawing with block `name` chosen.
     #[cfg(test)]
     pub(crate) fn show_drawing_block(&mut self, name: &str) {

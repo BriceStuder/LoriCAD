@@ -90,10 +90,14 @@ impl Window {
         let (mut accept, mut cancel) = (false, false);
         ui.horizontal(|ui| {
             ui.label(label);
-            let field = ui.add(egui::TextEdit::singleline(text).desired_width(200.0));
-            field.request_focus();
-            accept = ui.button("OK").clicked()
-                || (field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+            // Read before the field: on Enter it gives up the focus it is
+            // given again below, so it never reports having lost it.
+            let id = egui::Id::new("content_manager_folder_name");
+            let typing_here = ui.memory(|m| m.has_focus(id));
+            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+            ui.add(egui::TextEdit::singleline(text).id(id).desired_width(200.0))
+                .request_focus();
+            accept = ui.button("OK").clicked() || (typing_here && enter);
             cancel =
                 ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
         });
