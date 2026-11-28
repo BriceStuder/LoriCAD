@@ -312,18 +312,9 @@ struct DrawingDto {
     /// What PEDIT keeps beside polylines.
     #[serde(flatten)]
     polyline_curves: polyline_curve::TableDto,
-    /// The image definitions, in table order.
-    #[serde(
-        default,
-        skip_serializing_if = "Vec::is_empty",
-        deserialize_with = "limits::raster_defs"
-    )]
-    raster_defs: Vec<raster::RasterDefDto>,
-    #[serde(default)]
-    next_raster_def_id: u64,
-    /// The raster display settings; absent means the defaults.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    raster: Option<raster::RasterSettingsDto>,
+    /// The image definitions and the raster display settings.
+    #[serde(flatten)]
+    rasters: raster::TableDto,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -451,15 +442,7 @@ impl DrawingDto {
             ccs: ccs::TableDto::of(document),
             arrays: array::TableDto::of(document),
             polyline_curves: polyline_curve::TableDto::of(document),
-            raster_defs: document
-                .raster_defs()
-                .iter()
-                .map(raster::RasterDefDto::from_def)
-                .collect(),
-            next_raster_def_id: document.next_raster_def_id(),
-            raster: Some(raster::RasterSettingsDto::from_settings(
-                document.raster_settings(),
-            )),
+            rasters: raster::TableDto::of(document),
         })
     }
 }
@@ -779,7 +762,13 @@ mod tests {
 
     #[test]
     fn a_clip_with_too_many_vertices_is_refused() {
-        let vertices: Vec<String> = (0..5000).map(|i| format!("[{i}, {i}]")).collect();
+        // A convex polygon, so only the number of vertices is wrong.
+        let vertices: Vec<String> = (0..5000)
+            .map(|i| {
+                let t = f64::from(i) * std::f64::consts::TAU / 5000.0;
+                format!("[{:.3}, {:.3}]", 1000.0 * t.cos(), 1000.0 * t.sin())
+            })
+            .collect();
         let image = format!(
             r#""objects": [ {{ "id": 1, "layer": 0, "entity": {{ "type": "image",
                 "def": 1, "insertion": [0, 0], "u": [1, 0], "v": [0, 1], "size": [10, 20],
@@ -790,7 +779,10 @@ mod tests {
         let def = r#""raster_defs": [ { "id": 1, "name": "a", "path": "a.png",
             "size": [10, 20], "pixel_size": [1, 1], "units": 0 } ]"#;
         let text = MINIMAL.replace("\"objects\": []", &format!("{image}, {def}"));
-        assert!(read(&text).is_err());
+        let Err(why) = read(&text) else {
+            panic!("a clip of 5000 vertices was accepted");
+        };
+        assert!(why.to_string().contains("clip boundary vertices"), "{why}");
     }
 
     #[test]

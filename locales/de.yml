@@ -2167,3 +2167,7 @@
 "You can pin up to %{max} drawings": "Sie können bis zu %{max} Zeichnungen anheften"
 "just now": "gerade eben"
 "Reference": "Referenz"
+
+# Raster images
+"Raster image": "Rasterbild"
+"A block cannot hold a raster image.": "Ein Block kann kein Rasterbild enthalten."

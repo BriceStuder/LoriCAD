@@ -153,6 +153,43 @@ mod tests {
         assert!(doc.raster_in_use(RasterImageDefId(1)));
     }
 
+    fn placed(size: (u32, u32)) -> Entity {
+        Entity::Image(Box::new(
+            crate::ImageEntity::new(
+                RasterImageDefId(1),
+                Point::new(0.0, 0.0),
+                Point::new(1.0, 0.0),
+                Point::new(0.0, 1.0),
+                size,
+            )
+            .unwrap(),
+        ))
+    }
+
+    #[test]
+    fn an_image_must_match_the_size_its_definition_knows() {
+        let mut doc = Document::default();
+        doc.push_raster_def(def(1, "scan"));
+        doc.add(placed((10, 20)));
+        assert_eq!(doc.validate(), Ok(()));
+        doc.add(placed((11, 20)));
+        assert!(matches!(
+            doc.validate(),
+            Err(crate::validate::DocumentError::BadRasterImage(..))
+        ));
+    }
+
+    #[test]
+    fn an_image_may_have_any_size_when_its_definition_has_none() {
+        let mut doc = Document::default();
+        let mut unsized_def = def(1, "scan");
+        unsized_def.size_px = (0, 0);
+        unsized_def.pixel_size = (0.0, 0.0);
+        doc.push_raster_def(unsized_def);
+        doc.add(placed((11, 20)));
+        assert_eq!(doc.validate(), Ok(()));
+    }
+
     #[test]
     fn the_settings_change_and_come_back() {
         let mut doc = Document::default();

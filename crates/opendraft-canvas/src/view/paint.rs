@@ -102,6 +102,11 @@ impl View {
         match entity {
             // A preview of a hatch is its fill in the preview's colour.
             Entity::Hatch(h) => self.paint_hatch(painter, rect, None, h, stroke.color, None),
+            // The frame only: the pixels are not painted yet.
+            Entity::Image(i) => {
+                let path: Vec<Pos2> = i.outline().into_iter().map(to_screen).collect();
+                stroke_path(painter, path, true, stroke);
+            }
             Entity::Dimension(d) => {
                 for piece in d.picture() {
                     self.stroke_entity(painter, rect, &piece, stroke);

@@ -76,6 +76,8 @@ pub fn distance_to_entity(entity: &Entity, p: Point) -> f64 {
         Entity::Hatch(h) => h
             .distance_to_boundary(p, hatch_tolerance(h))
             .unwrap_or(f64::INFINITY),
+        // The frame of what is shown: the pixels are not picked.
+        Entity::Image(i) => i.distance_to_boundary(p),
         // Its lines, arrows and text strokes are what can be picked.
         Entity::Dimension(d) => d
             .picture()
@@ -439,6 +441,24 @@ mod tests {
         let across = Point::new(5.0, 5.0);
         assert!(distance_to_entity(&open, across) > 3.0);
         assert!(distance_to_entity(&polyline(true), across) < 1e-9);
+    }
+
+    #[test]
+    fn an_image_is_picked_by_its_frame_not_its_pixels() {
+        use opendraft_core::{ImageEntity, RasterImageDefId};
+        let p = Point::new;
+        let image = ImageEntity::new(
+            RasterImageDefId(1),
+            p(0.0, 0.0),
+            p(1.0, 0.0),
+            p(0.0, 1.0),
+            (10, 10),
+        )
+        .unwrap();
+        let image = Entity::Image(Box::new(image));
+        assert!(distance_to_entity(&image, p(0.0, 5.0)) < 1e-9);
+        assert!((distance_to_entity(&image, p(5.0, 5.0)) - 5.0).abs() < 1e-9);
+        assert!((distance_to_entity(&image, p(12.0, 5.0)) - 2.0).abs() < 1e-9);
     }
 
     fn square_hatch(min: f64, max: f64) -> Entity {

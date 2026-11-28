@@ -151,6 +151,8 @@ fn outline(entity: &Entity) -> Vec<Edge> {
             .iter()
             .flat_map(|c| closed_edges(c))
             .collect(),
+        // The visible frame: the clip when one is on, else the picture.
+        Entity::Image(i) => closed_edges(&i.outline()),
         Entity::Line { start, end } => vec![(*start, *end)],
         Entity::Point { .. } | Entity::Circle { .. } => Vec::new(),
         // A long stretch of the line stands in for all of it.
@@ -237,6 +239,8 @@ fn sample_points(entity: &Entity) -> Vec<Point> {
         }
         // A window must hold the whole boundary.
         Entity::Hatch(h) => hatch_contours(h).into_iter().flatten().collect(),
+        // A window must hold the whole picture, clipped or not.
+        Entity::Image(i) => i.corners().to_vec(),
         // A window must hold everything the block draws.
         Entity::Insert(i) => i.picture().iter().flat_map(sample_points).collect(),
         Entity::Line { start, end } => vec![*start, *end],

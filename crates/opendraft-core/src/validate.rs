@@ -403,6 +403,14 @@ impl Document {
                 image
                     .validate()
                     .map_err(|why| DocumentError::BadRasterImage(object.id, why.to_string()))?;
+                // A definition that knows its size says what the picture is.
+                let known = self.raster_def(image.def).map(|d| d.size_px);
+                if known.is_some_and(|size| size != (0, 0) && size != image.size_px) {
+                    return Err(DocumentError::BadRasterImage(
+                        object.id,
+                        "its size differs from its definition's".to_owned(),
+                    ));
+                }
             }
         }
         Ok(())

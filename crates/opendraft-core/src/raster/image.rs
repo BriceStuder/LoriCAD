@@ -54,7 +54,9 @@ pub struct ImageEntity {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageClip {
     pub boundary: ImageClipBoundary,
-    /// False = Outside (the default), true = Inside (`Invert clip`).
+    /// False = Outside mode (the default): the picture outside the boundary
+    /// is hidden. True = Inside mode (`Invert clip`): the picture inside the
+    /// boundary is hidden.
     pub inside: bool,
 }
 
@@ -191,7 +193,13 @@ impl ImageEntity {
 
     /// The box around the entity for culling and extents.
     pub fn bounds(&self) -> Bounds {
-        let image_box = Bounds::from_points(self.corners()[0], self.corners()[2]);
+        // All four corners: a turned picture is not spanned by two of them.
+        let corners = self.corners();
+        let image_box = corners[1..]
+            .iter()
+            .fold(Bounds::from_points(corners[0], corners[0]), |b, c| {
+                b.union(Bounds::from_points(*c, *c))
+            });
         match (&self.clip, self.clipping) {
             (Some(clip), true) if !clip.inside => {
                 let clip_box = self.clip_world_bounds();
@@ -215,7 +223,8 @@ impl ImageEntity {
         bounds
     }
 
-    /// Whether a world point lies inside the visible part of the image.
+    /// Whether a world point lies on the visible part of the image: inside
+    /// the picture, and kept by the clip when one is on.
     pub fn contains(&self, world: Point) -> bool {
         let Some(px) = self.pixel_from_world(world) else {
             return false;
@@ -232,7 +241,8 @@ impl ImageEntity {
                     }
                     ImageClipBoundary::Polygon(points) => point_in_polygon(px, points),
                 };
-                return if clip.inside { in_clip } else { !in_clip };
+                // Outside mode hides what is outside the boundary.
+                return if clip.inside { !in_clip } else { in_clip };
             }
         }
         true
@@ -438,8 +448,59 @@ mod tests {
             inside: false,
         });
         image.clipping = true;
-        assert!(image.contains(Point::new(1.0, 1.0)));
+        // Outside mode, the default: what is inside the boundary stays.
+        assert!(image.contains(Point::new(5.0, 5.0)));
+        assert!(!image.contains(Point::new(1.0, 1.0)));
+        // Inverted: what is inside the boundary goes.
+        image.clip.as_mut().unwrap().inside = true;
         assert!(!image.contains(Point::new(5.0, 5.0)));
+        assert!(image.contains(Point::new(1.0, 1.0)));
+        // Off: the whole picture, whatever the boundary.
+        image.clipping = false;
+        assert!(image.contains(Point::new(5.0, 5.0)) && image.contains(Point::new(1.0, 1.0)));
+        // Never beyond the picture.
+        assert!(!image.contains(Point::new(11.0, 5.0)));
+    }
+
+    #[test]
+    fn a_polygon_clip_keeps_what_is_inside_it() {
+        let mut image = image((10, 10));
+        image.clip = Some(ImageClip {
+            boundary: ImageClipBoundary::Polygon(vec![
+                Point::new(0.0, 0.0),
+                Point::new(10.0, 0.0),
+                Point::new(0.0, 10.0),
+            ]),
+            inside: false,
+        });
+        image.clipping = true;
+        assert!(image.contains(Point::new(2.0, 2.0)));
+        assert!(!image.contains(Point::new(8.0, 8.0)));
+        assert!(image.validate().is_ok());
+    }
+
+    #[test]
+    fn a_turned_image_is_bounded_by_all_its_corners() {
+        let image = image((10, 10)).rotated(Point::new(0.0, 0.0), std::f64::consts::FRAC_PI_4);
+        let r = 10.0 * std::f64::consts::FRAC_1_SQRT_2;
+        let b = image.bounds();
+        assert!((b.min.x + r).abs() < 1e-9 && (b.max.x - r).abs() < 1e-9);
+        assert!(b.min.y.abs() < 1e-9 && (b.max.y - 2.0 * r).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_clip_beside_the_picture_leaves_an_empty_box_not_an_inverted_one() {
+        let mut image = image((10, 10));
+        image.clip = Some(ImageClip {
+            boundary: ImageClipBoundary::Rectangle {
+                first: Point::new(20.0, 20.0),
+                second: Point::new(30.0, 30.0),
+            },
+            inside: false,
+        });
+        image.clipping = true;
+        let b = image.bounds();
+        assert!(b.min.x <= b.max.x && b.min.y <= b.max.y);
     }
 
     #[test]

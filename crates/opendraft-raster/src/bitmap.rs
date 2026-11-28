@@ -6,7 +6,8 @@ use std::sync::Arc;
 pub struct RasterBitmap {
     width: u32,
     height: u32,
-    rgba: Arc<[u8]>,
+    // A `Vec` behind the `Arc`, not `Arc<[u8]>`: that would copy the pixels.
+    rgba: Arc<Vec<u8>>,
     bitonal: bool,
     dpi: Option<(f64, f64)>,
 }
@@ -23,7 +24,7 @@ impl RasterBitmap {
         RasterBitmap {
             width,
             height,
-            rgba: rgba.into(),
+            rgba: Arc::new(rgba),
             bitonal,
             dpi,
         }
@@ -73,22 +74,29 @@ impl RasterBitmap {
                 let x1 = (((ox + 1) as f64) * (self.width as f64) / (new_w as f64))
                     .ceil()
                     .clamp(x0 as f64 + 1.0, self.width as f64) as u32;
-                let mut sum = [0u64; 4];
+                // Colours are weighted by alpha, so a transparent pixel's
+                // colour does not darken or tint its neighbours.
+                let mut colour = [0u64; 3];
+                let mut alpha = 0u64;
                 let mut count = 0u64;
                 for y in y0..y1 {
-                    let row = (y * self.width) as usize;
+                    let row = y as usize * self.width as usize;
                     for x in x0..x1 {
                         let i = (row + x as usize) * 4;
-                        for (c, acc) in sum.iter_mut().enumerate() {
-                            *acc += self.rgba[i + c] as u64;
+                        let a = self.rgba[i + 3] as u64;
+                        for (c, acc) in colour.iter_mut().enumerate() {
+                            *acc += self.rgba[i + c] as u64 * a;
                         }
+                        alpha += a;
                         count += 1;
                     }
                 }
                 let o = ((oy * new_w + ox) as usize) * 4;
-                for (c, acc) in sum.iter().enumerate() {
-                    out[o + c] = (*acc / count) as u8;
+                // A fully transparent block has no colour: black.
+                for (c, acc) in colour.iter().enumerate() {
+                    out[o + c] = acc.checked_div(alpha).unwrap_or(0) as u8;
                 }
+                out[o + 3] = (alpha / count) as u8;
             }
         }
         RasterBitmap::new(new_w, new_h, out, self.bitonal, self.dpi)

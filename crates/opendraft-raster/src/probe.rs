@@ -38,12 +38,25 @@ pub struct RasterProbe {
     pub bitonal: bool,
 }
 
+/// Refuse a file bigger than the most that will be read.
+pub(crate) fn check_file_size(path: &Path, limits: RasterLimits) -> Result<(), RasterError> {
+    let bytes = std::fs::metadata(path)
+        .map_err(|e| RasterError::Io(e.to_string()))?
+        .len();
+    if bytes > limits.file_bytes {
+        return Err(RasterError::FileTooLarge { bytes });
+    }
+    Ok(())
+}
+
 /// Read a file's header only: its format, pixel size, resolution and bit depth.
 ///
 /// The extension is never trusted; the content is sniffed. A header that
 /// declares an unusable size returns [`RasterError::TooLarge`] rather than
 /// allocating.
 pub fn probe(path: &Path) -> Result<RasterProbe, RasterError> {
+    let limits = RasterLimits::default();
+    check_file_size(path, limits)?;
     let reader = image::ImageReader::open(path).map_err(|e| RasterError::Io(e.to_string()))?;
     let reader = reader
         .with_guessed_format()
@@ -55,7 +68,6 @@ pub fn probe(path: &Path) -> Result<RasterProbe, RasterError> {
         .into_dimensions()
         .map_err(|e| RasterError::Decode(e.to_string()))?;
 
-    let limits = RasterLimits::default();
     if !limits.metadata_ok(width, height) {
         return Err(RasterError::TooLarge {
             width,

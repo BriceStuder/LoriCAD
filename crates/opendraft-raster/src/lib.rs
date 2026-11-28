@@ -93,14 +93,37 @@ mod tests {
     }
 
     #[test]
+    fn a_file_over_the_limit_is_refused_before_it_is_read() {
+        let path = temp_path("big", "png");
+        std::fs::write(&path, [0u8; 10]).unwrap();
+        let limits = RasterLimits {
+            file_bytes: 5,
+            ..RasterLimits::default()
+        };
+        let err = probe::check_file_size(&path, limits).unwrap_err();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(err, RasterError::FileTooLarge { bytes: 10 });
+    }
+
+    #[test]
+    fn downsampling_ignores_the_colour_of_transparent_pixels() {
+        // An opaque red pixel beside a transparent green one.
+        let bitmap = RasterBitmap::new(2, 1, vec![255, 0, 0, 255, 0, 255, 0, 0], false, None);
+        let one = bitmap.downsampled(1);
+        assert_eq!((one.width(), one.height()), (1, 1));
+        assert_eq!(&one.rgba()[..3], &[255, 0, 0]);
+        assert_eq!(one.rgba()[3], 127);
+    }
+
+    #[test]
     fn error_messages_are_one_line() {
         assert_eq!(
             RasterError::UnsupportedFormat.to_string(),
             "this image format is not supported"
         );
         assert_eq!(
-            RasterError::Damaged("its header is short").to_string(),
-            "the image is damaged (its header is short)"
+            RasterError::FileTooLarge { bytes: 300 }.to_string(),
+            "the image file is too large to read (300 bytes)"
         );
     }
 }

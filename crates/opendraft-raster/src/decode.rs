@@ -36,7 +36,11 @@ pub fn decode(path: &Path) -> Result<RasterBitmap, RasterError> {
         .decode()
         .map_err(|e| RasterError::Decode(e.to_string()))?;
 
-    let rgba = decoded.to_rgba8();
+    // An 8-bit RGBA picture is used as it is: converting would copy it.
+    let rgba = match decoded {
+        image::DynamicImage::ImageRgba8(rgba) => rgba,
+        other => other.to_rgba8(),
+    };
     let (width, height) = (rgba.width(), rgba.height());
     Ok(RasterBitmap::new(
         width,

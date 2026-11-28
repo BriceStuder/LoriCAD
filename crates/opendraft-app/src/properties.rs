@@ -214,6 +214,9 @@ pub fn rows(entity: &Entity) -> &'static [Row] {
         Entity::Insert(_) => INSERT,
         Entity::AttributeDefinition(_) => ATTRIBUTE_DEFINITION,
         Entity::Hatch(h) => hatch::rows(h),
+        // Its placement is edited with grips and the move, rotate and scale
+        // commands; rows for its display settings come with its commands.
+        Entity::Image(_) => &[],
     }
 }
 
@@ -232,6 +235,7 @@ pub fn value(entity: &Entity, field: Field) -> f64 {
         Entity::Ellipse(e) => ellipse::value(e, field),
         Entity::Spline(s) => spline::value(s, field),
         Entity::Hatch(h) => hatch::value(h, field),
+        Entity::Image(_) => f64::NAN,
         Entity::AttributeDefinition(d) => match field {
             Field::X1 => d.text.position.x,
             Field::Y1 => d.text.position.y,
@@ -426,7 +430,7 @@ pub fn with_value(entity: &Entity, field: Field, new: f64) -> Option<Entity> {
         Entity::Ellipse(e) => *e = ellipse::with_value(e, field, new)?,
         Entity::Hatch(h) => **h = hatch::with_value(h, field, new)?,
         Entity::Polyline { .. } => return polyline::with_value(entity, field, new),
-        Entity::Dimension(_) | Entity::Spline(_) => return None,
+        Entity::Dimension(_) | Entity::Spline(_) | Entity::Image(_) => return None,
     }
     Some(out)
 }

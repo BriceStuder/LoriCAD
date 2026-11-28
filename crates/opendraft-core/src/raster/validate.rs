@@ -150,11 +150,15 @@ pub(super) fn distance_to_segment(p: Point, a: Point, b: Point) -> f64 {
     mag(Point::new(p.x - foot.x, p.y - foot.y))
 }
 
+/// The box the two share; a point at `a`'s corner when they do not meet, so
+/// the result is never inverted.
 pub(super) fn intersect_bounds(a: Bounds, b: Bounds) -> Bounds {
-    Bounds {
-        min: Point::new(a.min.x.max(b.min.x), a.min.y.max(b.min.y)),
-        max: Point::new(a.max.x.min(b.max.x), a.max.y.min(b.max.y)),
+    let min = Point::new(a.min.x.max(b.min.x), a.min.y.max(b.min.y));
+    let max = Point::new(a.max.x.min(b.max.x), a.max.y.min(b.max.y));
+    if min.x > max.x || min.y > max.y {
+        return Bounds::from_points(a.min, a.min);
     }
+    Bounds { min, max }
 }
 
 /// The signed area of a closed polygon (the shoelace formula).

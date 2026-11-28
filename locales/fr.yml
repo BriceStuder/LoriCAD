@@ -2174,3 +2174,7 @@
 "You can pin up to %{max} drawings": "Vous pouvez épingler jusqu'à %{max} dessins"
 "just now": "à l'instant"
 "Reference": "Référence"
+
+# Raster images
+"Raster image": "Image raster"
+"A block cannot hold a raster image.": "Un bloc ne peut pas contenir d'image raster."

@@ -1,18 +1,69 @@
 //! The native format's description of the image-definition table, the raster
 //! display settings and the image entity.
 
+use std::collections::HashSet;
+
 use opendraft_core::{
-    ImageClip, ImageClipBoundary, ImageEntity, ImageFrameMode, ImageQuality, RasterImageDef,
-    RasterImageDefId, RasterResolutionUnits, RasterSettings, RasterUnits,
+    Document, ImageClip, ImageClipBoundary, ImageEntity, ImageFrameMode, ImageQuality,
+    RasterImageDef, RasterImageDefId, RasterResolutionUnits, RasterSettings, RasterUnits,
 };
 use serde::{Deserialize, Serialize};
 
 use super::entity::{from_point, point, PointDto};
 use crate::FileError;
 
+/// The image definitions and the display settings, flattened into the
+/// drawing beside the other tables.
+#[derive(Serialize, Deserialize)]
+pub(super) struct TableDto {
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "super::limits::raster_defs"
+    )]
+    raster_defs: Vec<RasterDefDto>,
+    #[serde(default)]
+    next_raster_def_id: u64,
+    /// Absent means the defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    raster: Option<RasterSettingsDto>,
+}
+
+impl TableDto {
+    pub(super) fn of(document: &Document) -> Self {
+        TableDto {
+            raster_defs: document
+                .raster_defs()
+                .iter()
+                .map(RasterDefDto::from_def)
+                .collect(),
+            next_raster_def_id: document.next_raster_def_id(),
+            raster: Some(RasterSettingsDto::from_settings(document.raster_settings())),
+        }
+    }
+
+    pub(super) fn load(self, document: &mut Document) -> Result<(), FileError> {
+        if let Some(raster) = self.raster {
+            document.set_raster_settings(raster.to_settings()?);
+        }
+        let mut ids = HashSet::new();
+        for def in self.raster_defs {
+            if !ids.insert(def.id) {
+                return Err(FileError::Invalid(format!(
+                    "image definition {} appears twice",
+                    def.id
+                )));
+            }
+            document.push_raster_def(def.to_def());
+        }
+        document.reserve_raster_def_ids(self.next_raster_def_id.max(1));
+        Ok(())
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct RasterDefDto {
+struct RasterDefDto {
     pub id: u64,
     pub name: String,
     pub path: String,
@@ -29,7 +80,7 @@ fn loaded_default() -> bool {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct RasterSettingsDto {
+struct RasterSettingsDto {
     pub frame: u8,
     pub quality: u8,
     pub user_units: u8,
@@ -90,7 +141,7 @@ pub(super) enum ClipBoundaryDto {
 }
 
 impl RasterDefDto {
-    pub(super) fn from_def(def: &RasterImageDef) -> Self {
+    fn from_def(def: &RasterImageDef) -> Self {
         RasterDefDto {
             id: def.id.0,
             name: def.name.clone(),
@@ -102,7 +153,7 @@ impl RasterDefDto {
         }
     }
 
-    pub(super) fn to_def(&self) -> RasterImageDef {
+    fn to_def(&self) -> RasterImageDef {
         RasterImageDef {
             id: RasterImageDefId(self.id),
             name: self.name.clone(),
@@ -116,7 +167,7 @@ impl RasterDefDto {
 }
 
 impl RasterSettingsDto {
-    pub(super) fn from_settings(settings: RasterSettings) -> Self {
+    fn from_settings(settings: RasterSettings) -> Self {
         RasterSettingsDto {
             frame: settings.frame.code(),
             quality: settings.quality as u8,
@@ -124,7 +175,7 @@ impl RasterSettingsDto {
         }
     }
 
-    pub(super) fn to_settings(&self) -> Result<RasterSettings, FileError> {
+    fn to_settings(&self) -> Result<RasterSettings, FileError> {
         let frame = ImageFrameMode::from_code(self.frame).ok_or_else(|| {
             FileError::Invalid(format!(
                 "an image frame mode of {} does not exist",

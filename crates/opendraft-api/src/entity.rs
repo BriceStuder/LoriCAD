@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::entity_bounds::BoundsDto;
 use crate::entity_dimensions;
+use crate::entity_images;
 use crate::entity_leaders;
 use crate::limits::STRING_BYTES_MAX;
 use crate::WireId;
@@ -183,6 +184,17 @@ pub enum GeometryDto {
         loops: usize,
         associative: bool,
         elevation: f64,
+    },
+    /// A placed raster image: its size in drawing units and in pixels, and
+    /// the bottom edge's direction in radians; not its pixels.
+    Image {
+        insertion: PointDto,
+        width: f64,
+        height: f64,
+        rotation: f64,
+        width_px: u32,
+        height_px: u32,
+        clipped: bool,
     },
 }
 
@@ -409,6 +421,7 @@ pub fn geometry_dto(entity: &Entity) -> GeometryDto {
             associative: h.associative,
             elevation: num(h.elevation),
         },
+        Entity::Image(i) => entity_images::geometry(i),
     }
 }
 
