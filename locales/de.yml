@@ -2171,3 +2171,11 @@
 # Raster images
 "Raster image": "Rasterbild"
 "A block cannot hold a raster image.": "Ein Block kann kein Rasterbild enthalten."
+
+# Raster tab
+"Raster": "Raster"
+"Image Manager": "Bild-\nverwaltung"
+"Adjust": "Anpassen"
+"Transparency": "Transparenz"
+"Frame": "Rahmen"
+"Quality": "Qualität"

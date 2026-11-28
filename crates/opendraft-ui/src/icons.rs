@@ -82,6 +82,13 @@ icons! {
     BLOCK_PARAMETER = '\u{e14e}';
     BLOCK_PURGE = '\u{e28e}';
     BLOCK_RESET = '\u{e14b}';
+    RASTER_ADJUST = '\u{e299}';
+    RASTER_ATTACH = '\u{e1f6}';
+    RASTER_CLIP = '\u{e0af}';
+    RASTER_FRAME = '\u{e290}';
+    RASTER_MANAGER = '\u{e5c8}';
+    RASTER_QUALITY = '\u{e1be}';
+    RASTER_TRANSPARENCY = '\u{e5a0}';
     BLOCK_SAVE = '\u{e150}';
     COMBO_ARROW = '\u{e071}';
     COMMAND_LINE_COLLAPSE = '\u{e071}';

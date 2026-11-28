@@ -1240,6 +1240,7 @@ The pieces under raster images are built; nothing in the app attaches or paints 
 - **Undo.** `SetRasterDefinitions` swaps the whole definition table and its id counter, `SetRasterSettings` the drawing's settings (`IMAGEFRAME`, quality, units); both report `Changes::rasters`.
 - **`.odraft`** (`native/raster.rs`): `raster_defs` (at most 4,096), `next_raster_def_id` and `raster` beside the other tables, and an `image` entity with its clip. A reference to a missing definition, a bad placement or a clip beyond its limits refuses the file. DXF writing refuses a drawing that has an image (R12 and R2000 both) rather than drop it.
 - **Canvas.** Until pixels are painted, an image is drawn as its frame (the clip boundary when one is on). It is picked by the frame, window selection must hold the whole picture, crossing uses the visible frame, and nothing snaps to it. The Properties panel shows no rows for it.
+- **The Raster tab** (`opendraft-app/src/ribbon_def/raster.rs`, after Insert; an ordinary tab, not contextual) holds Attach and Image Manager (Reference), Clip, Adjust and Transparency (Edit), Frame and Quality (Display), named after AutoCAD's image commands. Every item shows dimmed until its command exists: `NOT_BUILT` in that file's test lists them, as on the Home tab, and the test fails when an item is both registered and listed or neither. Its icons are `RASTER_*` in `opendraft-ui/src/icons.rs`.
 
 ## Plugins (design decision, not yet implemented)
 

@@ -82,7 +82,7 @@ More in `docs/ARCHITECTURE.md`, "Hatches".
 ## Raster images
 
 Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): the safe decoder crate, the entity and definition table, validation, undo actions and `.odraft` round trip. Not built, in the order they are likely to go:
-- The commands: `IMAGEATTACH` (the dialog and `-IMAGE`), `IMAGECLIP`, `IMAGEFRAME`, `IMAGEQUALITY`, `IMAGEADJUST`, the Image Manager, a ribbon tab and icons; the path rules (relative, full, none) and reload on a changed file.
+- The commands behind the Raster tab (its items are all dimmed; list in `ribbon_def/raster.rs`): `IMAGEATTACH` (the dialog and `-IMAGE`), `IMAGECLIP`, `IMAGEFRAME`, `IMAGEQUALITY`, `IMAGEADJUST`, the Image Manager, a ribbon tab and icons; the path rules (relative, full, none) and reload on a changed file.
 - Painting the pixels (a texture cache, the Draft and High downsample sizes in `opendraft-raster`, fade, brightness, contrast and background transparency); today only the frame is drawn.
 - DXF and DWG: `IMAGE` and `IMAGEDEF` read and write (writing refuses a drawing that has an image), and the `RASTERVARIABLES` dictionary.
 - Plotting an image, snapping to its frame, Properties rows, an image inside an external reference being painted, `MATCHPROP`, `EXPLODE` (an image does not explode).
