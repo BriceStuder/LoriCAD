@@ -2,6 +2,8 @@ use opendraft_core::{Entity, Insert, Point};
 
 use super::*;
 use crate::block_cmd::define_block;
+use crate::content_manager::thumbnails::Thumbnails;
+use crate::content_manager::Env as LibraryEnv;
 use crate::state::AppState;
 
 fn p(x: f64, y: f64) -> Point {
@@ -212,4 +214,55 @@ fn missing_settings_take_the_defaults() {
     assert!(kept.large);
     assert_eq!(kept.insert, InsertOptions::default());
     assert_eq!(kept.tab, Tab::Drawing);
+}
+
+#[test]
+fn inserting_a_block_keeps_the_pictures_and_a_changed_block_alone_is_drawn_again() {
+    let mut state = AppState::new();
+    with_block(&mut state, "Box");
+    with_block(&mut state, "Crate");
+    let ctx = egui::Context::default();
+    let defaults = std::sync::Arc::clone(state.defaults());
+    let mut thumbs = Thumbnails::default();
+    let frame = |state: &AppState, thumbs: &mut Thumbnails| {
+        let doc = state.session().document();
+        let env = LibraryEnv {
+            library: &defaults.library,
+            document: doc,
+            revision: state.session().revision(),
+        };
+        thumbs.keep_current(0, doc, env.revision);
+        for b in drawing_blocks(doc, "") {
+            let _ = thumbs.drawing_block(&ctx, &env, &b.name, b.id);
+        }
+    };
+    frame(&state, &mut thumbs);
+    assert_eq!(thumbs.drawing_pictures(), ["Box", "Crate"]);
+
+    state.insert_from_palette("Box".into(), InsertOptions::default());
+    state.settle_command();
+    submit_all(&mut state, &["50,50"]);
+    let doc = state.session().document();
+    let env = LibraryEnv {
+        library: &defaults.library,
+        document: doc,
+        revision: state.session().revision(),
+    };
+    thumbs.keep_current(0, doc, env.revision);
+    assert_eq!(
+        thumbs.drawing_pictures(),
+        ["Box", "Crate"],
+        "kept through an insert"
+    );
+
+    let crate_id = doc.block_named("Crate").map(|b| b.id).unwrap_or(BlockId(0));
+    let unit = InsertUnits::from_code(4).unwrap_or(InsertUnits::UNITLESS);
+    assert!(state.set_block_unit(crate_id, unit).is_ok());
+    let doc = state.session().document();
+    thumbs.keep_current(0, doc, state.session().revision());
+    assert_eq!(
+        thumbs.drawing_pictures(),
+        ["Box"],
+        "the changed block is drawn again"
+    );
 }

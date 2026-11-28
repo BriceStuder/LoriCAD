@@ -249,7 +249,8 @@ impl Window {
         }
         let snapshot = Snapshot::take(self, env);
         self.unit_menu = false;
-        self.thumbs.keep_current(snapshot.stamp, env.revision);
+        self.thumbs
+            .keep_current(snapshot.stamp, env.document, env.revision);
         let mut actions = Vec::new();
         let mut open = true;
         let c = &theme.colors;

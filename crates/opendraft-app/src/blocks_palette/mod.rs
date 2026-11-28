@@ -136,7 +136,7 @@ impl Palette {
         thumbs: &mut Thumbnails,
         kept: &mut Remembered,
     ) -> Vec<Request> {
-        thumbs.keep_current(env.library.stamp(), env.revision);
+        thumbs.keep_current(env.library.stamp(), env.document, env.revision);
         let mut requests = Vec::new();
         let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(6, 4));
         egui::TopBottomPanel::top("blocks_palette_top")
