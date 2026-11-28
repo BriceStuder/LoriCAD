@@ -147,8 +147,9 @@ pub use polycorner::{round_polyline, Path, Round, Rounded};
 pub use polyline::PolylineError;
 pub use polyline_curve::{CurveFrame, PolylineCurve};
 pub use raster::{
-    ImageClip, ImageClipBoundary, ImageEntity, ImageFrameMode, ImageQuality, RasterImageDef,
-    RasterImageDefId, RasterImageError, RasterResolutionUnits, RasterSettings, RasterUnits,
+    attach_pixel_size, ImageClip, ImageClipBoundary, ImageEntity, ImageFrameMode, ImageQuality,
+    RasterImageDef, RasterImageDefId, RasterImageError, RasterResolutionUnits, RasterSettings,
+    RasterUnits,
 };
 pub use single_line_text::{SingleLineText, TextAlignment, TextAlignmentMode};
 pub use spline::{KnotParameterization, Spline, SplineError, SplineFitData};

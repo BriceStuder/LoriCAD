@@ -163,6 +163,7 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     ("block.attsync", InteractiveInApp, Mutation),
     ("block.field", InteractiveInApp, Mutation),
     // External references: attaching and editing one changes the drawing.
+    ("raster.attach", InteractiveInApp, Mutation),
     ("xref.attach", InteractiveInApp, Mutation),
     ("xref.bind_symbols", InteractiveInApp, Mutation),
     ("xref.clip", InteractiveInApp, Mutation),

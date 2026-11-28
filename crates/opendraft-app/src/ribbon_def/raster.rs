@@ -62,7 +62,6 @@ mod tests {
 
     /// The Raster items whose commands are not built yet; they show dimmed.
     const NOT_BUILT: &[&str] = &[
-        "raster.attach",
         "raster.manager",
         "raster.clip",
         "raster.adjust",

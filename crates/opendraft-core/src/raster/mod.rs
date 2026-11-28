@@ -7,9 +7,11 @@
 
 mod def;
 mod image;
+mod placement;
 mod settings;
 mod validate;
 
 pub use def::{RasterImageDef, RasterImageDefId, RasterResolutionUnits};
 pub use image::{ImageClip, ImageClipBoundary, ImageEntity, RasterImageError};
+pub use placement::attach_pixel_size;
 pub use settings::{ImageFrameMode, ImageQuality, RasterSettings, RasterUnits};

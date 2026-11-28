@@ -2177,3 +2177,10 @@
 "Transparency": "Trasparenza"
 "Frame": "Cornice"
 "Quality": "Qualità"
+
+# IMAGEATTACH (the command names are not checked with a speaker of the language)
+"Enter name of image file to attach": "Immetti il nome del file immagine da attaccare"
+"The image was not attached: %{why}": "L'immagine non è stata attaccata: %{why}"
+"The scale factor must be above zero.": "Il fattore di scala deve essere maggiore di zero."
+"Attached image \"%{name}\" (%{width} x %{height} pixels)": "Immagine \"%{name}\" attaccata (%{width} x %{height} pixel)"
+"$IMAGEATTACH": "ATTACCAIMMAGINE, AIM"

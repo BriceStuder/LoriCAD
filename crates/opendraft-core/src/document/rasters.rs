@@ -22,6 +22,31 @@ impl Document {
             .find(|d| d.name.eq_ignore_ascii_case(name))
     }
 
+    /// The definition whose saved path is `path`, exactly.
+    pub fn raster_def_by_path(&self, path: &str) -> Option<&RasterImageDef> {
+        self.raster_defs.iter().find(|d| d.path == path)
+    }
+
+    /// A definition name no other definition has (ignoring ASCII case),
+    /// starting from `wanted`: control characters are dropped, an empty name
+    /// is "image", a long one is cut, and a taken one gets " 1", " 2" and so on.
+    pub fn unique_raster_name(&self, wanted: &str) -> String {
+        let cleaned: String = wanted.chars().filter(|c| !c.is_control()).collect();
+        let base: String = cleaned.trim().chars().take(240).collect();
+        let base = if base.is_empty() {
+            "image".to_owned()
+        } else {
+            base
+        };
+        let mut name = base.clone();
+        let mut n = 0_u32;
+        while self.raster_def_by_name(&name).is_some() {
+            n += 1;
+            name = format!("{base} {n}");
+        }
+        name
+    }
+
     pub fn next_raster_def_id(&self) -> u64 {
         self.next_raster_def_id
     }
@@ -188,6 +213,36 @@ mod tests {
         doc.push_raster_def(unsized_def);
         doc.add(placed((11, 20)));
         assert_eq!(doc.validate(), Ok(()));
+    }
+
+    #[test]
+    fn a_wanted_name_is_made_unique_and_usable() {
+        let mut doc = Document::default();
+        assert_eq!(doc.unique_raster_name("scan"), "scan");
+        assert_eq!(doc.unique_raster_name("  "), "image");
+        assert_eq!(
+            doc.unique_raster_name(
+                "a
+b"
+            ),
+            "ab"
+        );
+        assert_eq!(
+            doc.unique_raster_name(&"x".repeat(400)).chars().count(),
+            240
+        );
+        doc.push_raster_def(def(1, "scan"));
+        assert_eq!(doc.unique_raster_name("SCAN"), "SCAN 1");
+        doc.push_raster_def(def(2, "scan 1"));
+        assert_eq!(doc.unique_raster_name("scan"), "scan 2");
+    }
+
+    #[test]
+    fn a_definition_is_found_by_its_saved_path() {
+        let mut doc = Document::default();
+        doc.push_raster_def(def(1, "scan"));
+        assert_eq!(doc.raster_def_by_path("scan.png").map(|d| d.id.0), Some(1));
+        assert!(doc.raster_def_by_path("other.png").is_none());
     }
 
     #[test]
