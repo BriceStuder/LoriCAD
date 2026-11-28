@@ -111,6 +111,8 @@ pub fn pick<'a>(options: &'a [CmdOption], text: &str) -> Option<&'a CmdOption> {
 }
 
 /// Upper case without accents, so "e" picks "Étirer" and "noeuds" "Nœuds".
+/// German umlauts become their two letters ("LÖSCHEN" is "LOESCHEN", the
+/// way the German command names are written).
 pub(crate) fn fold(text: &str) -> Cow<'_, str> {
     if text
         .chars()
@@ -121,11 +123,14 @@ pub(crate) fn fold(text: &str) -> Cow<'_, str> {
     let mut out = String::with_capacity(text.len());
     for c in text.chars().flat_map(char::to_uppercase) {
         match c {
-            'À' | 'Â' | 'Ä' => out.push('A'),
+            'À' | 'Â' => out.push('A'),
+            'Ä' => out.push_str("AE"),
             'É' | 'È' | 'Ê' | 'Ë' => out.push('E'),
             'Î' | 'Ï' => out.push('I'),
-            'Ô' | 'Ö' => out.push('O'),
-            'Ù' | 'Û' | 'Ü' => out.push('U'),
+            'Ô' => out.push('O'),
+            'Ö' => out.push_str("OE"),
+            'Ù' | 'Û' => out.push('U'),
+            'Ü' => out.push_str("UE"),
             'Ç' => out.push('C'),
             'Œ' => out.push_str("OE"),
             'Æ' => out.push_str("AE"),
