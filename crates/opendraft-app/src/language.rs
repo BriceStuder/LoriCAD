@@ -16,7 +16,8 @@ use crate::settings::Settings;
 pub const ENGLISH: &str = "en";
 
 /// The languages offered in Settings: code, and name in that language.
-pub const LANGUAGES: [(&str, &str); 2] = [(ENGLISH, "English"), ("fr", "Français")];
+pub const LANGUAGES: [(&str, &str); 3] =
+    [(ENGLISH, "English"), ("fr", "Français"), ("de", "Deutsch")];
 
 /// The language to show for a saved choice; `None` follows the system.
 pub fn resolve(choice: Option<&str>) -> &'static str {

@@ -207,6 +207,7 @@ Open: whether the palette and the window share one thumbnail cache; whether a `.
 - Performance leftovers: a dimension's or insert's picture is rebuilt every frame it is on screen (2,000 dimensions in view: 14 ms), dashes are rebuilt every paint, and the spatial index's own leftovers (`docs/ARCHITECTURE.md`).
 
 ## Checks still owed
+- **File menu (29-11-2026):** tried by hand on Windows only: Alt+F, the New and Plot panes with a drawing open and the Open pane with no recent drawings, the left column on Home with the commands dimmed. Not tried: a long recent list (scrolling and the 1 to 9 keys by hand), user templates in the New pane (only the three starters were seen), a drawing already open marked "Open", the light palette, French, Linux, and the dwell opening a pane when the pointer rests on a row (the clicks that opened panes were used). Left out: no Print or Share rows beyond Plot, no "Recent" pinning or removing from the menu (Home does that), no Close All or Open from Content Manager row, Import and the other file formats have no row of their own.
 
 Built and covered by tests, but not yet seen working where it matters. Take a line off when it has been checked, and say what was tried in the pull request.
 

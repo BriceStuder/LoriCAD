@@ -3,7 +3,6 @@
 
 use eframe::egui;
 use opendraft_core::units::format_length;
-use opendraft_ui::menu;
 use opendraft_ui::widgets;
 use opendraft_ui::{document_tabs, DocumentTabEvent};
 use rust_i18n::t;
@@ -14,13 +13,6 @@ use super::{OpenDraftApp, QUICK_ACCESS};
 
 const READOUT_WIDTH: f32 = 165.0;
 
-/// What was picked in the application menu.
-enum MenuChoice {
-    Command(&'static str),
-    /// The index of a recent file.
-    Recent(usize),
-}
-
 /// The state of the drawing and the space edited, for a kept count.
 type CountKey = ((u64, u64), Option<opendraft_core::LayoutId>);
 
@@ -28,7 +20,7 @@ impl OpenDraftApp {
     /// App menu button, quick access toolbar and title.
     pub(super) fn title_bar(&mut self, ctx: &egui::Context) {
         let mut clicked = None;
-        let mut recent = None;
+        let mut badge = None;
         let mut go_home = false;
         let update_view = self.updates.view(
             self.state.settings.update_checks,
@@ -50,11 +42,7 @@ impl OpenDraftApp {
                         ui.painter().rect_filled(rect, 4.0, hole);
                     }
                     super::badge::paint(ui.painter(), rect.shrink(3.0), hole);
-                    match self.app_menu(ui, &menu_button) {
-                        Some(MenuChoice::Command(id)) => clicked = Some(id),
-                        Some(MenuChoice::Recent(i)) => recent = Some(i),
-                        None => {}
-                    }
+                    badge = Some((rect, menu_button.clicked()));
                     ui.separator();
                     for (icon, id) in QUICK_ACCESS {
                         let enabled = self.registry.is_enabled(id, &self.state);
@@ -82,61 +70,15 @@ impl OpenDraftApp {
         if let Some(id) = clicked {
             self.run(id);
         }
-        if let Some(i) = recent {
-            self.state.open_recent(i);
+        if let Some((rect, pressed)) = badge {
+            if pressed {
+                self.toggle_file_menu(ctx);
+            }
+            self.file_menu(ctx, rect);
         }
         if go_home {
             self.state.show_home();
         }
-    }
-
-    /// The application menu behind the badge button: the file commands and the
-    /// recent drawings.
-    fn app_menu(&self, ui: &egui::Ui, anchor: &egui::Response) -> Option<MenuChoice> {
-        let theme = &self.theme;
-        let recent = self.state.recent.paths();
-        menu::popup(ui, theme, egui::Id::new("app_menu"), anchor, 220.0, |ui| {
-            let mut picked = None;
-            for (label, id) in [
-                (t!("New"), "file.new"),
-                (t!("Open..."), "file.open"),
-                (t!("Save"), "file.save"),
-                (t!("Save As..."), "file.save_as"),
-                (t!("Save as Template..."), "file.save_template"),
-                (t!("Export DXF..."), "file.export_dxf"),
-                (t!("Page Setup..."), "layout.page_setup"),
-                (t!("Plot..."), "file.plot"),
-            ] {
-                if menu::menu_row(ui, theme, &label, false) {
-                    picked = Some(MenuChoice::Command(id));
-                }
-            }
-            if !recent.is_empty() {
-                ui.separator();
-                ui.label(egui::RichText::new(t!("Recent")).color(theme.colors.text_weak));
-                for (i, path) in recent.iter().enumerate() {
-                    let name = path.file_name().map_or_else(
-                        || path.display().to_string(),
-                        |n| n.to_string_lossy().into_owned(),
-                    );
-                    if menu::menu_row(ui, theme, &name, false) {
-                        picked = Some(MenuChoice::Recent(i));
-                    }
-                }
-            }
-            ui.separator();
-            for (label, id) in [
-                (t!("Units"), "format.units"),
-                (t!("Settings"), "manage.settings"),
-                (t!("Crash log"), "manage.crash_log"),
-                (t!("Exit"), "file.exit"),
-            ] {
-                if menu::menu_row(ui, theme, &label, false) {
-                    picked = Some(MenuChoice::Command(id));
-                }
-            }
-            picked
-        })
     }
 
     /// How many objects the space being edited holds, counted once for each

@@ -38,6 +38,11 @@ impl Default for TemplateList {
 }
 
 impl TemplateList {
+    /// The starters, then the user's templates once they have been read.
+    pub fn all(&self) -> impl Iterator<Item = &Template> {
+        self.starters.iter().chain(self.user.iter().flatten())
+    }
+
     /// Start reading the user's folder (none: there is nothing to read).
     pub fn refresh(&mut self, ctx: &egui::Context, folder: Option<PathBuf>) {
         self.user = None;

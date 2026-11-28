@@ -252,14 +252,8 @@
 # the code and translated where they are drawn.
 
 # Application menu
-"Open...": "Ouvrir..."
 "Save": "Enregistrer"
-"Save As...": "Enregistrer sous..."
-"Save as Template...": "Enregistrer comme gabarit..."
-"Export DXF...": "Exporter en DXF..."
 "Page Setup...": "Mise en page..."
-"Plot...": "Tracer..."
-"Recent": "Récents"
 "Crash log": "Journal des plantages"
 "Exit": "Quitter"
 
@@ -2056,3 +2050,17 @@
 "Unloaded the external reference(s).": "Référence(s) externe(s) déchargée(s)."
 "Unreferenced": "Non référencée"
 "Unresolved": "Non résolue"
+"Recent drawings": "Dessins récents"
+"Save a copy": "Enregistrer une copie"
+"Export": "Exporter"
+"A blank drawing": "Un dessin vierge"
+"Save a copy under a new name": "Enregistrer une copie sous un nouveau nom"
+"Keep it as a starting point for new drawings": "La garder comme point de départ des nouveaux dessins"
+"Write the drawing as a DXF file": "Écrire le dessin dans un fichier DXF"
+"Plot the drawing or a layout": "Tracer le dessin ou une présentation"
+"See the sheet before it prints": "Voir la feuille avant l'impression"
+"Paper, scale and plot area": "Papier, échelle et zone de tracé"
+"Already open: switches to it": "Déjà ouvert : bascule vers lui"
+"Needs an open drawing": "Nécessite un dessin ouvert"
+"No recent drawings": "Aucun dessin récent"
+"Drawings you open or save appear here.": "Les dessins que vous ouvrez ou enregistrez apparaissent ici."
