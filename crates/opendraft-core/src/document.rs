@@ -131,6 +131,11 @@ pub struct Document {
     arrays: Vec<crate::ArrayRecord>,
     /// The tangents and curve frames PEDIT keeps beside polylines.
     polyline_curves: Vec<crate::PolylineCurve>,
+    /// Image definitions, in table order; ids are permanent and never reused.
+    raster_defs: Vec<crate::RasterImageDef>,
+    next_raster_def_id: u64,
+    /// Drawing-wide image display settings (RASTERVARIABLES + IMAGEFRAME).
+    raster_settings: crate::RasterSettings,
     /// Where the objects are, for the queries that look at a part of the
     /// drawing. Derived from `objects`: it takes no part in equality.
     spatial: spatial::SpatialIndex,
@@ -158,6 +163,7 @@ mod object_list;
 mod point_style;
 mod polyline_curves;
 mod queries;
+mod rasters;
 mod settings;
 mod spatial;
 #[cfg(test)]

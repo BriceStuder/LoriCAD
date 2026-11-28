@@ -80,6 +80,7 @@ pub mod polygon;
 pub mod polyline;
 pub mod polyline_curve;
 pub mod purge;
+pub mod raster;
 pub mod rect;
 pub mod rect_shape;
 pub mod single_line_text;
@@ -145,6 +146,10 @@ pub use point_style::{PointMarks, PointStyle};
 pub use polycorner::{round_polyline, Path, Round, Rounded};
 pub use polyline::PolylineError;
 pub use polyline_curve::{CurveFrame, PolylineCurve};
+pub use raster::{
+    ImageClip, ImageClipBoundary, ImageEntity, ImageFrameMode, ImageQuality, RasterImageDef,
+    RasterImageDefId, RasterImageError, RasterResolutionUnits, RasterSettings, RasterUnits,
+};
 pub use single_line_text::{SingleLineText, TextAlignment, TextAlignmentMode};
 pub use spline::{KnotParameterization, Spline, SplineError, SplineFitData};
 pub use tangent::tangent_circle;
@@ -242,6 +247,10 @@ pub enum Entity {
     Insert(Box<Insert>),
     /// A pattern, solid or gradient fill of boundary loops. See [`hatch`].
     Hatch(Box<HatchEntity>),
+    /// A raster image placed in the drawing. See [`raster`]. The pixels and
+    /// the saved path live in a shared [`RasterImageDef`]; the entity owns its
+    /// placement, clip and display settings.
+    Image(Box<ImageEntity>),
     /// Leader lines to a landing and text. See [`mleader`].
     MLeader(Box<MLeader>),
     /// The legacy leader (LEADER). See [`leader`].
@@ -281,6 +290,7 @@ impl Entity {
             Entity::MText(_) => EntityKind::MText,
             Entity::Text(_) => EntityKind::Text,
             Entity::Hatch(_) => EntityKind::Hatch,
+            Entity::Image(_) => EntityKind::Image,
             Entity::MLeader(_) => EntityKind::MLeader,
             Entity::Leader(_) => EntityKind::Leader,
             Entity::Point { .. } => EntityKind::Point,
@@ -375,6 +385,7 @@ impl Entity {
             Entity::Hatch(h) => h
                 .bounds()
                 .unwrap_or_else(|| Bounds::from_points(Point::default(), Point::default())),
+            Entity::Image(i) => i.bounds(),
         }
     }
 }

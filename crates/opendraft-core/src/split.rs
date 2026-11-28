@@ -45,7 +45,8 @@ impl Entity {
             | Entity::Insert(_)
             | Entity::AttributeDefinition(_)
             | Entity::Point { .. }
-            | Entity::Hatch(_) => {
+            | Entity::Hatch(_)
+            | Entity::Image(_) => {
                 vec![self.clone()]
             }
             Entity::Line { start, end } => {

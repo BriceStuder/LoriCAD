@@ -1,0 +1,14 @@
+//! Raster images: the AutoCAD image object model, in OpenDraft's structures.
+//!
+//! An [`ImageEntity`] is a drawable, selectable placement of a raster file; the
+//! pixels and the saved path live in a non-graphical [`RasterImageDef`], shared
+//! by every entity that shows the file. This is the same relationship as a
+//! block definition and a block reference.
+
+mod def;
+mod image;
+mod settings;
+
+pub use def::{RasterImageDef, RasterImageDefId, RasterResolutionUnits};
+pub use image::{ImageClip, ImageClipBoundary, ImageEntity, RasterImageError};
+pub use settings::{ImageFrameMode, ImageQuality, RasterSettings, RasterUnits};

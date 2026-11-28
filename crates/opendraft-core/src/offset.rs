@@ -34,7 +34,8 @@ impl Entity {
             | Entity::Insert(_)
             | Entity::AttributeDefinition(_)
             | Entity::Point { .. }
-            | Entity::Hatch(_) => None,
+            | Entity::Hatch(_)
+            | Entity::Image(_) => None,
             Entity::Xline { origin, direction } | Entity::Ray { origin, direction } => {
                 // Which side `toward` is on; a point on the line has none.
                 let side =

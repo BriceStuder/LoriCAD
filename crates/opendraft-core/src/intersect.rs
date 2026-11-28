@@ -87,7 +87,8 @@ impl Entity {
             | Entity::Insert(_)
             | Entity::AttributeDefinition(_)
             | Entity::Point { .. }
-            | Entity::Hatch(_) => Vec::new(),
+            | Entity::Hatch(_)
+            | Entity::Image(_) => Vec::new(),
             Entity::Xline { origin, direction } | Entity::Ray { origin, direction } => {
                 let ray = matches!(self, Entity::Ray { .. });
                 let (a, b) = crate::infinite::segment(*origin, *direction, ray);

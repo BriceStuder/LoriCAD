@@ -28,6 +28,7 @@ mod point_style_action;
 mod polyline_curve_action;
 mod prompt;
 mod properties_action;
+mod raster_action;
 mod registry;
 mod reply;
 mod runner;
@@ -64,6 +65,7 @@ pub use prompt::{
     TextOptions, Wants, Wording,
 };
 pub use properties_action::SetProperties;
+pub use raster_action::{SetRasterDefinitions, SetRasterSettings};
 pub use registry::{
     always, never, AutomationPolicy, Command, CommandEffect, ExecuteError, Registry, RegistryError,
 };

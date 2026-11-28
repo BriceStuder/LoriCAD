@@ -34,6 +34,8 @@ pub struct Changes {
     pub ccs: bool,
     /// The external-reference table or `VISRETAIN` changed.
     pub xrefs: bool,
+    /// The image-definition table or the raster display settings changed.
+    pub rasters: bool,
 }
 
 impl Changes {
@@ -149,6 +151,13 @@ impl Changes {
         }
     }
 
+    pub fn rasters() -> Self {
+        Self {
+            rasters: true,
+            ..Self::default()
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.added.is_empty()
             && self.removed.is_empty()
@@ -165,6 +174,7 @@ impl Changes {
             && !self.point_style
             && !self.ccs
             && !self.xrefs
+            && !self.rasters
     }
 
     /// The combined report for changes made one after another. An object
@@ -188,6 +198,7 @@ impl Changes {
             all.point_style |= part.point_style;
             all.ccs |= part.ccs;
             all.xrefs |= part.xrefs;
+            all.rasters |= part.rasters;
         }
         let removed: HashSet<EntityId> = all.removed.iter().copied().collect();
         let cancelled: HashSet<EntityId> = all

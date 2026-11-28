@@ -34,6 +34,8 @@ impl Entity {
             Entity::AttributeDefinition(_) => None,
             // Turning a pattern into its lines loses the hatch; not built.
             Entity::Hatch(_) => None,
+            // A raster image has no simple pieces to become.
+            Entity::Image(_) => None,
             // One level down; the command keeps each part's own layer and
             // properties through `Insert::exploded`.
             Entity::Insert(i) => {
