@@ -150,6 +150,8 @@ pub struct Settings {
     /// The interface language (a code of `language::LANGUAGES`); `None`
     /// follows the system's.
     pub language: Option<String>,
+    /// The Blocks palette: its tab, thumbnail size and insertion options.
+    pub blocks_palette: crate::blocks_palette::Remembered,
     /// What a new external reference defaults to (`XREFTYPE`): attached, or
     /// overlaid when true.
     pub xref_overlay: bool,
@@ -198,6 +200,7 @@ impl Default for Settings {
             update_checks: None,
             performance: Default::default(),
             language: None,
+            blocks_palette: Default::default(),
             xref_overlay: false,
             ref_path_type: RefPathDefault::default(),
             bind_insert: false,
@@ -487,6 +490,18 @@ mod tests {
                 show_frame_time: true,
             },
             language: Some("fr".into()),
+            blocks_palette: crate::blocks_palette::Remembered {
+                tab: crate::blocks_palette::Tab::Drawing,
+                large: true,
+                insert: crate::blocks_palette::InsertOptions {
+                    scale_x: 2.0,
+                    scale_y: -0.5,
+                    uniform: false,
+                    rotate_on_screen: true,
+                    angle: 30.0,
+                    repeat: true,
+                },
+            },
             xref_overlay: true,
             ref_path_type: RefPathDefault::Full,
             bind_insert: true,

@@ -48,7 +48,12 @@ impl OpenDraftApp {
                 opendraft_ui::widgets::bring_dialogs_back(ctx);
                 true
             }
-            LayoutRequest::Toggle(_) | LayoutRequest::Float(_) => false,
+            LayoutRequest::Show(panel) if self.detached.contains(panel) => {
+                let id = egui::ViewportId::from_hash_of(("panel_window", panel));
+                ctx.send_viewport_cmd_to(id, egui::ViewportCommand::Focus);
+                true
+            }
+            LayoutRequest::Toggle(_) | LayoutRequest::Show(_) | LayoutRequest::Float(_) => false,
         };
         if !handled {
             dock::apply(&mut self.dock, &mut self.places, request);

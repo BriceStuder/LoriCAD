@@ -150,6 +150,7 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     ("block.create", InteractiveInApp, Mutation),
     ("block.create_line", InteractiveInApp, Mutation),
     ("block.insert", InteractiveInApp, Mutation),
+    ("block.palette", Denied, Ui),
     // The library is the user's own; no automation reaches it yet.
     ("block.content_manager", Denied, Ui),
     ("block.wblock", Denied, Ui),

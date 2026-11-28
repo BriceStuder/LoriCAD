@@ -41,6 +41,9 @@ pub struct CommandDialogs {
     pub plots_to_view: Vec<std::path::PathBuf>,
     /// The Content Manager window (it never takes the keyboard: it is modeless).
     pub content: crate::content_manager::Window,
+    /// The Blocks palette's state while the program runs (what it keeps
+    /// between sessions is in the settings).
+    pub blocks: crate::blocks_palette::Palette,
 }
 
 impl AppState {
