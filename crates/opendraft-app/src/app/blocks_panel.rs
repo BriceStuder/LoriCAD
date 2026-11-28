@@ -28,6 +28,19 @@ impl PanelViewer<'_> {
     }
 }
 
+impl PanelViewer<'_> {
+    /// The assistant's tab (here to keep `panels.rs` within the size rule).
+    pub(super) fn assistant(&mut self, ui: &mut egui::Ui) {
+        crate::assistant::show_panel(
+            ui,
+            self.theme,
+            &mut self.automation.assistant,
+            &self.automation.core,
+            self.state,
+        );
+    }
+}
+
 impl AppState {
     /// Carries out what the Blocks palette asked for.
     pub(crate) fn palette_request(&mut self, request: Request) {
