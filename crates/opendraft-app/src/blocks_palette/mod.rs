@@ -53,6 +53,8 @@ pub enum Request {
     Edit(BlockId),
     /// Add it to the library (the Content Manager takes it from there).
     AddToLibrary(String),
+    /// Open the Content Manager.
+    ContentManager,
 }
 
 /// A block's name being typed in place of its label.
@@ -144,7 +146,7 @@ impl Palette {
         let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(6, 4));
         egui::TopBottomPanel::top("blocks_palette_top")
             .frame(frame)
-            .show_inside(ui, |ui| self.top(ui, theme, kept));
+            .show_inside(ui, |ui| self.top(ui, theme, kept, &mut requests));
         egui::TopBottomPanel::bottom("blocks_palette_options")
             .frame(frame)
             .show_inside(ui, |ui| {
@@ -175,7 +177,13 @@ impl Palette {
         requests
     }
 
-    fn top(&mut self, ui: &mut egui::Ui, theme: &Theme, kept: &mut Remembered) {
+    fn top(
+        &mut self,
+        ui: &mut egui::Ui,
+        theme: &Theme,
+        kept: &mut Remembered,
+        requests: &mut Vec<Request>,
+    ) {
         let drawing = t!("Drawing");
         choice(
             ui,
@@ -185,7 +193,7 @@ impl Palette {
         );
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            let buttons = 2.0 * 24.0 + 2.0 * ui.spacing().item_spacing.x;
+            let buttons = 3.0 * (24.0 + ui.spacing().item_spacing.x);
             ui.allocate_ui(
                 egui::vec2((ui.available_width() - buttons).max(60.0), 24.0),
                 |ui| {
@@ -194,6 +202,10 @@ impl Palette {
             );
             let soon = t!("Insert a block from a file… (coming soon)");
             icon_button(ui, theme, icons::INSERT_IMPORT, false, false, &soon);
+            let manager = t!("Content Manager");
+            if icon_button(ui, theme, icons::BLOCK_LIBRARY, false, true, &manager).clicked() {
+                requests.push(Request::ContentManager);
+            }
             let tip = t!("Large thumbnails");
             if icon_button(ui, theme, icons::HOME_VIEW_GRID, kept.large, true, &tip).clicked() {
                 kept.large = !kept.large;

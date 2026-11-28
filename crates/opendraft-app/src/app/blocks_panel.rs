@@ -48,6 +48,10 @@ impl AppState {
                 self.command_dialogs.blocks.renamed(result);
             }
             Request::Edit(id) => self.open_block_editor(id),
+            Request::ContentManager => {
+                let place = crate::content_manager::Place::default();
+                self.command_dialogs.content.open_on(place);
+            }
             Request::AddToLibrary(name) => {
                 let defaults = Arc::clone(self.defaults());
                 let doc = &self.docs[self.active];
