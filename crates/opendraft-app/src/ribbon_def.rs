@@ -2,12 +2,9 @@
 //! decided elsewhere (the command registry arrives in Phase 3).
 //!
 //! The usual tabs are always there, and a contextual tab follows them while
-//! the drawing on screen is in the Block Editor or a layout
-//! ([`RibbonContext`]). The Block Editor's opens on its tab, as in AutoCAD:
-//! its Save and Close are how one leaves it. The Layout tab never takes the
-//! focus, unlike AutoCAD's (which does unless set to "Full without focus"):
-//! it holds set-up tools used now and then, while the work in a layout is done
-//! on the usual tabs, so being moved off them would only get in the way.
+//! the drawing on screen is in the Block Editor (which opens on its tab) or a
+//! layout ([`RibbonContext`]); the Layout tab never takes the focus, since its
+//! set-up tools are used now and then.
 
 use opendraft_ui::icons;
 use opendraft_ui::ribbon::{Column, Item, Panel, Ribbon, Tab};
@@ -136,6 +133,7 @@ fn block_editor() -> Tab {
             },
         ],
         contextual: true,
+        collapse_first: vec![],
     }
 }
 
@@ -223,6 +221,7 @@ fn insert() -> Tab {
             },
         ],
         contextual: false,
+        collapse_first: vec![],
     }
 }
 
@@ -302,6 +301,7 @@ fn annotate() -> Tab {
             },
         ],
         contextual: false,
+        collapse_first: vec![],
     }
 }
 
@@ -379,6 +379,7 @@ fn view() -> Tab {
             },
         ],
         contextual: false,
+        collapse_first: vec![],
     }
 }
 
@@ -414,6 +415,7 @@ fn manage() -> Tab {
             },
         ],
         contextual: false,
+        collapse_first: vec![],
     }
 }
 

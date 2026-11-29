@@ -318,7 +318,7 @@ fn main() -> eframe::Result {
         .with_title(profile::name())
         .with_app_id(profile::app_id())
         .with_inner_size([1280.0, 800.0])
-        .with_min_inner_size([640.0, 400.0]);
+        .with_min_inner_size([800.0, 400.0]);
     viewport = window_memory::WindowMemory::load().apply(viewport);
     if let Some(icon) = app_icon() {
         viewport = viewport.with_icon(icon);

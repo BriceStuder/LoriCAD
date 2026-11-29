@@ -10,7 +10,7 @@
 use egui::{vec2, Align2, Color32, CornerRadius, FontId, Frame, Margin, Rect, Sense, Ui};
 
 use super::buttons::text_width;
-use super::Tab;
+use super::{Extra, Tab};
 use crate::theme::Colors;
 use crate::Theme;
 
@@ -57,8 +57,15 @@ impl TabLook {
     }
 }
 
-/// Draw the tabs and make the clicked one `selected`.
-pub(super) fn show(ui: &mut Ui, theme: &Theme, selected: &mut usize, tabs: &[Tab]) {
+/// Draw the tabs and make the clicked one `selected`. `lead` is drawn before
+/// the tabs and `trail` at the right end of the strip.
+pub(super) fn show(
+    ui: &mut Ui,
+    theme: &Theme,
+    selected: &mut usize,
+    tabs: &[Tab],
+    (lead, trail): (Extra, Extra),
+) {
     let c = &theme.colors;
     Frame::new()
         .fill(c.tab_strip())
@@ -72,9 +79,20 @@ pub(super) fn show(ui: &mut Ui, theme: &Theme, selected: &mut usize, tabs: &[Tab
             ui.set_min_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
+                let strip = ui.max_rect();
+                lead(ui);
+                // The tabs are centred in the strip, as far as the lead allows.
+                let widths: Vec<f32> = tabs
+                    .iter()
+                    .map(|t| text_width(ui, &super::tr(t.title), theme.font_size_tab) + 24.0)
+                    .collect();
+                let block =
+                    widths.iter().sum::<f32>() + 2.0 * widths.len().saturating_sub(1) as f32;
+                let left = strip.center().x - block / 2.0;
+                ui.add_space((left - ui.next_widget_position().x).max(0.0));
                 for (i, tab) in tabs.iter().enumerate() {
                     let title = super::tr(tab.title);
-                    let width = text_width(ui, &title, theme.font_size_tab) + 24.0;
+                    let width = widths[i];
                     let (rect, response) =
                         ui.allocate_exact_size(vec2(width, TAB_H), Sense::click());
                     let look = TabLook::of(c, *selected == i, response.hovered(), tab.contextual);
@@ -98,6 +116,7 @@ pub(super) fn show(ui: &mut Ui, theme: &Theme, selected: &mut usize, tabs: &[Tab
                         *selected = i;
                     }
                 }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), trail);
             });
         });
 }

@@ -19,21 +19,25 @@
 //! which tabs the ribbon holds, and which is shown when they change, is the
 //! app's business.
 //!
-//! Not implemented yet: responsive collapse, galleries, pinning an expanded
-//! panel open.
+//! In a window too narrow for the tab, panels collapse one at a time to a
+//! button that opens the whole panel (see `collapse.rs`).
+//!
+//! Not implemented yet: stages between a whole panel and a button, galleries,
+//! pinning an expanded panel open.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use egui::{pos2, vec2, Align2, FontId, Frame, Margin, Rect, Sense, Stroke, Ui};
+use egui::{vec2, Frame, Margin, Rect, Sense, Ui};
 
 mod buttons;
+mod collapse;
+mod panel;
 mod rows;
 mod split;
 mod tabs;
 
 use crate::Theme;
-use buttons::{icon_button, large_button, paint_hover, stack, text_width};
 
 pub(super) const SMALL_ROW_H: f32 = 22.0;
 /// A large button is as tall as a stack of three small ones.
@@ -165,12 +169,18 @@ pub struct Tab {
     /// There only because of where the user is (the Block Editor, a layout):
     /// drawn with the accent so it stands out (see `tabs.rs`).
     pub contextual: bool,
+    /// Titles of the panels that collapse first when the window is too
+    /// narrow, in that order; the rest collapse from the right.
+    pub collapse_first: Vec<&'static str>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Ribbon {
     pub tabs: Vec<Tab>,
 }
+
+/// What the app draws in the tab strip: before the tabs, or at its right end.
+pub type Extra<'a> = &'a mut dyn FnMut(&mut Ui);
 
 /// Per-frame UI state the app keeps alongside its [`Ribbon`].
 #[derive(Clone, Debug, Default)]
@@ -180,6 +190,13 @@ pub struct RibbonState {
     pub open_panel: Option<(usize, usize)>,
     /// The item each split button last ran, by the command of its first item.
     pub split_picks: HashMap<&'static str, &'static str>,
+    /// (tab, panel) whose collapsed button has its flyout open.
+    pub open_collapsed: Option<(usize, usize)>,
+    /// How wide each panel is when whole, by tab and panel title, as last
+    /// drawn or measured; what a collapsed panel would need to come back.
+    widths: HashMap<(&'static str, &'static str), f32>,
+    /// What `widths` was measured for: the scale and the language.
+    measured_for: Option<(u32, String)>,
 }
 
 /// What one frame of the ribbon produced.
@@ -190,6 +207,10 @@ pub struct RibbonOutput {
     /// Where each [`Cell::Slot`] of the shown tab was laid out, for the app
     /// to draw its control in.
     pub slots: Vec<(&'static str, Rect)>,
+    /// The slots of a collapsed panel's open flyout, and the layer it is
+    /// drawn on, which their controls must be drawn on too.
+    pub flyout_slots: Vec<(&'static str, Rect)>,
+    pub flyout_layer: Option<egui::LayerId>,
 }
 
 /// What the ribbon needs to know about commands, supplied by the app so the
@@ -232,6 +253,20 @@ impl Ribbon {
         state: &mut RibbonState,
         source: &dyn CommandSource,
     ) -> RibbonOutput {
+        self.show_with(ui, theme, state, source, (&mut |_| {}, &mut |_| {}))
+    }
+
+    /// [`show`](Self::show), with `lead` drawn in the tab strip before the
+    /// tabs (the app's menu button and quick access toolbar) and `trail` at
+    /// its right end, so that they share its row.
+    pub fn show_with(
+        &self,
+        ui: &mut Ui,
+        theme: &Theme,
+        state: &mut RibbonState,
+        source: &dyn CommandSource,
+        extra: (Extra, Extra),
+    ) -> RibbonOutput {
         let c = &theme.colors;
         let cx = Ctx { theme, source };
         let mut out = RibbonOutput::default();
@@ -239,14 +274,21 @@ impl Ribbon {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
 
         let before = state.active_tab;
-        tabs::show(ui, theme, &mut state.active_tab, &self.tabs);
+        tabs::show(ui, theme, &mut state.active_tab, &self.tabs, extra);
         if state.active_tab != before {
             state.open_panel = None;
+            state.open_collapsed = None;
         }
 
         let Some(tab) = self.tabs.get(state.active_tab) else {
             return out;
         };
+        let available = ui.available_width() - 12.0;
+        let collapsed = self.collapsed_panels(ui, &cx, state, tab, available);
+        if !collapsed.iter().any(|c| *c) || state.open_collapsed.is_some_and(|(_, i)| !collapsed[i])
+        {
+            state.open_collapsed = None;
+        }
         Frame::new()
             .fill(c.ribbon_bg)
             .inner_margin(Margin::symmetric(6, 4))
@@ -255,9 +297,20 @@ impl Ribbon {
                 ui.horizontal_top(|ui| {
                     for (index, panel) in tab.panels.iter().enumerate() {
                         let id = (state.active_tab, index);
-                        if let Some(command) = panel_ui(ui, &cx, panel, id, state, &mut out.slots) {
-                            out.clicked = Some(command);
-                        }
+                        let height = if collapsed[index] {
+                            collapse::shown(ui, &cx, panel, id, state, &mut out)
+                        } else {
+                            let start = ui.next_widget_position().x;
+                            let (hit, height) =
+                                panel::panel_body(ui, &cx, panel, id, state, &mut out.slots);
+                            let width = ui.next_widget_position().x - start + collapse::DIVIDER_W;
+                            state.widths.insert((tab.title, panel.title), width);
+                            if hit.is_some() {
+                                out.clicked = hit;
+                            }
+                            height
+                        };
+                        divider(ui, c.divider, height);
                     }
                 });
             });
@@ -268,160 +321,71 @@ impl Ribbon {
     }
 }
 
-/// The panel title centered in `rect`, with the flyout arrow beside it when
-/// the panel is expandable. Returns true when the bar is clicked.
-fn title_bar(ui: &mut Ui, cx: &Ctx, panel: &Panel, rect: Rect, open: bool) -> bool {
-    let expandable = !panel.extra.is_empty();
-    let response = ui.interact(
-        rect,
-        ui.id().with(("ribbon_title", panel.title, open)),
-        if expandable {
-            Sense::click()
-        } else {
-            Sense::hover()
-        },
-    );
-    if expandable && (open || response.hovered()) {
-        paint_hover(ui, cx.theme, &response, rect, open);
-    }
-    let arrow_w = if expandable { 14.0 } else { 0.0 };
-    let title = tr(panel.title);
-    let title_w = text_width(ui, &title, LABEL_SIZE - 1.0);
-    let left = rect.center().x - (title_w + arrow_w) / 2.0;
-    let color = cx.theme.colors.text_weak;
-    let painter = ui.painter();
-    painter.text(
-        pos2(left, rect.center().y),
-        Align2::LEFT_CENTER,
-        title,
-        FontId::proportional(LABEL_SIZE - 1.0),
-        color,
-    );
-    if expandable {
-        crate::icon_set::paint(
-            painter,
-            pos2(left + title_w + 8.0, rect.center().y),
-            Align2::CENTER_CENTER,
-            if open {
-                crate::icons::RIBBON_PANEL_CLOSE
-            } else {
-                crate::icons::RIBBON_PANEL_OPEN
-            },
-            10.0,
-            color,
+impl Ribbon {
+    /// Which panels of `tab` are collapsed to fit `available`.
+    fn collapsed_panels(
+        &self,
+        ui: &mut Ui,
+        cx: &Ctx,
+        state: &mut RibbonState,
+        tab: &Tab,
+        available: f32,
+    ) -> Vec<bool> {
+        let now = (
+            ui.ctx().pixels_per_point().to_bits(),
+            rust_i18n::locale().to_string(),
         );
+        if state.measured_for.as_ref() != Some(&now) {
+            state.widths.clear();
+            state.measured_for = Some(now);
+        }
+        let mut full = Vec::new();
+        for (index, panel) in tab.panels.iter().enumerate() {
+            let key = (tab.title, panel.title);
+            let width = match state.widths.get(&key) {
+                Some(width) => *width,
+                None => {
+                    let width = measure(ui, cx, panel, (state.active_tab, index), state);
+                    state.widths.insert(key, width);
+                    width
+                }
+            };
+            full.push(width);
+        }
+        let small: Vec<f32> = tab
+            .panels
+            .iter()
+            .map(|p| collapse::button_width(ui, p) + collapse::DIVIDER_W)
+            .collect();
+        let titles: Vec<&str> = tab.panels.iter().map(|p| p.title).collect();
+        let order = collapse::order(&titles, &tab.collapse_first);
+        collapse::plan(&full, &small, &order, available)
     }
-    expandable && response.clicked()
 }
 
-fn panel_ui(
-    ui: &mut Ui,
-    cx: &Ctx,
-    panel: &Panel,
-    id: (usize, usize),
-    state: &mut RibbonState,
-    slots: &mut Vec<(&'static str, Rect)>,
-) -> Option<&'static str> {
-    let c = &cx.theme.colors;
-    let mut clicked = None;
-    let open = &mut state.open_panel;
-    let picks = &mut state.split_picks;
-    let is_open = *open == Some(id);
-    let mut title_rect = Rect::NOTHING;
-    let mut toggled = false;
-    let panel_rect = ui
-        .vertical(|ui| {
-            ui.spacing_mut().item_spacing = vec2(1.0, 0.0);
-            let row = ui.horizontal_top(|ui| {
-                // Every panel is as tall as a large button, whatever it holds.
-                ui.set_min_height(LARGE_H);
-                for column in &panel.columns {
-                    let hit = match column {
-                        Column::Large(item) => large_button(ui, cx, item),
-                        Column::LargeSplit(s) => split::large(ui, cx, s, picks),
-                        Column::Stack(items) => ui.vertical(|ui| stack(ui, cx, items)).inner,
-                        Column::Rows(rows) => {
-                            ui.vertical(|ui| rows::show(ui, cx, rows, picks, slots))
-                                .inner
-                        }
-                    };
-                    if hit.is_some() {
-                        clicked = hit;
-                    }
-                }
-            });
+/// How wide `panel` is when whole, found by drawing it where it cannot be
+/// seen.
+fn measure(ui: &mut Ui, cx: &Ctx, panel: &Panel, id: (usize, usize), state: &RibbonState) -> f32 {
+    let room = Rect::from_min_size(ui.cursor().min, vec2(4000.0, 400.0));
+    let mut hidden = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt(("ribbon_measure", panel.title))
+            .max_rect(room)
+            .layout(egui::Layout::left_to_right(egui::Align::Min))
+            .invisible(),
+    );
+    let mut scratch = RibbonState {
+        split_picks: state.split_picks.clone(),
+        ..RibbonState::default()
+    };
+    panel::panel_body(&mut hidden, cx, panel, id, &mut scratch, &mut Vec::new());
+    hidden.min_rect().width() + collapse::DIVIDER_W
+}
 
-            // Panel title, centered under the buttons.
-            let arrow_w = if panel.extra.is_empty() { 0.0 } else { 14.0 };
-            let title_w = text_width(ui, &tr(panel.title), LABEL_SIZE - 1.0);
-            let width = row.response.rect.width().max(title_w + arrow_w + 10.0);
-            let (rect, _) = ui.allocate_exact_size(vec2(width, PANEL_TITLE_H), Sense::hover());
-            title_rect = rect;
-            if !is_open {
-                toggled = title_bar(ui, cx, panel, rect, false);
-            }
-        })
-        .response
-        .rect;
-
-    if is_open {
-        // The flyout covers the title and carries it at its bottom edge.
-        let per_row = ((title_rect.width() - 8.0) / FLY_BTN).floor().max(1.0) as usize;
-        let area = egui::Area::new(egui::Id::new(("ribbon_panel_extra", id)))
-            .order(egui::Order::Foreground)
-            .fixed_pos(title_rect.left_top())
-            .show(ui.ctx(), |ui| {
-                ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                Frame::new()
-                    .fill(c.ribbon_bg)
-                    .stroke(Stroke::new(1.0_f32, c.border))
-                    .show(ui, |ui| {
-                        ui.set_width(title_rect.width());
-                        let mut hit = None;
-                        ui.add_space(4.0);
-                        for chunk in panel.extra.chunks(per_row) {
-                            ui.horizontal(|ui| {
-                                ui.add_space(4.0);
-                                for item in chunk {
-                                    let size = vec2(FLY_BTN, FLY_BTN);
-                                    if icon_button(ui, cx, item, size, 16.0) {
-                                        hit = Some(item.command);
-                                    }
-                                }
-                            });
-                        }
-                        ui.add_space(2.0);
-                        let (rect, _) = ui.allocate_exact_size(
-                            vec2(title_rect.width(), PANEL_TITLE_H),
-                            Sense::hover(),
-                        );
-                        toggled = title_bar(ui, cx, panel, rect, true);
-                        hit
-                    })
-                    .inner
-            });
-        if let Some(command) = area.inner {
-            clicked = Some(command);
-            *open = None;
-        }
-        let pressed_outside = ui.input(|i| {
-            i.pointer.any_pressed()
-                && i.pointer
-                    .interact_pos()
-                    .is_some_and(|p| !area.response.rect.contains(p))
-        });
-        if pressed_outside || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            *open = None;
-        }
-    }
-    if toggled {
-        *open = if is_open { None } else { Some(id) };
-    }
-
-    // Divider after the panel.
+/// The line after a panel, as tall as the panel.
+fn divider(ui: &mut Ui, color: egui::Color32, height: f32) {
     ui.add_space(4.0);
-    let (divider, _) = ui.allocate_exact_size(vec2(1.0, panel_rect.height()), Sense::hover());
-    ui.painter().rect_filled(divider, 0.0, c.divider);
+    let (rect, _) = ui.allocate_exact_size(vec2(1.0, height), Sense::hover());
+    ui.painter().rect_filled(rect, 0.0, color);
     ui.add_space(4.0);
-    clicked
 }

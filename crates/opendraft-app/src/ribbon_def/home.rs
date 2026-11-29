@@ -1,5 +1,5 @@
 //! The Home tab, laid out as AutoCAD 2020's: Draw, Modify, Annotation, Block,
-//! Groups, Utilities, Layers, Properties, Clipboard and View. Items whose
+//! Groups, Utilities, Layers, Properties, and Clipboard. Items whose
 //! command is not built yet name the command they will run, and show dimmed.
 
 use opendraft_ui::icons;
@@ -40,9 +40,9 @@ pub(super) fn home() -> Tab {
             layers(),
             properties(),
             clipboard(),
-            view(),
         ],
         contextual: false,
+        collapse_first: vec!["Clipboard", "Groups", "Utilities", "Block", "Annotation"],
     }
 }
 
@@ -397,28 +397,6 @@ fn clipboard() -> Panel {
     }
 }
 
-fn view() -> Panel {
-    Panel {
-        title: "View",
-        columns: vec![Column::LargeSplit(Split::labelled(
-            "Base",
-            vec![
-                item(
-                    "view.base_model",
-                    "From Model Space",
-                    icons::VIEW_BASE_MODEL,
-                ),
-                item(
-                    "view.base_inventor",
-                    "From Inventor",
-                    icons::VIEW_BASE_INVENTOR,
-                ),
-            ],
-        ))],
-        ..Default::default()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -451,8 +429,6 @@ mod tests {
         "layer.isolate",
         "layer.unisolate",
         "layer.states",
-        "view.base_model",
-        "view.base_inventor",
     ];
 
     #[test]
@@ -486,8 +462,7 @@ mod tests {
                 "Utilities",
                 "Layers",
                 "Properties",
-                "Clipboard",
-                "View"
+                "Clipboard"
             ]
         );
     }

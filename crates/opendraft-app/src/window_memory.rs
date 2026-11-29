@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 const FILE: &str = "window.json";
 /// Smallest size accepted from the file (the window's own minimum).
-const MIN_SIZE: [f32; 2] = [640.0, 400.0];
+const MIN_SIZE: [f32; 2] = [800.0, 400.0];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct WindowMemory {

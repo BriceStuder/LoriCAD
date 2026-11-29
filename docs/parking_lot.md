@@ -6,7 +6,7 @@ Keep it current: when something here is built, delete its line in the same chang
 
 ## Drawing commands
 
-- Blend Curves, gradient hatches from the ribbon, Table and Table Style, Groups (all of the Groups panel), Radius, Angle, Volume and ID Point, Calculator, Isolate and Unisolate, Layer States, and the Base view items: shown dimmed on the Home tab (`NOT_BUILT` in `opendraft-app/src/ribbon_def/home.rs`, kept true by a test). The Arc split button lists only 3-Point and Start, Center, End; AutoCAD lists eleven forms (the ARC command reaches them through its options).
+- Blend Curves, gradient hatches from the ribbon, Table and Table Style, Groups (all of the Groups panel), Radius, Angle, Volume and ID Point, Calculator, Isolate and Unisolate, Layer States: shown dimmed on the Home tab (`NOT_BUILT` in `opendraft-app/src/ribbon_def/home.rs`, kept true by a test). The Arc split button lists only 3-Point and Start, Center, End; AutoCAD lists eleven forms (the ARC command reaches them through its options).
 - LINE SINGLE and LINE MIDDLE (SL, ML): within either one the way of drawing cannot be switched.
 - Ellipse: Isocircle (needs isometric snap) and `PELLIPSE`.
 - Spline: closed and periodic creation, end tangents, a fit tolerance above 0, the Object option, SPLINEDIT and multifunction grips.
@@ -107,6 +107,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 - External references, records and files: a cross-drawing clipboard of a reference (refused, not flattened); xref-dependent dimension and multileader style records as first-class tables; DWG layer xref flags. A reference opened from DXF or DWG shows "Not loaded" until it is reloaded.
 
 ## Layers, linetypes and properties
+- Ribbon collapse, checks still owed: tried on Windows (dark theme) on the Home page only, at 1700, 1250, 1000 and 760 px wide, and the Layers flyout opened; not tried with a drawing open (the layer and property lists in a flyout were seen dimmed, not used), on Linux, at a larger interface scale, or in French.
 
 - Current colour, linetype and lineweight: the `CECOLOR`, `CELTYPE` and `CELWEIGHT` names, ByBlock, saving them in DXF and DWG headers; pasting and inserting still use the layer only.
 - Linetypes: `.lin` loading and what follows (see the plan below).
@@ -142,7 +143,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 
 ## Interface
 
-- Ribbon: responsive collapse when the window is narrower than the ribbon, pinning a flyout open, contextual tabs for a selected object (only the Block Editor and layouts have contextual tabs), Alt-key hints.
+- Ribbon: stages between a whole panel and a collapsed one (small icon-only rows, large buttons turning small: only whole-panel-to-button collapse is built), a scroll arrow for a tab too wide even when every panel is collapsed, pinning a flyout open, contextual tabs for a selected object (only the Block Editor and layouts have contextual tabs), Alt-key hints.
 - Command line: history kept between sessions and answers typed inside a command recorded, a user-editable alias table, user-rebindable shortcuts, icons in suggestions.
 - Command line strip: dragging the grip straight to a new place (it floats first), a settings button on the grip, Ctrl+9 reopening it where it was.
 - Docking: a target above the drawing, docking along the whole window's edge; a panel that shared a floating window returns to it only while another of its panels is still open there.
@@ -379,7 +380,7 @@ Planned 27-11-2026. Steps 1 (dialogs), 2 (panels), 3 (keys) and 4 (drag back) ar
 
 **Risks not yet tried:** glow with several windows (resize flicker, multisampling); a popup taller than a small dialog is cut off at the window's edge; the app's one zoom factor with windows on monitors of different scale; Linux window managers that ignore a requested position; closing a window while a command is running.
 
-**Parked: a custom main window frame.** The main window has the OS title bar and, below it, our own strip (`title_bar` in `app/chrome.rs`), so the top is stacked twice. The idea is `with_decorations(false)` and a merged strip, with `StartDrag`, `BeginResize` and `show_window_menu` handing move and resize to the OS (they exist for X11 and Wayland in winit 0.30). Left because the main loss is native behaviour that must be exactly right: the Win11 snap-layouts flyout on the maximise button needs Win32 non-client hit-testing (`unsafe`, forbidden here), egui exposes drawing into the title bar on macOS only, and nothing has been tried on Linux outside Mint. `sctk-adwaita` is not in `Cargo.lock`, so the main window may have no usable frame on GNOME Wayland today (not checked). If taken up: a time-boxed Windows spike, a checklist of native behaviours compared with Explorer, and a "Use the system title bar" setting.
+**Parked: a custom main window frame.** The main window has the OS title bar and, below it, one strip of ours that holds the badge, the quick access toolbar and the ribbon tabs (`ribbon` in `app/chrome.rs`), so the top is stacked twice. The idea is `with_decorations(false)` and the title merged into that strip, with `StartDrag`, `BeginResize` and `show_window_menu` handing move and resize to the OS (they exist for X11 and Wayland in winit 0.30). Left because the main loss is native behaviour that must be exactly right: the Win11 snap-layouts flyout on the maximise button needs Win32 non-client hit-testing (`unsafe`, forbidden here), egui exposes drawing into the title bar on macOS only, and nothing has been tried on Linux outside Mint. `sctk-adwaita` is not in `Cargo.lock`, so the main window may have no usable frame on GNOME Wayland today (not checked). If taken up: a time-boxed Windows spike, a checklist of native behaviours compared with Explorer, and a "Use the system title bar" setting.
 
 ## Note: automation endpoint name
 

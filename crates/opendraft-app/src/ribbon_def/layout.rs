@@ -56,5 +56,6 @@ pub(super) fn layout() -> Tab {
             },
         ],
         contextual: true,
+        collapse_first: vec![],
     }
 }

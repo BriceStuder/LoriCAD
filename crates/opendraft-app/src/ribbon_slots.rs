@@ -54,6 +54,7 @@ pub fn show(
     theme: &Theme,
     state: &AppState,
     slots: &[(&'static str, Rect)],
+    layer: Option<egui::LayerId>,
 ) -> Option<SlotEdit> {
     let doc = &state.docs[state.active];
     let document = doc.session.document();
@@ -61,7 +62,15 @@ pub fn show(
     let mut edit = None;
     for &(slot, rect) in slots {
         let id = egui::Id::new(("ribbon_slot", slot));
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        // A collapsed panel's flyout is a layer of its own, above the ribbon.
+        let mut child = match layer {
+            Some(layer) => egui::Ui::new(
+                ui.ctx().clone(),
+                id.with("flyout"),
+                egui::UiBuilder::new().layer_id(layer).max_rect(rect),
+            ),
+            None => ui.new_child(egui::UiBuilder::new().max_rect(rect)),
+        };
         // The Home page has no drawing behind it, so the lists are inert.
         if state.home {
             child.disable();
