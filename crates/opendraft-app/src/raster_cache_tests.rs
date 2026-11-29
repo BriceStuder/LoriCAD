@@ -77,7 +77,10 @@ fn a_picture_is_read_off_the_ui_thread_and_becomes_a_texture() {
 
 #[test]
 fn a_missing_file_says_so_and_starts_no_worker() {
-    let doc = drawing("c:/no/such/folder/plan.png");
+    // An absolute path on any system, to a folder that is not there.
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("no-such-folder").join("plan.png");
+    let doc = drawing(&missing.to_string_lossy());
     let ctx = egui::Context::default();
     let mut cache = RasterCache::default();
     let ImageSlot::Failed(why) = settle(&mut cache, &ctx, &doc) else {
