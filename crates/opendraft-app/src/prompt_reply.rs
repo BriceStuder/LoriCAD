@@ -128,7 +128,8 @@ pub(crate) fn typed_reply_with_mode(
         | Wants::BlockDialog
         | Wants::FieldDialog
         | Wants::XrefLoad
-        | Wants::XrefAttachDialog => None,
+        | Wants::XrefAttachDialog
+        | Wants::ImageAttachDialog => None,
     };
     answer.or_else(|| keyword_reply(ask, text))
 }

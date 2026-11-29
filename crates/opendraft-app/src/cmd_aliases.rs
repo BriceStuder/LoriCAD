@@ -209,6 +209,7 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     // Raster images.
     ("IAT", "IMAGEATTACH", "raster.attach"),
     ("IMAGEATTACH", "IMAGEATTACH", "raster.attach"),
+    ("-IMAGE", "-IMAGE", "raster.attach_line"),
     ("ICL", "IMAGECLIP", "raster.clip"),
     ("IMAGECLIP", "IMAGECLIP", "raster.clip"),
     ("XREF", "XREF", "xref.palette"),

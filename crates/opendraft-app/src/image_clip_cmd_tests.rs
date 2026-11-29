@@ -15,7 +15,7 @@ fn drawing(rotation: &str) -> (AppState, TempDir) {
         .unwrap();
     let typed = path.to_string_lossy().replace('\\', "/");
     let mut state = AppState::new();
-    state.start_command("IMAGEATTACH", crate::image_cmd::image_attach);
+    state.start_command("-IMAGE", crate::image_cmd::image_attach_line);
     state.settle_command();
     for answer in [typed.as_str(), "0,0", "1", rotation] {
         state.cmd_submit(answer);

@@ -7,7 +7,9 @@ use std::sync::Arc;
 use opendraft_core::block::attribute_draft::{DefinitionDraft, EditorDraft};
 use opendraft_core::block::block_draft::BlockDraft;
 use opendraft_core::block::FieldDraft;
-use opendraft_core::{overkill, Entity, EntityId, MText, Point, XrefAttachDraft, XrefLoadRequest};
+use opendraft_core::{
+    overkill, Entity, EntityId, ImageAttachDraft, MText, Point, XrefAttachDraft, XrefLoadRequest,
+};
 
 pub use crate::answer::{Answer, NumberOrPoint, Picked, Swept};
 pub use crate::reply::{BlockDialogButton, Reply};
@@ -323,6 +325,8 @@ pub enum Wants {
     /// The Attach External Reference dialog, opened on
     /// [`Prompt::xref_attach`].
     XrefAttachDialog,
+    /// The Attach Image dialog, opened on [`Prompt::image_attach`].
+    ImageAttachDialog,
 }
 
 /// The default a prompt offers, left as a value so the UI can write it in the
@@ -389,6 +393,8 @@ pub struct Prompt {
     pub xref_load: Option<Box<XrefLoadRequest>>,
     /// For [`Wants::XrefAttachDialog`]: what it opens with.
     pub xref_attach: Option<Box<XrefAttachDraft>>,
+    /// For [`Wants::ImageAttachDialog`]: what it opens with.
+    pub image_attach: Option<Box<ImageAttachDraft>>,
 }
 
 impl Prompt {
@@ -423,6 +429,7 @@ impl Prompt {
             field_dialog: None,
             xref_load: None,
             xref_attach: None,
+            image_attach: None,
         }
     }
 }

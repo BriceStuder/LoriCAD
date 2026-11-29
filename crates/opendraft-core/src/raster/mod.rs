@@ -5,12 +5,14 @@
 //! by every entity that shows the file. This is the same relationship as a
 //! block definition and a block reference.
 
+mod attach_draft;
 mod def;
 mod image;
 mod placement;
 mod settings;
 mod validate;
 
+pub use attach_draft::ImageAttachDraft;
 pub use def::{RasterImageDef, RasterImageDefId, RasterResolutionUnits};
 pub use image::{ImageClip, ImageClipBoundary, ImageEntity, RasterImageError};
 pub use placement::attach_pixel_size;

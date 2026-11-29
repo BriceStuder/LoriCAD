@@ -34,6 +34,7 @@ mod file_dialogs;
 mod file_menu;
 mod history_keys;
 mod home_page;
+pub(crate) mod image_attach_dialog;
 mod linetype_dialog;
 mod mleader_manager;
 mod mleader_style_dialog;

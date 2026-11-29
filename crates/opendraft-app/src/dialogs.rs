@@ -28,6 +28,8 @@ pub struct CommandDialogs {
     pub field: Option<FieldDraft>,
     /// The Attach External Reference dialog, while it is open.
     pub xref_attach: Option<opendraft_core::XrefAttachDraft>,
+    /// The Attach Image dialog, while it is open.
+    pub image_attach: Option<crate::app::image_attach_dialog::Attaching>,
     /// The Drawing Properties dialog, while it is open.
     pub properties: Option<DrawingProperties>,
     /// The Plot dialog (`PLOT`, `PREVIEW`), while it is open.
@@ -61,6 +63,7 @@ impl AppState {
             || self.command_dialogs.block.is_some()
             || self.command_dialogs.field.is_some()
             || self.command_dialogs.xref_attach.is_some()
+            || self.command_dialogs.image_attach.is_some()
             || (self.purge.open && !self.command_running())
             || self.show_linetypes
             || self.show_text_styles

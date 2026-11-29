@@ -16,9 +16,9 @@ fn picture(width: u32, height: u32) -> (TempDir, String) {
     (dir, typed)
 }
 
-/// Runs IMAGEATTACH with these answers in order.
+/// Runs -IMAGE with these answers in order.
 fn attach(state: &mut AppState, answers: &[&str]) {
-    state.start_command("IMAGEATTACH", image_attach);
+    state.start_command("-IMAGE", image_attach_line);
     state.settle_command();
     for answer in answers {
         state.cmd_submit(answer);
@@ -125,4 +125,91 @@ fn the_vectors_of_a_pixel_follow_the_rotation() {
     let (u, v) = placement((0.5, 2.0), 2.0, std::f64::consts::FRAC_PI_2);
     assert!(u.x.abs() < 1e-12 && (u.y - 1.0).abs() < 1e-12);
     assert!((v.x + 4.0).abs() < 1e-12 && v.y.abs() < 1e-12);
+}
+
+/// Opens the dialog with IMAGEATTACH and says what the dialog held.
+fn dialog(state: &mut AppState) -> opendraft_core::ImageAttachDraft {
+    state.start_command("IMAGEATTACH", image_attach);
+    state.settle_command();
+    state
+        .waiting()
+        .and_then(|ask| ask.image_attach.clone())
+        .map(|draft| *draft)
+        .expect("the Attach Image dialog")
+}
+
+fn accept(state: &mut AppState, draft: opendraft_core::ImageAttachDraft) {
+    state.reply(opendraft_commands::Reply::ImageAttach(Box::new(draft)));
+    state.settle_command();
+}
+
+#[test]
+fn the_dialog_starts_empty_with_the_remembered_path_type() {
+    let mut state = AppState::new();
+    let draft = dialog(&mut state);
+    assert!(draft.source_path.is_empty() && draft.name.is_empty());
+    assert_eq!(draft.path_type, opendraft_core::XrefPathType::Relative);
+    assert_eq!(
+        (draft.insertion, draft.scale, draft.rotation),
+        (None, None, None)
+    );
+}
+
+#[test]
+fn values_typed_in_the_dialog_skip_the_prompts_and_name_the_picture() {
+    let (_dir, path) = picture(4, 3);
+    let mut state = AppState::new();
+    let mut draft = dialog(&mut state);
+    draft.source_path = path;
+    draft.name = "site plan".to_owned();
+    draft.path_type = opendraft_core::XrefPathType::Full;
+    draft.insertion = Some(Point::new(5.0, 6.0));
+    draft.scale = Some(2.0);
+    draft.rotation = Some(std::f64::consts::FRAC_PI_2);
+    accept(&mut state, draft);
+    assert!(!state.command_running(), "nothing was left to ask");
+    let image = &images(&state)[0];
+    assert_eq!(image.insertion, Point::new(5.0, 6.0));
+    assert!((image.width_units() - 8.0).abs() < 1e-9);
+    assert!(image.u.x.abs() < 1e-9 && (image.u.y - 2.0).abs() < 1e-9);
+    let doc = state.session().document();
+    assert_eq!(doc.raster_defs()[0].name, "site plan");
+    assert_eq!(doc.validate(), Ok(()));
+}
+
+#[test]
+fn what_the_dialog_leaves_on_screen_is_asked_in_the_drawing() {
+    let (_dir, path) = picture(4, 3);
+    let mut state = AppState::new();
+    let mut draft = dialog(&mut state);
+    draft.source_path = path;
+    draft.name = "plan".to_owned();
+    draft.scale = Some(1.0);
+    accept(&mut state, draft);
+    // The insertion point and rotation are still to be given.
+    state.answer_point(Point::new(1.0, 2.0));
+    state.settle_command();
+    state.cmd_submit("0");
+    state.settle_command();
+    assert_eq!(images(&state)[0].insertion, Point::new(1.0, 2.0));
+}
+
+#[test]
+fn cancelling_the_dialog_attaches_nothing() {
+    let mut state = AppState::new();
+    dialog(&mut state);
+    state.cancel_command();
+    state.settle_command();
+    let doc = state.session().document();
+    assert!(doc.objects().is_empty() && doc.raster_defs().is_empty());
+}
+
+#[test]
+fn a_dialog_picture_that_cannot_be_read_says_so_and_attaches_nothing() {
+    let mut state = AppState::new();
+    let mut draft = dialog(&mut state);
+    draft.source_path = "c:/no/such/folder/plan.png".to_owned();
+    draft.name = "plan".to_owned();
+    accept(&mut state, draft);
+    assert!(state.session().document().objects().is_empty());
 }
