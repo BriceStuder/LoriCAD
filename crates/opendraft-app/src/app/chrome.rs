@@ -10,6 +10,7 @@ use rust_i18n::t;
 use super::command_source::Source;
 use super::update_notice::update_notice;
 use super::{OpenDraftApp, QUICK_ACCESS};
+use crate::state::AppState;
 
 const READOUT_WIDTH: f32 = 165.0;
 
@@ -17,70 +18,6 @@ const READOUT_WIDTH: f32 = 165.0;
 type CountKey = ((u64, u64), Option<opendraft_core::LayoutId>);
 
 impl OpenDraftApp {
-    /// App menu button, quick access toolbar and title.
-    pub(super) fn title_bar(&mut self, ctx: &egui::Context) {
-        let mut clicked = None;
-        let mut badge = None;
-        let mut go_home = false;
-        let update_view = self.updates.view(
-            self.state.settings.update_checks,
-            crate::updates::now_secs(),
-        );
-        egui::TopBottomPanel::top("title_bar")
-            .frame(
-                egui::Frame::new()
-                    .fill(self.theme.colors.window_bg)
-                    .inner_margin(egui::Margin::symmetric(8, 4)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    let (rect, menu_button) =
-                        ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::click());
-                    let mut hole = self.theme.colors.window_bg;
-                    if menu_button.hovered() {
-                        hole = ui.visuals().widgets.hovered.weak_bg_fill;
-                        ui.painter().rect_filled(rect, 4.0, hole);
-                    }
-                    super::badge::paint(ui.painter(), rect.shrink(3.0), hole);
-                    badge = Some((rect, menu_button.clicked()));
-                    ui.separator();
-                    for (icon, id) in QUICK_ACCESS {
-                        let enabled = self.registry.is_enabled(id, &self.state);
-                        let tip = match self.registry.get(id) {
-                            Some(c) => match c.shortcut {
-                                Some(s) => format!("{} ({s})", c.label),
-                                None => c.label.to_owned(),
-                            },
-                            None => (*id).to_owned(),
-                        };
-                        let response = ui
-                            .add_enabled_ui(enabled, |ui| {
-                                widgets::icon_button(ui, &self.theme, *icon, &tip)
-                            })
-                            .inner;
-                        if response.clicked() {
-                            clicked = Some(*id);
-                        }
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        go_home = update_notice(ui, &self.theme, &update_view);
-                    });
-                });
-            });
-        if let Some(id) = clicked {
-            self.run(id);
-        }
-        if let Some((rect, pressed)) = badge {
-            if pressed {
-                self.toggle_file_menu(ctx);
-            }
-            self.file_menu(ctx, rect);
-        }
-        if go_home {
-            self.state.show_home();
-        }
-    }
-
     /// How many objects the space being edited holds, counted once for each
     /// state of the drawing: counting walks every object, which the status bar
     /// cannot afford in each frame of a big drawing.
@@ -100,6 +37,9 @@ impl OpenDraftApp {
         count
     }
 
+    /// The tab strip, which also holds the app menu button and the quick
+    /// access toolbar before the tabs and the title notice at its right end,
+    /// then the ribbon under it.
     pub(super) fn ribbon(&mut self, ctx: &egui::Context) {
         // The Block Editor and layouts bring a tab of their own.
         use crate::ribbon_def::{ribbon_for, tab_after_change, RibbonContext};
@@ -114,6 +54,13 @@ impl OpenDraftApp {
         }
         let mut clicked = None;
         let mut edit = None;
+        let mut quick = None;
+        let mut badge = None;
+        let mut go_home = false;
+        let update_view = self.updates.view(
+            self.state.settings.update_checks,
+            crate::updates::now_secs(),
+        );
         egui::TopBottomPanel::top("ribbon")
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| {
@@ -123,9 +70,20 @@ impl OpenDraftApp {
                     dock: &self.dock,
                     detached: &self.detached,
                 };
-                let out = self
-                    .ribbon
-                    .show(ui, &self.theme, &mut self.ribbon_state, &source);
+                let strip = self.theme.colors.tab_strip();
+                let out = self.ribbon.show_with(
+                    ui,
+                    &self.theme,
+                    &mut self.ribbon_state,
+                    &source,
+                    (
+                        &mut |ui| {
+                            badge = Some(menu_button(ui, strip));
+                            quick = quick_access(ui, &self.theme, &self.registry, &self.state);
+                        },
+                        &mut |ui| go_home = update_notice(ui, &self.theme, &update_view),
+                    ),
+                );
                 clicked = out.clicked;
                 let slots = &out.slots;
                 let inline = crate::ribbon_slots::show(ui, &self.theme, &self.state, slots, None);
@@ -136,8 +94,17 @@ impl OpenDraftApp {
         if let Some(edit) = edit {
             self.state.apply_slot_edit(edit);
         }
-        if let Some(id) = clicked {
+        if let Some(id) = clicked.or(quick) {
             self.run(id);
+        }
+        if let Some((rect, pressed)) = badge {
+            if pressed {
+                self.toggle_file_menu(ctx);
+            }
+            self.file_menu(ctx, rect);
+        }
+        if go_home {
+            self.state.show_home();
         }
     }
 
@@ -277,6 +244,47 @@ impl OpenDraftApp {
 }
 
 /// "1 object", "12 objects" in the status bar.
+/// The app's badge, which opens the file menu: where it is, and whether
+/// it was pressed.
+fn menu_button(ui: &mut egui::Ui, behind: egui::Color32) -> (egui::Rect, bool) {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::click());
+    let mut hole = behind;
+    if response.hovered() {
+        hole = ui.visuals().widgets.hovered.weak_bg_fill;
+        ui.painter().rect_filled(rect, 4.0, hole);
+    }
+    super::badge::paint(ui.painter(), rect.shrink(3.0), hole);
+    ui.separator();
+    (rect, response.clicked())
+}
+
+/// The quick access toolbar; the command of the icon clicked.
+fn quick_access(
+    ui: &mut egui::Ui,
+    theme: &opendraft_ui::Theme,
+    registry: &opendraft_commands::Registry<AppState>,
+    state: &AppState,
+) -> Option<&'static str> {
+    let mut clicked = None;
+    for (icon, id) in QUICK_ACCESS {
+        let enabled = registry.is_enabled(id, state);
+        let tip = match registry.get(id) {
+            Some(c) => match c.shortcut {
+                Some(s) => format!("{} ({s})", c.label),
+                None => c.label.to_owned(),
+            },
+            None => (*id).to_owned(),
+        };
+        let response = ui
+            .add_enabled_ui(enabled, |ui| widgets::icon_button(ui, theme, *icon, &tip))
+            .inner;
+        if response.clicked() {
+            clicked = Some(*id);
+        }
+    }
+    clicked
+}
+
 fn object_count_text(count: usize) -> String {
     if count == 1 {
         t!("1 object").into_owned()

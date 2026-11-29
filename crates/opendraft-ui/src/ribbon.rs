@@ -179,6 +179,9 @@ pub struct Ribbon {
     pub tabs: Vec<Tab>,
 }
 
+/// What the app draws in the tab strip: before the tabs, or at its right end.
+pub type Extra<'a> = &'a mut dyn FnMut(&mut Ui);
+
 /// Per-frame UI state the app keeps alongside its [`Ribbon`].
 #[derive(Clone, Debug, Default)]
 pub struct RibbonState {
@@ -250,6 +253,20 @@ impl Ribbon {
         state: &mut RibbonState,
         source: &dyn CommandSource,
     ) -> RibbonOutput {
+        self.show_with(ui, theme, state, source, (&mut |_| {}, &mut |_| {}))
+    }
+
+    /// [`show`](Self::show), with `lead` drawn in the tab strip before the
+    /// tabs (the app's menu button and quick access toolbar) and `trail` at
+    /// its right end, so that they share its row.
+    pub fn show_with(
+        &self,
+        ui: &mut Ui,
+        theme: &Theme,
+        state: &mut RibbonState,
+        source: &dyn CommandSource,
+        extra: (Extra, Extra),
+    ) -> RibbonOutput {
         let c = &theme.colors;
         let cx = Ctx { theme, source };
         let mut out = RibbonOutput::default();
@@ -257,7 +274,7 @@ impl Ribbon {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
 
         let before = state.active_tab;
-        tabs::show(ui, theme, &mut state.active_tab, &self.tabs);
+        tabs::show(ui, theme, &mut state.active_tab, &self.tabs, extra);
         if state.active_tab != before {
             state.open_panel = None;
             state.open_collapsed = None;

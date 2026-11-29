@@ -19,7 +19,7 @@ fn menu_frame(app: &mut OpenDraftApp, ctx: &egui::Context, events: Vec<Event>, t
         app.file_menu_shortcut(ctx);
         app.route_typing_to_command_line(ctx);
         app.handle_shortcuts(ctx);
-        app.title_bar(ctx);
+        app.ribbon(ctx);
         app.panels(ctx);
     });
 }

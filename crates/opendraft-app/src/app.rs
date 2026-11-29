@@ -410,7 +410,6 @@ impl eframe::App for OpenDraftApp {
         self.file_menu_shortcut(ctx);
         self.route_typing_to_command_line(ctx);
         self.handle_shortcuts(ctx);
-        self.title_bar(ctx);
         self.ribbon(ctx);
         self.document_tabs(ctx);
         self.status_bar(ctx);
