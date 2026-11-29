@@ -59,6 +59,21 @@ fn turned(sheet: PlotSheet) -> PlotSheet {
     for contour in page.fills.iter_mut().flat_map(|f| f.contours.iter_mut()) {
         turn(contour);
     }
+    // A picture turns with the page: its origin and both its steps.
+    for picture in &mut page.pictures {
+        let (o, u, v) = (picture.origin, picture.u, picture.v);
+        let moved = |p: Point| Point::new(p.y, width - p.x);
+        let origin = moved(o);
+        let step = |s: Point| {
+            let far = moved(Point::new(o.x + s.x, o.y + s.y));
+            Point::new(far.x - origin.x, far.y - origin.y)
+        };
+        picture.origin = origin;
+        picture.u = step(u);
+        picture.v = step(v);
+        let (a, b) = (moved(picture.window.min), moved(picture.window.max));
+        picture.window = Bounds::from_points(a, b);
+    }
     page
 }
 
@@ -89,6 +104,8 @@ pub fn paper_on_sheet(document: &Document, layout: LayoutId) -> Result<Bounds, P
     validate_plot(&layout.plot).map_err(PlotError::Invalid)?;
     let (width, height) = layout.page_size();
     let mut sheet = PlotSheet {
+        pictures: Vec::new(),
+        folder: None,
         width,
         height,
         paths: Vec::new(),
@@ -153,6 +170,8 @@ pub fn placed(document: &Document, space: PlotSpace) -> Result<(Point, f64), Plo
     validate_plot(plot).map_err(PlotError::Invalid)?;
     let (width, height) = layout.map_or((0.0, 0.0), crate::Layout::page_size);
     let mut drawn = PlotSheet {
+        pictures: Vec::new(),
+        folder: None,
         width,
         height,
         paths: Vec::new(),

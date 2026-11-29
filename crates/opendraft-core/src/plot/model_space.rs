@@ -45,6 +45,8 @@ pub(super) fn model_sheet(document: &Document) -> Result<PlotSheet, PlotError> {
         Point::new(source.max.x + margin, source.max.y + margin),
     );
     let mut sheet = PlotSheet {
+        pictures: Vec::new(),
+        folder: None,
         width: source.max.x - source.min.x,
         height: source.max.y - source.min.y,
         paths: Vec::new(),

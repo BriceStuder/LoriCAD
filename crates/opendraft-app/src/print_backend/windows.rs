@@ -206,6 +206,8 @@ mod tests {
             copies: 3,
             dpi: 100,
             sheet: PlotSheet {
+                pictures: Vec::new(),
+                folder: None,
                 width: 297.0,
                 height: 210.0,
                 paths: Vec::new(),

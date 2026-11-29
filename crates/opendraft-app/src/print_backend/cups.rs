@@ -215,6 +215,8 @@ mod tests {
 
     fn sheet() -> PlotSheet {
         PlotSheet {
+            pictures: Vec::new(),
+            folder: None,
             width: 297.0,
             height: 210.0,
             paths: Vec::new(),

@@ -20,6 +20,7 @@ mod bitmap;
 mod decode;
 mod error;
 mod limits;
+mod mask;
 mod metadata;
 mod probe;
 
@@ -31,6 +32,7 @@ pub use limits::{
     RasterLimits, DRAFT_DOWNSAMPLE_SIDE, HIGH_DOWNSAMPLE_SIDE, MAX_DECODE_BYTES, MAX_DECODE_PIXELS,
     MAX_DECODE_SIDE, MAX_FILE_BYTES, MAX_METADATA_SIDE,
 };
+pub use mask::polygon_mask;
 pub use probe::{probe, RasterFormat, RasterProbe};
 
 #[cfg(test)]

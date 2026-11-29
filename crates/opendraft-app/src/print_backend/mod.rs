@@ -358,6 +358,8 @@ mod tests {
 
     fn sheet(w: f64, h: f64) -> PlotSheet {
         PlotSheet {
+            pictures: Vec::new(),
+            folder: None,
             width: w,
             height: h,
             paths: Vec::new(),

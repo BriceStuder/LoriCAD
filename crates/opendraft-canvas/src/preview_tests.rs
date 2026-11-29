@@ -152,6 +152,8 @@ fn a_fill_covers_its_shape_not_its_hole_and_has_soft_edges() {
     // Wound the other way, as a hole is.
     let hole = vec![pt(5.0, 3.0), pt(5.0, 5.0), pt(8.0, 5.0), pt(8.0, 3.0)];
     let sheet = PlotSheet {
+        pictures: Vec::new(),
+        folder: None,
         width: 25.6,
         height: 16.0,
         paths: Vec::new(),
@@ -200,6 +202,8 @@ fn strokes_off_the_sheet_or_not_numbers_do_no_harm() {
         width: 0.1,
     };
     let sheet = PlotSheet {
+        pictures: Vec::new(),
+        folder: None,
         width: 25.6,
         height: 16.0,
         paths: vec![

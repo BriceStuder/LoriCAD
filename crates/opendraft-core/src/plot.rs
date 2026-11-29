@@ -6,18 +6,23 @@
 //! `opendraft-files` turn it into SVG or PDF.
 
 use crate::plot_hatch;
-use crate::plot_plan::{validate_plot, within_limits, PlotValidationError};
+use crate::plot_plan::{validate_plot, within_limits};
 use crate::plot_settings::flags;
 use crate::plot_text::{clip_polygon, object_fills};
 use crate::{Bounds, Color, Document, Entity, LayoutId, Point};
 
+mod error;
 mod model_space;
 mod outlines;
 mod page;
+mod picture;
 mod settings;
 
+pub use error::PlotError;
 use outlines::dashed_outlines;
 pub use page::{centred_origin, page_as_read, paper_on_sheet, placed, plot_page};
+use picture::add_picture;
+pub use picture::PlotPicture;
 
 /// How far a flattened curve may stray from the true one, in paper millimetres.
 pub(crate) const TOLERANCE_MM: f64 = 0.02;
@@ -53,6 +58,10 @@ pub enum Painted<'a> {
 /// A sheet ready to write.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlotSheet {
+    /// Raster pictures, painted first.
+    pub pictures: Vec<PlotPicture>,
+    /// The folder of the drawing's file, to find pictures by a relative path.
+    pub folder: Option<String>,
     pub width: f64,
     pub height: f64,
     pub paths: Vec<PlotPath>,
@@ -90,40 +99,6 @@ impl PlotSheet {
     }
 }
 
-/// Why a layout could not be plotted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PlotError {
-    NoLayout,
-    /// A curve would need more points than allowed to stay within the
-    /// plot's tolerance; plotting it coarser would not be faithful.
-    TooDetailed,
-    /// A hatch pattern would take more lines than the limits allow.
-    HatchTooDense,
-    /// The requested area depends on an application view OpenDraft does not persist.
-    UnsupportedArea,
-    /// The page setup cannot be plotted as it stands.
-    Invalid(PlotValidationError),
-    /// The plot would hold more paths or points than the limits allow.
-    ResourceLimit,
-}
-
-impl std::fmt::Display for PlotError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::NoLayout => "there is no such layout to plot",
-            Self::TooDetailed => {
-                "an ellipse is too large to plot within 0.02 mm; plot a smaller part of it"
-            }
-            Self::HatchTooDense => "a hatch pattern is too dense to plot; increase its scale",
-            Self::UnsupportedArea => {
-                "Display and named-view plot areas are not available; use Layout, Extents or Window"
-            }
-            Self::Invalid(e) => return e.fmt(f),
-            Self::ResourceLimit => "the plot is too large; plot a smaller area or fewer objects",
-        })
-    }
-}
-
 /// What is plotted: the Model tab, or one of the layouts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlotSpace {
@@ -158,6 +133,8 @@ fn layout_sheet(document: &Document, layout: &crate::Layout) -> Result<PlotSheet
     // them onto the paper.
     let (width, height) = layout.page_size();
     let mut sheet = PlotSheet {
+        pictures: Vec::new(),
+        folder: None,
         width,
         height,
         paths: Vec::new(),
@@ -260,6 +237,10 @@ pub(crate) fn add_viewed(
     // window of the object's units that frame shows.
     let (to_paper, frame, window) = view;
     let (rgb, width) = look(document, object);
+    if let Entity::Image(image) = &object.entity {
+        add_picture(sheet, document, image, rgb, width, view);
+        return Ok(());
+    }
     let ribbons = wide_ribbons(object, tolerance);
     let outlines = if ribbons.as_ref().is_some_and(|r| r.covers_all) {
         Vec::new()
@@ -977,6 +958,8 @@ mod tests {
             width: 0.1,
         };
         let mut sheet = PlotSheet {
+            pictures: Vec::new(),
+            folder: None,
             width: 10.0,
             height: 10.0,
             paths: vec![path(1.0), path(2.0)],

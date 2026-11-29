@@ -24,6 +24,8 @@ pub fn plot_region(
     }
     let scale = width / span;
     let mut sheet = PlotSheet {
+        pictures: Vec::new(),
+        folder: None,
         width,
         height: rise * scale,
         paths: Vec::new(),
