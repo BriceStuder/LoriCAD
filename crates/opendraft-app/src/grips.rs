@@ -228,7 +228,10 @@ fn ask(
     };
     macro_rules! options {
         ($options:expr) => {{
-            let mut options = $options.base(base).ghost(ghost).keyword("Base point", "B");
+            let mut options = $options
+                .base(base)
+                .ghost_existing(ghost)
+                .keyword("Base point", "B");
             if !copy {
                 options = options.keyword("Copy", "C");
             }

@@ -107,12 +107,15 @@ pub struct RegionSelect {
 /// Draws what a command is about to make for a pointer position.
 pub type Ghost = Arc<dyn Fn(Point) -> Vec<Entity> + Send + Sync>;
 
-/// How a ghost is drawn: the usual preview, or the colours of a selection
-/// region (blue for Window, green and dashed for Crossing and Fence).
+/// How a ghost is drawn: as the new object it previews (in the colour new
+/// objects get), in the accent for objects that already exist, or in the
+/// colours of a selection region (blue for Window, green and dashed for
+/// Crossing and Fence).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GhostStyle {
     #[default]
     Normal,
+    Existing,
     Window,
     Crossing,
 }

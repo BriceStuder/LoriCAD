@@ -100,7 +100,7 @@ pub fn stretch_objects(ed: &mut Editor) -> Result<(), Cancelled> {
     let (shown, inside) = (found.clone(), region.clone());
     let options = PointOptions::new(key!("Specify second point"))
         .base(base)
-        .ghost(move |at| {
+        .ghost_existing(move |at| {
             shown
                 .iter()
                 .filter_map(|(_, e)| {

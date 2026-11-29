@@ -22,7 +22,7 @@ pub fn move_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             ))
             .dimensions(opendraft_commands::DynamicDimensions::Polar)
             .base(base)
-            .ghost(move |at| {
+            .ghost_existing(move |at| {
                 ghost_of
                     .iter()
                     .map(|e| e.translated(at.x - base.x, at.y - base.y))
@@ -38,7 +38,9 @@ pub fn move_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             let ghost_of = originals;
             let options = PointOptions::new(key!("Specify displacement"))
                 .default(Point::new(0.0, 0.0))
-                .ghost(move |at| ghost_of.iter().map(|e| e.translated(at.x, at.y)).collect());
+                .ghost_existing(move |at| {
+                    ghost_of.iter().map(|e| e.translated(at.x, at.y)).collect()
+                });
             let displacement = ed.get_point(options)?;
             (displacement.x, displacement.y)
         }
@@ -82,7 +84,7 @@ pub fn copy_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             .dimensions(opendraft_commands::DynamicDimensions::Polar)
             .base(base)
             .keyword("Exit", "E")
-            .ghost(move |at| {
+            .ghost_existing(move |at| {
                 ghosts
                     .iter()
                     .map(|e| e.translated(at.x - base.x, at.y - base.y))
@@ -124,7 +126,7 @@ pub fn mirror_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         let options = PointOptions::new(key!("Specify second point of mirror line"))
             .dimensions(opendraft_commands::DynamicDimensions::Polar)
             .base(first)
-            .ghost(move |at| {
+            .ghost_existing(move |at| {
                 if at == first {
                     return Vec::new();
                 }

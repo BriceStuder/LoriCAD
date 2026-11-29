@@ -8,7 +8,7 @@ use super::{CanvasStyle, View};
 use crate::snap::{SnapKind, SnapModes, SnapPoint};
 
 /// Half the size of a marker, in screen points.
-const R: f32 = 5.0;
+const R: f32 = 6.5;
 
 /// Draw `kind`'s shape centred on `c`.
 fn glyph(painter: &Painter, c: Pos2, kind: SnapKind, stroke: Stroke) {

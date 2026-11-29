@@ -206,7 +206,7 @@ fn change_objects(ed: &mut Editor, mode: Mode) -> Result<(), Cancelled> {
             Mode::Dynamic => {
                 let shown = target.clone();
                 let options = PointOptions::new(key!("Specify new end point"))
-                    .ghost(move |p| shown.lengthened_to(end, p).into_iter().collect());
+                    .ghost_existing(move |p| shown.lengthened_to(end, p).into_iter().collect());
                 let Answer::Value(p) = ed.ask_point(options)? else {
                     continue;
                 };

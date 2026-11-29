@@ -165,7 +165,7 @@ fn place_block(ed: &mut Editor, block: Arc<BlockDef>) -> Result<(), Cancelled> {
         let options = PointOptions::new(key!("Specify insertion point"))
             .keyword("Scale", "S")
             .keyword("Rotate", "R")
-            .ghost(move |at| {
+            .ghost_existing(move |at| {
                 let defaults = shown.new_references(|d| d.default_value.clone());
                 vec![placed(&shown, at, s, r, defaults)]
             });

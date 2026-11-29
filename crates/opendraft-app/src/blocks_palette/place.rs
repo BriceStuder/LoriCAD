@@ -200,7 +200,7 @@ fn ask_point(
         let prompt = PointOptions::new(key!("Specify insertion point"))
             .keyword("Scale", "S")
             .keyword("Rotate", "R")
-            .ghost(move |at| {
+            .ghost_existing(move |at| {
                 let options = now(&options);
                 let s = typed.scale(&options);
                 let r = typed.rotation(&options, level);
@@ -246,7 +246,7 @@ fn ask_angle(
     let asked = NumberOptions::new(key!("Specify rotation angle"))
         .default(level)
         .base(at)
-        .ghost(move |pointer| {
+        .ghost_existing(move |pointer| {
             let r = (pointer.y - at.y).atan2(pointer.x - at.x);
             let defaults = shown.new_references(|d| d.default_value.clone());
             vec![placed(&shown, at, s, r, defaults)]

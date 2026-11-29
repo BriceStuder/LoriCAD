@@ -115,7 +115,7 @@ fn break_options(target: &opendraft_core::Entity, first: Point, message: &str) -
     let shown = target.clone();
     PointOptions::new(message)
         .base(first)
-        .ghost(move |at| shown.break_between(first, at).unwrap_or_default())
+        .ghost_existing(move |at| shown.break_between(first, at).unwrap_or_default())
 }
 
 #[cfg(test)]

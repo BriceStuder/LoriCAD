@@ -130,7 +130,7 @@ pub fn offset_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         loop {
             let shown = source.clone();
             let mut options = PointOptions::new(message)
-                .ghost(move |at| copy_for(&shown, gap, at).into_iter().collect())
+                .ghost_existing(move |at| copy_for(&shown, gap, at).into_iter().collect())
                 .keyword("Exit", "E");
             if !multiple {
                 options = options.keyword("Multiple", "M");

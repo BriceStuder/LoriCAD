@@ -44,7 +44,7 @@ fn first_corner(prompt: &str) -> Options<Point> {
 fn opposite_corner(first: Point) -> Options<Point> {
     Options::new(key!("Specify opposite corner"))
         .no_snap()
-        .ghost(move |at| {
+        .ghost_existing(move |at| {
             vec![Entity::Rectangle {
                 min: first,
                 max: at,

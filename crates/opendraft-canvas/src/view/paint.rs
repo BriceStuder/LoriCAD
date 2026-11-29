@@ -18,23 +18,50 @@ const CENTRE_HINT_ARM: f32 = 5.0;
 
 const WARM_GRIP: egui::Color32 = egui::Color32::from_rgb(230, 80, 80);
 
+/// The colour an object drawn now would have: the colour chosen for new
+/// objects, or the current layer's when that is ByLayer.
+fn new_object_colour(style: &CanvasStyle, document: &Document) -> Color32 {
+    let attrs = document.new_object_attributes();
+    let outside = opendraft_core::LayerLook::OUTSIDE_BLOCK.color;
+    let layer = document.layer(attrs.layer).map_or(outside, |l| l.color);
+    match attrs.color.resolve(&layer, &outside) {
+        Color::Foreground => style.entity,
+        Color::Rgb(r, g, b) => Color32::from_rgb(r, g, b),
+    }
+}
+
 impl View {
     /// A command's ghost at the pointer, with a rubber band from its base.
     pub(super) fn paint_prompt_preview(
         &self,
         painter: &egui::Painter,
         rect: Rect,
-        style: &CanvasStyle,
+        (style, document): (&CanvasStyle, &Document),
         prompt: &PointPrompt,
         to: Point,
     ) {
+        // Under the ghost, so a ghost along the band (a LINE) hides it.
+        if let Some(base) = prompt.base {
+            let (from, to) = (
+                self.camera.world_to_screen(base, rect),
+                self.camera.world_to_screen(to, rect),
+            );
+            if prompt.rubber_band {
+                painter.line_segment([from, to], Stroke::new(1.0_f32, style.snap));
+            }
+            painter.circle_filled(from, 3.0, style.snap);
+        }
         if let Some(ghost) = &prompt.ghost {
             let region_color = match prompt.ghost_style {
-                GhostStyle::Normal => None,
+                GhostStyle::Normal | GhostStyle::Existing => None,
                 GhostStyle::Window => Some(style.window),
                 GhostStyle::Crossing => Some(style.crossing),
             };
-            let stroke = Stroke::new(1.5_f32, style.selected.gamma_multiply(0.8));
+            let colour = match prompt.ghost_style {
+                GhostStyle::Normal => new_object_colour(style, document),
+                _ => style.selected.gamma_multiply(0.8),
+            };
+            let stroke = Stroke::new(1.5_f32, colour);
             for entity in ghost(to) {
                 match (&entity, region_color) {
                     (Entity::Polyline { points, closed, .. }, Some(color)) => {
@@ -49,16 +76,6 @@ impl View {
             for entity in marker(1.0 / self.camera.zoom) {
                 self.stroke_entity(painter, rect, &entity, stroke);
             }
-        }
-        if let Some(base) = prompt.base {
-            let (from, to) = (
-                self.camera.world_to_screen(base, rect),
-                self.camera.world_to_screen(to, rect),
-            );
-            if prompt.rubber_band {
-                painter.line_segment([from, to], Stroke::new(1.0_f32, style.snap));
-            }
-            painter.circle_filled(from, 3.0, style.snap);
         }
     }
 
@@ -325,6 +342,31 @@ impl View {
         painter.line_segment(
             [at - egui::vec2(0.0, arm), at + egui::vec2(0.0, arm)],
             stroke,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use opendraft_core::{Attr, Lineweight};
+
+    #[test]
+    fn a_new_object_ghost_has_the_colour_new_objects_get() {
+        let style = super::super::input_tests::style();
+        let mut document = Document::from_entities([]);
+        // ByLayer on a layer that is white (foreground): the canvas's line colour.
+        assert_eq!(new_object_colour(&style, &document), style.entity);
+        let (_, linetype, _) = document.new_object_style();
+        let linetype = linetype.clone();
+        document.set_new_object_style(
+            Attr::Set(Color::Rgb(10, 200, 30)),
+            linetype,
+            Attr::<Lineweight>::ByLayer,
+        );
+        assert_eq!(
+            new_object_colour(&style, &document),
+            Color32::from_rgb(10, 200, 30)
         );
     }
 }

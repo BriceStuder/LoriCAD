@@ -245,7 +245,8 @@ impl AppState {
 /// PASTECLIP and PASTEBLOCK: ask where, then bring the drawing in there.
 fn paste(ed: &mut Editor, clip: Clipboard, how: Paste) -> Result<(), Cancelled> {
     let shown = clip.clone();
-    let options = PointOptions::new("Specify insertion point").ghost(move |at| shown.shifted(at));
+    let options =
+        PointOptions::new("Specify insertion point").ghost_existing(move |at| shown.shifted(at));
     let at = ed.get_point(options)?;
     let count = plural(clip.count(), "object");
     let (name, placement) = match how {

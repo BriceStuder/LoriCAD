@@ -392,7 +392,7 @@ impl View {
 
         self.paint_block_schema(&painter, rect, document);
         if let (Some(prompt), Some(to)) = (&self.point_prompt, preview_to) {
-            self.paint_prompt_preview(&painter, rect, style, prompt, to);
+            self.paint_prompt_preview(&painter, rect, (style, document), prompt, to);
         }
         self.paint_acquired(&painter, rect, style, snapped);
         if let Some(snapped) = snapped {
