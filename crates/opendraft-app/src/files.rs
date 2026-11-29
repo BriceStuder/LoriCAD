@@ -64,6 +64,8 @@ pub struct Confirm {
     after: After,
     /// The drawing whose save the question is waiting for.
     saving: Option<u64>,
+    /// Frames to show before the save begins (see `answer_confirm_later`).
+    start_in: u8,
 }
 
 impl Confirm {
@@ -288,6 +290,7 @@ impl AppState {
                 pending: vec![doc.uid],
                 after: After::Close,
                 saving: None,
+                start_in: 0,
             });
         } else {
             self.close_document(index);
@@ -315,6 +318,7 @@ impl AppState {
             pending,
             after: After::Exit,
             saving: None,
+            start_in: 0,
         });
         false
     }
@@ -356,6 +360,51 @@ impl AppState {
             // The drawing is gone already (or the user discards it).
             _ => self.next_pending(),
         }
+    }
+
+    /// As `answer_confirm`, but a Save waits two frames before it starts. A
+    /// drawing with no file opens a blocking file dialog, and the window
+    /// shows the last frame it drew while that is open: that frame must be one
+    /// without the question, or the question sits over the dialog.
+    pub fn answer_confirm_later(&mut self, choice: Choice) {
+        let uid = self
+            .confirm
+            .as_ref()
+            .and_then(|c| c.pending.first().copied());
+        let waiting = self.confirm.as_ref().is_some_and(|c| c.saving.is_some());
+        match (choice, uid) {
+            (Choice::Save, Some(uid)) if !waiting && self.docs.iter().any(|d| d.uid == uid) => {
+                if let Some(confirm) = self.confirm.as_mut() {
+                    confirm.set_saving(Some(uid));
+                    confirm.start_in = 2;
+                }
+            }
+            _ => self.answer_confirm(choice),
+        }
+    }
+
+    /// Count down to a save begun by `answer_confirm_later`, starting it when
+    /// the time comes. True while the question should not be drawn.
+    pub(crate) fn hold_confirm(&mut self) -> bool {
+        let Some(confirm) = self.confirm.as_mut() else {
+            return false;
+        };
+        if confirm.start_in == 0 {
+            return false;
+        }
+        confirm.start_in -= 1;
+        if confirm.start_in > 0 {
+            return true;
+        }
+        let uid = confirm.pending.first().copied();
+        if let Some(i) = self.docs.iter().position(|d| Some(d.uid) == uid) {
+            if !self.save_doc(i) {
+                if let Some(confirm) = self.confirm.as_mut() {
+                    confirm.set_saving(None);
+                }
+            }
+        }
+        false
     }
 
     /// The front drawing is settled: ask about the next, or finish.
@@ -848,6 +897,24 @@ mod tests {
         state.answer_confirm(Choice::Save);
         assert_eq!(state.docs.len(), 1);
         assert!(dir.path("kept.odraft").exists());
+    }
+
+    #[test]
+    fn the_question_is_not_drawn_while_the_save_dialog_is_up() {
+        let dir = Scratch::new("confirmlater");
+        let (mut state, script) = state();
+        state.new_document();
+        draw(&mut state);
+        state.request_close(1);
+        script.will_save_to(Some(dir.path("later.odraft")));
+        state.answer_confirm_later(Choice::Save);
+        // Nothing has been asked of the picker yet, and the question is held
+        // back for a frame so the window does not show it over the dialog.
+        assert!(!dir.path("later.odraft").exists());
+        assert!(state.hold_confirm(), "hidden for one frame");
+        assert!(!dir.path("later.odraft").exists());
+        assert!(!state.hold_confirm(), "then the save begins");
+        assert!(dir.path("later.odraft").exists());
     }
 
     #[test]
