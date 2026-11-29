@@ -86,6 +86,7 @@ pub(super) fn raster() -> Tab {
             },
         ],
         contextual: false,
+        collapse_first: vec![],
     }
 }
 

@@ -109,6 +109,7 @@ impl OpenDraftApp {
             let active = self.ribbon_state.active_tab;
             self.ribbon_state.active_tab = tab_after_change(active, &self.ribbon, &next, context);
             self.ribbon_state.open_panel = None;
+            self.ribbon_state.open_collapsed = None;
             self.ribbon = next;
         }
         let mut clicked = None;
@@ -126,7 +127,11 @@ impl OpenDraftApp {
                     .ribbon
                     .show(ui, &self.theme, &mut self.ribbon_state, &source);
                 clicked = out.clicked;
-                edit = crate::ribbon_slots::show(ui, &self.theme, &self.state, &out.slots);
+                let slots = &out.slots;
+                let inline = crate::ribbon_slots::show(ui, &self.theme, &self.state, slots, None);
+                let (slots, layer) = (&out.flyout_slots, out.flyout_layer);
+                let flown = crate::ribbon_slots::show(ui, &self.theme, &self.state, slots, layer);
+                edit = flown.or(inline);
             });
         if let Some(edit) = edit {
             self.state.apply_slot_edit(edit);

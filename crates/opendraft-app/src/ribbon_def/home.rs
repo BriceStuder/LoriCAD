@@ -43,6 +43,14 @@ pub(super) fn home() -> Tab {
             view(),
         ],
         contextual: false,
+        collapse_first: vec![
+            "Clipboard",
+            "Groups",
+            "Utilities",
+            "View",
+            "Block",
+            "Annotation",
+        ],
     }
 }
 

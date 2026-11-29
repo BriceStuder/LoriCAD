@@ -107,6 +107,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 - External references, records and files: a cross-drawing clipboard of a reference (refused, not flattened); xref-dependent dimension and multileader style records as first-class tables; DWG layer xref flags. A reference opened from DXF or DWG shows "Not loaded" until it is reloaded.
 
 ## Layers, linetypes and properties
+- Ribbon collapse, checks still owed: tried on Windows (dark theme) on the Home page only, at 1700, 1250, 1000 and 760 px wide, and the Layers flyout opened; not tried with a drawing open (the layer and property lists in a flyout were seen dimmed, not used), on Linux, at a larger interface scale, or in French.
 
 - Current colour, linetype and lineweight: the `CECOLOR`, `CELTYPE` and `CELWEIGHT` names, ByBlock, saving them in DXF and DWG headers; pasting and inserting still use the layer only.
 - Linetypes: `.lin` loading and what follows (see the plan below).
@@ -141,7 +142,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 
 ## Interface
 
-- Ribbon: responsive collapse when the window is narrower than the ribbon, pinning a flyout open, contextual tabs for a selected object (only the Block Editor and layouts have contextual tabs), Alt-key hints.
+- Ribbon: stages between a whole panel and a collapsed one (small icon-only rows, large buttons turning small: only whole-panel-to-button collapse is built), a scroll arrow for a tab too wide even when every panel is collapsed, pinning a flyout open, contextual tabs for a selected object (only the Block Editor and layouts have contextual tabs), Alt-key hints.
 - Command line: history kept between sessions and answers typed inside a command recorded, a user-editable alias table, user-rebindable shortcuts, icons in suggestions.
 - Command line strip: dragging the grip straight to a new place (it floats first), a settings button on the grip, Ctrl+9 reopening it where it was.
 - Docking: a target above the drawing, docking along the whole window's edge; a panel that shared a floating window returns to it only while another of its panels is still open there.
