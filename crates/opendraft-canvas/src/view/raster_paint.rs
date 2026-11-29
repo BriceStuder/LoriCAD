@@ -26,12 +26,15 @@ pub enum ImageSlot {
 }
 
 /// Which texture a picture needs: its definition, with the brightness and
-/// contrast it is shown at (the file's pixels are changed once for each pair).
+/// contrast it is shown at and whether its background is cleared (the file's
+/// pixels are changed once for each combination). Fade is not here: it is a
+/// colour on the mesh, so a texture serves every fade.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ImageKey {
     pub def: RasterImageDefId,
     pub brightness: u8,
     pub contrast: u8,
+    pub transparent: bool,
 }
 
 impl ImageKey {
@@ -41,6 +44,7 @@ impl ImageKey {
             def: image.def,
             brightness: image.brightness,
             contrast: image.contrast,
+            transparent: image.transparency,
         }
     }
 
@@ -50,6 +54,7 @@ impl ImageKey {
             def,
             brightness: NEUTRAL_LEVEL,
             contrast: NEUTRAL_LEVEL,
+            transparent: false,
         }
     }
 
@@ -140,6 +145,9 @@ impl View {
         rect: Rect,
     ) -> Mesh {
         let (w, h) = (image.size_px.0 as f32, image.size_px.1 as f32);
+        // Fade lets the drawing's background through: 0 none, 100 all of it.
+        let kept = 1.0 - f32::from(image.fade.min(100)) / 100.0;
+        let tint = Color32::from_white_alpha((kept * 255.0).round() as u8);
         let mut out = Mesh::with_texture(texture);
         out.vertices.reserve(mesh.vertices.len());
         for v in &mesh.vertices {
@@ -147,7 +155,7 @@ impl View {
             out.vertices.push(egui::epaint::Vertex {
                 pos: self.camera.world_to_screen(world, rect),
                 uv: Pos2::new(v[0] / w, 1.0 - v[1] / h),
-                color: Color32::WHITE,
+                color: tint,
             });
         }
         out.indices.extend_from_slice(&mesh.indices);

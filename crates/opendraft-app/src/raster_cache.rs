@@ -217,7 +217,7 @@ impl RasterCache {
             }
         }
         let mut keys: Vec<ImageKey> = keys.into_iter().collect();
-        keys.sort_by_key(|k| (k.def.0, k.brightness, k.contrast));
+        keys.sort_by_key(|k| (k.def.0, k.brightness, k.contrast, k.transparent));
         self.needs.insert(
             uid,
             Needs {
@@ -365,10 +365,13 @@ impl RasterCache {
                         def,
                         brightness,
                         contrast,
+                        transparent,
                     } = done.key.1;
                     let name = format!(
-                        "opendraft_image_{}_{}_{brightness}_{contrast}",
-                        done.key.0, def.0
+                        "opendraft_image_{}_{}_{brightness}_{contrast}_{}",
+                        done.key.0,
+                        def.0,
+                        u8::from(transparent)
                     );
                     let texture = ctx.load_texture(name, loaded.image, options);
                     self.set_state(done.key, State::Ready { texture, bytes });

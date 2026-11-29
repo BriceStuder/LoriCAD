@@ -241,7 +241,7 @@ fn preview(ui: &mut egui::Ui, dialog: &Attaching) {
     let room = egui::vec2(ui.available_width().min(220.0), 120.0);
     dialog
         .preview
-        .paint(ui, room, matches!(dialog.file, Some(Ok(_))));
+        .paint(ui, room, matches!(dialog.file, Some(Ok(_))), 0);
     if let Some(Ok(probe)) = &dialog.file {
         ui.label(t!(
             "%{width} x %{height} pixels",

@@ -48,6 +48,18 @@ pub fn adjust_rgba(rgba: &mut [u8], brightness: u8, contrast: u8) {
     }
 }
 
+/// Make the light pixels of a black-and-white picture transparent, for
+/// `TRANSPARENCY`: in a bitonal picture the background is the light colour
+/// and the drawing shows through it. Straight-alpha RGBA, in place.
+pub fn clear_background(rgba: &mut [u8]) {
+    for pixel in rgba.as_chunks_mut::<4>().0 {
+        let light = u16::from(pixel[0]) + u16::from(pixel[1]) + u16::from(pixel[2]) >= 3 * 128;
+        if light {
+            pixel[3] = 0;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,6 +97,17 @@ mod tests {
         let mut flat = vec![0, 255, 90, 255];
         adjust_rgba(&mut flat, 50, 0);
         assert!(flat[..3].iter().all(|c| (127..=128).contains(c)));
+    }
+
+    #[test]
+    fn light_pixels_become_clear_and_dark_ones_stay() {
+        let mut pixels = vec![
+            0, 0, 0, 255, 255, 255, 255, 255, 200, 200, 200, 255, 90, 90, 90, 255,
+        ];
+        clear_background(&mut pixels);
+        let alphas: Vec<u8> = pixels.chunks(4).map(|p| p[3]).collect();
+        assert_eq!(alphas, vec![255, 0, 0, 255]);
+        assert_eq!(pixels[4..7], [255, 255, 255], "colour is kept");
     }
 
     #[test]

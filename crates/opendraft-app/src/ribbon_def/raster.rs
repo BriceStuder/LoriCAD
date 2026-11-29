@@ -2,8 +2,7 @@
 //! commands (`IMAGEATTACH`, `IMAGECLIP`, `IMAGEADJUST`, `TRANSPARENCY`,
 //! `IMAGEFRAME`, `IMAGEQUALITY` and the Image Manager). The entity, its clip
 //! and its display settings are built (see "Raster images" in
-//! `docs/ARCHITECTURE.md`); the commands are not, so every item shows dimmed
-//! until its command lands. Take its id off `NOT_BUILT` below when it does.
+//! `docs/ARCHITECTURE.md`), and so is every command on the tab.
 
 use opendraft_ui::icons;
 use opendraft_ui::ribbon::{Column, Item, Panel, Tab};
@@ -60,23 +59,11 @@ mod tests {
     use crate::commands::build_registry;
     use crate::ribbon_def::commands;
 
-    /// The Raster items whose commands are not built yet; they show dimmed.
-    const NOT_BUILT: &[&str] = &["raster.transparency"];
-
     #[test]
-    fn every_raster_item_runs_a_command_or_waits_for_one() {
+    fn every_raster_item_runs_a_registered_command() {
         let registry = build_registry();
-        let ids = commands(&raster());
-        for id in &ids {
-            let built = registry.get(id).is_some();
-            let waiting = NOT_BUILT.contains(id);
-            assert!(
-                built != waiting,
-                "{id}: registered {built}, listed {waiting}"
-            );
-        }
-        for id in NOT_BUILT {
-            assert!(ids.contains(id), "{id} is not on the Raster tab");
+        for id in commands(&raster()) {
+            assert!(registry.get(id).is_some(), "{id} is not registered");
         }
     }
 

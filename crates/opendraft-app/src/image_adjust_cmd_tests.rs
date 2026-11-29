@@ -147,3 +147,38 @@ fn nothing_but_pictures_is_adjusted() {
     state.settle_command();
     assert!(state.waiting().is_none(), "no dialog for a line");
 }
+
+#[test]
+fn fade_is_set_on_the_command_line_and_in_the_dialog() {
+    let (mut state, _dir) = drawing();
+    let fades = |state: &AppState| pictures(state).iter().map(|i| i.fade).collect::<Vec<_>>();
+    state.select_all();
+    state.start_command("-IMAGEADJUST", image_adjust_line);
+    state.settle_command();
+    state.answer_keyword("Fade");
+    state.settle_command();
+    state.cmd_submit("40");
+    state.settle_command();
+    assert_eq!(fades(&state), vec![40, 40]);
+    assert_eq!(levels(&state), vec![(50, 50), (50, 50)], "the others stay");
+
+    let mut draft = dialog(&mut state);
+    assert_eq!(draft.fade, 40, "the dialog opens on the picture's fade");
+    draft.fade = 0;
+    state.reply(Reply::ImageAdjust(Box::new(draft)));
+    state.settle_command();
+    assert_eq!(fades(&state), vec![0, 0]);
+}
+
+#[test]
+fn a_fade_above_100_changes_nothing() {
+    let (mut state, _dir) = drawing();
+    state.select_all();
+    state.start_command("-IMAGEADJUST", image_adjust_line);
+    state.settle_command();
+    state.answer_keyword("Fade");
+    state.settle_command();
+    state.cmd_submit("101");
+    state.settle_command();
+    assert!(pictures(&state).iter().all(|i| i.fade == 0));
+}

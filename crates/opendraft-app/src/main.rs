@@ -114,6 +114,7 @@ mod image_adjust_cmd;
 mod image_clip_cmd;
 mod image_cmd;
 mod image_display_cmd;
+mod image_transparency_cmd;
 mod insert_cmd;
 mod interact;
 mod io;

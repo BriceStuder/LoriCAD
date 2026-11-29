@@ -1,8 +1,7 @@
-//! `IMAGEADJUST` and `-IMAGEADJUST`: the brightness and contrast a picture
-//! shows at. `IMAGEADJUST` opens the Image Adjust dialog, with the values of
+//! `IMAGEADJUST` and `-IMAGEADJUST`: the brightness, contrast and fade a
+//! picture shows at. `IMAGEADJUST` opens the Image Adjust dialog, with the values of
 //! the first picture selected; `-IMAGEADJUST` asks on the command line. Both
-//! set every selected picture and are one undo step. Fade is stored but not
-//! painted yet, so neither asks for it.
+//! set every selected picture and are one undo step.
 
 use opendraft_commands::{Cancelled, Command, Editor, NumberOptions, Options, Wording};
 use opendraft_core::{Entity, EntityId, ImageAdjustDraft, ImageEntity};
@@ -38,6 +37,7 @@ fn first_of(ed: &mut Editor, pictures: &[EntityId]) -> Result<Option<ImageAdjust
             file: doc.raster_def(image.def)?.path.clone(),
             brightness: image.brightness,
             contrast: image.contrast,
+            fade: image.fade,
         })
     })
 }
@@ -50,7 +50,20 @@ pub(crate) fn image_adjust(ed: &mut Editor) -> Result<(), Cancelled> {
         return Ok(());
     };
     let draft = ed.ask_image_adjust(draft)?;
-    apply(ed, &pictures, draft.brightness, draft.contrast)
+    let levels = Levels {
+        brightness: draft.brightness,
+        contrast: draft.contrast,
+        fade: draft.fade,
+    };
+    apply(ed, &pictures, levels)
+}
+
+/// The three levels a picture is shown at.
+#[derive(Clone, Copy)]
+struct Levels {
+    brightness: u8,
+    contrast: u8,
+    fade: u8,
 }
 
 /// `-IMAGEADJUST`: one value, asked on the command line.
@@ -63,18 +76,28 @@ pub(crate) fn image_adjust_line(ed: &mut Editor) -> Result<(), Cancelled> {
     let options = Options::<String>::new(key!("Enter image option"))
         .keyword("Brightness", "B")
         .keyword("Contrast", "C")
+        .keyword("Fade", "F")
         .default("Brightness".to_owned());
-    let (brightness, contrast) = (current.brightness, current.contrast);
-    match ed.get_keyword(options)?.as_str() {
-        "Contrast" => match level(ed, key!("Enter contrast value"), contrast)? {
-            Some(value) => apply(ed, &pictures, brightness, value),
-            None => Ok(()),
-        },
-        _ => match level(ed, key!("Enter brightness value"), brightness)? {
-            Some(value) => apply(ed, &pictures, value, contrast),
-            None => Ok(()),
-        },
+    let mut levels = Levels {
+        brightness: current.brightness,
+        contrast: current.contrast,
+        fade: current.fade,
+    };
+    let chosen = ed.get_keyword(options)?;
+    let (prompt, now) = match chosen.as_str() {
+        "Contrast" => (key!("Enter contrast value"), levels.contrast),
+        "Fade" => (key!("Enter fade value"), levels.fade),
+        _ => (key!("Enter brightness value"), levels.brightness),
+    };
+    let Some(value) = level(ed, prompt, now)? else {
+        return Ok(());
+    };
+    match chosen.as_str() {
+        "Contrast" => levels.contrast = value,
+        "Fade" => levels.fade = value,
+        _ => levels.brightness = value,
     }
+    apply(ed, &pictures, levels)
 }
 
 /// A level from 0 to 100; says so and gives `None` for anything else.
@@ -83,22 +106,27 @@ fn level(ed: &mut Editor, prompt: &str, current: u8) -> Result<Option<u8>, Cance
     if value.is_finite() && (0.0..=100.0).contains(&value) {
         Ok(Some(value.round() as u8))
     } else {
-        ed.say(key!("Brightness and contrast must be between 0 and 100."));
+        ed.say(key!(
+            "Brightness, contrast and fade must be between 0 and 100."
+        ));
         Ok(None)
     }
 }
 
 /// Set the levels of `pictures`.
-fn apply(
-    ed: &mut Editor,
-    pictures: &[EntityId],
-    brightness: u8,
-    contrast: u8,
-) -> Result<(), Cancelled> {
+fn apply(ed: &mut Editor, pictures: &[EntityId], levels: Levels) -> Result<(), Cancelled> {
+    let Levels {
+        brightness,
+        contrast,
+        fade,
+    } = levels;
     let done = change(ed, "Adjust image", pictures, move |image| {
-        (image.brightness != brightness || image.contrast != contrast).then(|| ImageEntity {
+        let same =
+            image.brightness == brightness && image.contrast == contrast && image.fade == fade;
+        (!same).then(|| ImageEntity {
             brightness,
             contrast,
+            fade,
             ..image.clone()
         })
     })?;
