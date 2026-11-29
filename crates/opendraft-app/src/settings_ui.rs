@@ -117,11 +117,6 @@ fn display_right(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
             ui.add(egui::Slider::new(&mut draft.zoom_speed, min..=max).suffix(" %"));
         });
         ui.checkbox(&mut draft.show_nav_gizmo, "Show the navigation gizmo");
-        ui.checkbox(
-            &mut draft.show_viewport_controls,
-            "Display the viewport controls",
-        )
-        .on_hover_text("The [-][Top][2D Wireframe] label in the top-left corner (VPCONTROL)");
     });
     ui.add_space(6.0);
     selection(ui, theme, draft);
