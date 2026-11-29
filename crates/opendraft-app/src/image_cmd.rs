@@ -30,10 +30,15 @@ pub fn commands() -> Vec<Command<AppState>> {
         })
         .checked(|s| s.is_running("IMAGEATTACH"))
         .transparent(),
+        Command::new("raster.clip", "IMAGECLIP", |s: &mut AppState| {
+            s.start_command("IMAGECLIP", crate::image_clip_cmd::image_clip)
+        })
+        .checked(|s| s.is_running("IMAGECLIP"))
+        .transparent(),
     ]
 }
 
-fn image_attach(ed: &mut Editor) -> Result<(), Cancelled> {
+pub(crate) fn image_attach(ed: &mut Editor) -> Result<(), Cancelled> {
     let dir = crate::xref_cmd::host_dir(ed);
     let host = dir.as_deref().map(Path::new);
     let path_type = defaults_of(ed).path_type;

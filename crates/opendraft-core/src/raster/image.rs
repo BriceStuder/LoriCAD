@@ -180,10 +180,12 @@ impl ImageEntity {
         })
     }
 
-    /// The effective visible boundary as world points: the clip polygon when
-    /// clipping is on, otherwise the full image rectangle.
+    /// The frame as world points: the clip polygon when clipping keeps what
+    /// is inside it, otherwise the full image rectangle (Inside mode hides
+    /// the boundary's inside, so the picture's own edge stays its frame).
     pub fn outline(&self) -> Vec<Point> {
-        if self.clipping {
+        let keeps_inside = self.clipping && self.clip.as_ref().is_some_and(|clip| !clip.inside);
+        if keeps_inside {
             if let Some(points) = self.clip_points() {
                 return points.iter().map(|p| self.world_from_pixel(*p)).collect();
             }
@@ -460,6 +462,22 @@ mod tests {
         assert!(image.contains(Point::new(5.0, 5.0)) && image.contains(Point::new(1.0, 1.0)));
         // Never beyond the picture.
         assert!(!image.contains(Point::new(11.0, 5.0)));
+    }
+
+    #[test]
+    fn the_frame_is_the_boundary_in_outside_mode_and_the_picture_in_inside_mode() {
+        let mut image = image((10, 10));
+        image.clip = Some(ImageClip {
+            boundary: ImageClipBoundary::Rectangle {
+                first: Point::new(2.0, 2.0),
+                second: Point::new(8.0, 8.0),
+            },
+            inside: false,
+        });
+        image.clipping = true;
+        assert_eq!(image.outline()[0], Point::new(2.0, 2.0));
+        image.clip.as_mut().unwrap().inside = true;
+        assert_eq!(image.outline(), image.corners().to_vec());
     }
 
     #[test]
