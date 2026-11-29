@@ -108,6 +108,14 @@ impl View {
         if self.hidden == Some(*id) {
             return;
         }
+        // A picture's frame is its only line: hidden (`IMAGEFRAME` 0) it
+        // shows again only while the picture is selected.
+        if matches!(entity, Entity::Image(_))
+            && document.raster_settings().frame == opendraft_core::ImageFrameMode::Hidden
+            && !selection.contains(id)
+        {
+            return;
+        }
         let line = match document.color_of(object) {
             Color::Foreground => style.entity,
             Color::Rgb(r, g, b) => egui::Color32::from_rgb(r, g, b),

@@ -2246,3 +2246,15 @@
 "[Contrast]": "Contrasto"
 "$IMAGEADJUST": "REGOLAIMMAGINE, RGI"
 "$-IMAGEADJUST": "-REGOLAIMMAGINE"
+
+# IMAGEFRAME and IMAGEQUALITY
+"Enter image frame setting [0/1/2]": "Immettere l'impostazione della cornice dell'immagine [0/1/2]"
+"The image frame setting must be 0, 1 or 2.": "L'impostazione della cornice dell'immagine deve essere 0, 1 o 2."
+"Image frames are hidden: a picture is selected with a window, or with ALL.": "Le cornici delle immagini sono nascoste: un'immagine si seleziona con una finestra o con TUTTO."
+"Enter image quality setting": "Immettere l'impostazione della qualità dell'immagine"
+"Pictures are shown at high quality.": "Le immagini sono mostrate in alta qualità."
+"Pictures are shown at draft quality.": "Le immagini sono mostrate in bozza."
+"[High]": "Alta"
+"[Draft]": "Bozza"
+"$IMAGEFRAME": "CORNICEIMMAGINE, CRI"
+"$IMAGEQUALITY": "QUALITAIMMAGINE, QLI"
