@@ -1,6 +1,6 @@
-//! Asking the app to open the Attach Image dialog.
+//! Asking the app to open the image dialogs.
 
-use opendraft_core::ImageAttachDraft;
+use opendraft_core::{ImageAdjustDraft, ImageAttachDraft};
 
 use super::{Cancelled, Editor, Options, Prompt, Reply, Wants};
 
@@ -12,6 +12,17 @@ impl Editor {
         prompt.image_attach = Some(Box::new(draft));
         match self.ask(prompt)? {
             Reply::ImageAttach(draft) => Ok(*draft),
+            _ => Err(Cancelled),
+        }
+    }
+
+    /// Open the Image Adjust dialog on `draft`; the answer is what OK held.
+    pub fn ask_image_adjust(&self, draft: ImageAdjustDraft) -> Result<ImageAdjustDraft, Cancelled> {
+        let options = Options::<()>::new("Image Adjust");
+        let mut prompt = Prompt::new(Wants::ImageAdjustDialog, &options, None);
+        prompt.image_adjust = Some(Box::new(draft));
+        match self.ask(prompt)? {
+            Reply::ImageAdjust(draft) => Ok(*draft),
             _ => Err(Cancelled),
         }
     }

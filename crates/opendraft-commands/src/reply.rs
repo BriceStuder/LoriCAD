@@ -4,7 +4,7 @@ use opendraft_core::block::attribute_draft::{DefinitionDraft, EditorDraft};
 use opendraft_core::block::block_draft::BlockDraft;
 use opendraft_core::block::{DataField, FieldDraft};
 use opendraft_core::{
-    overkill, EntityId, ImageAttachDraft, MText, Point, XrefAttachDraft, XrefPlan,
+    overkill, EntityId, ImageAdjustDraft, ImageAttachDraft, MText, Point, XrefAttachDraft, XrefPlan,
 };
 
 /// The button that closed the Block Definition dialog. The pick buttons hide
@@ -49,6 +49,8 @@ pub enum Reply {
     XrefAttach(Box<XrefAttachDraft>),
     /// The Attach Image dialog, accepted.
     ImageAttach(Box<ImageAttachDraft>),
+    /// The Image Adjust dialog, accepted.
+    ImageAdjust(Box<ImageAdjustDraft>),
     /// The label of a chosen keyword.
     Keyword(String),
     Selection(Vec<EntityId>),

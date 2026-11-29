@@ -490,6 +490,7 @@ mod tests {
             xref_load: None,
             xref_attach: None,
             image_attach: None,
+            image_adjust: None,
             allow_empty: false,
             pick_locked: false,
             esc_backs: false,

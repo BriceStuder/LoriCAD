@@ -5,7 +5,6 @@
 //! or typed. Anything left on-screen is asked in the drawing after OK.
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
 
 use eframe::egui;
 use opendraft_commands::{Reply, Wants};
@@ -14,12 +13,12 @@ use opendraft_raster::RasterProbe;
 use opendraft_ui::widgets;
 use rust_i18n::t;
 
+use super::image_preview::Preview;
 use super::OpenDraftApp;
 
 const WIDTH: f32 = 560.0;
+const NEUTRAL: u8 = opendraft_raster::NEUTRAL;
 const PICTURES: (&str, &[&str]) = ("Images", &["png", "jpg", "jpeg", "bmp", "tif", "tiff"]);
-/// The longest side of the preview, in pixels.
-const PREVIEW_SIDE: u32 = 256;
 /// A picture with more pixels than this is not read for the preview.
 const PREVIEW_MAX_PIXELS: u64 = 25_000_000;
 
@@ -30,8 +29,7 @@ pub(crate) struct Attaching {
     looked_at: String,
     /// What the header of that file says, or why it cannot be attached.
     file: Option<Result<RasterProbe, String>>,
-    preview: Option<egui::TextureHandle>,
-    loading: Option<Receiver<Result<egui::ColorImage, String>>>,
+    preview: Preview,
     /// The file chooser has been offered once.
     asked: bool,
 }
@@ -42,8 +40,7 @@ impl Attaching {
             draft,
             looked_at: String::new(),
             file: None,
-            preview: None,
-            loading: None,
+            preview: Preview::default(),
             asked: false,
         }
     }
@@ -55,8 +52,7 @@ impl Attaching {
             return;
         }
         self.looked_at = self.draft.source_path.clone();
-        self.preview = None;
-        self.loading = None;
+        self.preview.clear();
         self.file = None;
         let typed = self.draft.source_path.trim();
         if typed.is_empty() {
@@ -73,25 +69,11 @@ impl Attaching {
         match opendraft_raster::probe(&file) {
             Ok(probe) => {
                 if u64::from(probe.width) * u64::from(probe.height) <= PREVIEW_MAX_PIXELS {
-                    self.loading = Some(read_preview(ctx, file));
+                    self.preview.start(ctx, file);
                 }
                 self.file = Some(Ok(probe));
             }
             Err(why) => self.file = Some(Err(why.to_string())),
-        }
-    }
-
-    /// Take the preview once the worker has it.
-    fn collect(&mut self, ctx: &egui::Context) {
-        let Some(loading) = &self.loading else {
-            return;
-        };
-        if let Ok(done) = loading.try_recv() {
-            self.loading = None;
-            if let Ok(image) = done {
-                self.preview =
-                    Some(ctx.load_texture("image-attach-preview", image, Default::default()));
-            }
         }
     }
 
@@ -153,7 +135,7 @@ impl OpenDraftApp {
             }
         }
         dialog.look(ctx, dir.as_deref());
-        dialog.collect(ctx);
+        dialog.preview.update(ctx, NEUTRAL, NEUTRAL);
         let problem = dialog.problem();
         let picker = &mut self.state.picker;
         let theme = &self.theme;
@@ -219,30 +201,6 @@ impl OpenDraftApp {
     }
 }
 
-/// Decode and shrink the picture off the UI thread.
-fn read_preview(ctx: &egui::Context, file: PathBuf) -> Receiver<Result<egui::ColorImage, String>> {
-    let (send, receive) = channel();
-    let ctx = ctx.clone();
-    let spawned = std::thread::Builder::new()
-        .name("opendraft-image-preview".into())
-        .spawn(move || {
-            let read = opendraft_raster::decode(&file)
-                .map_err(|why| why.to_string())
-                .map(|bitmap| {
-                    let small = bitmap.downsampled(PREVIEW_SIDE);
-                    let size = [small.width() as usize, small.height() as usize];
-                    egui::ColorImage::from_rgba_unmultiplied(size, small.rgba())
-                });
-            let _ = send.send(read);
-            ctx.request_repaint();
-        });
-    if spawned.is_err() {
-        let (_, none) = channel();
-        return none;
-    }
-    receive
-}
-
 fn name_and_path(
     ui: &mut egui::Ui,
     theme: &opendraft_ui::Theme,
@@ -281,27 +239,9 @@ fn name_and_path(
 /// The picture shrunk to fit, with its size and resolution under it.
 fn preview(ui: &mut egui::Ui, dialog: &Attaching) {
     let room = egui::vec2(ui.available_width().min(220.0), 120.0);
-    let (rect, _) = ui.allocate_exact_size(room, egui::Sense::hover());
-    match (&dialog.preview, &dialog.file) {
-        (Some(texture), _) => {
-            let size = texture.size_vec2();
-            let fit = (room.x / size.x).min(room.y / size.y).min(1.0);
-            let shown = egui::Rect::from_center_size(rect.center(), size * fit);
-            ui.painter().image(
-                texture.id(),
-                shown,
-                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-                egui::Color32::WHITE,
-            );
-        }
-        (None, Some(Ok(_))) if dialog.loading.is_none() => {
-            ui.put(rect, egui::Label::new(t!("No preview")));
-        }
-        (None, Some(Ok(_))) => {
-            ui.put(rect, egui::Spinner::new());
-        }
-        _ => {}
-    }
+    dialog
+        .preview
+        .paint(ui, room, matches!(dialog.file, Some(Ok(_))));
     if let Some(Ok(probe)) = &dialog.file {
         ui.label(t!(
             "%{width} x %{height} pixels",
