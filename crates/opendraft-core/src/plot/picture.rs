@@ -25,6 +25,8 @@ pub struct PlotPicture {
     pub transparent: bool,
     /// Drawn over the lines (`DRAWORDER`), not under them.
     pub over: bool,
+    /// The clean-up steps applied to the file's pixels first.
+    pub ops: Vec<crate::PixelOp>,
 }
 
 impl PlotPicture {
@@ -78,6 +80,7 @@ pub(super) fn add_picture(
             fade: image.fade,
             transparent: image.transparency,
             over: object_over,
+            ops: image.ops.clone(),
         });
     }
     if document.raster_settings().frame == crate::ImageFrameMode::DisplayAndPlot {

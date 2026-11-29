@@ -83,8 +83,14 @@ icons! {
     BLOCK_PURGE = '\u{e28e}';
     BLOCK_RESET = '\u{e14b}';
     RASTER_ADJUST = '\u{e299}';
+    RASTER_ALIGN = '\u{e1c3}';
     RASTER_ATTACH = '\u{e1f6}';
     RASTER_CLIP = '\u{e0af}';
+    RASTER_DESKEW = '\u{e14b}';
+    RASTER_DESPECKLE = '\u{e35a}';
+    RASTER_ERASE = '\u{e28e}';
+    RASTER_INVERT = '\u{e0a1}';
+    RASTER_THRESHOLD = '\u{e257}';
     RASTER_FRAME = '\u{e290}';
     RASTER_MANAGER = '\u{e5c8}';
     RASTER_QUALITY = '\u{e1be}';

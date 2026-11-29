@@ -13,6 +13,7 @@ mod native;
 mod plot;
 mod plot_picture;
 mod plot_png;
+mod raster_ops;
 mod template;
 mod xref;
 
@@ -31,6 +32,7 @@ pub use native::{NativeFormat, CURRENT_VERSION, NATIVE_EXTENSION};
 pub use plot::{pdf, pdf_filter, plot_cancellable, svg, svg_filter};
 pub use plot_picture::check_pictures;
 pub use plot_png::{png, png_size, rgba_part, PngError};
+pub use raster_ops::apply_pixel_ops;
 pub use template::{
     is_template, template_filter, template_path, TemplateFormat, TEMPLATE_EXTENSION,
 };

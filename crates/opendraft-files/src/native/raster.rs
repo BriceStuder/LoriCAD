@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use opendraft_core::{
-    Document, ImageClip, ImageClipBoundary, ImageEntity, ImageFrameMode, ImageQuality,
+    Document, ImageClip, ImageClipBoundary, ImageEntity, ImageFrameMode, ImageQuality, PixelOp,
     RasterImageDef, RasterImageDefId, RasterResolutionUnits, RasterSettings, RasterUnits,
 };
 use serde::{Deserialize, Serialize};
@@ -109,6 +109,60 @@ pub(super) struct ImageDto {
     pub clipping: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<ClipDto>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ops: Vec<OpDto>,
+}
+
+/// One clean-up step as it is saved.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub(super) enum OpDto {
+    Grey,
+    Invert,
+    Threshold {
+        level: u8,
+    },
+    Despeckle {
+        largest: u32,
+    },
+    Smooth,
+    Erase {
+        polygon: Vec<PointDto>,
+        outside: bool,
+    },
+}
+
+impl OpDto {
+    fn from_op(op: &PixelOp) -> Self {
+        match op {
+            PixelOp::Grey => OpDto::Grey,
+            PixelOp::Invert => OpDto::Invert,
+            PixelOp::Threshold(level) => OpDto::Threshold { level: *level },
+            PixelOp::Despeckle(largest) => OpDto::Despeckle { largest: *largest },
+            PixelOp::Smooth => OpDto::Smooth,
+            PixelOp::Erase { polygon, outside } => OpDto::Erase {
+                polygon: polygon.iter().map(|p| point(*p)).collect(),
+                outside: *outside,
+            },
+        }
+    }
+
+    fn to_op(&self) -> Result<PixelOp, FileError> {
+        Ok(match self {
+            OpDto::Grey => PixelOp::Grey,
+            OpDto::Invert => PixelOp::Invert,
+            OpDto::Threshold { level } => PixelOp::Threshold(*level),
+            OpDto::Despeckle { largest } => PixelOp::Despeckle(*largest),
+            OpDto::Smooth => PixelOp::Smooth,
+            OpDto::Erase { polygon, outside } => PixelOp::Erase {
+                polygon: polygon
+                    .iter()
+                    .map(|p| from_point(*p))
+                    .collect::<Result<_, _>>()?,
+                outside: *outside,
+            },
+        })
+    }
 }
 
 fn yes() -> bool {
@@ -221,6 +275,7 @@ impl ImageDto {
             fade: image.fade,
             clipping: image.clipping,
             clip: image.clip.as_ref().map(ClipDto::from_clip),
+            ops: image.ops.iter().map(OpDto::from_op).collect(),
         }
     }
 
@@ -239,6 +294,11 @@ impl ImageDto {
             fade: self.fade,
             clipping: self.clipping,
             clip: self.clip.as_ref().map(ClipDto::to_clip).transpose()?,
+            ops: self
+                .ops
+                .iter()
+                .map(OpDto::to_op)
+                .collect::<Result<_, _>>()?,
         };
         entity
             .validate()

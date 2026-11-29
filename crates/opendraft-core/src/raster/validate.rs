@@ -46,6 +46,12 @@ impl ImageEntity {
         if let Some(clip) = &self.clip {
             validate_boundary(&clip.boundary)?;
         }
+        if self.ops.len() > super::MAX_PIXEL_OPS {
+            return Err(RasterImageError::BadOps("there are too many steps"));
+        }
+        for op in &self.ops {
+            op.validate()?;
+        }
         Ok(())
     }
 }

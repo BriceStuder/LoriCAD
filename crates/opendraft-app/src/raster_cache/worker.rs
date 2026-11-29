@@ -15,6 +15,8 @@ pub(super) struct Job {
     pub(super) generation: u64,
     pub(super) path: PathBuf,
     pub(super) side: u32,
+    /// The clean-up steps of the picture, applied to the file's own pixels.
+    pub(super) ops: std::sync::Arc<Vec<opendraft_core::PixelOp>>,
 }
 
 pub(super) struct Loaded {
@@ -55,7 +57,7 @@ pub(super) fn start(ctx: egui::Context) -> Option<Link> {
         .name("opendraft-raster".into())
         .spawn(move || {
             while let Ok(job) = wanted.recv() {
-                let result = load(&job.path, job.side, job.key.1);
+                let result = load(&job.path, job.side, job.key.1, &job.ops);
                 let sent = finished.send(Done {
                     key: job.key,
                     generation: job.generation,
@@ -72,8 +74,14 @@ pub(super) fn start(ctx: egui::Context) -> Option<Link> {
 }
 
 /// Read, shrink, adjust and convert one picture.
-pub(super) fn load(path: &Path, side: u32, key: ImageKey) -> Result<Loaded, String> {
+pub(super) fn load(
+    path: &Path,
+    side: u32,
+    key: ImageKey,
+    ops: &[opendraft_core::PixelOp],
+) -> Result<Loaded, String> {
     let bitmap = opendraft_raster::decode(path).map_err(|e| e.to_string())?;
+    let bitmap = opendraft_files::apply_pixel_ops(&bitmap, ops);
     let small = bitmap.downsampled(side);
     let size = [small.width() as usize, small.height() as usize];
     let image = if key.is_plain() {

@@ -35,6 +35,8 @@ pub struct ImageKey {
     pub brightness: u8,
     pub contrast: u8,
     pub transparent: bool,
+    /// Names the image's clean-up steps (`opendraft_core::ops_key`); 0 for none.
+    pub ops: u64,
 }
 
 impl ImageKey {
@@ -45,6 +47,7 @@ impl ImageKey {
             brightness: image.brightness,
             contrast: image.contrast,
             transparent: image.transparency,
+            ops: opendraft_core::ops_key(&image.ops),
         }
     }
 
@@ -55,6 +58,7 @@ impl ImageKey {
             brightness: NEUTRAL_LEVEL,
             contrast: NEUTRAL_LEVEL,
             transparent: false,
+            ops: 0,
         }
     }
 

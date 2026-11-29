@@ -63,6 +63,8 @@ struct Entry {
 struct Needs {
     token: (u64, u64),
     keys: Vec<ImageKey>,
+    /// The clean-up steps of each picture that has any.
+    ops: HashMap<ImageKey, Arc<Vec<opendraft_core::PixelOp>>>,
 }
 
 #[derive(Default)]
@@ -208,21 +210,28 @@ impl RasterCache {
             .map(|d| d.id)
             .collect();
         let mut keys: HashSet<ImageKey> = HashSet::new();
+        let mut ops = HashMap::new();
         for object in document.objects() {
             if let Entity::Image(image) = &object.entity {
                 if loaded.contains(&image.def) {
                     keys.insert(ImageKey::plain(image.def));
-                    keys.insert(ImageKey::of(image));
+                    let key = ImageKey::of(image);
+                    keys.insert(key);
+                    if !image.ops.is_empty() {
+                        ops.entry(key)
+                            .or_insert_with(|| Arc::new(image.ops.clone()));
+                    }
                 }
             }
         }
         let mut keys: Vec<ImageKey> = keys.into_iter().collect();
-        keys.sort_by_key(|k| (k.def.0, k.brightness, k.contrast, k.transparent));
+        keys.sort_by_key(|k| (k.def.0, k.brightness, k.contrast, k.transparent, k.ops));
         self.needs.insert(
             uid,
             Needs {
                 token,
                 keys: keys.clone(),
+                ops,
             },
         );
         keys
@@ -277,11 +286,18 @@ impl RasterCache {
         }
         self.generation += 1;
         let generation = self.generation;
+        let ops = self
+            .needs
+            .get(&key.0)
+            .and_then(|n| n.ops.get(&key.1))
+            .cloned()
+            .unwrap_or_default();
         let job = Job {
             key,
             generation,
             path: path.clone(),
             side,
+            ops,
         };
         if self.link.is_none() {
             self.link = start(ctx.clone());
@@ -366,6 +382,7 @@ impl RasterCache {
                         brightness,
                         contrast,
                         transparent,
+                        ..
                     } = done.key.1;
                     let name = format!(
                         "opendraft_image_{}_{}_{brightness}_{contrast}_{}",

@@ -50,6 +50,8 @@ pub fn commands() -> Vec<Command<AppState>> {
         },
     ));
     all.extend(crate::image_adjust_cmd::commands());
+    all.extend(crate::image_clean_cmd::commands());
+    all.extend(crate::align_cmd::commands());
     all.extend(crate::image_transparency_cmd::commands());
     all.extend(crate::image_display_cmd::commands());
     all

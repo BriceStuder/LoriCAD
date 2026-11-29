@@ -37,6 +37,33 @@ pub(super) fn raster() -> Tab {
                 ..Default::default()
             },
             Panel {
+                title: "Correct",
+                columns: vec![
+                    Column::Large(Item::new("modify.align", "Align", icons::RASTER_ALIGN)),
+                    Column::Large(Item::new("modify.scale", "Scale", icons::MODIFY_SCALE)),
+                ],
+                ..Default::default()
+            },
+            Panel {
+                title: "Clean Up",
+                columns: vec![
+                    Column::Large(Item::new(
+                        "raster.despeckle",
+                        "Despeckle",
+                        icons::RASTER_DESPECKLE,
+                    )),
+                    Column::Large(Item::new("raster.invert", "Invert", icons::RASTER_INVERT)),
+                    Column::Large(Item::new(
+                        "raster.threshold",
+                        "Threshold",
+                        icons::RASTER_THRESHOLD,
+                    )),
+                    Column::Large(Item::new("raster.erase", "Erase", icons::RASTER_ERASE)),
+                    Column::Large(Item::new("raster.deskew", "Deskew", icons::RASTER_DESKEW)),
+                ],
+                ..Default::default()
+            },
+            Panel {
                 title: "Display",
                 columns: vec![
                     Column::Large(Item::new("raster.frame", "Frame", icons::RASTER_FRAME)),
@@ -72,6 +99,9 @@ mod tests {
         let tab = raster();
         assert!(!tab.contextual);
         let titles: Vec<&str> = tab.panels.iter().map(|p| p.title).collect();
-        assert_eq!(titles, ["Reference", "Edit", "Display"]);
+        assert_eq!(
+            titles,
+            ["Reference", "Edit", "Correct", "Clean Up", "Display"]
+        );
     }
 }

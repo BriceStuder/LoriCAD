@@ -50,6 +50,8 @@ pub struct ImageEntity {
     /// kept while clipping is off.
     pub clipping: bool,
     pub clip: Option<ImageClip>,
+    /// Clean-up applied to the file's pixels, in order (`IMAGECLEAN`).
+    pub ops: Vec<super::PixelOp>,
 }
 
 /// A clip boundary and how it is applied.
@@ -78,6 +80,7 @@ pub enum RasterImageError {
     BadVector(&'static str),
     BadAdjustment(&'static str),
     BadClip(&'static str),
+    BadOps(&'static str),
     SingularPlacement,
 }
 
@@ -94,6 +97,7 @@ impl fmt::Display for RasterImageError {
                 write!(f, "the image adjustment is not usable: {why}")
             }
             RasterImageError::BadClip(why) => write!(f, "the image clip is not usable: {why}"),
+            RasterImageError::BadOps(why) => write!(f, "the image clean-up is not usable: {why}"),
             RasterImageError::SingularPlacement => {
                 f.write_str("the image placement cannot be inverted")
             }
@@ -127,6 +131,7 @@ impl ImageEntity {
             fade: 0,
             clipping: false,
             clip: None,
+            ops: Vec::new(),
         };
         entity.validate()?;
         Ok(entity)

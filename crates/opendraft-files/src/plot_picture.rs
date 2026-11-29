@@ -40,6 +40,7 @@ struct Made {
     len: u64,
     levels: (u8, u8, u8, bool),
     clip: String,
+    ops: u64,
     side: u32,
 }
 
@@ -100,6 +101,7 @@ pub(crate) fn prepare(
             picture.transparent,
         ),
         clip: format!("{:?}", picture.clip),
+        ops: opendraft_core::ops_key(&picture.ops),
         side,
     };
     if let Ok(kept) = KEEP.lock() {
@@ -121,6 +123,7 @@ fn length(p: Point) -> f64 {
 
 fn make(file: &Path, picture: &PlotPicture, side: u32) -> Option<Ready> {
     let bitmap = opendraft_raster::decode(file).ok()?;
+    let bitmap = crate::apply_pixel_ops(&bitmap, &picture.ops);
     let small = bitmap.downsampled(side);
     let (width, height) = (small.width(), small.height());
     let mut rgba = small.rgba().to_vec();
@@ -217,6 +220,7 @@ mod writer_tests {
                 fade: 0,
                 transparent: false,
                 over: false,
+                ops: Vec::new(),
             }],
             folder: Some(dir.to_string_lossy().into_owned()),
             width: 30.0,

@@ -9,6 +9,7 @@
 // A text with no translation is shown in English, as written in the code.
 rust_i18n::i18n!("../../locales");
 
+mod align_cmd;
 mod app;
 mod arc_cmd;
 mod array_cmd;
@@ -111,6 +112,7 @@ mod home;
 mod home_scan;
 mod icon_library;
 mod image_adjust_cmd;
+mod image_clean_cmd;
 mod image_clip_cmd;
 mod image_cmd;
 mod image_display_cmd;

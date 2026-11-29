@@ -12,6 +12,7 @@ macro_rules! key {
 }
 
 pub mod aci;
+mod align;
 pub mod arc;
 pub mod arc_make;
 pub mod array;
@@ -106,6 +107,7 @@ pub mod xref;
 mod xref_bind;
 mod xref_clip;
 
+pub use align::{alignment, Alignment};
 pub use array_record::{ArrayRecord, ArrayShape};
 pub use block::{
     Affine, AttributeDefinition, AttributeDefinitionId, AttributeReference, BlockDef, BlockEntity,
@@ -147,9 +149,10 @@ pub use polycorner::{round_polyline, Path, Round, Rounded};
 pub use polyline::PolylineError;
 pub use polyline_curve::{CurveFrame, PolylineCurve};
 pub use raster::{
-    attach_pixel_size, ImageAdjustDraft, ImageAttachDraft, ImageClip, ImageClipBoundary,
-    ImageEntity, ImageFrameMode, ImageQuality, RasterImageDef, RasterImageDefId, RasterImageError,
-    RasterResolutionUnits, RasterSettings, RasterUnits, NEUTRAL_LEVEL,
+    attach_pixel_size, ops_key, ImageAdjustDraft, ImageAttachDraft, ImageClip, ImageClipBoundary,
+    ImageEntity, ImageFrameMode, ImageQuality, PixelOp, RasterImageDef, RasterImageDefId,
+    RasterImageError, RasterResolutionUnits, RasterSettings, RasterUnits, MAX_PIXEL_OPS, MAX_SPECK,
+    NEUTRAL_LEVEL,
 };
 pub use single_line_text::{SingleLineText, TextAlignment, TextAlignmentMode};
 pub use spline::{KnotParameterization, Spline, SplineError, SplineFitData};
