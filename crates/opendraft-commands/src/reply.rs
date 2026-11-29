@@ -3,7 +3,9 @@
 use opendraft_core::block::attribute_draft::{DefinitionDraft, EditorDraft};
 use opendraft_core::block::block_draft::BlockDraft;
 use opendraft_core::block::{DataField, FieldDraft};
-use opendraft_core::{overkill, EntityId, MText, Point, XrefAttachDraft, XrefPlan};
+use opendraft_core::{
+    overkill, EntityId, ImageAttachDraft, MText, Point, XrefAttachDraft, XrefPlan,
+};
 
 /// The button that closed the Block Definition dialog. The pick buttons hide
 /// it while the user picks in the drawing, and it opens again.
@@ -45,6 +47,8 @@ pub enum Reply {
     XrefFailed(String),
     /// The Attach External Reference dialog, accepted.
     XrefAttach(Box<XrefAttachDraft>),
+    /// The Attach Image dialog, accepted.
+    ImageAttach(Box<ImageAttachDraft>),
     /// The label of a chosen keyword.
     Keyword(String),
     Selection(Vec<EntityId>),

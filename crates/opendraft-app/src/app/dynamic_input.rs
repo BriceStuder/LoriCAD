@@ -96,6 +96,7 @@ impl AppState {
                 field_dialog: None,
                 xref_load: None,
                 xref_attach: None,
+                image_attach: None,
                 dynamic_dimensions: DynamicDimensions::None,
             })
         })
@@ -135,6 +136,7 @@ impl AppState {
             field_dialog: None,
             xref_load: None,
             xref_attach: None,
+            image_attach: None,
             dynamic_dimensions: DynamicDimensions::None,
         })
     }
