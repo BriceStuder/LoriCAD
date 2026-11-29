@@ -2,6 +2,7 @@
 //! neutral tones (accent is for the selected block only) and icons are used.
 
 use eframe::egui;
+use opendraft_ui::i18n::tr;
 use opendraft_ui::{icon_set, Theme};
 
 const BUTTON: f32 = 24.0;
@@ -40,7 +41,7 @@ pub fn icon_button(
         15.0,
         colour,
     );
-    response.on_hover_text(tip)
+    response.on_hover_text(tr(tip))
 }
 
 /// A row of the tree: icon, name, and a count at the right. The chosen row is
@@ -131,7 +132,7 @@ pub fn choice<T: PartialEq + Copy>(
         for (option, text) in options {
             let on = *value == *option;
             let galley = ui.painter().layout_no_wrap(
-                (*text).to_owned(),
+                tr(text).into_owned(),
                 egui::FontId::proportional(theme.font_size_body),
                 if on { c.text } else { c.text_weak },
             );

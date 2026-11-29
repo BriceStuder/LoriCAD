@@ -9,6 +9,9 @@ use opendraft_core::Document;
 use super::actions::Action;
 use super::{Env, Place, Window};
 use crate::content_library::now;
+use opendraft_ui::i18n::tr;
+use opendraft_ui::key;
+use rust_i18n::t;
 
 /// What to do with a block whose name the library has.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -31,9 +34,9 @@ impl ImportTaken {
 
     fn label(self) -> &'static str {
         match self {
-            ImportTaken::Skip => "Leave it out",
-            ImportTaken::KeepBoth => "Add under a new name",
-            ImportTaken::Replace => "Replace it (the old one goes to the Trash)",
+            ImportTaken::Skip => key!("Leave it out"),
+            ImportTaken::KeepBoth => key!("Add under a new name"),
+            ImportTaken::Replace => key!("Replace it (the old one goes to the Trash)"),
         }
     }
 }
@@ -70,7 +73,7 @@ impl Window {
         }
         let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
         let folder = folder::check_segment(stem)
-            .map_or_else(|_| "Imported".to_owned(), |()| stem.to_owned());
+            .map_or_else(|_| t!("Imported").into_owned(), |()| stem.to_owned());
         self.import = Some(ImportDraft {
             file: file.to_owned(),
             document,
@@ -89,10 +92,10 @@ impl Window {
         };
         ui.strong(format!("Import blocks from {}", draft.file));
         ui.horizontal(|ui| {
-            if ui.small_button("Select all").clicked() {
+            if ui.small_button(t!("Select all")).clicked() {
                 draft.candidates.iter_mut().for_each(|(_, on)| *on = true);
             }
-            if ui.small_button("Select none").clicked() {
+            if ui.small_button(t!("Select none")).clicked() {
                 draft.candidates.iter_mut().for_each(|(_, on)| *on = false);
             }
             let ticked = draft.candidates.iter().filter(|(_, on)| *on).count();
@@ -119,23 +122,23 @@ impl Window {
         )
         .err();
         ui.horizontal(|ui| {
-            ui.label("Into folder");
+            ui.label(t!("Into folder"));
             ui.add(egui::TextEdit::singleline(&mut draft.folder).desired_width(220.0));
             if let Some(problem) = &problem {
                 ui.colored_label(egui::Color32::LIGHT_RED, problem.to_string());
             }
         });
         ui.horizontal(|ui| {
-            ui.label("A name the library has");
+            ui.label(t!("A name the library has"));
             egui::ComboBox::from_id_salt("cm_import_taken")
-                .selected_text(draft.taken.label())
+                .selected_text(tr(draft.taken.label()))
                 .show_ui(ui, |ui| {
                     for choice in [
                         ImportTaken::Skip,
                         ImportTaken::KeepBoth,
                         ImportTaken::Replace,
                     ] {
-                        ui.selectable_value(&mut draft.taken, choice, choice.label());
+                        ui.selectable_value(&mut draft.taken, choice, tr(choice.label()));
                     }
                 });
         });
@@ -152,12 +155,12 @@ impl Window {
         let ticked = draft.candidates.iter().any(|(_, on)| *on);
         ui.horizontal(|ui| {
             if ui
-                .add_enabled(ticked && problem.is_none(), egui::Button::new("Import"))
+                .add_enabled(ticked && problem.is_none(), egui::Button::new(t!("Import")))
                 .clicked()
             {
                 actions.push(Action::RunImport);
             }
-            if ui.button("Cancel").clicked() {
+            if ui.button(t!("Cancel")).clicked() {
                 actions.push(Action::CancelImport);
             }
         });
@@ -175,7 +178,7 @@ impl Window {
             .map(|(c, _)| c.id)
             .collect();
         if ids.is_empty() {
-            self.status = "Tick the blocks to import.".to_owned();
+            self.status = t!("Tick the blocks to import.").into_owned();
             self.import = Some(draft);
             return;
         }
@@ -185,22 +188,30 @@ impl Window {
             .with(|lib| lib.import(&draft.document, &ids, &folder, draft.taken.policy(), now()));
         match result {
             Ok(Ok(report)) => {
-                let mut said = format!(
-                    "Imported {} into {}.",
-                    crate::text::plural(report.added.len(), "block"),
-                    if folder.is_empty() {
-                        "My blocks"
-                    } else {
-                        &folder
-                    }
-                );
+                let into = if folder.is_empty() {
+                    t!("My blocks").into_owned()
+                } else {
+                    folder.clone()
+                };
+                let added = report.added.len();
+                let mut said = if added == 1 {
+                    t!("Imported 1 block into %{into}.", into = into).into_owned()
+                } else {
+                    t!(
+                        "Imported %{count} blocks into %{into}.",
+                        count = added,
+                        into = into
+                    )
+                    .into_owned()
+                };
                 if !report.skipped.is_empty() {
                     let skipped: Vec<String> = report
                         .skipped
                         .iter()
                         .map(|(name, why)| format!("{name} ({why})"))
                         .collect();
-                    said.push_str(&format!(" Not imported: {}.", skipped.join(", ")));
+                    said.push(' ');
+                    said.push_str(&t!("Not imported: %{names}.", names = skipped.join(", ")));
                 }
                 self.status = said;
                 self.go(Place::Mine(folder));

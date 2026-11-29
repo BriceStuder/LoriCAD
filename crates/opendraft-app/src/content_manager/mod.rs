@@ -31,6 +31,8 @@ mod tree;
 mod unit_menu;
 
 use actions::Action;
+use opendraft_ui::key;
+use rust_i18n::t;
 use snapshot::Snapshot;
 
 /// What the window is showing.
@@ -275,7 +277,7 @@ impl Window {
             .stroke(egui::Stroke::new(1.0_f32, c.border))
             .corner_radius(egui::CornerRadius::same(theme.radius + 3))
             .shadow(ctx.style().visuals.window_shadow);
-        egui::Window::new("Content Manager")
+        egui::Window::new(t!("Content Manager"))
             .id(egui::Id::new("content_manager_window"))
             .open(&mut open)
             .frame(frame)
@@ -340,16 +342,16 @@ impl Window {
                 (
                     icons::CONTENT_BACK,
                     !self.back.is_empty(),
-                    "Back",
+                    key!("Back"),
                     Action::Back,
                 ),
                 (
                     icons::CONTENT_FORWARD,
                     !self.forward.is_empty(),
-                    "Forward",
+                    key!("Forward"),
                     Action::Forward,
                 ),
-                (icons::CONTENT_UP, up, "Up one level", Action::Up),
+                (icons::CONTENT_UP, up, key!("Up one level"), Action::Up),
             ];
             for (icon, enabled, tip, action) in nav {
                 if chrome::icon_button(ui, theme, icon, false, enabled, tip).clicked() {
@@ -358,20 +360,27 @@ impl Window {
             }
             ui.add_space(6.0);
             ui.allocate_ui(egui::vec2(240.0, 24.0), |ui| {
-                opendraft_ui::widgets::text_field(ui, theme, &mut self.search, "Search blocks");
+                opendraft_ui::widgets::text_field(
+                    ui,
+                    theme,
+                    &mut self.search,
+                    &t!("Search blocks"),
+                );
             });
             self.filter.menu(ui, theme, units);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
-                    .button("Import")
-                    .on_hover_text("Add blocks from a drawing file: .odraft, DXF or DWG")
+                    .button(t!("Import"))
+                    .on_hover_text(t!("Add blocks from a drawing file: .odraft, DXF or DWG"))
                     .clicked()
                 {
                     actions.push(Action::ImportFile);
                 }
                 if ui
-                    .button("Add to library")
-                    .on_hover_text("Add the selected objects, or a block of this drawing (LIBADD)")
+                    .button(t!("Add to library"))
+                    .on_hover_text(t!(
+                        "Add the selected objects, or a block of this drawing (LIBADD)"
+                    ))
                     .clicked()
                 {
                     actions.push(Action::AddObjects);
@@ -382,8 +391,8 @@ impl Window {
                     theme,
                     &mut self.view,
                     &[
-                        (View::List, icons::HOME_VIEW_LIST, "List"),
-                        (View::Grid, icons::HOME_VIEW_GRID, "Thumbnails"),
+                        (View::List, icons::HOME_VIEW_LIST, key!("List")),
+                        (View::Grid, icons::HOME_VIEW_GRID, key!("Thumbnails")),
                     ],
                 );
             });
@@ -395,19 +404,19 @@ impl Window {
         ui.horizontal(|ui| {
             if let Some(name) = self.taken.clone() {
                 ui.label(format!("The library already has \"{name}\":"));
-                if ui.button("Keep both").clicked() {
+                if ui.button(t!("Keep both")).clicked() {
                     actions.push(Action::AddFromDrawing(
                         name.clone(),
                         actions::Taken::KeepBoth,
                     ));
                 }
-                if ui.button("Replace it").clicked() {
+                if ui.button(t!("Replace it")).clicked() {
                     actions.push(Action::AddFromDrawing(
                         name.clone(),
                         actions::Taken::Replace,
                     ));
                 }
-                if ui.button("Cancel").clicked() {
+                if ui.button(t!("Cancel")).clicked() {
                     actions.push(Action::DropOffer);
                 }
             } else if self.status.is_empty() {

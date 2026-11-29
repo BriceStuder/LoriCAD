@@ -5,6 +5,7 @@ use opendraft_content::library::{fold, BlockInfo, Library, Query, TrashRecord};
 use opendraft_core::BlockId;
 
 use super::{Env, Place, Selected, Window};
+use rust_i18n::t;
 
 /// A block of the open drawing.
 pub struct DrawingBlock {
@@ -162,9 +163,9 @@ impl Snapshot {
             (Place::Trash, _) => self.trash.len(),
         };
         if count == 1 {
-            "1 item".to_owned()
+            t!("1 item").into_owned()
         } else {
-            format!("{count} items")
+            t!("%{count} items", count = count).into_owned()
         }
     }
 }

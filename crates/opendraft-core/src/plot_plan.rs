@@ -33,12 +33,16 @@ pub enum PlotValidationError {
 impl std::fmt::Display for PlotValidationError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::InvalidPaper => "the paper size is not usable; each side is 10 to 10000 mm",
-            Self::InvalidMargins => "the printable margins leave no room on the paper",
-            Self::InvalidScale => "the plot scale must be a positive ratio",
-            Self::InvalidWindow => "the plot window has no width or no height",
-            Self::InvalidSettings => "the page setup has values that cannot be plotted",
-            Self::NothingToPlot => "there is nothing to plot in that area",
+            Self::InvalidPaper => {
+                crate::key!("the paper size is not usable; each side is 10 to 10000 mm")
+            }
+            Self::InvalidMargins => crate::key!("the printable margins leave no room on the paper"),
+            Self::InvalidScale => crate::key!("the plot scale must be a positive ratio"),
+            Self::InvalidWindow => crate::key!("the plot window has no width or no height"),
+            Self::InvalidSettings => {
+                crate::key!("the page setup has values that cannot be plotted")
+            }
+            Self::NothingToPlot => crate::key!("there is nothing to plot in that area"),
         })
     }
 }

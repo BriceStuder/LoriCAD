@@ -6,6 +6,7 @@ use opendraft_core::InsertUnits;
 use opendraft_ui::{icons, Theme};
 
 use super::chrome::icon_button;
+use opendraft_ui::key;
 
 /// What the unit shows as, beside a block's name.
 pub(super) fn unit_text(unit: InsertUnits) -> String {
@@ -24,7 +25,7 @@ pub(super) fn unit_with_pencil(
     unit: InsertUnits,
 ) -> (Option<InsertUnits>, bool) {
     ui.weak(unit_text(unit));
-    let tip = "Change the block's unit";
+    let tip = key!("Change the block's unit");
     let pencil = icon_button(ui, theme, icons::CONTENT_RENAME, false, true, tip);
     let id = egui::Id::new("content_manager_unit_menu");
     if pencil.clicked() {

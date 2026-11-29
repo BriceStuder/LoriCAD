@@ -11,6 +11,7 @@ use super::name_edit::{name_line, NameEdit};
 use super::snapshot::{DrawingBlock, Snapshot};
 use super::unit_menu::{unit_text, unit_with_pencil};
 use super::{Editing, Env, Selected, Window};
+use rust_i18n::t;
 
 /// Width of the names beside the fields.
 const LABEL: f32 = 74.0;
@@ -75,31 +76,34 @@ impl Window {
             Selected::Block(_) => match &snap.selected {
                 Some(block) => self.block_details(ui, theme, env, block, actions),
                 None => {
-                    ui.weak("That block is no longer in the library.");
+                    ui.weak(t!("That block is no longer in the library."));
                 }
             },
             Selected::Drawing(name) => match snap.drawing.iter().find(|b| b.name == name) {
                 Some(block) => self.drawing_details(ui, theme, block, actions),
                 None => {
-                    ui.weak("That block is no longer in the drawing.");
+                    ui.weak(t!("That block is no longer in the drawing."));
                 }
             },
             Selected::Trashed(id) => {
                 if let Some(item) = snap.trash.iter().find(|t| t.id == id) {
                     ui.strong(&item.name);
+                    let mine = t!("My blocks");
                     let from = if item.folder.is_empty() {
-                        "My blocks"
+                        mine.as_ref()
                     } else {
-                        &item.folder
+                        item.folder.as_str()
                     };
-                    ui.label(format!("Deleted from {from}. Kept for 30 days."));
-                    if ui.button("Restore").clicked() {
+                    ui.label(t!("Deleted from %{from}. Kept for 30 days.", from = from));
+                    if ui.button(t!("Restore")).clicked() {
                         actions.push(Action::Restore(id));
                     }
                 }
             }
             Selected::Nothing => {
-                ui.weak("Choose a block to see its details. Double-click a block to insert it.");
+                ui.weak(t!(
+                    "Choose a block to see its details. Double-click a block to insert it."
+                ));
             }
         }
     }
@@ -131,18 +135,22 @@ impl Window {
             NameEdit::Accept(name) => actions.push(Action::RenameDrawingBlock(block.id, name)),
             NameEdit::Cancel => actions.push(Action::Edit(None)),
         }
-        ui.label(format!(
-            "A block of this drawing, used {}.",
-            crate::text::plural(block.references, "time")
-        ));
+        ui.label(if block.references == 1 {
+            t!("A block of this drawing, used once.")
+        } else {
+            t!(
+                "A block of this drawing, used %{count} times.",
+                count = block.references
+            )
+        });
         if block.in_library {
-            ui.weak("The library has a block of this name already.");
+            ui.weak(t!("The library has a block of this name already."));
         }
         ui.horizontal(|ui| {
-            if ui.button("Insert").clicked() {
+            if ui.button(t!("Insert")).clicked() {
                 actions.push(Action::InsertDrawing(block.name.clone()));
             }
-            if ui.button("Add to library").clicked() {
+            if ui.button(t!("Add to library")).clicked() {
                 actions.push(Action::AddFromDrawing(block.name.clone(), Taken::Cancel));
             }
         });
@@ -184,7 +192,7 @@ impl Window {
                 ui.painter().text(
                     rect.center(),
                     egui::Align2::CENTER_CENTER,
-                    "no preview",
+                    t!("no preview"),
                     egui::FontId::proportional(theme.font_size_small),
                     theme.colors.text_weak,
                 );
@@ -232,7 +240,7 @@ impl Window {
         // to a line, and the window grows to hold that.
         let field = (ui.available_width() - LABEL - ui.spacing().item_spacing.x).max(120.0);
         ui.horizontal_top(|ui| {
-            label(ui, "Description");
+            label(ui, &t!("Description"));
             let edit = ui.add(
                 egui::TextEdit::multiline(&mut self.details.description)
                     .desired_rows(2)
@@ -246,10 +254,10 @@ impl Window {
             }
         });
         ui.horizontal(|ui| {
-            label(ui, "Tags");
+            label(ui, &t!("Tags"));
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut self.details.tags)
-                    .hint_text("comma separated")
+                    .hint_text(t!("comma separated"))
                     .desired_width(field),
             );
             if edit.lost_focus() && parse_tags(&self.details.tags) != block.tags {
@@ -257,18 +265,18 @@ impl Window {
             }
         });
         ui.horizontal(|ui| {
-            if opendraft_ui::widgets::primary_button(ui, theme, "Insert").clicked() {
+            if opendraft_ui::widgets::primary_button(ui, theme, &t!("Insert")).clicked() {
                 actions.push(Action::Insert(block.id));
             }
             let star = if block.favourite {
-                "\u{2605} Favourite"
+                format!("\u{2605} {}", t!("Favourite"))
             } else {
-                "\u{2606} Favourite"
+                format!("\u{2606} {}", t!("Favourite"))
             };
             if ui.button(star).clicked() {
                 actions.push(Action::Favourite(block.id, !block.favourite));
             }
-            if ui.button("Delete").clicked() {
+            if ui.button(t!("Delete")).clicked() {
                 actions.push(Action::Delete(block.id));
             }
         });
@@ -278,9 +286,12 @@ impl Window {
 /// What is shown after a block's unit: whether it is dynamic or has
 /// attributes.
 fn extras(dynamic: bool, has_attributes: bool) -> String {
-    let words: Vec<&str> = [(dynamic, "dynamic"), (has_attributes, "has attributes")]
-        .into_iter()
-        .filter_map(|(on, word)| on.then_some(word))
-        .collect();
+    let words: Vec<String> = [
+        (dynamic, t!("dynamic")),
+        (has_attributes, t!("has attributes")),
+    ]
+    .into_iter()
+    .filter_map(|(on, word)| on.then(|| word.into_owned()))
+    .collect();
     words.join(", ")
 }

@@ -11,6 +11,9 @@ use super::actions::Action;
 use super::chrome;
 use super::snapshot::Snapshot;
 use super::{Editing, Place};
+use opendraft_ui::i18n::tr;
+use opendraft_ui::key;
+use rust_i18n::t;
 
 pub fn show(
     ui: &mut egui::Ui,
@@ -25,28 +28,33 @@ pub fn show(
     ui.add_space(2.0);
     ui.separator();
     let rows = [
-        (Place::Drawing, icons::CONTENT_DRAWING, "This drawing", None),
+        (
+            Place::Drawing,
+            icons::CONTENT_DRAWING,
+            key!("This drawing"),
+            None,
+        ),
         (
             Place::Favourites,
             icons::CONTENT_FAVOURITE,
-            "Favourites",
+            key!("Favourites"),
             Some(snap.favourites),
         ),
         (
             Place::Recent,
             icons::CONTENT_RECENT,
-            "Recent",
+            key!("Recent"),
             Some(snap.recents),
         ),
         (
             Place::Trash,
             icons::CONTENT_TRASH,
-            "Trash",
+            key!("Trash"),
             Some(snap.trash_total),
         ),
     ];
     for (target, icon, label, count) in rows {
-        if chrome::nav_row(ui, theme, icon, label, count, *place == target).clicked() {
+        if chrome::nav_row(ui, theme, icon, &tr(label), count, *place == target).clicked() {
             actions.push(Action::Go(target));
         }
     }
@@ -96,8 +104,9 @@ fn folder_node(
     path: &str,
     actions: &mut Vec<Action>,
 ) {
+    let mine = t!("My blocks");
     let label = if path.is_empty() {
-        "My blocks"
+        &mine
     } else {
         folder::name(path)
     };
@@ -151,7 +160,7 @@ fn drop_target(
 
 fn folder_menu(response: &egui::Response, path: &str, actions: &mut Vec<Action>) {
     response.context_menu(|ui| {
-        if ui.button("New folder").clicked() {
+        if ui.button(t!("New folder")).clicked() {
             actions.push(Action::Go(Place::Mine(path.to_owned())));
             actions.push(Action::Edit(Some(Editing::NewFolder {
                 parent: path.to_owned(),
@@ -160,14 +169,14 @@ fn folder_menu(response: &egui::Response, path: &str, actions: &mut Vec<Action>)
             ui.close_menu();
         }
         if !path.is_empty() {
-            if ui.button("Rename").clicked() {
+            if ui.button(t!("Rename")).clicked() {
                 actions.push(Action::Edit(Some(Editing::RenameFolder {
                     path: path.to_owned(),
                     text: folder::name(path).to_owned(),
                 })));
                 ui.close_menu();
             }
-            if ui.button("Delete (blocks go to the Trash)").clicked() {
+            if ui.button(t!("Delete (blocks go to the Trash)")).clicked() {
                 actions.push(Action::DeleteFolder(path.to_owned()));
                 ui.close_menu();
             }

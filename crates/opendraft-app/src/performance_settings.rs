@@ -96,7 +96,10 @@ fn cache_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
             &t!("Keeps the picture of your drawing between frames, so moving the pointer, hovering and selecting stay quick in large drawings. It uses memory."),
         );
         ui.add_space(4.0);
-        let automatic = format!("Automatic: for drawings of {AUTO_MIN_OBJECTS} objects or more");
+        let automatic = t!(
+            "Automatic: for drawings of %{count} objects or more",
+            count = AUTO_MIN_OBJECTS
+        );
         ui.radio_value(&mut p.drawing_cache, CacheMode::Automatic, automatic);
         ui.radio_value(&mut p.drawing_cache, CacheMode::On, t!("Always on"));
         ui.radio_value(
@@ -160,13 +163,12 @@ fn motion_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         hint(
             ui,
             theme,
-            "A new picture of a large drawing takes a moment to make. These choose what \
-             you see meanwhile.",
+            &t!("A new picture of a large drawing takes a moment to make. These choose what you see meanwhile."),
         );
         ui.add_space(4.0);
-        let automatic = format!(
-            "Automatic: the old picture, moved (drawn as triangles, only when making one \
-             takes over {AUTO_SMOOTH_MS} ms)"
+        let automatic = t!(
+            "Automatic: the old picture, moved (drawn as triangles, only when making one takes over %{ms} ms)",
+            ms = AUTO_SMOOTH_MS
         );
         ui.radio_value(&mut p.while_moving, Motion::Automatic, automatic);
         ui.radio_value(
