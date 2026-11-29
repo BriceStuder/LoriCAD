@@ -106,6 +106,11 @@ impl View {
         self.sizes = sizes;
     }
 
+    /// Whether grips show for `selected` objects: not for more than the limit.
+    pub(super) fn grips_allowed(&self, selected: usize) -> bool {
+        self.sizes.grip_limit == 0 || selected <= self.sizes.grip_limit
+    }
+
     /// Hold points to the horizontal or vertical from a prompt's base point.
     pub fn set_ortho(&mut self, ortho: crate::snap_axis::Ortho) {
         self.ortho = ortho;
@@ -277,5 +282,21 @@ mod tests {
         assert_eq!(CursorShape::for_state(true, false, false), Crosshair);
         assert_eq!(CursorShape::for_state(true, true, false), PickBox);
         assert_eq!(CursorShape::for_state(false, false, true), PickBox);
+    }
+
+    #[test]
+    fn grips_show_up_to_the_limit_and_always_when_there_is_none() {
+        let mut view = View::default();
+        view.set_pointer_sizes(PointerSizes {
+            grip_limit: 100,
+            ..PointerSizes::default()
+        });
+        assert!(view.grips_allowed(100));
+        assert!(!view.grips_allowed(101));
+        view.set_pointer_sizes(PointerSizes {
+            grip_limit: 0,
+            ..PointerSizes::default()
+        });
+        assert!(view.grips_allowed(1_000_000));
     }
 }

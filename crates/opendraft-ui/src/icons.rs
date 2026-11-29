@@ -342,6 +342,7 @@ icons! {
     STATUS_GRID_DISPLAY = '\u{e0ec}';
     STATUS_GRID_SNAP = '\u{e2b4}';
     STATUS_ISO = '\u{e0ec}';
+    STATUS_LINEWEIGHT = '\u{e040}';
     STATUS_ORTHO = '\u{e0ec}';
     STATUS_OSNAP = '\u{e2b4}';
     STATUS_OTRACK = '\u{e0ec}';

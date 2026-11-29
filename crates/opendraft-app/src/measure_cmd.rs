@@ -44,7 +44,7 @@ pub fn measure_distance(ed: &mut Editor) -> Result<(), Cancelled> {
         .keyword("Multiple points", "M")
         .dimensions(DynamicDimensions::Polar)
         .base(first)
-        .ghost(move |at| vec![line(first, at)]);
+        .ghost_existing(move |at| vec![line(first, at)]);
     match ed.ask_point(options)? {
         Answer::Value(second) => {
             let units = drawing_units(ed)?;
@@ -68,7 +68,7 @@ fn measure_path(ed: &Editor, first: Point) -> Result<(), Cancelled> {
         let mut options = PointOptions::new(key!("Specify next point"))
             .dimensions(DynamicDimensions::Polar)
             .base(from)
-            .ghost(move |at| vec![line(from, at)]);
+            .ghost_existing(move |at| vec![line(from, at)]);
         if !steps.is_empty() {
             options = options.keyword("Undo", "U");
         }
@@ -167,7 +167,7 @@ fn corner_shape(ed: &Editor, units: &Units, first: Point) -> Result<Option<f64>,
         let from = points.last().copied().unwrap_or(first);
         let options = PointOptions::new(key!("Specify next corner point or press ENTER for total"))
             .base(from)
-            .ghost(move |at| {
+            .ghost_existing(move |at| {
                 let mut all = so_far.clone();
                 all.push(at);
                 vec![Entity::Polyline {

@@ -410,8 +410,8 @@ impl AppState {
             )
             .unwrap_or(Err("Invalid input for the current prompt."))
         };
-        let prompt = self.cmd_prompt().plain();
         // The prompt as shown, then what was typed: nothing to translate.
+        let prompt = self.cmd_prompt().plain();
         self.cmdline.say(Wording::plain(format!("{prompt} {text}")));
         match reply {
             Ok(reply) => {
@@ -428,8 +428,7 @@ impl AppState {
 
 /// What the canvas should do for a prompt, if it takes points.
 fn canvas_prompt(ask: &Ask) -> Option<PointPrompt> {
-    let takes_points = ask.wants == Wants::Object || takes_clicked_points(ask);
-    takes_points.then(|| PointPrompt {
+    (ask.wants == Wants::Object || takes_clicked_points(ask)).then(|| PointPrompt {
         base: ask.base,
         rubber_band: ask.rubber_band,
         pick: ask.wants == Wants::Object,
@@ -442,6 +441,7 @@ fn canvas_prompt(ask: &Ask) -> Option<PointPrompt> {
         marker: ask.marker.clone(),
         ghost_style: match ask.ghost_style {
             GhostStyle::Normal => opendraft_canvas::GhostStyle::Normal,
+            GhostStyle::Existing => opendraft_canvas::GhostStyle::Existing,
             GhostStyle::Window => opendraft_canvas::GhostStyle::Window,
             GhostStyle::Crossing => opendraft_canvas::GhostStyle::Crossing,
         },

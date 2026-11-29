@@ -89,8 +89,9 @@ pub struct View {
     ortho: Ortho,
     /// How point objects look: the drawing's, copied in when it is shown.
     point_style: opendraft_core::PointStyle,
-    /// The coordinate system in force this frame (tooltip angles count from
-    /// its X axis).
+    /// Lines are drawn at their lineweight (`LWDISPLAY`), not all alike.
+    lineweights: bool,
+    /// The coordinate system in force this frame.
     ccs: opendraft_core::Ccs,
     /// A Ctrl+middle-drag turning the view, while one is under way.
     twist_drag: Option<twist::TwistDrag>,
@@ -102,8 +103,7 @@ pub struct View {
     /// An entity the drawing leaves out (a text whose editor is open).
     hidden: Option<EntityId>,
     pub camera: Camera,
-    /// Where the pointer was last seen while an operation was in progress,
-    /// so the rubber band keeps following it past the canvas edge.
+    /// Where the pointer was last seen mid-operation (the rubber band follows).
     trailing: Option<Point>,
     /// Screen start and current position of a selection box drag.
     drag: Option<(Pos2, Pos2)>,
@@ -246,7 +246,7 @@ impl View {
         let picking = self.point_prompt.as_ref().is_some_and(|p| p.pick);
         // Grips belong to no command: a command asking for objects shows the
         // selected ones highlighted, without grips to press, as in AutoCAD.
-        let grips_on = selecting && !self.selecting_objects;
+        let grips_on = selecting && !self.selecting_objects && self.grips_allowed(selection.len());
         // What a click on an object prompt can pick (LAYULK reaches locked layers).
         let pick_object = match &self.point_prompt {
             Some(p) if p.pick && p.pick_locked => pick_visible_here,
@@ -392,7 +392,7 @@ impl View {
 
         self.paint_block_schema(&painter, rect, document);
         if let (Some(prompt), Some(to)) = (&self.point_prompt, preview_to) {
-            self.paint_prompt_preview(&painter, rect, style, prompt, to);
+            self.paint_prompt_preview(&painter, rect, (style, document), prompt, to);
         }
         self.paint_acquired(&painter, rect, style, snapped);
         if let Some(snapped) = snapped {

@@ -35,6 +35,12 @@ const MODE_TOGGLES: &[(char, &str, &str, Menu)] = &[
         Menu::None,
     ),
     (
+        icons::STATUS_LINEWEIGHT,
+        "view.lineweights",
+        key!("Show lineweights"),
+        Menu::None,
+    ),
+    (
         icons::STATUS_ORTHO,
         "view.ortho",
         key!("Ortho mode (F8)"),

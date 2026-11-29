@@ -10,7 +10,7 @@
 //! On light paper the marks drawn over the drawing change with it, each
 //! readable on any paper offered (down to `paper_colour::FLOOR`): the
 //! selection is the accent itself (not lightened), the snap marker and its
-//! label a dark amber, the crossing box a darker green, the grid dark, and the
+//! label the accent darkened, the crossing box a darker green, the grid dark, and the
 //! crosshair dark over the sheet unless the user chose its colour (off the
 //! sheet the canvas keeps it off-white).
 
@@ -26,12 +26,14 @@ use opendraft_ui::key;
 
 const AXIS_X: Color32 = Color32::from_rgb(70, 190, 110);
 const AXIS_Y: Color32 = Color32::from_rgb(220, 80, 80);
-const SNAP: Color32 = Color32::from_rgb(255, 214, 90);
 const CROSSING: Color32 = Color32::from_rgb(70, 190, 110);
 
 /// The colour of lines on light paper, and the marks over it.
 const INK: Color32 = Color32::BLACK;
-const SNAP_ON_PAPER: Color32 = Color32::from_rgb(140, 78, 0);
+/// How far the accent is lightened toward white for the snap marker on the dark canvas.
+const SNAP_BRIGHTEN: f32 = 0.2;
+/// How far the accent is darkened toward ink for the snap label on paper.
+const SNAP_ON_PAPER_DARKEN: f32 = 0.2;
 const CROSSING_ON_PAPER: Color32 = Color32::from_rgb(30, 135, 70);
 const CROSSHAIR_ON_PAPER: Color32 = Color32::from_gray(40);
 
@@ -44,6 +46,15 @@ pub fn commands() -> Vec<Command<AppState>> {
             .checked(|s| s.settings.layout_paper == LayoutPaper::Light)
             .transparent()
             .global(),
+        Command::new(
+            "view.lineweights",
+            "Show Lineweights",
+            |s: &mut AppState| {
+                s.settings.show_lineweights = !s.settings.show_lineweights;
+            },
+        )
+        .checked(|s| s.settings.show_lineweights)
+        .transparent(),
     ]
 }
 
@@ -86,7 +97,7 @@ fn dark(c: &Colors) -> CanvasStyle {
         hover: c.accent.gamma_multiply(0.25),
         selected: c.accent.lerp_to_gamma(Color32::WHITE, 0.35),
         selected_glow: c.accent.gamma_multiply(0.5),
-        snap: SNAP,
+        snap: c.accent.lerp_to_gamma(Color32::WHITE, SNAP_BRIGHTEN),
         window: c.accent,
         crossing: CROSSING,
         crosshair: Crosshair::OFF_WHITE,
@@ -102,7 +113,7 @@ fn light(c: &Colors, paper: Color32) -> CanvasStyle {
         axis_y: AXIS_Y.gamma_multiply(0.6),
         entity: INK,
         selected: c.accent,
-        snap: SNAP_ON_PAPER,
+        snap: c.accent.lerp_to_gamma(INK, SNAP_ON_PAPER_DARKEN),
         crossing: CROSSING_ON_PAPER,
         crosshair: CROSSHAIR_ON_PAPER,
         ..dark(c)

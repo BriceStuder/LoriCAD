@@ -139,6 +139,11 @@ impl View {
         self.shared_document = document;
     }
 
+    /// Draw lines at their lineweight (`LWDISPLAY`).
+    pub fn set_show_lineweights(&mut self, on: bool) {
+        self.lineweights = on;
+    }
+
     /// How the kept picture behaves (the Performance settings).
     pub fn set_cache_config(&mut self, config: CacheConfig) {
         if config != self.cache_config {

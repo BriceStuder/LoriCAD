@@ -140,7 +140,7 @@ pub fn hatch_edit(ed: &mut Editor) -> Result<(), Cancelled> {
         let shown = new.clone();
         let options = with_keywords(
             PointOptions::new(key!("Press Enter or click to apply the change"))
-                .ghost(move |_| vec![Entity::Hatch(Box::new(shown.clone()))]),
+                .ghost_existing(move |_| vec![Entity::Hatch(Box::new(shown.clone()))]),
             &settings.fill,
             false,
         );

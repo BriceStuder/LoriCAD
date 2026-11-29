@@ -15,7 +15,28 @@ pub(super) enum Highlights {
     Hovered,
 }
 
+/// The width of a plain line when lineweights are not shown, and of the
+/// default lineweight (0.25 mm) when they are.
+const PLAIN_LINE_PX: f32 = 1.5;
+/// Screen points per millimetre of lineweight, and the thinnest line shown.
+const LINEWEIGHT_PX_PER_MM: f32 = 6.0;
+const THINNEST_LINE_PX: f32 = 1.0;
+
+/// How wide a line of this lineweight is drawn.
+fn lineweight_px(weight: opendraft_core::Lineweight) -> f32 {
+    (weight.mm() * LINEWEIGHT_PX_PER_MM).max(THINNEST_LINE_PX)
+}
+
 impl View {
+    /// The width an object's line is drawn at: all alike, or by its
+    /// lineweight (`LWDISPLAY`).
+    pub(super) fn line_px(&self, document: &Document, object: &Object) -> f32 {
+        match self.lineweights {
+            true => lineweight_px(document.lineweight_of(object)),
+            false => PLAIN_LINE_PX,
+        }
+    }
+
     /// The selected and hovered entities, over the kept layer.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn paint_highlighted(
@@ -180,10 +201,16 @@ impl View {
         });
         let visible = self.camera.visible_world(rect);
         // A linetype cuts the line into dashes; the glow follows them.
-        let draw = |stroke: Stroke| match kept.as_ref().and_then(|k| k.as_ref()) {
+        // The pieces of a block reference each keep their own lineweight.
+        let draw = |stroke: Stroke, weighted: bool| match kept.as_ref().and_then(|k| k.as_ref()) {
             Some(pieces) => {
                 for piece in pieces.iter().filter(|p| !frozen.contains(&p.attrs.layer)) {
                     if !self.negligible(&piece.entity, &visible) {
+                        let width = match weighted {
+                            true => stroke.width.max(self.line_px(document, piece)),
+                            false => stroke.width,
+                        };
+                        let stroke = Stroke::new(width, stroke.color);
                         self.stroke_entity(painter, rect, &piece.entity, stroke);
                     }
                 }
@@ -191,18 +218,39 @@ impl View {
             None => self.stroke_object(painter, rect, document, object, stroke),
         };
         // Selected and hovered entities get a wide translucent overlay
-        // under a thicker, brighter line.
+        // under a thicker, brighter line; a heavy line widens the overlay.
+        let own = self.line_px(document, object);
+        let glow = HIGHLIGHT_WIDTH + (own - PLAIN_LINE_PX).max(0.0);
         if selection.contains(id) {
-            draw(Stroke::new(HIGHLIGHT_WIDTH, style.selected_glow));
-            draw(Stroke::new(2.0_f32, style.selected));
+            draw(Stroke::new(glow, style.selected_glow), false);
+            draw(Stroke::new(2.0_f32.max(own), style.selected), true);
         } else if hover == Some(*id) {
-            draw(Stroke::new(HIGHLIGHT_WIDTH, style.hover));
-            draw(Stroke::new(1.5_f32, line));
+            draw(Stroke::new(glow, style.hover), false);
+            draw(Stroke::new(PLAIN_LINE_PX.max(own), line), true);
             if let Entity::Circle { center, .. } | Entity::Arc { center, .. } = entity {
                 self.centre_hint(painter, rect, *center, line);
             }
         } else {
-            draw(Stroke::new(1.5_f32, line));
+            draw(Stroke::new(own, line), true);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use opendraft_core::Lineweight;
+
+    #[test]
+    fn the_default_lineweight_is_as_wide_as_a_plain_line() {
+        assert_eq!(lineweight_px(Lineweight::DEFAULT), PLAIN_LINE_PX);
+    }
+
+    #[test]
+    fn heavier_weights_are_wider_and_none_is_thinner_than_a_pixel() {
+        assert!(lineweight_px(Lineweight(50)) > lineweight_px(Lineweight(25)));
+        assert_eq!(lineweight_px(Lineweight(0)), THINNEST_LINE_PX);
+        assert_eq!(lineweight_px(Lineweight(5)), THINNEST_LINE_PX);
+        assert!(lineweight_px(Lineweight(211)) > 10.0);
     }
 }

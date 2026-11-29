@@ -12,10 +12,6 @@ pub struct GripHit {
     pub index: usize,
 }
 
-/// Grips are shown for this many selected objects at most, so selecting a
-/// whole big drawing does not bury it (and the frame) in handles.
-pub const GRIP_OBJECT_LIMIT: usize = 100;
-
 /// The selected objects that show grips.
 pub fn gripped<'a>(
     document: &'a Document,
@@ -25,7 +21,6 @@ pub fn gripped<'a>(
         .iter()
         .filter_map(|id| document.object(*id))
         .filter(|o| document.is_selectable(o))
-        .take(GRIP_OBJECT_LIMIT)
 }
 
 /// The grip nearest `at` within `tolerance` drawing units. Where grips

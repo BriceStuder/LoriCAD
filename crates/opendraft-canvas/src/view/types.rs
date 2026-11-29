@@ -45,6 +45,9 @@ pub struct PointerSizes {
     pub snap: f64,
     /// Side of a grip square; a press within this distance takes the grip.
     pub grip: f64,
+    /// Grips show only while at most this many objects are selected; 0 for
+    /// no limit (`GRIPOBJLIMIT`).
+    pub grip_limit: usize,
 }
 
 impl Default for PointerSizes {
@@ -52,7 +55,8 @@ impl Default for PointerSizes {
         Self {
             pick: 4.0,
             snap: 12.0,
-            grip: 7.0,
+            grip: 10.0,
+            grip_limit: 100,
         }
     }
 }
@@ -107,12 +111,15 @@ pub struct RegionSelect {
 /// Draws what a command is about to make for a pointer position.
 pub type Ghost = Arc<dyn Fn(Point) -> Vec<Entity> + Send + Sync>;
 
-/// How a ghost is drawn: the usual preview, or the colours of a selection
-/// region (blue for Window, green and dashed for Crossing and Fence).
+/// How a ghost is drawn: as the new object it previews (in the colour new
+/// objects get), in the accent for objects that already exist, or in the
+/// colours of a selection region (blue for Window, green and dashed for
+/// Crossing and Fence).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GhostStyle {
     #[default]
     Normal,
+    Existing,
     Window,
     Crossing,
 }

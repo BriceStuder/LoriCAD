@@ -312,17 +312,17 @@ impl PanelViewer<'_> {
         doc.view.set_pointer_sizes(sizes);
         doc.view
             .set_selection_style(self.state.settings.selection_style);
-        // The picture of the plain entities is kept while the drawing is the
-        // same (see `opendraft_canvas::layer_cache`).
+        // The kept picture of the plain entities (see `layer_cache`).
         doc.view.set_document_token(Some(doc.session.draw_token()));
-        // Shared, so that a new picture after a pan or zoom is made off this
-        // thread; weak, so that an edit copies the drawing only while one is.
+        // Shared so a picture is made off this thread; weak, so edits copy nothing.
         let shared = doc.session.shared_document();
         doc.view
             .set_shared_document(std::sync::Arc::downgrade(&shared));
         doc.view.set_cache_config(perf.cache_config());
         doc.view.set_crosshair(crosshair);
         doc.view.set_zoom_speed(zoom_speed);
+        doc.view
+            .set_show_lineweights(self.state.settings.show_lineweights);
         doc.view.set_ortho(ortho);
         doc.view.set_tracking(self.state.settings.tracking.clone());
         doc.view

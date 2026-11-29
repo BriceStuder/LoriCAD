@@ -70,7 +70,7 @@ fn reference_factor(ed: &Editor, base: Point, originals: &[Entity]) -> Result<f6
         let options = NumberOptions::new(key!("Specify new length"))
             .base(base)
             .keyword("Points", "P")
-            .ghost(move |at| {
+            .ghost_existing(move |at| {
                 let factor = distance(base, at) / reference;
                 if factor <= MIN_FACTOR {
                     return Vec::new();
@@ -113,7 +113,7 @@ pub fn scale_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             .base(base)
             .keyword("Copy", "C")
             .keyword("Reference", "R")
-            .ghost(move |at| {
+            .ghost_existing(move |at| {
                 let factor = distance(base, at);
                 if factor <= MIN_FACTOR {
                     return Vec::new();
@@ -162,7 +162,7 @@ fn reference_angle(ed: &Editor, base: Point, originals: &[Entity]) -> Result<f64
     let options = NumberOptions::new(key!("Specify new angle"))
         .base(base)
         .keyword("Points", "P")
-        .ghost(move |at| {
+        .ghost_existing(move |at| {
             let turn = direction(base, at) - reference;
             shown.iter().map(|e| e.rotated(base, turn)).collect()
         });
@@ -197,7 +197,7 @@ pub fn rotate_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             .base(base)
             .keyword("Copy", "C")
             .keyword("Reference", "R")
-            .ghost(move |at| {
+            .ghost_existing(move |at| {
                 let angle = direction(base, at) - zero;
                 shown.iter().map(|e| e.rotated(base, angle)).collect()
             });

@@ -58,12 +58,14 @@ pub type Ghost = Arc<dyn Fn(Point) -> Vec<Entity> + Send + Sync>;
 /// drawing units a screen point spans.
 pub type Marker = Arc<dyn Fn(f64) -> Vec<Entity> + Send + Sync>;
 
-/// How the ghost is drawn: the usual preview, or the colours of a selection
-/// region (blue for Window, green and dashed for Crossing and Fence).
+/// How the ghost is drawn: as a new object (in the colour new objects get),
+/// in the accent for existing objects, or in a selection region's colours
+/// (blue for Window, green and dashed for Crossing and Fence).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GhostStyle {
     #[default]
     Normal,
+    Existing,
     Window,
     Crossing,
 }
@@ -222,6 +224,11 @@ impl<T> Options<T> {
     pub fn marker(mut self, marker: impl Fn(f64) -> Vec<Entity> + Send + Sync + 'static) -> Self {
         self.marker = Some(Arc::new(marker));
         self
+    }
+
+    /// A ghost of objects that already exist, drawn in the accent.
+    pub fn ghost_existing(self, f: impl Fn(Point) -> Vec<Entity> + Send + Sync + 'static) -> Self {
+        self.ghost(f).ghost_style(GhostStyle::Existing)
     }
 
     /// Preview what the command will make at each pointer position.

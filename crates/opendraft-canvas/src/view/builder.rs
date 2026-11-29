@@ -36,6 +36,7 @@ pub(super) struct Job {
     pub camera: Camera,
     pub hidden: Option<EntityId>,
     pub point_style: PointStyle,
+    pub lineweights: bool,
     pub style: CanvasStyle,
     pub rect: Rect,
     pub canvas: Rect,
@@ -186,6 +187,7 @@ impl View {
         self.camera = job.camera;
         self.hidden = job.hidden;
         self.point_style = job.point_style;
+        self.lineweights = job.lineweights;
         self.document_token = Some(job.token);
         let layer = egui::LayerId::background();
         let painter = Painter::new(scratch.clone(), layer, job.clip);

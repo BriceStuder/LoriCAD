@@ -76,6 +76,7 @@ impl View {
             camera: self.camera,
             hidden: self.hidden,
             point_style: self.point_style,
+            lineweights: self.lineweights,
             style: frame.style.clone(),
             rect: frame.rect,
             canvas: frame.canvas,

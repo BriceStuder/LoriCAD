@@ -132,6 +132,7 @@ impl View {
             clip: painter.clip_rect(),
             line: style.entity,
             point_style: self.point_style,
+            lineweights: self.lineweights,
             hidden: self.hidden,
             pixels_per_point: ctx.pixels_per_point(),
             tessellation: ctx.tessellation_options(|o| *o),
