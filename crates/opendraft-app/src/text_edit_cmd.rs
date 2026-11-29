@@ -36,7 +36,10 @@ fn edit_one(ed: &mut Editor, id: EntityId) -> Result<bool, Cancelled> {
     let Some(typed) = ed.edit_line(Some(id), original.projection())? else {
         return Ok(false);
     };
-    let contents = SingleLineText::contents_of_projection(&typed.contents);
+    let contents = opendraft_core::text::percent_codes(
+        &SingleLineText::contents_of_projection(&typed.contents),
+        false,
+    );
     if contents == original.contents {
         return Ok(false);
     }
@@ -167,6 +170,19 @@ mod tests {
 
     fn first(state: &AppState) -> Entity {
         state.session().document().objects()[0].entity.clone()
+    }
+
+    #[test]
+    fn typed_character_codes_become_characters() {
+        let mut state = state_with(Entity::Text(Box::new(room())));
+        state.select_all();
+        start(&mut state);
+        state.sync_mtext_editor();
+        edit_in_place(&mut state, " %%c20", Outcome::Accept);
+        let Entity::Text(edited) = first(&state) else {
+            panic!("still a single-line text");
+        };
+        assert_eq!(edited.contents, "ROOM 1 \u{D8}20");
     }
 
     #[test]
