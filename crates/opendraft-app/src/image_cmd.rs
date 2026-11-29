@@ -10,7 +10,8 @@
 use std::path::{Path, PathBuf};
 
 use opendraft_commands::{
-    Cancelled, Command, Editor, NumberOptions, Options, PointOptions, SetRasterDefinitions, Wording,
+    Cancelled, Command, Editor, NumberOptions, Options, Place, PointOptions, ReorderObjects,
+    SetRasterDefinitions, Wording,
 };
 use opendraft_core::{
     attach_pixel_size, Entity, ImageAttachDraft, ImageEntity, Point, RasterImageDef,
@@ -220,6 +221,11 @@ fn place(
         };
         entity.def = id;
         tx.add(Entity::Image(Box::new(entity)));
+        // A new picture goes behind the lines, as an underlay does; `DRAWORDER`
+        // brings it over them.
+        if let Some(added) = tx.document().objects().last().map(|o| o.id) {
+            tx.perform(ReorderObjects::new(vec![added], Place::Back));
+        }
         Ok(name)
     })?;
     if let Some(note) = note {

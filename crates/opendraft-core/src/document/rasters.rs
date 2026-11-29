@@ -138,6 +138,55 @@ mod tests {
         }
     }
 
+    fn picture() -> Entity {
+        Entity::Image(Box::new(
+            crate::ImageEntity::new(
+                RasterImageDefId(1),
+                Point::new(0.0, 0.0),
+                Point::new(1.0, 0.0),
+                Point::new(0.0, 1.0),
+                (10, 20),
+            )
+            .unwrap(),
+        ))
+    }
+
+    fn line() -> Entity {
+        Entity::Line {
+            start: Point::new(0.0, 0.0),
+            end: Point::new(1.0, 1.0),
+        }
+    }
+
+    #[test]
+    fn a_picture_is_over_the_lines_only_after_the_last_object_that_is_not_a_picture() {
+        let order = |entities: Vec<Entity>| {
+            let doc = Document::from_entities(entities);
+            let over = doc.pictures_over_lines(None);
+            doc.objects()
+                .iter()
+                .map(|o| over.contains(&o.id))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(order(vec![picture(), line()]), [false, false], "behind");
+        assert_eq!(order(vec![line(), picture()]), [false, true], "over");
+        assert_eq!(
+            order(vec![picture(), line(), picture(), picture()]),
+            [false, false, true, true],
+            "every picture after the last line"
+        );
+        assert_eq!(
+            order(vec![picture(), line(), picture(), line()]),
+            [false; 4]
+        );
+        assert_eq!(
+            order(vec![picture(), picture()]),
+            [true, true],
+            "no lines at all"
+        );
+        assert!(Document::default().pictures_over_lines(None).is_empty());
+    }
+
     #[test]
     fn ids_are_handed_out_and_never_reused_after_reserve() {
         let mut doc = Document::default();

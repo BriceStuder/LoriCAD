@@ -106,6 +106,22 @@ impl Document {
             .filter(move |o| o.layout == space && self.is_visible(o))
     }
 
+    /// The pictures of `space` drawn over its lines (`DRAWORDER`): those
+    /// after the last object that is not a picture. A picture with any other
+    /// object drawn after it lies behind all of them (a picture is one layer
+    /// of the drawing, not interleaved with the lines).
+    pub fn pictures_over_lines(&self, space: Option<LayoutId>) -> Vec<EntityId> {
+        let mut over = Vec::new();
+        for object in self.objects.iter().rev().filter(|o| o.layout == space) {
+            if matches!(object.entity, crate::Entity::Image(_)) {
+                over.push(object.id);
+            } else {
+                break;
+            }
+        }
+        over
+    }
+
     /// Bounds of everything visible in the space being edited, or `None`
     /// when nothing is.
     pub fn bounds(&self) -> Option<Bounds> {

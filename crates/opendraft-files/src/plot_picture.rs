@@ -216,6 +216,7 @@ mod writer_tests {
                 contrast: 50,
                 fade: 0,
                 transparent: false,
+                over: false,
             }],
             folder: Some(dir.to_string_lossy().into_owned()),
             width: 30.0,
@@ -269,6 +270,53 @@ mod writer_tests {
         // The lower left of the picture is x 10 to 15, y 10 to 15 on the sheet.
         assert_eq!(pixel(&rgba, 30, 12, 30 - 12), [255, 0, 0], "kept");
         assert_eq!(pixel(&rgba, 30, 18, 30 - 18), [255, 255, 255], "hidden");
+    }
+
+    #[test]
+    fn a_picture_over_the_lines_covers_them_and_one_under_them_does_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut sheet = sheet(dir.path(), None);
+        // A black fill over the middle of the sheet.
+        sheet.fills.push(opendraft_core::plot::PlotFill {
+            contours: vec![vec![
+                Point::new(0.0, 0.0),
+                Point::new(30.0, 0.0),
+                Point::new(30.0, 30.0),
+                Point::new(0.0, 30.0),
+            ]],
+            rgb: [0, 0, 0],
+            after: 0,
+        });
+        let under = rgba_part(&sheet, [0.0, 0.0, 30.0, 30.0], 30, 30).unwrap();
+        assert_eq!(
+            pixel(&under, 30, 15, 15),
+            [0, 0, 0],
+            "the fill covers the picture"
+        );
+        sheet.pictures[0].over = true;
+        let over = rgba_part(&sheet, [0.0, 0.0, 30.0, 30.0], 30, 30).unwrap();
+        assert_eq!(
+            pixel(&over, 30, 15, 15),
+            [255, 0, 0],
+            "the picture covers the fill"
+        );
+        assert_eq!(
+            pixel(&over, 30, 5, 5),
+            [0, 0, 0],
+            "the fill stays elsewhere"
+        );
+        // The PDF and SVG put it after the lines too.
+        let svg = svg(&sheet);
+        assert!(svg.find("<path").unwrap() < svg.find("<image").unwrap());
+        let text = String::from_utf8_lossy(&pdf(&sheet)).into_owned();
+        assert!(
+            text.find(
+                " rg
+"
+            )
+            .unwrap()
+                < text.find("/Im5 Do").unwrap()
+        );
     }
 
     #[test]
