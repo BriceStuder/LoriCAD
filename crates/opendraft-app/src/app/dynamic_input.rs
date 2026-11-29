@@ -97,6 +97,7 @@ impl AppState {
                 xref_load: None,
                 xref_attach: None,
                 image_attach: None,
+                image_adjust: None,
                 dynamic_dimensions: DynamicDimensions::None,
             })
         })
@@ -137,6 +138,7 @@ impl AppState {
             xref_load: None,
             xref_attach: None,
             image_attach: None,
+            image_adjust: None,
             dynamic_dimensions: DynamicDimensions::None,
         })
     }

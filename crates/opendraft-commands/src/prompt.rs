@@ -8,7 +8,8 @@ use opendraft_core::block::attribute_draft::{DefinitionDraft, EditorDraft};
 use opendraft_core::block::block_draft::BlockDraft;
 use opendraft_core::block::FieldDraft;
 use opendraft_core::{
-    overkill, Entity, EntityId, ImageAttachDraft, MText, Point, XrefAttachDraft, XrefLoadRequest,
+    overkill, Entity, EntityId, ImageAdjustDraft, ImageAttachDraft, MText, Point, XrefAttachDraft,
+    XrefLoadRequest,
 };
 
 pub use crate::answer::{Answer, NumberOrPoint, Picked, Swept};
@@ -327,6 +328,8 @@ pub enum Wants {
     XrefAttachDialog,
     /// The Attach Image dialog, opened on [`Prompt::image_attach`].
     ImageAttachDialog,
+    /// The Image Adjust dialog, opened on [`Prompt::image_adjust`].
+    ImageAdjustDialog,
 }
 
 /// The default a prompt offers, left as a value so the UI can write it in the
@@ -395,6 +398,8 @@ pub struct Prompt {
     pub xref_attach: Option<Box<XrefAttachDraft>>,
     /// For [`Wants::ImageAttachDialog`]: what it opens with.
     pub image_attach: Option<Box<ImageAttachDraft>>,
+    /// For [`Wants::ImageAdjustDialog`]: what it opens with.
+    pub image_adjust: Option<Box<ImageAdjustDraft>>,
 }
 
 impl Prompt {
@@ -430,6 +435,7 @@ impl Prompt {
             xref_load: None,
             xref_attach: None,
             image_attach: None,
+            image_adjust: None,
         }
     }
 }

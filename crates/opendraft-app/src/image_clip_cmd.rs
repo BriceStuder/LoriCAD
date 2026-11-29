@@ -19,13 +19,7 @@ const ALIGNED: f64 = 1e-6;
 
 /// The command: select pictures, then choose what to do with the boundary.
 pub(crate) fn image_clip(ed: &mut Editor) -> Result<(), Cancelled> {
-    let chosen = ed.pickset_or_select(key!("Select image to clip"))?;
-    let pictures: Vec<EntityId> = ed.read(move |doc| {
-        chosen
-            .into_iter()
-            .filter(|id| matches!(doc.object(*id).map(|o| &o.entity), Some(Entity::Image(_))))
-            .collect()
-    })?;
+    let pictures = select_pictures(ed, key!("Select image to clip"))?;
     if pictures.is_empty() {
         ed.say(key!("Select an image: only a picture has a clip boundary."));
         return Ok(());
@@ -42,6 +36,18 @@ pub(crate) fn image_clip(ed: &mut Editor) -> Result<(), Cancelled> {
         "Delete" => delete(ed, &pictures),
         _ => new_boundary(ed, &pictures),
     }
+}
+
+/// The pictures among the preselected objects, or else among those the user
+/// selects (`message` is the prompt).
+pub(crate) fn select_pictures(ed: &mut Editor, message: &str) -> Result<Vec<EntityId>, Cancelled> {
+    let chosen = ed.pickset_or_select(message)?;
+    ed.read(move |doc| {
+        chosen
+            .into_iter()
+            .filter(|id| matches!(doc.object(*id).map(|o| &o.entity), Some(Entity::Image(_))))
+            .collect()
+    })
 }
 
 /// Show or hide the clipped part, keeping the boundary.
@@ -194,7 +200,7 @@ fn polygon(ed: &mut Editor) -> Result<Vec<Point>, Cancelled> {
 
 /// Replace each picture `make` has a new version of, as one undo step; how
 /// many were replaced. A version that could not exist is not used.
-fn change(
+pub(crate) fn change(
     ed: &mut Editor,
     title: &'static str,
     pictures: &[EntityId],

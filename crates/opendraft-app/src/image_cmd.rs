@@ -24,7 +24,7 @@ use crate::xref_source::source_problem;
 
 /// The commands, for the command table.
 pub fn commands() -> Vec<Command<AppState>> {
-    vec![
+    let mut all = vec![
         Command::new("raster.attach", "IMAGEATTACH", |s: &mut AppState| {
             s.start_command("IMAGEATTACH", image_attach)
         })
@@ -40,7 +40,9 @@ pub fn commands() -> Vec<Command<AppState>> {
         })
         .checked(|s| s.is_running("IMAGECLIP"))
         .transparent(),
-    ]
+    ];
+    all.extend(crate::image_adjust_cmd::commands());
+    all
 }
 
 /// `IMAGEATTACH`: the Attach Image dialog asks for the file, its name and
