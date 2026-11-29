@@ -2328,3 +2328,18 @@
 "Aligned %{objects}": "%{objects} allineato/i"
 "Correct": "Correggi"
 "$ALIGN": "ALLINEA, ALN"
+
+# IMAGETRACE
+"Select image to trace": "Selezionare l'immagine da vettorializzare"
+"Select an image: only a picture can be traced.": "Selezionare un'immagine: solo un'immagine può essere vettorializzata."
+"Specify first corner of the area to trace, or press Enter for the whole picture": "Specificare il primo angolo dell'area o premere Invio per tutta l'immagine"
+"The picture cannot be traced.": "L'immagine non può essere vettorializzata."
+"The area to trace does not touch the picture.": "L'area non tocca l'immagine."
+"The area is too large to trace at once; pick a smaller area.": "L'area è troppo grande per essere vettorializzata in una volta; sceglierne una più piccola."
+"No line work was found.": "Non sono stati trovati tratti."
+"Traced %{count} line or polyline.": "%{count} linea o polilinea vettorializzata."
+"Traced %{count} lines and polylines.": "%{count} linee e polilinee vettorializzate."
+"The trace was stopped at the most objects it may make; trace a smaller area for the rest.": "La vettorializzazione si è fermata al numero massimo di oggetti; vettorializzare un'area più piccola per il resto."
+"Trace": "Vettorializza"
+"Vectorize": "Vettorializzazione"
+"$IMAGETRACE": "VETTORIALIZZAIMMAGINE, VIT"

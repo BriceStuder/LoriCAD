@@ -172,6 +172,7 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     ("raster.frame", InteractiveInApp, Mutation),
     ("raster.quality", InteractiveInApp, Mutation),
     ("modify.align", InteractiveInApp, Mutation),
+    ("raster.trace", InteractiveInApp, Mutation),
     ("raster.clean", InteractiveInApp, Mutation),
     ("raster.despeckle", InteractiveInApp, Mutation),
     ("raster.invert", InteractiveInApp, Mutation),

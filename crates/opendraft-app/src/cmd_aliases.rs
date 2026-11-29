@@ -220,6 +220,7 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("IMAGEQUALITY", "IMAGEQUALITY", "raster.quality"),
     ("AL", "ALIGN", "modify.align"),
     ("ALIGN", "ALIGN", "modify.align"),
+    ("IMAGETRACE", "IMAGETRACE", "raster.trace"),
     ("IMAGECLEAN", "IMAGECLEAN", "raster.clean"),
     ("IMAGEDESKEW", "IMAGEDESKEW", "raster.deskew"),
     ("ICL", "IMAGECLIP", "raster.clip"),

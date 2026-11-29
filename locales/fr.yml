@@ -2337,3 +2337,18 @@
 "Aligned %{objects}": "%{objects} aligné(s)"
 "Correct": "Corriger"
 "$ALIGN": "ALIGNER, ALG"
+
+# IMAGETRACE
+"Select image to trace": "Sélectionnez l'image à vectoriser"
+"Select an image: only a picture can be traced.": "Sélectionnez une image : seule une image peut être vectorisée."
+"Specify first corner of the area to trace, or press Enter for the whole picture": "Spécifiez le premier coin de la zone à vectoriser, ou appuyez sur Entrée pour toute l'image"
+"The picture cannot be traced.": "L'image ne peut pas être vectorisée."
+"The area to trace does not touch the picture.": "La zone à vectoriser ne touche pas l'image."
+"The area is too large to trace at once; pick a smaller area.": "La zone est trop grande pour être vectorisée d'un coup ; choisissez une zone plus petite."
+"No line work was found.": "Aucun trait n'a été trouvé."
+"Traced %{count} line or polyline.": "%{count} ligne ou polyligne vectorisée."
+"Traced %{count} lines and polylines.": "%{count} lignes et polylignes vectorisées."
+"The trace was stopped at the most objects it may make; trace a smaller area for the rest.": "La vectorisation s'est arrêtée au nombre maximal d'objets ; vectorisez une zone plus petite pour le reste."
+"Trace": "Vectoriser"
+"Vectorize": "Vectorisation"
+"$IMAGETRACE": "VECTORISERIMAGE, VIM"

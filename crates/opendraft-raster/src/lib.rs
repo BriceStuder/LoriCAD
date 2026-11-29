@@ -25,6 +25,7 @@ mod mask;
 mod metadata;
 mod probe;
 mod skew;
+mod trace;
 
 pub use adjust::{adjust_rgba, clear_background, is_neutral, NEUTRAL};
 pub use bitmap::RasterBitmap;
@@ -38,6 +39,7 @@ pub use limits::{
 pub use mask::polygon_mask;
 pub use probe::{probe, RasterFormat, RasterProbe};
 pub use skew::estimate_skew;
+pub use trace::{chains, dark_mask, join_chains, simplify, thin};
 
 #[cfg(test)]
 mod tests {

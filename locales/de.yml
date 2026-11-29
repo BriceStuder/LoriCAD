@@ -2330,3 +2330,18 @@
 "Aligned %{objects}": "%{objects} ausgerichtet"
 "Correct": "Korrigieren"
 "$ALIGN": "AUSRICHTEN, ARI"
+
+# IMAGETRACE
+"Select image to trace": "Zu vektorisierendes Bild wählen"
+"Select an image: only a picture can be traced.": "Wählen Sie ein Bild: Nur ein Bild kann vektorisiert werden."
+"Specify first corner of the area to trace, or press Enter for the whole picture": "Ersten Eckpunkt des Bereichs angeben oder Eingabe für das ganze Bild drücken"
+"The picture cannot be traced.": "Das Bild kann nicht vektorisiert werden."
+"The area to trace does not touch the picture.": "Der Bereich berührt das Bild nicht."
+"The area is too large to trace at once; pick a smaller area.": "Der Bereich ist zu groß, um auf einmal vektorisiert zu werden; wählen Sie einen kleineren."
+"No line work was found.": "Es wurden keine Linien gefunden."
+"Traced %{count} line or polyline.": "%{count} Linie oder Polylinie vektorisiert."
+"Traced %{count} lines and polylines.": "%{count} Linien und Polylinien vektorisiert."
+"The trace was stopped at the most objects it may make; trace a smaller area for the rest.": "Die Vektorisierung wurde bei der Höchstzahl an Objekten gestoppt; vektorisieren Sie für den Rest einen kleineren Bereich."
+"Trace": "Vektorisieren"
+"Vectorize": "Vektorisierung"
+"$IMAGETRACE": "BILDVEKTORISIEREN, BVE"
