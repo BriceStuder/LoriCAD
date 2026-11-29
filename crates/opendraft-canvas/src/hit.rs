@@ -1,6 +1,8 @@
 //! Hit-testing: which entity is under a point.
 
-use opendraft_core::{arc, Bounds, Document, Entity, EntityId, HatchEntity, Object, Point};
+use opendraft_core::{
+    arc, Bounds, Document, Entity, EntityId, HatchEntity, ImageFrameMode, Object, Point,
+};
 
 fn distance(a: Point, b: Point) -> f64 {
     ((a.x - b.x).powi(2) + (a.y - b.y).powi(2)).sqrt()
@@ -221,6 +223,12 @@ fn pick_in<'a>(
             continue;
         }
         let Object { id, entity, .. } = object;
+        // An image whose frame is hidden has nothing to click on (`IMAGEFRAME` 0).
+        if matches!(entity, Entity::Image(_))
+            && document.is_some_and(|d| d.raster_settings().frame == ImageFrameMode::Hidden)
+        {
+            continue;
+        }
         let d = match entity {
             Entity::Hatch(h) if h.contains(p, hatch_tolerance(h)) => tolerance * INSIDE_HATCH,
             _ => distance_to_drawn(document, object, p),
@@ -459,6 +467,29 @@ mod tests {
         assert!(distance_to_entity(&image, p(0.0, 5.0)) < 1e-9);
         assert!((distance_to_entity(&image, p(5.0, 5.0)) - 5.0).abs() < 1e-9);
         assert!((distance_to_entity(&image, p(12.0, 5.0)) - 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn an_image_with_its_frame_hidden_cannot_be_clicked() {
+        use opendraft_core::{Document, ImageEntity, RasterImageDefId};
+        let p = Point::new;
+        let image = ImageEntity::new(
+            RasterImageDefId(1),
+            p(0.0, 0.0),
+            p(1.0, 0.0),
+            p(0.0, 1.0),
+            (10, 10),
+        )
+        .unwrap();
+        let mut doc = Document::from_entities([Entity::Image(Box::new(image))]);
+        assert!(pick_here(&doc, p(0.0, 5.0), 0.5).is_some());
+        let mut settings = doc.raster_settings();
+        settings.frame = ImageFrameMode::Hidden;
+        doc.set_raster_settings(settings);
+        assert_eq!(pick_here(&doc, p(0.0, 5.0), 0.5), None);
+        settings.frame = ImageFrameMode::DisplayOnly;
+        doc.set_raster_settings(settings);
+        assert!(pick_here(&doc, p(0.0, 5.0), 0.5).is_some());
     }
 
     fn square_hatch(min: f64, max: f64) -> Entity {

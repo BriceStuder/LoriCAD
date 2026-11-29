@@ -2248,3 +2248,15 @@
 "[Contrast]": "Kontrast"
 "$IMAGEADJUST": "BILDANPASSEN, BAP"
 "$-IMAGEADJUST": "-BILDANPASSEN"
+
+# IMAGEFRAME and IMAGEQUALITY
+"Enter image frame setting [0/1/2]": "Bildrahmeneinstellung eingeben [0/1/2]"
+"The image frame setting must be 0, 1 or 2.": "Die Bildrahmeneinstellung muss 0, 1 oder 2 sein."
+"Image frames are hidden: a picture is selected with a window, or with ALL.": "Bildrahmen sind ausgeblendet: Ein Bild wird mit einem Fenster oder mit ALLE gewählt."
+"Enter image quality setting": "Bildqualität eingeben"
+"Pictures are shown at high quality.": "Bilder werden in hoher Qualität angezeigt."
+"Pictures are shown at draft quality.": "Bilder werden im Entwurf angezeigt."
+"[High]": "Hoch"
+"[Draft]": "Entwurf"
+"$IMAGEFRAME": "BILDRAHMEN, BRM"
+"$IMAGEQUALITY": "BILDQUALITAET, BQU"

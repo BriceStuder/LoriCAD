@@ -2255,3 +2255,15 @@
 "[Contrast]": "Contraste"
 "$IMAGEADJUST": "REGLERIMAGE, RIM"
 "$-IMAGEADJUST": "-IMAGEADJUST"
+
+# IMAGEFRAME and IMAGEQUALITY
+"Enter image frame setting [0/1/2]": "Entrez le réglage du cadre d'image [0/1/2]"
+"The image frame setting must be 0, 1 or 2.": "Le réglage du cadre d'image doit être 0, 1 ou 2."
+"Image frames are hidden: a picture is selected with a window, or with ALL.": "Les cadres d'image sont masqués : une image se sélectionne par fenêtre, ou avec TOUT."
+"Enter image quality setting": "Entrez le réglage de qualité d'image"
+"Pictures are shown at high quality.": "Les images sont affichées en haute qualité."
+"Pictures are shown at draft quality.": "Les images sont affichées en qualité brouillon."
+"[High]": "Haute"
+"[Draft]": "Brouillon"
+"$IMAGEFRAME": "CADREIMAGE, CIM"
+"$IMAGEQUALITY": "QUALITEIMAGE, QIM"

@@ -313,6 +313,38 @@ fn build() -> Vec<SysVar<AppState>> {
             },
         ),
         SysVar::int(
+            "IMAGEFRAME",
+            "Picture frames: 0 hidden, 1 drawn and plotted, 2 drawn",
+            (0, 2),
+            |s| Value::Int(i64::from(s.session().document().raster_settings().frame.code())),
+            |s, v| {
+                let mut settings = s.session().document().raster_settings();
+                settings.frame = opendraft_core::ImageFrameMode::from_code(int(v) as u8)
+                    .unwrap_or(settings.frame);
+                s.perform(opendraft_commands::SetRasterSettings::new(settings));
+                Ok(())
+            },
+        ),
+        SysVar::int(
+            "IMAGEQUALITY",
+            "Picture quality on screen: 0 draft, 1 high",
+            (0, 1),
+            |s| {
+                let quality = s.session().document().raster_settings().quality;
+                Value::Int(i64::from(quality == opendraft_core::ImageQuality::High))
+            },
+            |s, v| {
+                let mut settings = s.session().document().raster_settings();
+                settings.quality = if int(v) == 1 {
+                    opendraft_core::ImageQuality::High
+                } else {
+                    opendraft_core::ImageQuality::Draft
+                };
+                s.perform(opendraft_commands::SetRasterSettings::new(settings));
+                Ok(())
+            },
+        ),
+        SysVar::int(
             "XREFTYPE",
             "Default reference type for a new external reference: 0 attach, 1 overlay",
             (0, 1),
@@ -408,6 +440,16 @@ mod tests {
         assert_eq!(state.session().document().xclip_frame(), 1);
         assert!(table.set("XCLIPFRAME", "3", &mut state).is_err());
         assert_eq!(state.session().document().xclip_frame(), 1);
+        assert_eq!(table.get("IMAGEFRAME", &state), Ok(Value::Int(1)));
+        table.set("IMAGEFRAME", "0", &mut state).unwrap();
+        assert_eq!(
+            state.session().document().raster_settings().frame,
+            opendraft_core::ImageFrameMode::Hidden
+        );
+        assert!(table.set("IMAGEFRAME", "3", &mut state).is_err());
+        assert_eq!(table.get("IMAGEQUALITY", &state), Ok(Value::Int(1)));
+        table.set("IMAGEQUALITY", "0", &mut state).unwrap();
+        assert_eq!(table.get("IMAGEQUALITY", &state), Ok(Value::Int(0)));
     }
 
     #[test]

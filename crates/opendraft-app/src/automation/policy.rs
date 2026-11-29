@@ -167,6 +167,8 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     ("raster.attach_line", InteractiveInApp, Mutation),
     ("raster.adjust", InteractiveInApp, Mutation),
     ("raster.adjust_line", InteractiveInApp, Mutation),
+    ("raster.frame", InteractiveInApp, Mutation),
+    ("raster.quality", InteractiveInApp, Mutation),
     ("raster.clip", InteractiveInApp, Mutation),
     ("xref.attach", InteractiveInApp, Mutation),
     ("xref.bind_symbols", InteractiveInApp, Mutation),
