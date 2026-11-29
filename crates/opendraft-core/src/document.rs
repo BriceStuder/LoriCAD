@@ -136,6 +136,9 @@ pub struct Document {
     next_raster_def_id: u64,
     /// Drawing-wide image display settings (RASTERVARIABLES + IMAGEFRAME).
     raster_settings: crate::RasterSettings,
+    /// The points of the pictures to snap to, found in the background. Not
+    /// part of the drawing's history or file.
+    raster_features: crate::RasterFeatures,
     /// Where the objects are, for the queries that look at a part of the
     /// drawing. Derived from `objects`: it takes no part in equality.
     spatial: spatial::SpatialIndex,

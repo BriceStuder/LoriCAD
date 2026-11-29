@@ -39,7 +39,7 @@ pub use limits::{
 pub use mask::polygon_mask;
 pub use probe::{probe, RasterFormat, RasterProbe};
 pub use skew::estimate_skew;
-pub use trace::{chains, dark_mask, join_chains, simplify, thin};
+pub use trace::{chains, dark_mask, features, join_chains, simplify, thin};
 
 #[cfg(test)]
 mod tests {

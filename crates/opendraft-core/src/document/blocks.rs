@@ -277,6 +277,7 @@ impl Document {
             raster_defs: self.raster_defs.clone(),
             next_raster_def_id: self.next_raster_def_id,
             raster_settings: self.raster_settings,
+            raster_features: Default::default(),
             spatial: Default::default(),
         }
     }

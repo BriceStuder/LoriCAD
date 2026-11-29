@@ -204,6 +204,7 @@ mod purge_delete;
 mod purge_line;
 mod purge_memory;
 mod raster_cache;
+mod raster_features;
 mod raster_manage;
 mod recent;
 mod recovery;

@@ -91,6 +91,11 @@ impl Document {
         std::mem::replace(&mut self.raster_settings, settings)
     }
 
+    /// The pictures' snap points, found in the background.
+    pub fn raster_features(&self) -> &crate::RasterFeatures {
+        &self.raster_features
+    }
+
     /// How many image entities name this definition. It scans the objects; a
     /// manager listing many definitions should call [`Document::raster_use_counts`]
     /// once instead of this in a per-row loop.

@@ -26,6 +26,14 @@ impl AppState {
         self.image_set_loaded(id, true);
         let uid = self.docs[self.active].uid;
         self.rasters.reload(uid, id);
+        self.look_again(id);
+    }
+
+    /// Find the snap points of a definition's picture again.
+    fn look_again(&mut self, id: RasterImageDefId) {
+        let uid = self.docs[self.active].uid;
+        self.session().document().raster_features().forget(id);
+        self.raster_features.forget(uid, id);
     }
 
     /// Remove a definition and every picture that shows it.
@@ -89,6 +97,7 @@ impl AppState {
         });
         let uid = self.docs[self.active].uid;
         self.rasters.reload(uid, id);
+        self.look_again(id);
         Ok(())
     }
 

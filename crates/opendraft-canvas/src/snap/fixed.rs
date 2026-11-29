@@ -239,9 +239,34 @@ pub(crate) fn object_candidates(
             found
         }
         (Entity::Dimension(d), Some(picture)) => dimension_candidates(d, &picture),
+        (Entity::Image(image), _) => picture_points(document, image),
         (entity, _) => candidates(entity),
     };
     found.into_iter().map(|c| c.from(object.id)).collect()
+}
+
+/// The ends, corners and crossings of a picture's line work, found in the
+/// background (`Document::raster_features`), as Endpoint snaps. Nothing until
+/// they are found, nothing for a hidden picture, and nothing the clip hides.
+fn picture_points(
+    document: Option<&opendraft_core::Document>,
+    image: &opendraft_core::ImageEntity,
+) -> Vec<SnapPoint> {
+    if !image.show {
+        return Vec::new();
+    }
+    let Some(found) = document.and_then(|d| {
+        d.raster_features()
+            .get(image.def, opendraft_core::ops_key(&image.ops))
+    }) else {
+        return Vec::new();
+    };
+    found
+        .iter()
+        .map(|p| image.world_from_pixel(*p))
+        .filter(|w| !image.clipping || image.contains(*w))
+        .map(|w| SnapPoint::new(w, SnapKind::Endpoint))
+        .collect()
 }
 
 /// The centre of the area a closed polyline or closed spline encloses, when

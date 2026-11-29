@@ -8,6 +8,7 @@
 mod adjust_draft;
 mod attach_draft;
 mod def;
+mod features;
 mod image;
 mod ops;
 mod placement;
@@ -17,6 +18,7 @@ mod validate;
 pub use adjust_draft::ImageAdjustDraft;
 pub use attach_draft::ImageAttachDraft;
 pub use def::{RasterImageDef, RasterImageDefId, RasterResolutionUnits};
+pub use features::RasterFeatures;
 pub use image::{ImageClip, ImageClipBoundary, ImageEntity, RasterImageError, NEUTRAL_LEVEL};
 pub use ops::{ops_key, PixelOp, MAX_PIXEL_OPS, MAX_SPECK};
 pub use placement::attach_pixel_size;

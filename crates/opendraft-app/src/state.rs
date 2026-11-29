@@ -170,6 +170,8 @@ pub struct AppState {
     pub previews: Option<crate::previews::PreviewHandle>,
     /// The textures of the raster pictures in the open drawings.
     pub rasters: crate::raster_cache::RasterCache,
+    /// Finds the points of pictures to snap to.
+    pub raster_features: crate::raster_features::FeatureFinder,
     /// Where the user's templates are kept.
     pub templates_dir: Option<std::path::PathBuf>,
     pub(crate) picker: Box<dyn FilePicker>,
@@ -262,6 +264,7 @@ impl AppState {
             locate: Vec::new(),
             previews: None,
             rasters: Default::default(),
+            raster_features: Default::default(),
             templates_dir: None,
             picker: crate::files::default_picker(),
             confirm: None,
