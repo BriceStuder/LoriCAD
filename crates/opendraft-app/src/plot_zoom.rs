@@ -335,6 +335,8 @@ mod tests {
     #[test]
     fn the_part_in_view_is_drawn_sharp_once_the_view_is_still() {
         let sheet = Arc::new(PlotSheet {
+            pictures: Vec::new(),
+            folder: None,
             width: 100.0,
             height: 50.0,
             paths: vec![PlotPath {

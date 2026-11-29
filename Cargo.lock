@@ -2926,11 +2926,14 @@ name = "opendraft-files"
 version = "0.4.2"
 dependencies = [
  "dxf",
+ "miniz_oxide 0.8.9",
  "opendraft-core",
  "opendraft-dwg",
+ "opendraft-raster",
  "png",
  "serde",
  "serde_json",
+ "tempfile",
  "tiny-skia",
 ]
 

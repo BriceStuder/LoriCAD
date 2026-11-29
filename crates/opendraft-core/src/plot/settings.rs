@@ -28,12 +28,32 @@ pub(super) fn apply(mut sheet: PlotSheet, settings: &PlotSettings) -> Result<Plo
     };
     let exact = prints_lineweights(settings);
     let mut placed = PlotSheet {
+        pictures: Vec::new(),
+        folder: sheet.folder.take(),
         width: settings.paper_width_mm,
         height: settings.paper_height_mm,
         paths: Vec::new(),
         fills: Vec::new(),
         notes: std::mem::take(&mut sheet.notes),
     };
+    for picture in &sheet.pictures {
+        let window = Bounds::from_points(map(picture.window.min), map(picture.window.max));
+        let origin = map(picture.origin);
+        let along = |step: Point| {
+            let far = map(Point::new(
+                picture.origin.x + step.x,
+                picture.origin.y + step.y,
+            ));
+            Point::new(far.x - origin.x, far.y - origin.y)
+        };
+        placed.pictures.push(crate::plot::PlotPicture {
+            origin,
+            u: along(picture.u),
+            v: along(picture.v),
+            window: intersect(&window, &paper),
+            ..picture.clone()
+        });
+    }
     for item in sheet.paint_order() {
         match item {
             Painted::Path(path) => {
@@ -178,7 +198,18 @@ pub(super) fn source_bounds(
     }
 }
 
+/// The overlap of two boxes, never inverted.
+fn intersect(a: &Bounds, b: &Bounds) -> Bounds {
+    let min = Point::new(a.min.x.max(b.min.x), a.min.y.max(b.min.y));
+    let max = Point::new(
+        a.max.x.min(b.max.x).max(min.x),
+        a.max.y.min(b.max.y).max(min.y),
+    );
+    Bounds::from_points(min, max)
+}
+
 fn geometry_bounds(sheet: &PlotSheet) -> Option<Bounds> {
+    let corners = sheet.pictures.iter().flat_map(|p| p.corners());
     let points = sheet
         .paths
         .iter()
@@ -188,8 +219,10 @@ fn geometry_bounds(sheet: &PlotSheet) -> Option<Bounds> {
                 .fills
                 .iter()
                 .flat_map(|fill| fill.contours.iter().flatten()),
-        );
-    points.copied().fold(None, |bounds, point| {
+        )
+        .copied()
+        .chain(corners);
+    points.fold(None, |bounds, point| {
         Some(match bounds {
             None => Bounds::from_points(point, point),
             Some(bounds) => Bounds::from_points(
@@ -257,6 +290,8 @@ mod tests {
 
     fn sheet() -> PlotSheet {
         PlotSheet {
+            pictures: Vec::new(),
+            folder: None,
             width: 100.0,
             height: 50.0,
             paths: vec![PlotPath {

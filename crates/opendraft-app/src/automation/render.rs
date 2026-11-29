@@ -235,6 +235,9 @@ pub fn render(
             (sheet, Some(region))
         }
     };
+    let mut sheet = sheet;
+    let folder = doc.path.as_deref().and_then(std::path::Path::parent);
+    opendraft_files::check_pictures(&mut sheet, folder);
     let count = vertices(&sheet);
     if count > VECTOR_VERTICES_MAX {
         return Err(too_big(

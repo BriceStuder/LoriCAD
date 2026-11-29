@@ -47,6 +47,8 @@ fn a_job_goes_through_real_cups_and_comes_out_as_a_pdf() {
 
     // A 100 mm line, so the checks after can see the scale come out right.
     let sheet = PlotSheet {
+        pictures: Vec::new(),
+        folder: None,
         width: a4.width_mm,
         height: a4.height_mm,
         paths: vec![PlotPath {

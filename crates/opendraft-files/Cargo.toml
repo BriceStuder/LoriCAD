@@ -11,6 +11,10 @@ workspace = true
 [dependencies]
 opendraft-core.workspace = true
 opendraft-dwg.workspace = true
+# Reads the pictures of a plot.
+opendraft-raster.workspace = true
+# Compresses a picture inside a PDF (MIT, Apache-2.0 or Zlib; already in the lock file).
+miniz_oxide = "0.8"
 serde = { version = "1", features = ["derive"] }
 # Draws a plot sheet as a PNG (BSD-3-Clause, so fine under GPL-3.0-or-later). It is
 # the rasteriser `resvg` already brings into the program through opendraft-ui, at the same
@@ -20,6 +24,8 @@ tiny-skia = "0.12"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]
+# Folders of test files.
+tempfile = "3"
 # Reads the PNG we write back, to check it (MIT OR Apache-2.0; already in the lock file).
 png = "0.18.1"
 # An independent DXF parser, to check that what we write is well-formed.

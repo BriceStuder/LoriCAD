@@ -70,7 +70,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             "opendraft-files",
             Rule {
                 level: 1,
-                only: Some(&["opendraft-core", "opendraft-dwg"]),
+                only: Some(&["opendraft-core", "opendraft-dwg", "opendraft-raster"]),
                 never: &["egui", "eframe", "opendraft-app"],
             },
         ),

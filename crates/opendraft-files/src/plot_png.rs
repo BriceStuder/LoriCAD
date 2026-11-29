@@ -4,10 +4,13 @@
 //! printing: line widths never go below one pixel, so a fine line stays
 //! visible at the size of a screenshot.
 
-use opendraft_core::plot::{Painted, PlotSheet};
+use opendraft_core::plot::{Painted, PlotPicture, PlotSheet};
 use tiny_skia::{
-    Color, FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform,
+    Color, FillRule, FilterQuality, IntSize, LineCap, LineJoin, Mask, Paint, PathBuilder, Pattern,
+    Pixmap, Rect, SpreadMode, Stroke, Transform,
 };
+
+use crate::plot_picture::prepare;
 
 /// Why no picture could be made.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,6 +86,10 @@ fn draw(sheet: &PlotSheet, part: [f64; 4], width: u32, height: u32) -> Result<Pi
     );
     let one_pixel = 1.0 / scale;
 
+    // Pictures lie under every line.
+    for picture in &sheet.pictures {
+        draw_picture(&mut pixmap, sheet, picture, to_pixels, f64::from(scale));
+    }
     for item in sheet.paint_order() {
         match item {
             Painted::Path(path) => {
@@ -133,6 +140,85 @@ fn draw(sheet: &PlotSheet, part: [f64; 4], width: u32, height: u32) -> Result<Pi
     Ok(pixmap)
 }
 
+/// One picture, placed by its own two steps over the sheet and cut to the
+/// window it may paint on.
+fn draw_picture(
+    pixmap: &mut Pixmap,
+    sheet: &PlotSheet,
+    picture: &PlotPicture,
+    to_pixels: Transform,
+    pixels_per_mm: f64,
+) {
+    let Some(ready) = prepare(sheet, picture, pixels_per_mm) else {
+        return;
+    };
+    let Some(size) = IntSize::from_wh(ready.width, ready.height) else {
+        return;
+    };
+    // tiny-skia takes premultiplied pixels.
+    let mut data = ready.rgba.clone();
+    for pixel in data.as_chunks_mut::<4>().0 {
+        let a = u32::from(pixel[3]);
+        for channel in &mut pixel[..3] {
+            *channel = ((u32::from(*channel) * a + 127) / 255) as u8;
+        }
+    }
+    let Some(image) = Pixmap::from_vec(data, size) else {
+        return;
+    };
+    let (orig_w, orig_h) = (picture.size_px.0 as f32, picture.size_px.1 as f32);
+    let (kx, ky) = (orig_w / ready.width as f32, orig_h / ready.height as f32);
+    let (u, v, o) = (picture.u, picture.v, picture.origin);
+    // A pixel's column and row (rows from the top) to sheet millimetres.
+    let local = Transform::from_row(
+        u.x as f32 * kx,
+        u.y as f32 * kx,
+        -(v.x as f32) * ky,
+        -(v.y as f32) * ky,
+        o.x as f32 + v.x as f32 * orig_h,
+        o.y as f32 + v.y as f32 * orig_h,
+    );
+    let window = picture.window;
+    let Some(window) = Rect::from_ltrb(
+        window.min.x as f32,
+        window.min.y as f32,
+        window.max.x as f32,
+        window.max.y as f32,
+    ) else {
+        return;
+    };
+    let Some(mut mask) = Mask::new(pixmap.width(), pixmap.height()) else {
+        return;
+    };
+    mask.fill_path(
+        &PathBuilder::from_rect(window),
+        FillRule::Winding,
+        true,
+        to_pixels,
+    );
+    let Some(frame) = Rect::from_ltrb(0.0, 0.0, ready.width as f32, ready.height as f32) else {
+        return;
+    };
+    let paint = Paint {
+        shader: Pattern::new(
+            image.as_ref(),
+            SpreadMode::Pad,
+            FilterQuality::Bilinear,
+            1.0,
+            Transform::identity(),
+        ),
+        anti_alias: true,
+        ..Paint::default()
+    };
+    pixmap.fill_path(
+        &PathBuilder::from_rect(frame),
+        &paint,
+        FillRule::Winding,
+        to_pixels.pre_concat(local),
+        Some(&mask),
+    );
+}
+
 fn ink(rgb: [u8; 3]) -> Paint<'static> {
     let mut paint = Paint::default();
     paint.set_color_rgba8(rgb[0], rgb[1], rgb[2], 255);
@@ -155,6 +241,8 @@ mod tests {
 
     fn sheet(paths: Vec<PlotPath>, fills: Vec<PlotFill>) -> PlotSheet {
         PlotSheet {
+            pictures: Vec::new(),
+            folder: None,
             width: 100.0,
             height: 50.0,
             paths,

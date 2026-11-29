@@ -9,9 +9,11 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use opendraft_core::plot::{
-    plot_page, Painted, PlotError, PlotFill, PlotPath, PlotSheet, PlotSpace,
+    plot_page, Painted, PlotError, PlotFill, PlotPath, PlotPicture, PlotSheet, PlotSpace,
 };
 use opendraft_core::Document;
+
+use crate::plot_picture::{prepare, PRINT_PIXELS_PER_MM};
 
 use crate::{write_atomically, FileError};
 
@@ -37,6 +39,7 @@ pub fn plot_cancellable(
     path: &Path,
     document: &Document,
     space: PlotSpace,
+    folder: Option<&Path>,
     cancelled: &AtomicBool,
 ) -> Result<Vec<String>, FileError> {
     let extension = path
@@ -45,13 +48,14 @@ pub fn plot_cancellable(
         .map(str::to_ascii_lowercase);
     // A file is read, not fed through a printer: its page is turned the way
     // the plot is.
-    let sheet = plot_page(document, space).map_err(|e| match e {
+    let mut sheet = plot_page(document, space).map_err(|e| match e {
         PlotError::NoLayout | PlotError::Invalid(_) => FileError::Invalid(e.to_string()),
         PlotError::TooDetailed
         | PlotError::HatchTooDense
         | PlotError::UnsupportedArea
         | PlotError::ResourceLimit => FileError::Unsupported(e.to_string()),
     })?;
+    crate::plot_picture::check_pictures(&mut sheet, folder);
     let bytes = match extension.as_deref() {
         Some("pdf") => pdf(&sheet),
         Some("svg") => svg(&sheet).into_bytes(),
@@ -86,6 +90,9 @@ pub fn svg(sheet: &PlotSheet) -> String {
     );
     let _ = writeln!(out, "<rect width=\"{w}\" height=\"{h}\" fill=\"#ffffff\"/>");
     let _ = writeln!(out, "<g transform=\"translate(0 {h}) scale(1 -1)\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\">");
+    for (i, picture) in sheet.pictures.iter().enumerate() {
+        svg_picture(&mut out, sheet, picture, i);
+    }
     for item in sheet.paint_order() {
         match item {
             Painted::Path(path) => {
@@ -125,9 +132,156 @@ pub fn svg(sheet: &PlotSheet) -> String {
     out
 }
 
+/// One picture as an SVG `image`: its pixels as an embedded PNG, placed by
+/// the same two steps as in the PDF, cut to the window it paints on.
+fn svg_picture(out: &mut String, sheet: &PlotSheet, picture: &PlotPicture, index: usize) {
+    let Some(ready) = prepare(sheet, picture, PRINT_PIXELS_PER_MM) else {
+        return;
+    };
+    let Some(png) = encode_rgba(ready.width, ready.height, &ready.rgba) else {
+        return;
+    };
+    let (w, h) = (f64::from(picture.size_px.0), f64::from(picture.size_px.1));
+    let (u, v, o) = (picture.u, picture.v, picture.origin);
+    let window = picture.window;
+    let _ = writeln!(
+        out,
+        "<clipPath id=\"picture{index}\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/></clipPath>",
+        num(window.min.x),
+        num(window.min.y),
+        num(window.max.x - window.min.x),
+        num(window.max.y - window.min.y)
+    );
+    // The unit square, rows from the top, to the sheet.
+    let _ = writeln!(
+        out,
+        "<g clip-path=\"url(#picture{index})\"><image width=\"1\" height=\"1\" preserveAspectRatio=\"none\" transform=\"matrix({} {} {} {} {} {})\" href=\"data:image/png;base64,{}\"/></g>",
+        num(u.x * w),
+        num(u.y * w),
+        num(-v.x * h),
+        num(-v.y * h),
+        num(o.x + v.x * h),
+        num(o.y + v.y * h),
+        base64(&png)
+    );
+}
+
+/// RGBA pixels (straight alpha) as a PNG.
+fn encode_rgba(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>> {
+    let size = tiny_skia::IntSize::from_wh(width, height)?;
+    let mut data = rgba.to_vec();
+    for pixel in data.as_chunks_mut::<4>().0 {
+        let a = u32::from(pixel[3]);
+        for channel in &mut pixel[..3] {
+            *channel = ((u32::from(*channel) * a + 127) / 255) as u8;
+        }
+    }
+    tiny_skia::Pixmap::from_vec(data, size)?.encode_png().ok()
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(char::from(ALPHABET[(n >> (18 - 6 * i) & 63) as usize]));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// A picture's two PDF streams: its colour and, when it has any clear
+/// pixel, its alpha as a soft mask.
+struct PdfPicture {
+    width: u32,
+    height: u32,
+    colour: Vec<u8>,
+    alpha: Option<Vec<u8>>,
+}
+
+fn pdf_picture(sheet: &PlotSheet, picture: &PlotPicture) -> Option<PdfPicture> {
+    let ready = prepare(sheet, picture, PRINT_PIXELS_PER_MM)?;
+    let colour: Vec<u8> = ready
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|p| [p[0], p[1], p[2]])
+        .collect();
+    let opaque = ready.rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
+    let alpha = (!opaque).then(|| ready.rgba.as_chunks::<4>().0.iter().map(|p| p[3]).collect());
+    Some(PdfPicture {
+        width: ready.width,
+        height: ready.height,
+        colour: miniz_oxide::deflate::compress_to_vec_zlib(&colour, 6),
+        alpha: alpha.map(|a: Vec<u8>| miniz_oxide::deflate::compress_to_vec_zlib(&a, 6)),
+    })
+}
+
+/// A PDF object holding a stream: its dictionary entries, then the data.
+fn pdf_stream(entries: &str, data: &[u8]) -> Vec<u8> {
+    let mut object = format!("<< {entries} /Length {} >>\nstream\n", data.len()).into_bytes();
+    object.extend_from_slice(data);
+    object.extend_from_slice(b"\nendstream");
+    object
+}
+
 /// The sheet as a one-page PDF.
 pub fn pdf(sheet: &PlotSheet) -> Vec<u8> {
     let mut content = format!("q\n{0:.6} 0 0 {0:.6} 0 0 cm\n1 J 1 j\n", POINTS_PER_MM);
+    // Pictures go first; each takes one or two objects after the page's four.
+    let mut images: Vec<Vec<u8>> = Vec::new();
+    let mut names = String::new();
+    for picture in &sheet.pictures {
+        let Some(made) = pdf_picture(sheet, picture) else {
+            continue;
+        };
+        let id = 5 + images.len();
+        let mask = made.alpha.as_ref().map(|_| id + 1);
+        let smask = mask.map_or(String::new(), |m| format!(" /SMask {m} 0 R"));
+        images.push(pdf_stream(
+            &format!(
+                "/Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Interpolate true /Filter /FlateDecode{smask}",
+                made.width, made.height
+            ),
+            &made.colour,
+        ));
+        if let Some(alpha) = &made.alpha {
+            images.push(pdf_stream(
+                &format!(
+                    "/Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode",
+                    made.width, made.height
+                ),
+                alpha,
+            ));
+        }
+        let name = format!("Im{id}");
+        let _ = write!(names, "/{name} {id} 0 R ");
+        let (w, h) = (f64::from(picture.size_px.0), f64::from(picture.size_px.1));
+        let (u, v, o, win) = (picture.u, picture.v, picture.origin, picture.window);
+        let _ = writeln!(
+            content,
+            "q\n{} {} {} {} re W n\n{} {} {} {} {} {} cm\n/{name} Do\nQ",
+            num(win.min.x),
+            num(win.min.y),
+            num(win.max.x - win.min.x),
+            num(win.max.y - win.min.y),
+            num(u.x * w),
+            num(u.y * w),
+            num(v.x * h),
+            num(v.y * h),
+            num(o.x),
+            num(o.y)
+        );
+    }
     for item in sheet.paint_order() {
         match item {
             Painted::Path(path) => content.push_str(&pdf_path(path)),
@@ -136,24 +290,34 @@ pub fn pdf(sheet: &PlotSheet) -> Vec<u8> {
     }
     content.push_str("Q\n");
     let (w, h) = (sheet.width * POINTS_PER_MM, sheet.height * POINTS_PER_MM);
-    let objects = [
-        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
-        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
+    let resources = if names.is_empty() {
+        "<< >>".to_owned()
+    } else {
+        format!("<< /XObject << {names}>> >>")
+    };
+    let mut objects: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
         format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << >> /Contents 4 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources {resources} /Contents 4 0 R >>",
             num(w),
             num(h)
-        ),
+        )
+        .into_bytes(),
         format!(
             "<< /Length {} >>\nstream\n{content}endstream",
             content.len()
-        ),
+        )
+        .into_bytes(),
     ];
+    objects.extend(images);
     let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
     for (i, body) in objects.iter().enumerate() {
         offsets.push(out.len());
-        out.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
+        out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        out.extend_from_slice(body);
+        out.extend_from_slice(b"\nendobj\n");
     }
     let xref = out.len();
     out.extend_from_slice(
@@ -215,6 +379,8 @@ mod tests {
 
     fn sheet() -> PlotSheet {
         PlotSheet {
+            pictures: Vec::new(),
+            folder: None,
             width: 297.0,
             height: 210.0,
             paths: vec![
@@ -330,7 +496,7 @@ mod tests {
         document.set_model_plot(model);
         let landscape = dir.join("model.pdf");
         let never = AtomicBool::new(false);
-        plot_cancellable(&landscape, &document, PlotSpace::Model, &never).unwrap();
+        plot_cancellable(&landscape, &document, PlotSpace::Model, None, &never).unwrap();
         let text = String::from_utf8_lossy(&std::fs::read(&landscape).unwrap()).into_owned();
         assert!(text.contains("/MediaBox [0 0 841.89 595.276]"), "{text}");
         std::fs::remove_file(&landscape).unwrap();
@@ -347,7 +513,7 @@ mod tests {
         for name in ["sheet.pdf", "sheet.SVG"] {
             let path = dir.join(name);
             assert_eq!(
-                plot_cancellable(&path, &document, PlotSpace::Layout(id), &never).unwrap(),
+                plot_cancellable(&path, &document, PlotSpace::Layout(id), None, &never).unwrap(),
                 Vec::<String>::new()
             );
             assert!(std::fs::metadata(&path).unwrap().len() > 100);
@@ -357,6 +523,7 @@ mod tests {
                 &dir.join("sheet.png"),
                 &document,
                 PlotSpace::Layout(id),
+                None,
                 &never
             ),
             Err(FileError::UnknownFormat(_))
@@ -366,6 +533,7 @@ mod tests {
                 &dir.join("x.pdf"),
                 &document,
                 PlotSpace::Layout(opendraft_core::LayoutId(99)),
+                None,
                 &never
             ),
             Err(FileError::Invalid(_))

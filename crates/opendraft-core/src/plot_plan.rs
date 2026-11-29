@@ -11,6 +11,8 @@ pub const MAX_PAPER_MM: f64 = 10_000.0;
 pub const MAX_PLOT_VERTICES: usize = 10_000_000;
 /// The most paths and fills one plot may hold.
 pub const MAX_PLOT_PATHS: usize = 2_000_000;
+/// The most pictures one sheet may carry (each is read and drawn in full).
+pub const MAX_PLOT_PICTURES: usize = 256;
 /// The most copies of a paper plot.
 pub const MAX_COPIES: u32 = 999;
 /// The smallest and largest paper-to-drawing ratio.
@@ -86,7 +88,9 @@ pub fn validate_plot(settings: &PlotSettings) -> Result<(), PlotValidationError>
 /// Whether the sheet is within the plot's limits (checked before a writer
 /// allocates for it). Counts with checked arithmetic.
 pub fn within_limits(sheet: &PlotSheet) -> bool {
-    if sheet.paths.len().saturating_add(sheet.fills.len()) > MAX_PLOT_PATHS {
+    if sheet.paths.len().saturating_add(sheet.fills.len()) > MAX_PLOT_PATHS
+        || sheet.pictures.len() > MAX_PLOT_PICTURES
+    {
         return false;
     }
     let mut vertices = 0usize;
@@ -159,6 +163,8 @@ mod tests {
             width: 0.0,
         };
         let mut sheet = PlotSheet {
+            pictures: Vec::new(),
+            folder: None,
             width: 10.0,
             height: 10.0,
             paths: vec![path; 3],
