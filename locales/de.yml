@@ -2167,3 +2167,43 @@
 "You can pin up to %{max} drawings": "Sie können bis zu %{max} Zeichnungen anheften"
 "just now": "gerade eben"
 "Reference": "Referenz"
+
+# Raster images
+"Raster image": "Rasterbild"
+"A block cannot hold a raster image.": "Ein Block kann kein Rasterbild enthalten."
+
+# Raster tab
+"Raster": "Raster"
+"Image Manager": "Bild-\nverwaltung"
+"Adjust": "Anpassen"
+"Transparency": "Transparenz"
+"Frame": "Rahmen"
+"Quality": "Qualität"
+
+# IMAGEATTACH (the command names are not checked with a speaker of the language)
+"Enter name of image file to attach": "Namen der anzuhängenden Bilddatei eingeben"
+"The image was not attached: %{why}": "Das Bild wurde nicht angehängt: %{why}"
+"The scale factor must be above zero.": "Der Maßstabsfaktor muss größer als null sein."
+"Attached image \"%{name}\" (%{width} x %{height} pixels)": "Bild „%{name}“ angehängt (%{width} x %{height} Pixel)"
+"$IMAGEATTACH": "BILDANHAENGEN, BAH"
+
+# Picture display
+"Image not found: %{name}": "Bild nicht gefunden: %{name}"
+"Images cannot be read here": "Bilder können hier nicht gelesen werden"
+"Image cannot be shown: %{why}": "Das Bild kann nicht angezeigt werden: %{why}"
+
+# IMAGECLIP
+"Select image to clip": "Zuzuschneidendes Bild wählen"
+"Select an image: only a picture has a clip boundary.": "Wählen Sie ein Bild: Nur ein Bild hat eine Zuschnittsgrenze."
+"Enter image clipping option": "Option für den Bildzuschnitt eingeben"
+"The selected images have no clip boundary to change.": "Die gewählten Bilder haben keine Zuschnittsgrenze, die geändert werden könnte."
+"The selected images have no clip boundary.": "Die gewählten Bilder haben keine Zuschnittsgrenze."
+"Delete old boundary?": "Alte Grenze löschen?"
+"Enter clipping type": "Zuschnittstyp eingeben"
+"The picture inside the boundary will be hidden.": "Das Bild innerhalb der Grenze wird ausgeblendet."
+"The picture outside the boundary will be hidden.": "Das Bild außerhalb der Grenze wird ausgeblendet."
+"The boundary is not usable for the selected images.": "Die Grenze ist für die gewählten Bilder nicht verwendbar."
+"Clipped %{count} image.": "%{count} Bild zugeschnitten."
+"Clipped %{count} images.": "%{count} Bilder zugeschnitten."
+"$IMAGECLIP": "BILDZUSCHNEIDEN, BZU"
+"[Invert clip]": "Zuschnitt umkehren"

@@ -135,7 +135,7 @@ pub(crate) fn chosen(ed: &Editor, message: &str) -> Result<Vec<BlockId>, Cancell
     })
 }
 
-fn host_dir(ed: &Editor) -> Option<String> {
+pub(crate) fn host_dir(ed: &Editor) -> Option<String> {
     ed.context()
         .get::<XrefHostDir>()
         .and_then(|dir| dir.0.clone())

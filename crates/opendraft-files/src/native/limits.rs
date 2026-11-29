@@ -26,6 +26,10 @@ pub(super) const SCHEMA_ITEMS: usize = 4096;
 pub(super) const VALUE_LIST: usize = 65_536;
 /// Bytes of data a field has cached.
 pub(super) const CACHED_BYTES: usize = 1024 * 1024;
+/// Image definitions in a drawing.
+pub(super) const RASTER_DEFS: usize = 4096;
+/// Vertices of one image clip boundary.
+pub(super) const CLIP_VERTICES: usize = 4096;
 
 struct Bounded<T> {
     max: usize,
@@ -108,6 +112,18 @@ pub(super) fn field_items<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     d: D,
 ) -> Result<Vec<T>, D::Error> {
     bounded(d, FIELD_ITEMS, "parts of a field")
+}
+
+pub(super) fn raster_defs<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Vec<T>, D::Error> {
+    bounded(d, RASTER_DEFS, "image definitions")
+}
+
+pub(super) fn clip_vertices<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Vec<T>, D::Error> {
+    bounded(d, CLIP_VERTICES, "clip boundary vertices")
 }
 
 pub(super) fn cached_bytes<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {

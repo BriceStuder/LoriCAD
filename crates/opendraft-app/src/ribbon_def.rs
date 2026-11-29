@@ -16,6 +16,7 @@ use crate::state::AppState;
 
 mod home;
 mod layout;
+mod raster;
 
 pub use layout::LAYOUT_TAB;
 
@@ -60,7 +61,14 @@ pub fn default_ribbon() -> Ribbon {
 
 /// The usual tabs and, last, the contextual tab of `context`, if it has one.
 pub fn ribbon_for(context: RibbonContext) -> Ribbon {
-    let mut tabs = vec![home::home(), insert(), annotate(), view(), manage()];
+    let mut tabs = vec![
+        home::home(),
+        insert(),
+        raster::raster(),
+        annotate(),
+        view(),
+        manage(),
+    ];
     match context {
         RibbonContext::Normal => {}
         RibbonContext::Layout => tabs.push(layout::layout()),
@@ -453,7 +461,10 @@ mod tests {
     #[test]
     fn a_contextual_tab_follows_the_usual_ones_and_only_it_is_marked() {
         let usual = titles(&default_ribbon());
-        assert_eq!(usual, ["Home", "Insert", "Annotate", "View", "Manage"]);
+        assert_eq!(
+            usual,
+            ["Home", "Insert", "Raster", "Annotate", "View", "Manage"]
+        );
         for (context, extra) in [
             (Normal, None),
             (Layout, Some(LAYOUT_TAB)),

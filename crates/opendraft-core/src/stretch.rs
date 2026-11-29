@@ -59,6 +59,13 @@ impl Entity {
                 let b = self.bounds();
                 (inside(b.min) && inside(b.max)).then(|| self.translated(dx, dy))
             }
+            // Moved whole only when the window holds all four corners; the
+            // picture is never stretched.
+            Entity::Image(i) => i
+                .corners()
+                .iter()
+                .all(|c| inside(*c))
+                .then(|| self.translated(dx, dy)),
             Entity::Circle { center, .. } => inside(*center).then(|| self.translated(dx, dy)),
             Entity::Point { at } => inside(*at).then(|| self.translated(dx, dy)),
             Entity::Xline { origin, .. } | Entity::Ray { origin, .. } => {

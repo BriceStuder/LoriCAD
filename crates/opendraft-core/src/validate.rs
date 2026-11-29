@@ -9,8 +9,8 @@ use std::collections::HashSet;
 use std::fmt;
 
 use crate::{
-    Document, EllipseError, Entity, EntityId, LayerId, MLeaderStyleId, PolylineError, SplineError,
-    TextStyleId,
+    Document, EllipseError, Entity, EntityId, LayerId, MLeaderStyleId, PolylineError,
+    RasterImageDefId, SplineError, TextStyleId,
 };
 
 /// What is wrong with a drawing.
@@ -80,6 +80,15 @@ pub enum DocumentError {
     BadDynamicState(EntityId, String),
     /// An external reference that could not exist, with the reason.
     BadXref(String),
+    /// An image definition that could not exist (a repeated id or name, or a
+    /// bad name, path or size).
+    BadRasterImageDef(String),
+    /// The raster display settings could not exist.
+    BadRasterSettings,
+    /// An image entity that could not exist, with the reason.
+    BadRasterImage(EntityId, String),
+    /// An image entity names a definition that does not exist.
+    MissingRasterImageDef(EntityId, RasterImageDefId),
 }
 
 impl fmt::Display for DocumentError {
@@ -153,6 +162,20 @@ impl fmt::Display for DocumentError {
                 write!(f, "object {} has an invalid dynamic state: {why}", object.0)
             }
             Self::BadXref(why) => write!(f, "{why}"),
+            Self::BadRasterImageDef(name) => {
+                write!(f, "image definition \"{name}\" is not valid")
+            }
+            Self::BadRasterSettings => write!(f, "the raster display settings are not valid"),
+            Self::BadRasterImage(object, why) => {
+                write!(f, "object {} is not a valid image: {why}", object.0)
+            }
+            Self::MissingRasterImageDef(object, def) => {
+                write!(
+                    f,
+                    "object {} uses missing image definition {}",
+                    object.0, def.0
+                )
+            }
         }
     }
 }
@@ -229,6 +252,7 @@ impl Document {
         self.validate_xrefs()?;
         self.validate_blocks()?;
         self.validate_attributes()?;
+        self.validate_rasters()?;
         self.validate_layouts()
     }
 
@@ -320,6 +344,73 @@ impl Document {
                 || layout.viewports.iter().any(|v| v.id.0 >= next_viewport);
             if behind {
                 return Err(DocumentError::CounterBehind);
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_rasters(&self) -> Result<(), DocumentError> {
+        let mut ids = HashSet::new();
+        let mut names = HashSet::new();
+        for def in self.raster_defs() {
+            if !ids.insert(def.id) {
+                return Err(DocumentError::BadRasterImageDef(format!(
+                    "definition {} appears twice",
+                    def.id.0
+                )));
+            }
+            if !names.insert(def.name.to_ascii_lowercase()) {
+                return Err(DocumentError::BadRasterImageDef(format!(
+                    "two image definitions are called \"{}\"",
+                    def.name
+                )));
+            }
+            let (w, h) = def.size_px;
+            let (px, py) = def.pixel_size;
+            if def.name.is_empty()
+                || def.name.len() > 255
+                || def.name.chars().any(char::is_control)
+                || def.path.is_empty()
+                || def.path.len() > 32_768
+                || def.path.chars().any(char::is_control)
+                || w > 1_000_000
+                || h > 1_000_000
+                || (w == 0) != (h == 0)
+                || !px.is_finite()
+                || !py.is_finite()
+                || px < 0.0
+                || py < 0.0
+                || (px == 0.0) != (py == 0.0)
+            {
+                return Err(DocumentError::BadRasterImageDef(def.name.clone()));
+            }
+        }
+        if self
+            .raster_defs()
+            .iter()
+            .any(|d| d.id.0 >= self.next_raster_def_id())
+        {
+            return Err(DocumentError::CounterBehind);
+        }
+        if self.raster_settings().frame.code() > 2 {
+            return Err(DocumentError::BadRasterSettings);
+        }
+        for object in self.objects() {
+            if let Entity::Image(image) = &object.entity {
+                if self.raster_def(image.def).is_none() {
+                    return Err(DocumentError::MissingRasterImageDef(object.id, image.def));
+                }
+                image
+                    .validate()
+                    .map_err(|why| DocumentError::BadRasterImage(object.id, why.to_string()))?;
+                // A definition that knows its size says what the picture is.
+                let known = self.raster_def(image.def).map(|d| d.size_px);
+                if known.is_some_and(|size| size != (0, 0) && size != image.size_px) {
+                    return Err(DocumentError::BadRasterImage(
+                        object.id,
+                        "its size differs from its definition's".to_owned(),
+                    ));
+                }
             }
         }
         Ok(())

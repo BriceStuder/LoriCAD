@@ -51,6 +51,8 @@ pub fn candidates(entity: &Entity) -> Vec<SnapPoint> {
         }
         // Nothing snaps to the lines of a hatch.
         Entity::Hatch(_) => Vec::new(),
+        // Nothing snaps to a picture.
+        Entity::Image(_) => Vec::new(),
         // The insertion point, then the snap points of what it draws.
         Entity::Insert(i) => {
             let mut found = vec![at(i.insertion, SnapKind::Insertion)];

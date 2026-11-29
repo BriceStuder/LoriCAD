@@ -113,6 +113,8 @@ impl View {
         selection: &BTreeSet<EntityId>,
         hover: Option<EntityId>,
     ) {
+        // Pictures lie behind everything else, so before it, kept or not.
+        self.paint_pictures(painter, rect, document, space, frozen);
         let direct = || {
             self.paint_entities(
                 painter, rect, style, document, space, frozen, selection, hover,

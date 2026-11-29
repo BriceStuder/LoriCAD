@@ -84,6 +84,7 @@ impl Entity {
                 let b = self.bounds();
                 vec![grip(mid(b.min, b.max), Move)]
             }
+            Entity::Image(i) => i.corners().iter().map(|p| grip(*p, Resize)).collect(),
             Entity::Ellipse(e) => e.grips(),
             Entity::Spline(s) => s.grips(),
             Entity::Dimension(d) => d.grips(),
@@ -177,6 +178,9 @@ impl Entity {
             Entity::AttributeDefinition(_) | Entity::Hatch(_) | Entity::Point { .. } => {
                 Some(self.translated(dx, dy))
             }
+            Entity::Image(i) => i
+                .with_grip_moved(index, to)
+                .map(|i| Entity::Image(Box::new(i))),
             Entity::Text(t) => match (t.alignment, index) {
                 (Some(a), 0) => t
                     .with_alignment_points(to, a.second)

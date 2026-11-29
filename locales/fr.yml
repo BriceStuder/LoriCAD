@@ -2174,3 +2174,43 @@
 "You can pin up to %{max} drawings": "Vous pouvez épingler jusqu'à %{max} dessins"
 "just now": "à l'instant"
 "Reference": "Référence"
+
+# Raster images
+"Raster image": "Image raster"
+"A block cannot hold a raster image.": "Un bloc ne peut pas contenir d'image raster."
+
+# Raster tab
+"Raster": "Raster"
+"Image Manager": "Gestionnaire\nd'images"
+"Adjust": "Régler"
+"Transparency": "Transparence"
+"Frame": "Cadre"
+"Quality": "Qualité"
+
+# IMAGEATTACH (the command names are not checked with a speaker of the language)
+"Enter name of image file to attach": "Entrez le nom du fichier image à attacher"
+"The image was not attached: %{why}": "L'image n'a pas été attachée : %{why}"
+"The scale factor must be above zero.": "Le facteur d'échelle doit être supérieur à zéro."
+"Attached image \"%{name}\" (%{width} x %{height} pixels)": "Image « %{name} » attachée (%{width} x %{height} pixels)"
+"$IMAGEATTACH": "ATTACHERIMAGE, AIM"
+
+# Picture display
+"Image not found: %{name}": "Image introuvable : %{name}"
+"Images cannot be read here": "Les images ne peuvent pas être lues ici"
+"Image cannot be shown: %{why}": "L'image ne peut pas être affichée : %{why}"
+
+# IMAGECLIP
+"Select image to clip": "Sélectionnez l'image à détourer"
+"Select an image: only a picture has a clip boundary.": "Sélectionnez une image : seule une image a un contour de détourage."
+"Enter image clipping option": "Entrez une option de détourage d'image"
+"The selected images have no clip boundary to change.": "Les images sélectionnées n'ont pas de contour de détourage à modifier."
+"The selected images have no clip boundary.": "Les images sélectionnées n'ont pas de contour de détourage."
+"Delete old boundary?": "Supprimer l'ancien contour ?"
+"Enter clipping type": "Entrez le type de détourage"
+"The picture inside the boundary will be hidden.": "La partie de l'image à l'intérieur du contour sera masquée."
+"The picture outside the boundary will be hidden.": "La partie de l'image à l'extérieur du contour sera masquée."
+"The boundary is not usable for the selected images.": "Le contour ne peut pas servir pour les images sélectionnées."
+"Clipped %{count} image.": "%{count} image détourée."
+"Clipped %{count} images.": "%{count} images détourées."
+"$IMAGECLIP": "DETOURERIMAGE, DTI"
+"[Invert clip]": "Inverser le détourage"

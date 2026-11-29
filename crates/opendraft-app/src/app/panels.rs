@@ -295,6 +295,9 @@ impl PanelViewer<'_> {
             },
             false => self.state.settings.ortho,
         };
+        // The raster pictures, read off this thread (see `raster_cache.rs`).
+        let state = &mut *self.state;
+        state.rasters.feed(ui.ctx(), &mut state.docs, state.active);
         let doc = &mut self.state.docs[self.state.active];
         doc.view.set_wheel_through_exclusions(editing);
         doc.view
@@ -334,6 +337,8 @@ impl PanelViewer<'_> {
             &doc.selection,
             &self.snap_modes,
         );
+        let drawn = doc.view.take_used_images();
+        self.state.rasters.mark_used(doc.uid, drawn);
         let mut finished = None;
         if let (true, Some(canvas)) = (editing, output.rect) {
             if let Some(editor) = doc.mtext_editor.as_mut() {

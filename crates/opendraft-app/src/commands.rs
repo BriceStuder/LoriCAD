@@ -67,6 +67,7 @@ pub fn build_registry() -> Registry<AppState> {
         crate::zoom_cmd::commands(),
         crate::view_twist_cmd::commands(),
         crate::xref_cmd::commands(),
+        crate::image_cmd::commands(),
     ];
     for command in all().into_iter().chain(tables.into_iter().flatten()) {
         registry

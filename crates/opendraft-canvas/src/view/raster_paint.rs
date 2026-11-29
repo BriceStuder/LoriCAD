@@ -1,0 +1,130 @@
+//! Painting placed raster pictures: each as a textured mesh behind the
+//! drawing's lines (a picture is something to draw over, as AutoCAD's
+//! pictures are by default), from the textures the app keeps. The frame is
+//! stroked with the other entities (`paint.rs`).
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use egui::{Color32, Mesh, Pos2, Rect, Shape};
+use opendraft_core::{Document, Entity, ImageEntity, LayerId, LayoutId, RasterImageDefId};
+
+use super::*;
+use crate::picture_mesh::PictureMesh;
+
+/// What the app has for a picture's definition.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ImageSlot {
+    /// Being read; nothing to show yet.
+    Loading,
+    /// Ready to draw.
+    Ready(egui::TextureId),
+    /// Could not be shown, with the reason as the app words it.
+    Failed(String),
+}
+
+/// What the app has, by definition.
+pub type ImageSlots = Arc<HashMap<RasterImageDefId, ImageSlot>>;
+
+/// What a view keeps for its pictures.
+#[derive(Default)]
+pub(super) struct Pictures {
+    /// The textures the app has ready, for this frame.
+    images: ImageSlots,
+    /// The definitions drawn since the app last asked.
+    used: std::cell::RefCell<HashSet<RasterImageDefId>>,
+    meshes: std::cell::RefCell<crate::picture_mesh::PictureMeshes>,
+}
+
+impl View {
+    /// The pictures the app has ready, for this frame.
+    pub fn set_images(&mut self, images: ImageSlots) {
+        self.pictures.images = images;
+    }
+
+    /// The definitions drawn since this was last asked, so the app can keep
+    /// what is in use and let the rest go.
+    pub fn take_used_images(&self) -> HashSet<RasterImageDefId> {
+        std::mem::take(&mut *self.pictures.used.borrow_mut())
+    }
+
+    /// The pictures of `space` that show in `rect`, behind everything else.
+    pub(super) fn paint_pictures(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        document: &Document,
+        space: Option<LayoutId>,
+        frozen: &[LayerId],
+    ) {
+        if document.raster_defs().is_empty() {
+            return;
+        }
+        let visible = self.camera.visible_world(rect);
+        for object in document.visible_in_rect(space, frozen, visible) {
+            let Entity::Image(image) = &object.entity else {
+                continue;
+            };
+            if !image.show || self.hidden == Some(object.id) {
+                continue;
+            }
+            self.pictures.used.borrow_mut().insert(image.def);
+            match self.pictures.images.get(&image.def) {
+                Some(ImageSlot::Ready(texture)) => {
+                    let mut meshes = self.pictures.meshes.borrow_mut();
+                    if let Some(mesh) = meshes.get(object.id, image) {
+                        painter.add(Shape::mesh(self.textured(*texture, image, mesh, rect)));
+                    }
+                }
+                Some(ImageSlot::Failed(why)) => self.say_failed(painter, rect, image, why),
+                Some(ImageSlot::Loading) | None => {}
+            }
+        }
+    }
+
+    /// `mesh` of `image` on the screen, with the picture's own texture
+    /// coordinates (the texture's first row is the picture's top).
+    fn textured(
+        &self,
+        texture: egui::TextureId,
+        image: &ImageEntity,
+        mesh: &PictureMesh,
+        rect: Rect,
+    ) -> Mesh {
+        let (w, h) = (image.size_px.0 as f32, image.size_px.1 as f32);
+        let mut out = Mesh::with_texture(texture);
+        out.vertices.reserve(mesh.vertices.len());
+        for v in &mesh.vertices {
+            let world = image.world_from_pixel(Point::new(f64::from(v[0]), f64::from(v[1])));
+            out.vertices.push(egui::epaint::Vertex {
+                pos: self.camera.world_to_screen(world, rect),
+                uv: Pos2::new(v[0] / w, 1.0 - v[1] / h),
+                color: Color32::WHITE,
+            });
+        }
+        out.indices.extend_from_slice(&mesh.indices);
+        out
+    }
+
+    /// The reason a picture is not shown, in the middle of its frame, when
+    /// the frame is big enough to hold it.
+    fn say_failed(&self, painter: &egui::Painter, rect: Rect, image: &ImageEntity, why: &str) {
+        let [a, _, c, _] = image
+            .corners()
+            .map(|p| self.camera.world_to_screen(p, rect));
+        let frame = Rect::from_two_pos(a, c);
+        if frame.width() < 80.0 || frame.height() < 24.0 {
+            return;
+        }
+        let colour = painter.ctx().style().visuals.weak_text_color();
+        painter
+            .with_clip_rect(frame.intersect(painter.clip_rect()))
+            .text(
+                frame.center(),
+                egui::Align2::CENTER_CENTER,
+                why,
+                egui::FontId::proportional(13.0),
+                colour,
+            );
+    }
+}

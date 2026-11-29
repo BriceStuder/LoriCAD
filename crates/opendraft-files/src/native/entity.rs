@@ -11,6 +11,7 @@ use super::dimension_style::StylePool;
 use super::hatch::HatchDto;
 use super::leader::LeaderDto;
 use super::mleader::MLeaderDto;
+use super::raster::ImageDto;
 use super::spline::SplineDto;
 use super::text::{MTextDto, SingleLineTextDto};
 use crate::FileError;
@@ -116,6 +117,8 @@ pub(super) enum EntityDto {
     },
     /// A template text in a block, or loose in the drawing.
     AttributeDefinition(AttributeDefinitionDto),
+    /// A raster image; `def` is the id of an entry in `raster_defs`.
+    Image(ImageDto),
 }
 
 fn unit_scale() -> [f64; 2] {
@@ -208,6 +211,7 @@ impl EntityDto {
             Entity::MLeader(m) => EntityDto::MLeader(MLeaderDto::from_mleader(m)?),
             Entity::Leader(l) => EntityDto::Leader(LeaderDto::from_leader(l)?),
             Entity::Hatch(h) => EntityDto::Hatch(HatchDto::from_hatch(h)?),
+            Entity::Image(i) => EntityDto::Image(ImageDto::from_image(i)),
             Entity::AttributeDefinition(d) => {
                 EntityDto::AttributeDefinition(AttributeDefinitionDto::of(d))
             }
@@ -341,6 +345,7 @@ impl EntityDto {
             EntityDto::MLeader(m) => Entity::MLeader(Box::new(m.to_mleader()?)),
             EntityDto::Leader(l) => Entity::Leader(Box::new(l.to_leader()?)),
             EntityDto::Hatch(h) => Entity::Hatch(Box::new(h.to_hatch()?)),
+            EntityDto::Image(i) => Entity::Image(Box::new(i.to_image()?)),
             EntityDto::Rectangle { min, max } => Entity::Rectangle {
                 min: from_point(*min)?,
                 max: from_point(*max)?,

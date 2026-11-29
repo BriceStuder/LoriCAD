@@ -318,6 +318,8 @@ fn uneven(entity: &Entity, map: &Affine) -> Vec<Entity> {
         // A hatch cannot be placed in a block (the table refuses it), so
         // there is nothing of one to draw here.
         Entity::Hatch(_) => Vec::new(),
+        // An image cannot be placed in a block (the table refuses it).
+        Entity::Image(_) => Vec::new(),
     }
 }
 

@@ -312,6 +312,13 @@ pub(super) fn write_object(
                 object.attrs.continuous_generation,
             )?;
         }
+        Entity::Image(_) => {
+            // DXF image writing is a later milestone; refuse rather than drop
+            // the image silently.
+            return Err(FileError::Unsupported(
+                "writing raster images to DXF is not built yet".into(),
+            ));
+        }
     }
     Ok(())
 }

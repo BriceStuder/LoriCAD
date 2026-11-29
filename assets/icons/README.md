@@ -66,6 +66,13 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](block-parameter.svg) | `block-parameter.svg` | ruler | Parameter |
 | ![](block-purge.svg) | `block-purge.svg` | eraser | Purge |
 | ![](block-reset.svg) | `block-reset.svg` | rotate-ccw | Reset |
+| ![](raster-adjust.svg) | `raster-adjust.svg` | sliders-horizontal | Adjust |
+| ![](raster-attach.svg) | `raster-attach.svg` | image-plus | Attach |
+| ![](raster-clip.svg) | `raster-clip.svg` | crop | Clip |
+| ![](raster-frame.svg) | `raster-frame.svg` | frame | Frame |
+| ![](raster-manager.svg) | `raster-manager.svg` | images | Image Manager |
+| ![](raster-quality.svg) | `raster-quality.svg` | gauge | Quality |
+| ![](raster-transparency.svg) | `raster-transparency.svg` | blend | Transparency |
 | ![](block-save.svg) | `block-save.svg` | save | Save Block |
 | ![](combo-arrow.svg) | `combo-arrow.svg` | chevron-down | menu.rs |
 | ![](command-line-collapse.svg) | `command-line-collapse.svg` | chevron-down | app/command_line.rs |
@@ -153,25 +160,25 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](edit-redo.svg) | `edit-redo.svg` | redo-2 | app.rs, app/context_menu.rs |
 | ![](edit-select-all.svg) | `edit-select-all.svg` | square-dashed-mouse-pointer | Select All |
 | ![](edit-undo.svg) | `edit-undo.svg` | undo-2 | app.rs, app/context_menu.rs |
-| ![](file-new.svg) | `file-new.svg` | file | app.rs, app/home_page/start.rs |
-| ![](file-open.svg) | `file-open.svg` | folder-open | app.rs, app/home_page/start.rs |
-| ![](file-plot.svg) | `file-plot.svg` | printer | Plot, app.rs, layer_columns.rs, ribbon_slots.rs |
-| ![](file-save.svg) | `file-save.svg` | save | app.rs, theme.rs |
-| ![](file-menu-chevron.svg) | `file-menu-chevron.svg` | chevron-right | (not used) |
-| ![](file-menu-close.svg) | `file-menu-close.svg` | file-x | (not used) |
-| ![](file-menu-crash-log.svg) | `file-menu-crash-log.svg` | bug | (not used) |
-| ![](file-menu-exit.svg) | `file-menu-exit.svg` | log-out | (not used) |
-| ![](file-menu-export.svg) | `file-menu-export.svg` | file-output | (not used) |
-| ![](file-menu-export-dxf.svg) | `file-menu-export-dxf.svg` | file-code | (not used) |
-| ![](file-menu-new-drawing.svg) | `file-menu-new-drawing.svg` | file-plus | (not used) |
-| ![](file-menu-no-recent.svg) | `file-menu-no-recent.svg` | history | (not used) |
-| ![](file-menu-page-setup.svg) | `file-menu-page-setup.svg` | file-cog | (not used) |
-| ![](file-menu-plot-preview.svg) | `file-menu-plot-preview.svg` | eye | (not used) |
-| ![](file-menu-recent-file.svg) | `file-menu-recent-file.svg` | file-text | (not used) |
-| ![](file-menu-save-as.svg) | `file-menu-save-as.svg` | save-all | (not used) |
+| ![](file-new.svg) | `file-new.svg` | file | app.rs, app/file_menu/entries.rs, app/file_menu/keys.rs, app/home_page/start.rs |
+| ![](file-open.svg) | `file-open.svg` | folder-open | app.rs, app/file_menu/entries.rs, app/home_page/start.rs |
+| ![](file-plot.svg) | `file-plot.svg` | printer | Plot, app.rs, app/file_menu/entries.rs, app/file_menu/keys.rs, layer_columns.rs, ribbon_slots.rs |
+| ![](file-save.svg) | `file-save.svg` | save | app.rs, app/file_menu/entries.rs, theme.rs |
+| ![](file-menu-chevron.svg) | `file-menu-chevron.svg` | chevron-right | app/file_menu/left.rs |
+| ![](file-menu-close.svg) | `file-menu-close.svg` | file-x | app/file_menu/entries.rs |
+| ![](file-menu-crash-log.svg) | `file-menu-crash-log.svg` | bug | app/file_menu/entries.rs |
+| ![](file-menu-exit.svg) | `file-menu-exit.svg` | log-out | app/file_menu/entries.rs |
+| ![](file-menu-export.svg) | `file-menu-export.svg` | file-output | app/file_menu/entries.rs |
+| ![](file-menu-export-dxf.svg) | `file-menu-export-dxf.svg` | file-code | app/file_menu/keys.rs |
+| ![](file-menu-new-drawing.svg) | `file-menu-new-drawing.svg` | file-plus | app/file_menu/keys.rs |
+| ![](file-menu-no-recent.svg) | `file-menu-no-recent.svg` | history | app/file_menu/pane.rs |
+| ![](file-menu-page-setup.svg) | `file-menu-page-setup.svg` | file-cog | app/file_menu/keys.rs |
+| ![](file-menu-plot-preview.svg) | `file-menu-plot-preview.svg` | eye | app/file_menu/keys.rs |
+| ![](file-menu-recent-file.svg) | `file-menu-recent-file.svg` | file-text | app/file_menu/pane.rs |
+| ![](file-menu-save-as.svg) | `file-menu-save-as.svg` | save-all | app/file_menu/entries.rs, app/file_menu/keys.rs |
 | ![](format-linetype.svg) | `format-linetype.svg` | ellipsis | Linetypes |
 | ![](format-properties.svg) | `format-properties.svg` | file-text | Properties |
-| ![](format-units.svg) | `format-units.svg` | ruler | Units |
+| ![](format-units.svg) | `format-units.svg` | ruler | Units, app/file_menu/entries.rs |
 | ![](gallery-landscape.svg) | `gallery-landscape.svg` | rectangle-horizontal | crates/opendraft-ui/examples/gallery.rs |
 | ![](gallery-portrait.svg) | `gallery-portrait.svg` | rectangle-vertical | crates/opendraft-ui/examples/gallery.rs |
 | ![](gallery-preset.svg) | `gallery-preset.svg` | image | crates/opendraft-ui/examples/gallery.rs |
@@ -183,7 +190,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](group-ungroup.svg) | `group-ungroup.svg` | ungroup | Ungroup |
 | ![](home-more.svg) | `home-more.svg` | ellipsis | app/home_page/controls.rs |
 | ![](home-pin.svg) | `home-pin.svg` | pin | app/home_page/cards.rs, app/home_page/controls.rs |
-| ![](home-template.svg) | `home-template.svg` | layout-template | app/home_page/start.rs |
+| ![](home-template.svg) | `home-template.svg` | layout-template | app/file_menu.rs, app/file_menu/keys.rs, app/home_page/start.rs |
 | ![](home-view-grid.svg) | `home-view-grid.svg` | layout-grid | app/home_page/recent.rs, blocks_palette/mod.rs, content_manager/mod.rs |
 | ![](home-view-list.svg) | `home-view-list.svg` | list | app/home_page/recent.rs, content_manager/mod.rs |
 | ![](inquiry-angle.svg) | `inquiry-angle.svg` | triangle-right | Angle |
@@ -228,7 +235,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](layout-vplock.svg) | `layout-vplock.svg` | lock | Lock |
 | ![](layout-vpscale.svg) | `layout-vpscale.svg` | scaling | Viewport Scale |
 | ![](layout-tabs-new.svg) | `layout-tabs-new.svg` | plus | layout_tabs.rs (New layout, after the Model and layout tabs.) |
-| ![](manage-settings.svg) | `manage-settings.svg` | settings | Settings |
+| ![](manage-settings.svg) | `manage-settings.svg` | settings | Settings, app/file_menu/entries.rs |
 | ![](modify-array-path.svg) | `modify-array-path.svg` | waves | Path Array |
 | ![](modify-array-polar.svg) | `modify-array-polar.svg` | refresh-ccw-dot | Polar Array |
 | ![](modify-array-rect.svg) | `modify-array-rect.svg` | grid-2x2 | Rectangular Array |

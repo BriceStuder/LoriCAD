@@ -100,6 +100,7 @@ impl Entity {
                 self.remapped_line(|o, d| (o.translated(dx, dy), d))
             }
             Entity::Hatch(h) => Entity::Hatch(Box::new(h.translated(dx, dy))),
+            Entity::Image(i) => Entity::Image(Box::new(i.translated(dx, dy))),
             Entity::Ellipse(e) => Entity::Ellipse(e.translated(dx, dy)),
             Entity::Spline(s) => Entity::Spline(Box::new(s.translated(dx, dy))),
             Entity::Line { start, end } => Entity::Line {
@@ -168,6 +169,7 @@ impl Entity {
                 (o.rotated(center, angle), d.rotated(Point::default(), angle))
             }),
             Entity::Hatch(h) => Entity::Hatch(Box::new(h.rotated(center, angle))),
+            Entity::Image(i) => Entity::Image(Box::new(i.rotated(center, angle))),
             Entity::Ellipse(e) => Entity::Ellipse(e.rotated(center, angle)),
             Entity::Spline(s) => Entity::Spline(Box::new(s.rotated(center, angle))),
             Entity::Line { start, end } => Entity::Line {
@@ -250,6 +252,7 @@ impl Entity {
                 (o.mirrored(a, b), d)
             }),
             Entity::Hatch(h) => Entity::Hatch(Box::new(h.mirrored(a, b))),
+            Entity::Image(i) => Entity::Image(Box::new(i.mirrored(a, b))),
             Entity::Ellipse(e) => Entity::Ellipse(e.mirrored(a, b)),
             Entity::Spline(s) => Entity::Spline(Box::new(s.mirrored(a, b))),
             // Callers check `mirror_refusal` first; if they do not, the text
@@ -364,6 +367,7 @@ impl Entity {
                 self.remapped_line(|o, d| (o.scaled(base, factor), d))
             }
             Entity::Hatch(h) => Entity::Hatch(Box::new(h.scaled(base, factor))),
+            Entity::Image(i) => Entity::Image(Box::new(i.scaled(base, factor))),
             Entity::Ellipse(e) => Entity::Ellipse(e.scaled(base, factor)),
             Entity::Spline(s) => Entity::Spline(Box::new(s.scaled(base, factor))),
             Entity::Line { start, end } => Entity::Line {

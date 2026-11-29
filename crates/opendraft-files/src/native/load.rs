@@ -67,6 +67,7 @@ impl DrawingDto {
         self.new_style.load(&mut document);
         self.point_style.load(&mut document);
         self.modify_settings.load(&mut document);
+        self.rasters.load(&mut document)?;
         self.ccs.load(&mut document)?;
         // Local definitions first: a root's snapshot inserts them, and they
         // are not host blocks.

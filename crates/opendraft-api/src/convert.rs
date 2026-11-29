@@ -61,7 +61,8 @@ pub fn is_writable(entity: &Entity) -> bool {
         | Entity::Insert(_)
         | Entity::AttributeDefinition(_)
         | Entity::Text(_)
-        | Entity::Hatch(_) => false,
+        | Entity::Hatch(_)
+        | Entity::Image(_) => false,
     }
 }
 

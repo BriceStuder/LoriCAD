@@ -24,6 +24,7 @@ pub enum EntityKind {
     MLeader,
     Point,
     Polyline,
+    Image,
     Ray,
     Rectangle,
     Spline,
@@ -32,7 +33,7 @@ pub enum EntityKind {
 
 impl EntityKind {
     /// Every kind, in order.
-    pub const ALL: [EntityKind; 18] = [
+    pub const ALL: [EntityKind; 19] = [
         EntityKind::Arc,
         EntityKind::AttributeDefinition,
         EntityKind::Insert,
@@ -47,6 +48,7 @@ impl EntityKind {
         EntityKind::MLeader,
         EntityKind::Point,
         EntityKind::Polyline,
+        EntityKind::Image,
         EntityKind::Ray,
         EntityKind::Rectangle,
         EntityKind::Spline,
@@ -70,6 +72,7 @@ impl EntityKind {
             EntityKind::MLeader => "multileader",
             EntityKind::Point => "point",
             EntityKind::Polyline => "polyline",
+            EntityKind::Image => "raster image",
             EntityKind::Ray => "ray",
             EntityKind::Rectangle => "rectangle",
             EntityKind::Spline => "spline",
@@ -94,6 +97,7 @@ impl EntityKind {
             EntityKind::MLeader => "Multileader",
             EntityKind::Point => "Point",
             EntityKind::Polyline => "Polyline",
+            EntityKind::Image => "Raster image",
             EntityKind::Ray => "Ray",
             EntityKind::Rectangle => "Rectangle",
             EntityKind::Spline => "Spline",
@@ -119,6 +123,7 @@ impl EntityKind {
             EntityKind::MLeader => "multileader",
             EntityKind::Point => "point",
             EntityKind::Polyline => "polyline",
+            EntityKind::Image => "image",
             EntityKind::Ray => "ray",
             EntityKind::Rectangle => "rectangle",
             EntityKind::Spline => "spline",
@@ -197,6 +202,7 @@ mod tests {
                 "multileader",
                 "point",
                 "polyline",
+                "image",
                 "ray",
                 "rectangle",
                 "spline",
