@@ -2325,3 +2325,15 @@
 "[Threshold]": "Seuil"
 "$IMAGECLEAN": "NETTOYERIMAGE, NIM"
 "$IMAGEDESKEW": "REDRESSERIMAGE, RDM"
+
+# ALIGN
+"Select objects to align": "Sélectionnez les objets à aligner"
+"Specify first source point": "Spécifiez le premier point source"
+"Specify first destination point": "Spécifiez le premier point de destination"
+"Specify second source point, or press Enter to move": "Spécifiez le deuxième point source, ou appuyez sur Entrée pour déplacer"
+"Specify second destination point": "Spécifiez le deuxième point de destination"
+"Scale objects based on alignment points?": "Mettre les objets à l'échelle d'après les points d'alignement ?"
+"The two points of a pair must be different.": "Les deux points d'une paire doivent être différents."
+"Aligned %{objects}": "%{objects} aligné(s)"
+"Correct": "Corriger"
+"$ALIGN": "ALIGNER, ALG"

@@ -37,6 +37,14 @@ pub(super) fn raster() -> Tab {
                 ..Default::default()
             },
             Panel {
+                title: "Correct",
+                columns: vec![
+                    Column::Large(Item::new("modify.align", "Align", icons::RASTER_ALIGN)),
+                    Column::Large(Item::new("modify.scale", "Scale", icons::MODIFY_SCALE)),
+                ],
+                ..Default::default()
+            },
+            Panel {
                 title: "Clean Up",
                 columns: vec![
                     Column::Large(Item::new(
@@ -91,6 +99,9 @@ mod tests {
         let tab = raster();
         assert!(!tab.contextual);
         let titles: Vec<&str> = tab.panels.iter().map(|p| p.title).collect();
-        assert_eq!(titles, ["Reference", "Edit", "Clean Up", "Display"]);
+        assert_eq!(
+            titles,
+            ["Reference", "Edit", "Correct", "Clean Up", "Display"]
+        );
     }
 }

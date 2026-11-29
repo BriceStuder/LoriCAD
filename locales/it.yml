@@ -2316,3 +2316,15 @@
 "[Threshold]": "Soglia"
 "$IMAGECLEAN": "PULISCIIMMAGINE, PIM"
 "$IMAGEDESKEW": "RADDRIZZAIMMAGINE, RDI"
+
+# ALIGN
+"Select objects to align": "Selezionare gli oggetti da allineare"
+"Specify first source point": "Specificare il primo punto di origine"
+"Specify first destination point": "Specificare il primo punto di destinazione"
+"Specify second source point, or press Enter to move": "Specificare il secondo punto di origine o premere Invio per spostare"
+"Specify second destination point": "Specificare il secondo punto di destinazione"
+"Scale objects based on alignment points?": "Scalare gli oggetti in base ai punti di allineamento?"
+"The two points of a pair must be different.": "I due punti di una coppia devono essere diversi."
+"Aligned %{objects}": "%{objects} allineato/i"
+"Correct": "Correggi"
+"$ALIGN": "ALLINEA, ALN"

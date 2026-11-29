@@ -12,6 +12,7 @@ macro_rules! key {
 }
 
 pub mod aci;
+mod align;
 pub mod arc;
 pub mod arc_make;
 pub mod array;
@@ -106,6 +107,7 @@ pub mod xref;
 mod xref_bind;
 mod xref_clip;
 
+pub use align::{alignment, Alignment};
 pub use array_record::{ArrayRecord, ArrayShape};
 pub use block::{
     Affine, AttributeDefinition, AttributeDefinitionId, AttributeReference, BlockDef, BlockEntity,

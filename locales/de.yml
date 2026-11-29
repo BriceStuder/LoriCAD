@@ -2318,3 +2318,15 @@
 "[Threshold]": "Schwellenwert"
 "$IMAGECLEAN": "BILDBEREINIGEN, BBE"
 "$IMAGEDESKEW": "BILDBEGRADIGEN, BBG"
+
+# ALIGN
+"Select objects to align": "Auszurichtende Objekte wählen"
+"Specify first source point": "Ersten Quellpunkt angeben"
+"Specify first destination point": "Ersten Zielpunkt angeben"
+"Specify second source point, or press Enter to move": "Zweiten Quellpunkt angeben oder Eingabe zum Verschieben drücken"
+"Specify second destination point": "Zweiten Zielpunkt angeben"
+"Scale objects based on alignment points?": "Objekte anhand der Ausrichtungspunkte skalieren?"
+"The two points of a pair must be different.": "Die beiden Punkte eines Paares müssen verschieden sein."
+"Aligned %{objects}": "%{objects} ausgerichtet"
+"Correct": "Korrigieren"
+"$ALIGN": "AUSRICHTEN, ARI"
