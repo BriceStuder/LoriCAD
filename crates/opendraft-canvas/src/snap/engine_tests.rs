@@ -403,3 +403,47 @@ fn with_a_known_direction_tangent_and_perpendicular_are_exact_at_once() {
     assert!(!found[0].deferred);
     assert_eq!(found[0].point, p(5.0, 0.0));
 }
+
+#[test]
+fn a_picture_offers_the_points_found_in_it_as_endpoints() {
+    use opendraft_core::{Document, ImageEntity, RasterImageDefId};
+    let id = RasterImageDefId(1);
+    // A picture at (100, 50), two units to a pixel.
+    let image = ImageEntity::new(id, p(100.0, 50.0), p(2.0, 0.0), p(0.0, 2.0), (40, 30)).unwrap();
+    let doc = Document::from_entities([Entity::Image(Box::new(image.clone()))]);
+    let probe = |cursor: Point, doc: &Document| {
+        let modes = only(SnapKind::Endpoint);
+        let probe = Probe {
+            cursor,
+            tolerance: 1.0,
+            grid_step: None,
+            grid_frame: opendraft_core::Ccs::WORLD,
+            modes: &modes,
+            from: None,
+            along: None,
+            defer: true,
+            tracks: &[],
+            track: None,
+        };
+        snap_all_in(doc, doc.objects().iter(), &probe)
+    };
+    // Nothing is found until the points are: the picture offers nothing.
+    assert!(probe(p(110.0, 70.0), &doc).is_empty());
+    // A point at pixel (5, 10) is at (110, 70) on the drawing.
+    doc.raster_features()
+        .insert(id, 0, vec![p(5.0, 10.0), p(30.0, 20.0)]);
+    let near = probe(p(110.2, 69.8), &doc);
+    assert_eq!(near.len(), 1, "{near:?}");
+    assert_eq!(near[0].point, p(110.0, 70.0));
+    assert_eq!(near[0].kind, SnapKind::Endpoint);
+    // Far from any point there is nothing, and a picture's steps are its own.
+    assert!(probe(p(120.0, 60.0), &doc).is_empty());
+    let mut cleaned = image;
+    cleaned.ops = vec![opendraft_core::PixelOp::Invert];
+    let other = Document::from_entities([Entity::Image(Box::new(cleaned))]);
+    other.raster_features().insert(id, 0, vec![p(5.0, 10.0)]);
+    assert!(
+        probe(p(110.0, 70.0), &other).is_empty(),
+        "found for other steps"
+    );
+}

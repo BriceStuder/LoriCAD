@@ -280,6 +280,42 @@ pub fn join_chains(chains: Vec<Vec<(f64, f64)>>) -> Vec<Vec<(f64, f64)>> {
     chains.into_iter().flatten().collect()
 }
 
+/// The points of a picture a person would snap to: the ends, corners and
+/// crossings of its line work, in pixel centres (x right, y down). The dark
+/// strokes (darker than `level`) are traced as `chains` joined at corners,
+/// each simplified to within `tolerance` pixels, and every point that is
+/// left is a feature. Strokes shorter than `least` pixels are specks.
+pub fn features(
+    rgba: &[u8],
+    width: u32,
+    height: u32,
+    (level, tolerance, least): (u8, f64, f64),
+) -> Vec<(f64, f64)> {
+    let mut mask = dark_mask(rgba, width, height, level);
+    thin(&mut mask, width, height);
+    let mut found: Vec<(f64, f64)> = Vec::new();
+    for chain in join_chains(chains(&mask, width, height)) {
+        let length: f64 = chain
+            .windows(2)
+            .map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1))
+            .sum();
+        if length < least {
+            continue;
+        }
+        let line = simplify(&chain, tolerance);
+        // A closed chain's last point is its first.
+        let take = if line.len() > 1 && line.first() == line.last() {
+            line.len() - 1
+        } else {
+            line.len()
+        };
+        found.extend_from_slice(&line[..take]);
+    }
+    found.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    found.dedup_by(|a, b| (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01);
+    found
+}
+
 /// The fewest points of `line` that keep it within `tolerance` of the
 /// original (Douglas and Peucker). The ends always stay.
 pub fn simplify(line: &[(f64, f64)], tolerance: f64) -> Vec<(f64, f64)> {
@@ -446,6 +482,32 @@ mod tests {
         let line = &square[0];
         assert_eq!(line.first(), line.last(), "closed");
         assert_eq!(line.len(), 5);
+    }
+
+    #[test]
+    fn a_rectangle_has_its_four_corners_as_features() {
+        let (w, h) = (60usize, 40usize);
+        let mut rgba = vec![255u8; w * h * 4];
+        for y in 0..h {
+            for x in 0..w {
+                let edge = (5..=54).contains(&x)
+                    && (5..=34).contains(&y)
+                    && (x == 5 || x == 54 || y == 5 || y == 34);
+                if edge {
+                    rgba[(y * w + x) * 4..(y * w + x) * 4 + 3].fill(0);
+                }
+            }
+        }
+        let found = features(&rgba, w as u32, h as u32, (128, 1.5, 4.0));
+        assert_eq!(found.len(), 4, "{found:?}");
+        for corner in [(5.5, 5.5), (54.5, 5.5), (54.5, 34.5), (5.5, 34.5)] {
+            assert!(
+                found
+                    .iter()
+                    .any(|p| (p.0 - corner.0).abs() < 1.1 && (p.1 - corner.1).abs() < 1.1),
+                "{corner:?} in {found:?}"
+            );
+        }
     }
 
     #[test]

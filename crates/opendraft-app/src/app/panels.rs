@@ -297,7 +297,7 @@ impl PanelViewer<'_> {
         };
         // The raster pictures, read off this thread (see `raster_cache.rs`).
         let state = &mut *self.state;
-        state.rasters.feed(ui.ctx(), &mut state.docs, state.active);
+        state.feed_rasters(ui.ctx());
         let doc = &mut self.state.docs[self.state.active];
         doc.view.set_wheel_through_exclusions(editing);
         doc.view

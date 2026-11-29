@@ -54,6 +54,7 @@ impl Default for Document {
             raster_defs: Vec::new(),
             next_raster_def_id: 1,
             raster_settings: Default::default(),
+            raster_features: Default::default(),
             spatial: Default::default(),
         };
         doc.push_layer(Layer::new(LayerId::DEFAULT, "0"));
