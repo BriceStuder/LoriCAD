@@ -11,7 +11,8 @@ use super::{layout_text, TextLayout};
 use crate::mtext::MText;
 use crate::text_style::{FontDescriptor, TextStyle};
 
-/// Entries kept before the memory is emptied and started again.
+/// Most entries kept. When it is full, the least recently used are let go
+/// until a quarter of it is free again, so the texts in use stay.
 const CAPACITY: usize = 512;
 
 /// Everything layout reads, and nothing it does not (not the position, the
@@ -47,22 +48,76 @@ impl Key {
     }
 }
 
+/// The layouts, each with when it was last asked for.
+#[derive(Default)]
+struct Memory {
+    entries: HashMap<Key, (Rc<TextLayout>, u64)>,
+    clock: u64,
+}
+
+impl Memory {
+    /// Let the least recently used go until three quarters of the room is
+    /// left. Every entry has its own time, so exactly that many stay.
+    fn make_room(&mut self) {
+        let keep = CAPACITY * 3 / 4;
+        let mut times: Vec<u64> = self.entries.values().map(|e| e.1).collect();
+        let Some(cut) = times.len().checked_sub(keep) else {
+            return;
+        };
+        let (_, oldest_kept, _) = times.select_nth_unstable(cut);
+        let oldest_kept = *oldest_kept;
+        self.entries.retain(|_, e| e.1 >= oldest_kept);
+    }
+}
+
 thread_local! {
-    static MEMORY: RefCell<HashMap<Key, Rc<TextLayout>>> = RefCell::new(HashMap::new());
+    static MEMORY: RefCell<Memory> = RefCell::new(Memory::default());
 }
 
 pub(crate) fn layout(text: &MText, style: &TextStyle) -> Rc<TextLayout> {
     let key = Key::new(text, style);
     MEMORY.with(|memory| {
-        if let Some(found) = memory.borrow().get(&key) {
-            return Rc::clone(found);
+        {
+            let mut memory = memory.borrow_mut();
+            memory.clock += 1;
+            let now = memory.clock;
+            if let Some(found) = memory.entries.get_mut(&key) {
+                found.1 = now;
+                return Rc::clone(&found.0);
+            }
         }
         let made = Rc::new(layout_text(text, style));
         let mut memory = memory.borrow_mut();
-        if memory.len() >= CAPACITY {
-            memory.clear();
+        let now = memory.clock;
+        if memory.entries.len() >= CAPACITY {
+            memory.make_room();
         }
-        memory.insert(key, Rc::clone(&made));
+        memory.entries.insert(key, (Rc::clone(&made), now));
         made
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::text_style::TextStyleId;
+    use crate::Point;
+
+    fn kept() -> usize {
+        MEMORY.with(|m| m.borrow().entries.len())
+    }
+
+    #[test]
+    fn a_full_memory_lets_go_of_the_oldest_and_keeps_the_text_in_use() {
+        let style = TextStyle::new(TextStyleId(0), "Standard");
+        let text = |n: usize| MText::new(Point::default(), 1.0, format!("t{n}"), TextStyleId(0));
+        let in_use = text(0);
+        let first = layout(&in_use, &style);
+        for n in 1..CAPACITY * 2 {
+            layout(&text(n), &style);
+            // The text in use is asked for again on every repaint.
+            assert!(Rc::ptr_eq(&first, &layout(&in_use, &style)), "lost at {n}");
+            assert!(kept() <= CAPACITY);
+        }
+    }
 }

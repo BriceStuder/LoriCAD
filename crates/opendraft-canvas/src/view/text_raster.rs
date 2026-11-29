@@ -18,6 +18,8 @@ const ROWS: usize = 8;
 pub const MAX_SIDE_PX: f64 = 2048.0;
 /// Pictures kept before the ones not drawn lately are let go.
 const CACHE_LIMIT: usize = 512;
+/// How many are left when the oldest drawn recently must go too.
+const CACHE_KEPT: usize = CACHE_LIMIT * 3 / 4;
 
 /// One filled triangle in layout units.
 pub struct Tri {
@@ -171,6 +173,24 @@ fn span(p: &[(f64, f64); 3], y: f64) -> Option<(f64, f64)> {
     (lo < hi).then_some((lo, hi))
 }
 
+/// Let go of the pictures not drawn in the last two passes; if that is not
+/// enough, of the oldest of the rest until [`CACHE_KEPT`] are left. A picture
+/// drawn in this pass `now` always stays: its texture is already on screen,
+/// so a pass that draws more than the limit keeps them all.
+fn make_room<V>(cache: &mut HashMap<u64, V>, now: u64, drawn: impl Fn(&V) -> u64) {
+    cache.retain(|_, k| drawn(k) + 1 >= now);
+    let mut older: Vec<(u64, u64)> = cache
+        .iter()
+        .map(|(key, k)| (drawn(k), *key))
+        .filter(|(when, _)| *when < now)
+        .collect();
+    older.sort_unstable();
+    let extra = cache.len().saturating_sub(CACHE_KEPT);
+    for (_, key) in older.into_iter().take(extra) {
+        cache.remove(&key);
+    }
+}
+
 /// Draw the picture kept under `key`, making it from `tris` if there is none,
 /// as a quad whose corners `to_screen` places from layout units.
 pub fn paint_picture(
@@ -197,10 +217,7 @@ pub fn paint_picture(
         };
         let texture = ctx.load_texture("text", image, TextureOptions::LINEAR);
         if cache.len() >= CACHE_LIMIT {
-            cache.retain(|_, k| k.drawn + 1 >= now);
-            if cache.len() >= CACHE_LIMIT {
-                cache.clear();
-            }
+            make_room(&mut cache, now, |k| k.drawn);
         }
         hold(&texture);
         let id = texture.id();
@@ -266,6 +283,46 @@ mod tests {
         let half = rasterise(&square(0.0, 0.0, 3.5, 4.0), 1.0).unwrap();
         let edge = half.pixels[2 * half.size[0] + 4].a();
         assert!((120..=135).contains(&edge), "{edge}");
+    }
+
+    /// Run `make_room` as `paint_picture` does before adding `key` in pass `now`.
+    fn add(cache: &mut HashMap<u64, u64>, key: u64, now: u64) {
+        if !cache.contains_key(&key) && cache.len() >= CACHE_LIMIT {
+            make_room(cache, now, |drawn| *drawn);
+        }
+        cache.insert(key, now);
+    }
+
+    #[test]
+    fn a_full_cache_lets_go_of_the_oldest_and_keeps_the_pictures_on_screen() {
+        let mut cache = HashMap::new();
+        // Each pass draws the same 10 texts and 300 new ones (a pan over a
+        // busy drawing), so the cache fills while the 10 stay on screen.
+        for now in 0..20 {
+            for key in 0..10 {
+                add(&mut cache, key, now);
+            }
+            for n in 0..300 {
+                add(&mut cache, 1_000 + now * 1_000 + n, now);
+            }
+            assert!(cache.len() <= CACHE_LIMIT, "{} at {now}", cache.len());
+            for key in 0..10 {
+                assert_eq!(cache.get(&key), Some(&now), "{key} lost at {now}");
+            }
+        }
+    }
+
+    #[test]
+    fn pictures_drawn_in_this_pass_are_never_let_go() {
+        let mut cache = HashMap::new();
+        for key in 0..(CACHE_LIMIT as u64 + 20) {
+            add(&mut cache, key, 7);
+        }
+        assert_eq!(cache.len(), CACHE_LIMIT + 20);
+        // In the next pass, the oldest of those go first.
+        add(&mut cache, 9_999, 8);
+        assert_eq!(cache.len(), CACHE_KEPT + 1);
+        assert!(cache.contains_key(&9_999));
     }
 
     #[test]

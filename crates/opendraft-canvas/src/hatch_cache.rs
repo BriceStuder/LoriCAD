@@ -23,9 +23,10 @@ use lyon_tessellation::{
 use opendraft_core::hatch::{EvaluatedHatch, HatchEntity, HatchError, HatchFill, HatchLimits};
 use opendraft_core::{EntityId, Point};
 
-/// Most hatches kept before the cache is emptied and started again.
+/// Most hatches kept. When it is full, the least recently used are let go
+/// until a quarter of the room is free again, so the hatches in use stay.
 const MAX_ENTRIES: usize = 512;
-/// Most strokes kept over all entries.
+/// Most strokes kept over all entries, let go of the same way.
 const MAX_KEPT_STROKES: usize = 2_000_000;
 
 /// Triangles of a filled area, relative to `origin` so that single
@@ -69,6 +70,8 @@ struct Entry {
     hatch: HatchEntity,
     bucket: i32,
     outcome: Rc<Outcome>,
+    /// When it was last asked for.
+    used: u64,
 }
 
 /// Hatches worked out so far, by object.
@@ -78,6 +81,7 @@ pub struct HatchCache {
     /// The one hatch that is not in the drawing yet (a command's preview).
     preview: Option<Entry>,
     strokes: usize,
+    clock: u64,
 }
 
 fn strokes_of(outcome: &Outcome) -> usize {
@@ -167,11 +171,13 @@ impl HatchCache {
         limits: &HatchLimits,
     ) -> Rc<Outcome> {
         let bucket = bucket_of(tolerance);
+        self.clock += 1;
         let found = match id {
-            Some(id) => self.entries.get(&id),
-            None => self.preview.as_ref(),
+            Some(id) => self.entries.get_mut(&id),
+            None => self.preview.as_mut(),
         };
         if let Some(e) = found.filter(|e| e.bucket == bucket && e.hatch == *hatch) {
+            e.used = self.clock;
             return Rc::clone(&e.outcome);
         }
         let outcome = Rc::new(work(hatch, f64::from(bucket).exp2(), limits));
@@ -179,15 +185,17 @@ impl HatchCache {
             hatch: hatch.clone(),
             bucket,
             outcome: Rc::clone(&outcome),
+            used: self.clock,
         };
         match id {
             Some(id) => {
-                if self.entries.len() >= MAX_ENTRIES || self.strokes > MAX_KEPT_STROKES {
-                    self.clear();
-                }
-                if let Some(old) = self.entries.insert(id, entry) {
+                if let Some(old) = self.entries.remove(&id) {
                     self.strokes = self.strokes.saturating_sub(strokes_of(&old.outcome));
                 }
+                if self.entries.len() >= MAX_ENTRIES || self.strokes > MAX_KEPT_STROKES {
+                    self.make_room();
+                }
+                self.entries.insert(id, entry);
                 self.strokes += strokes_of(&outcome);
             }
             None => self.preview = Some(entry),
@@ -201,6 +209,21 @@ impl HatchCache {
             if let Some(old) = self.entries.remove(&id) {
                 self.strokes = self.strokes.saturating_sub(strokes_of(&old.outcome));
             }
+        }
+    }
+
+    /// Let the least recently used hatches go until a quarter of each limit
+    /// is free.
+    fn make_room(&mut self) {
+        let mut by_age: Vec<(u64, EntityId)> =
+            self.entries.iter().map(|(id, e)| (e.used, *id)).collect();
+        by_age.sort_unstable();
+        for (_, id) in by_age {
+            if self.entries.len() <= MAX_ENTRIES * 3 / 4 && self.strokes <= MAX_KEPT_STROKES * 3 / 4
+            {
+                break;
+            }
+            self.invalidate([id]);
         }
     }
 
@@ -305,6 +328,23 @@ mod tests {
             cache.get(Some(EntityId(i)), &h, 0.01, &limits);
         }
         assert!(cache.len() <= MAX_ENTRIES);
+    }
+
+    #[test]
+    fn a_full_cache_lets_go_of_the_oldest_and_keeps_the_hatch_in_use() {
+        let mut cache = HatchCache::default();
+        let limits = HatchLimits::default();
+        let h = striped(3.0);
+        let in_use = cache.get(Some(EntityId(0)), &h, 0.01, &limits);
+        for i in 1..(MAX_ENTRIES as u64 * 2) {
+            cache.get(Some(EntityId(i)), &h, 0.01, &limits);
+            // The hatch in use is drawn again on every repaint.
+            let again = cache.get(Some(EntityId(0)), &h, 0.01, &limits);
+            assert!(Rc::ptr_eq(&in_use, &again), "lost at {i}");
+            assert!(cache.len() <= MAX_ENTRIES);
+        }
+        let counted: usize = cache.entries.values().map(|e| strokes_of(&e.outcome)).sum();
+        assert_eq!(cache.strokes, counted);
     }
 
     #[test]
