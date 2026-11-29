@@ -303,8 +303,8 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](properties-color.svg) | `properties-color.svg` | palette | ribbon_slots.rs |
 | ![](properties-linetype.svg) | `properties-linetype.svg` | equal | ribbon_slots.rs |
 | ![](properties-lineweight.svg) | `properties-lineweight.svg` | align-justify | ribbon_slots.rs |
-| ![](ribbon-panel-close.svg) | `ribbon-panel-close.svg` | chevron-up | ribbon.rs |
-| ![](ribbon-panel-open.svg) | `ribbon-panel-open.svg` | chevron-down | ribbon.rs |
+| ![](ribbon-panel-close.svg) | `ribbon-panel-close.svg` | chevron-up | ribbon/panel.rs |
+| ![](ribbon-panel-open.svg) | `ribbon-panel-open.svg` | chevron-down | ribbon/collapse.rs, ribbon/panel.rs |
 | ![](ribbon-split-arrow.svg) | `ribbon-split-arrow.svg` | chevron-down | app/home_page/start.rs, ribbon/split.rs |
 | ![](select-crossing-polygon.svg) | `select-crossing-polygon.svg` | lasso | Crossing Polygon |
 | ![](select-fence.svg) | `select-fence.svg` | route | Fence |
@@ -328,11 +328,9 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](tools-quickcalc.svg) | `tools-quickcalc.svg` | calculator | Calculator |
 | ![](tool-select.svg) | `tool-select.svg` | mouse-pointer-2 | Select |
 | ![](view-assistant.svg) | `view-assistant.svg` | bot | Assistant |
-| ![](view-base-inventor.svg) | `view-base-inventor.svg` | file | From Inventor |
 | ![](view-ccs.svg) | `view-ccs.svg` | axis-3d | Coordinate System (The CCS command (custom coordinate system).) |
 | ![](view-ccs-previous.svg) | `view-ccs-previous.svg` | history | Previous |
 | ![](view-ccs-world.svg) | `view-ccs-world.svg` | globe | World |
-| ![](view-base-model.svg) | `view-base-model.svg` | frame | From Model Space |
 | ![](view-command-line.svg) | `view-command-line.svg` | rectangle-horizontal | Command Line |
 | ![](view-grid.svg) | `view-grid.svg` | grid-3x3 | Grid |
 | ![](view-layout-paper.svg) | `view-layout-paper.svg` | sun | Light Paper (Light Paper, on the Layout tab.) |
