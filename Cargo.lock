@@ -2874,6 +2874,7 @@ dependencies = [
  "tempfile",
  "ureq",
  "winresource",
+ "x11rb",
 ]
 
 [[package]]

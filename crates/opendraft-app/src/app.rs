@@ -48,6 +48,7 @@ mod plot_dialog;
 mod power_select_dialog;
 mod properties_dialog;
 mod purge_dialog;
+mod screen_pointer;
 mod settings_dialog;
 mod snap_menu;
 mod status_toggles;
