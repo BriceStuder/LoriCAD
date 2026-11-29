@@ -45,6 +45,9 @@ pub struct PointerSizes {
     pub snap: f64,
     /// Side of a grip square; a press within this distance takes the grip.
     pub grip: f64,
+    /// Grips show only while at most this many objects are selected; 0 for
+    /// no limit (`GRIPOBJLIMIT`).
+    pub grip_limit: usize,
 }
 
 impl Default for PointerSizes {
@@ -52,7 +55,8 @@ impl Default for PointerSizes {
         Self {
             pick: 4.0,
             snap: 12.0,
-            grip: 7.0,
+            grip: 10.0,
+            grip_limit: 100,
         }
     }
 }

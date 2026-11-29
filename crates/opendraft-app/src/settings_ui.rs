@@ -6,8 +6,8 @@ use opendraft_ui::{widgets, Palette, Theme};
 
 use crate::locations::Location;
 use crate::settings::{
-    Settings, AUTOSAVE_CHOICES, CROSSHAIR_SIZE_RANGE, GRID_SPACING_RANGE, GRIP_SIZE_RANGE,
-    PICK_SIZE_RANGE, SNAP_APERTURE_RANGE, UI_SCALES, ZOOM_SPEED_RANGE,
+    Settings, AUTOSAVE_CHOICES, CROSSHAIR_SIZE_RANGE, GRID_SPACING_RANGE, GRIP_LIMIT_RANGE,
+    GRIP_SIZE_RANGE, PICK_SIZE_RANGE, SNAP_APERTURE_RANGE, UI_SCALES, ZOOM_SPEED_RANGE,
 };
 
 /// A folder the user asked to pick on the page; the dialog shows the picker
@@ -286,6 +286,14 @@ fn sizes(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
                 ui.add(egui::Slider::new(value, min..=max).suffix(" px"));
             });
         }
+        let (min, max) = GRIP_LIMIT_RANGE;
+        ui.horizontal(|ui| {
+            ui.label("Show grips for up to");
+            ui.add(egui::Slider::new(&mut draft.grip_limit, min..=max).suffix(" objects"))
+                .on_hover_text(
+                    "No grips appear when more objects are selected; 0 for no limit (GRIPOBJLIMIT)",
+                );
+        });
     });
 }
 

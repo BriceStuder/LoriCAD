@@ -19,6 +19,10 @@ pub const GRID_SPACING_RANGE: (f64, f64) = (1.0, 1000.0);
 pub const PICK_SIZE_RANGE: (u32, u32) = (1, 50);
 pub const SNAP_APERTURE_RANGE: (u32, u32) = (1, 50);
 pub const GRIP_SIZE_RANGE: (u32, u32) = (1, 20);
+/// The grip size every version before the grips were made larger saved.
+const OLD_GRIP_SIZE: u32 = 7;
+/// Allowed object count above which grips are not shown (0 is no limit).
+pub const GRIP_LIMIT_RANGE: (u32, u32) = (0, 32767);
 /// Allowed crosshair length, as a percent of the drawing window.
 pub const CROSSHAIR_SIZE_RANGE: (u32, u32) = (1, 100);
 /// Allowed mouse wheel zoom speed, in percent of the normal rate.
@@ -113,6 +117,9 @@ pub struct Settings {
     pub snap_aperture: u32,
     /// Side of a grip square and reach of a press on it (`GRIPSIZE`).
     pub grip_size: u32,
+    /// Grips show only while at most this many objects are selected; 0 for
+    /// no limit (`GRIPOBJLIMIT`).
+    pub grip_limit: u32,
     /// Crosshair length as a percent of the drawing window (`CURSORSIZE`).
     pub crosshair_size: u32,
     /// Crosshair colour (red, green, blue); off-white if none.
@@ -185,7 +192,8 @@ impl Default for Settings {
             selection_style: SelectionStyle::default(),
             pick_size: 4,
             snap_aperture: 12,
-            grip_size: 7,
+            grip_size: 10,
+            grip_limit: 100,
             crosshair_size: 5,
             crosshair_color: None,
             zoom_speed: 100,
@@ -277,6 +285,11 @@ impl Settings {
             return default;
         };
         for (key, value) in saved {
+            // 7 was the default grip size before it was made larger, so a
+            // saved 7 is the old default, not a choice.
+            if key == "grip_size" && value == OLD_GRIP_SIZE {
+                continue;
+            }
             let Some(old) = merged.insert(key.clone(), value) else {
                 merged.remove(&key);
                 continue;
@@ -325,6 +338,7 @@ impl Settings {
             (&mut self.pick_size, PICK_SIZE_RANGE),
             (&mut self.snap_aperture, SNAP_APERTURE_RANGE),
             (&mut self.grip_size, GRIP_SIZE_RANGE),
+            (&mut self.grip_limit, GRIP_LIMIT_RANGE),
             (&mut self.crosshair_size, CROSSHAIR_SIZE_RANGE),
             (&mut self.zoom_speed, ZOOM_SPEED_RANGE),
         ] {
@@ -369,6 +383,7 @@ impl Settings {
             pick: f64::from(self.pick_size),
             snap: f64::from(self.snap_aperture),
             grip: f64::from(self.grip_size),
+            grip_limit: self.grip_limit as usize,
         }
     }
 
@@ -470,6 +485,7 @@ mod tests {
             pick_size: 9,
             snap_aperture: 20,
             grip_size: 12,
+            grip_limit: 250,
             crosshair_size: 40,
             crosshair_color: Some([10, 200, 30]),
             zoom_speed: 250,
@@ -648,6 +664,13 @@ mod tests {
         );
         let sizes = Settings::from_json("{}").pointer_sizes();
         assert_eq!(sizes, opendraft_canvas::PointerSizes::default());
+    }
+
+    #[test]
+    fn a_saved_grip_size_of_the_old_default_follows_the_new_default() {
+        let size = |text: &str| Settings::from_json(text).grip_size;
+        assert_eq!(size(r#"{"grip_size":7}"#), Settings::default().grip_size);
+        assert_eq!(size(r#"{"grip_size":9}"#), 9);
     }
 
     #[test]

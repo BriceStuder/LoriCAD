@@ -246,7 +246,7 @@ impl View {
         let picking = self.point_prompt.as_ref().is_some_and(|p| p.pick);
         // Grips belong to no command: a command asking for objects shows the
         // selected ones highlighted, without grips to press, as in AutoCAD.
-        let grips_on = selecting && !self.selecting_objects;
+        let grips_on = selecting && !self.selecting_objects && self.grips_allowed(selection.len());
         // What a click on an object prompt can pick (LAYULK reaches locked layers).
         let pick_object = match &self.point_prompt {
             Some(p) if p.pick && p.pick_locked => pick_visible_here,

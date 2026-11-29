@@ -559,7 +559,7 @@ variables with their values. Names are upper case and matched ignoring case.
   `Settings` and the open drawing, so a variable that mirrors a setting is
   saved with the user's settings for free. Built: `GRIDMODE`, `GRIDUNIT`,
   `OSMODE`, `SNAPMODE`, `SAVETIME`, `CURSORSIZE`, `PICKBOX` (defaults to a 4 px pick-box radius; Settings > Drafting > Sizes), `APERTURE`,
-  `GRIPSIZE` (pixel radii of the pick, snap and grip targets; see `PointerSizes` in `opendraft-canvas`), `FILLETRAD`, `CHAMFERA`, `CHAMFERB`,
+  `GRIPSIZE` (pixel radii of the pick, snap and grip targets, the grip side 10 by default, and a saved 7, the old default, follows it; see `PointerSizes` in `opendraft-canvas`), `GRIPOBJLIMIT` (grips show for at most this many selected objects, 100 by default, none at all above it as in AutoCAD, 0 for no limit), `FILLETRAD`, `CHAMFERA`, `CHAMFERB`,
   `OFFSETDIST`, `CHAMFERC`, `CHAMFERD`, `CHAMMODE`, `TRIMMODE` (the last eight are the
   drawing's `ModifySettings`: see "Modify settings" below), and read-only `CMDACTIVE`, `DWGNAME`.
 - **Use AutoCAD's names and values** where the feature matches, so people and

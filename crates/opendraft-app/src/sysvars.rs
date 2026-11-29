@@ -11,8 +11,8 @@ use std::sync::OnceLock;
 use opendraft_commands::{Kind, SysVar, SysVarTable, Value};
 
 use crate::settings::{
-    AUTOSAVE_CHOICES, CROSSHAIR_SIZE_RANGE, GRID_SPACING_RANGE, GRIP_SIZE_RANGE, PICK_SIZE_RANGE,
-    SNAP_APERTURE_RANGE,
+    AUTOSAVE_CHOICES, CROSSHAIR_SIZE_RANGE, GRID_SPACING_RANGE, GRIP_LIMIT_RANGE, GRIP_SIZE_RANGE,
+    PICK_SIZE_RANGE, SNAP_APERTURE_RANGE,
 };
 use crate::state::AppState;
 
@@ -147,6 +147,16 @@ fn build() -> Vec<SysVar<AppState>> {
             |s| Value::Int(i64::from(s.settings.grip_size)),
             |s, v| {
                 s.settings.grip_size = size(v);
+                Ok(())
+            },
+        ),
+        SysVar::int(
+            "GRIPOBJLIMIT",
+            "Grips show for at most this many selected objects, 0 for any number",
+            range(GRIP_LIMIT_RANGE),
+            |s| Value::Int(i64::from(s.settings.grip_limit)),
+            |s, v| {
+                s.settings.grip_limit = size(v);
                 Ok(())
             },
         ),
@@ -487,7 +497,8 @@ mod tests {
             opendraft_canvas::PointerSizes {
                 pick: 10.0,
                 snap: 20.0,
-                grip: 9.0
+                grip: 9.0,
+                grip_limit: 100
             }
         );
         assert!(table.set("PICKBOX", "0", &mut state).is_err());
