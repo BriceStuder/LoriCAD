@@ -111,6 +111,7 @@ mod home;
 mod home_scan;
 mod icon_library;
 mod image_adjust_cmd;
+mod image_clean_cmd;
 mod image_clip_cmd;
 mod image_cmd;
 mod image_display_cmd;

@@ -30,6 +30,13 @@ impl RasterBitmap {
         }
     }
 
+    /// The same picture (size, resolution) with other pixels, which must be
+    /// as many; `bitonal` says whether they are now black and white.
+    pub fn with_pixels(&self, rgba: Vec<u8>, bitonal: bool) -> RasterBitmap {
+        assert_eq!(rgba.len(), self.rgba.len(), "a bitmap keeps its size");
+        RasterBitmap::new(self.width, self.height, rgba, bitonal, self.dpi)
+    }
+
     pub fn width(&self) -> u32 {
         self.width
     }

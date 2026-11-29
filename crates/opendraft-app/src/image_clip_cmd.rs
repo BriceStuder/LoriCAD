@@ -168,7 +168,7 @@ fn boundary_of(mut pixels: Vec<Point>, rectangle: bool) -> ImageClipBoundary {
 }
 
 /// Two opposite corners, as the four corners of the box between them.
-fn rectangle(ed: &mut Editor) -> Result<Vec<Point>, Cancelled> {
+pub(crate) fn rectangle(ed: &mut Editor) -> Result<Vec<Point>, Cancelled> {
     let first = ed.get_point(PointOptions::new(key!(
         "Specify first corner of the clip boundary"
     )))?;
@@ -182,7 +182,7 @@ fn rectangle(ed: &mut Editor) -> Result<Vec<Point>, Cancelled> {
 }
 
 /// Points picked in turn until Enter closes the boundary.
-fn polygon(ed: &mut Editor) -> Result<Vec<Point>, Cancelled> {
+pub(crate) fn polygon(ed: &mut Editor) -> Result<Vec<Point>, Cancelled> {
     let mut points = Vec::new();
     while points.len() < MOST_CORNERS {
         let prompt = if points.is_empty() {

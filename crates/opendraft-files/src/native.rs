@@ -737,6 +737,21 @@ mod tests {
         });
         poly.clipping = true;
         poly.show = false;
+        poly.ops = vec![
+            opendraft_core::PixelOp::Despeckle(4),
+            opendraft_core::PixelOp::Invert,
+            opendraft_core::PixelOp::Threshold(90),
+            opendraft_core::PixelOp::Smooth,
+            opendraft_core::PixelOp::Grey,
+            opendraft_core::PixelOp::Erase {
+                polygon: vec![
+                    Point::new(1.0, 1.0),
+                    Point::new(5.0, 1.0),
+                    Point::new(5.0, 6.5),
+                ],
+                outside: true,
+            },
+        ];
         document.add(Entity::Image(Box::new(poly)));
 
         let mut settings = document.raster_settings();

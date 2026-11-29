@@ -218,6 +218,8 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("TRANSPARENCY", "TRANSPARENCY", "raster.transparency"),
     ("IMAGEFRAME", "IMAGEFRAME", "raster.frame"),
     ("IMAGEQUALITY", "IMAGEQUALITY", "raster.quality"),
+    ("IMAGECLEAN", "IMAGECLEAN", "raster.clean"),
+    ("IMAGEDESKEW", "IMAGEDESKEW", "raster.deskew"),
     ("ICL", "IMAGECLIP", "raster.clip"),
     ("IMAGECLIP", "IMAGECLIP", "raster.clip"),
     ("XREF", "XREF", "xref.palette"),
