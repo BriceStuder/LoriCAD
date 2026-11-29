@@ -2267,3 +2267,14 @@
 "[Draft]": "Brouillon"
 "$IMAGEFRAME": "CADREIMAGE, CIM"
 "$IMAGEQUALITY": "QUALITEIMAGE, QIM"
+
+# Image Manager
+"There are no pictures attached to this drawing.": "Aucune image n'est attachée à ce dessin."
+"Load": "Charger"
+"Path...": "Chemin..."
+"Referenced": "Référencée"
+"Loading": "Chargement"
+"Not found": "Introuvable"
+"That picture is no longer in the drawing.": "Cette image n'est plus dans le dessin."
+"The new file is %{new} pixels; this picture is %{old}.": "Le nouveau fichier fait %{new} pixels ; cette image fait %{old}."
+"$IMAGE": "IMAGE"

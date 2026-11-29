@@ -15,10 +15,11 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use opendraft_canvas::{ImageKey, ImageSlot, ImageSlots};
-use opendraft_core::{Document, Entity, RasterImageDef};
+use opendraft_core::{Document, Entity, RasterImageDef, RasterImageDefId};
 
 use crate::state::Doc;
 
+mod memory;
 mod sizing;
 mod worker;
 use sizing::side_for;
@@ -136,6 +137,26 @@ impl RasterCache {
             }
             self.evicted.remove(&key);
         }
+    }
+
+    /// Read a definition's picture again: every texture made of it goes,
+    /// and the next frame asks for them anew.
+    pub fn reload(&mut self, uid: u64, id: RasterImageDefId) {
+        let gone: Vec<Key> = self
+            .entries
+            .keys()
+            .filter(|(u, k)| *u == uid && k.def == id)
+            .copied()
+            .collect();
+        for key in gone {
+            self.remove(key);
+        }
+        self.evicted.retain(|(u, k)| !(*u == uid && k.def == id));
+    }
+
+    /// What a definition's plain picture is now, for the Image Manager.
+    pub fn status(&self, uid: u64, id: RasterImageDefId) -> Option<ImageSlot> {
+        self.entries.get(&(uid, ImageKey::plain(id))).map(slot_of)
     }
 
     /// Let go of everything a closed drawing held.
@@ -312,16 +333,6 @@ impl RasterCache {
         );
     }
 
-    fn remove(&mut self, key: Key) {
-        if let Some(Entry {
-            state: State::Ready { bytes, .. },
-            ..
-        }) = self.entries.remove(&key)
-        {
-            self.bytes = self.bytes.saturating_sub(bytes);
-        }
-    }
-
     /// Upload what the worker has finished, a few at a time.
     fn receive(&mut self, ctx: &egui::Context) {
         let mut uploaded = 0;
@@ -372,58 +383,6 @@ impl RasterCache {
         }
         // Done for this frame; if more is waiting, the next frame takes it.
         ctx.request_repaint();
-    }
-
-    fn set_state(&mut self, key: Key, state: State) {
-        let Some(entry) = self.entries.get_mut(&key) else {
-            return;
-        };
-        let old = std::mem::replace(&mut entry.state, state);
-        if let State::Ready { bytes, .. } = old {
-            self.bytes = self.bytes.saturating_sub(bytes);
-        }
-        if let State::Ready { bytes, .. } = &entry.state {
-            self.bytes += bytes;
-        }
-    }
-
-    /// Let go of what `uid`'s images no longer name (a definition detached,
-    /// unloaded, or its images erased).
-    fn retire(&mut self, uid: u64, wanted: &HashSet<ImageKey>) {
-        let gone: Vec<Key> = self
-            .entries
-            .keys()
-            .filter(|(u, id)| *u == uid && !wanted.contains(id))
-            .copied()
-            .collect();
-        for key in gone {
-            self.remove(key);
-        }
-        self.evicted
-            .retain(|(u, id)| *u != uid || wanted.contains(id));
-    }
-
-    /// Over the budget: let go of the pictures not drawn lately, oldest first.
-    fn evict(&mut self) {
-        if self.bytes <= TEXTURE_BUDGET {
-            return;
-        }
-        let mut idle: Vec<(u64, Key)> = self
-            .entries
-            .iter()
-            .filter(|(_, e)| {
-                matches!(e.state, State::Ready { .. }) && e.last_used + IDLE_FRAMES < self.frame
-            })
-            .map(|(k, e)| (e.last_used, *k))
-            .collect();
-        idle.sort_unstable();
-        for (_, key) in idle {
-            if self.bytes <= TEXTURE_BUDGET {
-                break;
-            }
-            self.remove(key);
-            self.evicted.insert(key);
-        }
     }
 }
 

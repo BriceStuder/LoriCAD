@@ -2258,3 +2258,14 @@
 "[Draft]": "Bozza"
 "$IMAGEFRAME": "CORNICEIMMAGINE, CRI"
 "$IMAGEQUALITY": "QUALITAIMMAGINE, QLI"
+
+# Image Manager
+"There are no pictures attached to this drawing.": "Nessuna immagine è allegata a questo disegno."
+"Load": "Carica"
+"Path...": "Percorso..."
+"Referenced": "Referenziata"
+"Loading": "Caricamento"
+"Not found": "Non trovata"
+"That picture is no longer in the drawing.": "Questa immagine non è più nel disegno."
+"The new file is %{new} pixels; this picture is %{old}.": "Il nuovo file è di %{new} pixel; questa immagine è di %{old}."
+"$IMAGE": "IMMAGINE"

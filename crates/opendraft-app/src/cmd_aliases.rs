@@ -210,6 +210,8 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("IAT", "IMAGEATTACH", "raster.attach"),
     ("IMAGEATTACH", "IMAGEATTACH", "raster.attach"),
     ("-IMAGE", "-IMAGE", "raster.attach_line"),
+    ("IM", "IMAGE", "raster.manager"),
+    ("IMAGE", "IMAGE", "raster.manager"),
     ("IAD", "IMAGEADJUST", "raster.adjust"),
     ("IMAGEADJUST", "IMAGEADJUST", "raster.adjust"),
     ("-IMAGEADJUST", "-IMAGEADJUST", "raster.adjust_line"),

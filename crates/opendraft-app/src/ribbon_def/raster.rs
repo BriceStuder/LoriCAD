@@ -61,7 +61,7 @@ mod tests {
     use crate::ribbon_def::commands;
 
     /// The Raster items whose commands are not built yet; they show dimmed.
-    const NOT_BUILT: &[&str] = &["raster.manager", "raster.transparency"];
+    const NOT_BUILT: &[&str] = &["raster.transparency"];
 
     #[test]
     fn every_raster_item_runs_a_command_or_waits_for_one() {

@@ -165,6 +165,7 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     // External references: attaching and editing one changes the drawing.
     ("raster.attach", InteractiveInApp, Mutation),
     ("raster.attach_line", InteractiveInApp, Mutation),
+    ("raster.manager", Denied, Ui),
     ("raster.adjust", InteractiveInApp, Mutation),
     ("raster.adjust_line", InteractiveInApp, Mutation),
     ("raster.frame", InteractiveInApp, Mutation),

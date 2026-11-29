@@ -41,6 +41,13 @@ pub fn commands() -> Vec<Command<AppState>> {
         .checked(|s| s.is_running("IMAGECLIP"))
         .transparent(),
     ];
+    all.push(Command::new(
+        "raster.manager",
+        "IMAGE",
+        |s: &mut AppState| {
+            s.command_dialogs.image_manager = Some(Default::default());
+        },
+    ));
     all.extend(crate::image_adjust_cmd::commands());
     all.extend(crate::image_display_cmd::commands());
     all

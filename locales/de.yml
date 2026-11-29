@@ -2260,3 +2260,14 @@
 "[Draft]": "Entwurf"
 "$IMAGEFRAME": "BILDRAHMEN, BRM"
 "$IMAGEQUALITY": "BILDQUALITAET, BQU"
+
+# Image Manager
+"There are no pictures attached to this drawing.": "An diese Zeichnung sind keine Bilder angehängt."
+"Load": "Laden"
+"Path...": "Pfad..."
+"Referenced": "Verwendet"
+"Loading": "Wird geladen"
+"Not found": "Nicht gefunden"
+"That picture is no longer in the drawing.": "Dieses Bild ist nicht mehr in der Zeichnung."
+"The new file is %{new} pixels; this picture is %{old}.": "Die neue Datei hat %{new} Pixel; dieses Bild hat %{old}."
+"$IMAGE": "BILD"

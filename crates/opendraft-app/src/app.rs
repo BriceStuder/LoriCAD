@@ -36,6 +36,7 @@ mod history_keys;
 mod home_page;
 pub(crate) mod image_adjust_dialog;
 pub(crate) mod image_attach_dialog;
+pub(crate) mod image_manager;
 mod image_preview;
 mod linetype_dialog;
 mod mleader_manager;
