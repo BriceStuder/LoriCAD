@@ -112,6 +112,62 @@ fn an_area_traces_only_what_is_inside_it() {
     assert!((high - low - 37.0).abs() < 4.0, "{low} {high}");
 }
 
+/// A 160 x 120 picture of a ring of centre (60, 60) and radius 30, and, if
+/// `half`, only its upper half, with strokes 4 pixels thick.
+fn ring(half: bool) -> (AppState, TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ring.png");
+    let mut page = image::RgbaImage::from_pixel(160, 120, image::Rgba([255, 255, 255, 255]));
+    for y in 0..120u32 {
+        for x in 0..160u32 {
+            let d = (f64::from(x) - 60.0).hypot(f64::from(y) - 60.0);
+            if (d - 30.0).abs() <= 2.0 && (!half || y <= 60) {
+                page.put_pixel(x, y, image::Rgba([0, 0, 0, 255]));
+            }
+        }
+    }
+    page.save(&path).unwrap();
+    let typed = path.to_string_lossy().replace('\\', "/");
+    let mut state = AppState::new();
+    state.start_command("-IMAGE", crate::image_cmd::image_attach_line);
+    state.settle_command();
+    for answer in [typed.as_str(), "0,0", "1", "0"] {
+        state.cmd_submit(answer);
+        state.settle_command();
+    }
+    (state, dir)
+}
+
+#[test]
+fn a_ring_traces_to_a_circle() {
+    let (mut state, _dir) = ring(false);
+    run(&mut state, &["enter"]);
+    let made = traced(&state);
+    assert_eq!(made.len(), 1, "{made:?}");
+    let Entity::Circle { center, radius } = &made[0] else {
+        panic!("a circle was expected: {made:?}");
+    };
+    // Rows run down from the top of 120.
+    assert!(
+        (center.x - 60.5).abs() < 1.0 && (center.y - 59.5).abs() < 1.0,
+        "{center:?}"
+    );
+    assert!((radius - 30.0).abs() < 1.0, "{radius}");
+}
+
+#[test]
+fn half_a_ring_traces_to_an_arc() {
+    let (mut state, _dir) = ring(true);
+    run(&mut state, &["enter"]);
+    let made = traced(&state);
+    assert_eq!(made.len(), 1, "{made:?}");
+    let Entity::Arc { radius, .. } = &made[0] else {
+        panic!("an arc was expected: {made:?}");
+    };
+    assert!((radius - 30.0).abs() < 1.0, "{radius}");
+    assert_eq!(state.session().document().validate(), Ok(()));
+}
+
 #[test]
 fn a_blank_area_says_so_and_changes_nothing() {
     let (mut state, _dir) = drawing();

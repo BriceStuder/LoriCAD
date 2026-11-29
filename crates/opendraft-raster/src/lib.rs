@@ -18,6 +18,7 @@
 mod adjust;
 mod bitmap;
 mod clean;
+mod curve;
 mod decode;
 mod error;
 mod limits;
@@ -30,6 +31,7 @@ mod trace;
 pub use adjust::{adjust_rgba, clear_background, is_neutral, NEUTRAL};
 pub use bitmap::RasterBitmap;
 pub use clean::{despeckle, erase, grey, ground, invert, smooth, threshold};
+pub use curve::{curves, Curve};
 pub use decode::decode;
 pub use error::RasterError;
 pub use limits::{
