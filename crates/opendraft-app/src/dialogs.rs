@@ -32,6 +32,8 @@ pub struct CommandDialogs {
     pub image_attach: Option<crate::app::image_attach_dialog::Attaching>,
     /// The Image Adjust dialog, while it is open.
     pub image_adjust: Option<crate::app::image_adjust_dialog::Adjusting>,
+    /// The Image Manager, while it is open.
+    pub image_manager: Option<crate::app::image_manager::Manager>,
     /// The Drawing Properties dialog, while it is open.
     pub properties: Option<DrawingProperties>,
     /// The Plot dialog (`PLOT`, `PREVIEW`), while it is open.
@@ -67,6 +69,7 @@ impl AppState {
             || self.command_dialogs.xref_attach.is_some()
             || self.command_dialogs.image_attach.is_some()
             || self.command_dialogs.image_adjust.is_some()
+            || self.command_dialogs.image_manager.is_some()
             || (self.purge.open && !self.command_running())
             || self.show_linetypes
             || self.show_text_styles

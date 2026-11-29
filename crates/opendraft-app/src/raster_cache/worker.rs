@@ -80,6 +80,10 @@ pub(super) fn load(path: &Path, side: u32, key: ImageKey) -> Result<Loaded, Stri
         egui::ColorImage::from_rgba_unmultiplied(size, small.rgba())
     } else {
         let mut pixels = small.rgba().to_vec();
+        // Only a black-and-white picture has a background to clear.
+        if key.transparent && small.is_bitonal() {
+            opendraft_raster::clear_background(&mut pixels);
+        }
         opendraft_raster::adjust_rgba(&mut pixels, key.brightness, key.contrast);
         egui::ColorImage::from_rgba_unmultiplied(size, &pixels)
     };

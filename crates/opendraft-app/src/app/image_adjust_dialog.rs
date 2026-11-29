@@ -1,5 +1,5 @@
 //! The Image Adjust dialog `IMAGEADJUST` opens: a preview of the picture at
-//! the levels being set, sliders for brightness and contrast, and Reset.
+//! the levels being set, sliders for brightness, contrast and fade, and Reset.
 //! The preview is a small copy of the picture changed on the spot, so the
 //! sliders move it live; the drawing changes when OK is pressed.
 
@@ -71,12 +71,13 @@ impl OpenDraftApp {
         }
         let draft = &dialog.draft;
         dialog.preview.update(ctx, draft.brightness, draft.contrast);
+        let fade = draft.fade;
         let theme = &self.theme;
         let (mut open, mut accepted, mut cancel) = (true, false, false);
 
         widgets::dialog(ctx, theme, &t!("Image Adjust"), &mut open, WIDTH, |ui| {
             let room = egui::vec2(ui.available_width(), 150.0);
-            dialog.preview.paint(ui, room, dialog.expected);
+            dialog.preview.paint(ui, room, dialog.expected, fade);
             ui.add_space(8.0);
             ui.spacing_mut().slider_width = 220.0;
             egui::Grid::new("image_adjust_levels")
@@ -89,6 +90,9 @@ impl OpenDraftApp {
                     ui.label(t!("Contrast:"));
                     ui.add(egui::Slider::new(&mut dialog.draft.contrast, 0..=100));
                     ui.end_row();
+                    ui.label(t!("Fade:"));
+                    ui.add(egui::Slider::new(&mut dialog.draft.fade, 0..=100));
+                    ui.end_row();
                 });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
@@ -96,6 +100,7 @@ impl OpenDraftApp {
                     if widgets::secondary_button(ui, theme, &t!("Reset")).clicked() {
                         dialog.draft.brightness = NEUTRAL;
                         dialog.draft.contrast = NEUTRAL;
+                        dialog.draft.fade = 0;
                     }
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

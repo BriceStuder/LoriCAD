@@ -81,7 +81,7 @@ impl Preview {
 
     /// Draw the picture shrunk to fit `room`; `expected` says a picture is
     /// expected (so "No preview" is said when it is not coming).
-    pub(super) fn paint(&self, ui: &mut egui::Ui, room: egui::Vec2, expected: bool) {
+    pub(super) fn paint(&self, ui: &mut egui::Ui, room: egui::Vec2, expected: bool, fade: u8) {
         let (rect, _) = ui.allocate_exact_size(room, egui::Sense::hover());
         match &self.texture {
             Some(texture) => {
@@ -89,8 +89,10 @@ impl Preview {
                 let fit = (room.x / size.x).min(room.y / size.y).min(1.0);
                 let shown = egui::Rect::from_center_size(rect.center(), size * fit);
                 let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                ui.painter()
-                    .image(texture.id(), shown, whole, egui::Color32::WHITE);
+                // Fade lets the background through, as in the drawing.
+                let kept = 1.0 - f32::from(fade.min(100)) / 100.0;
+                let tint = egui::Color32::from_white_alpha((kept * 255.0).round() as u8);
+                ui.painter().image(texture.id(), shown, whole, tint);
             }
             None if self.loading() => {
                 ui.put(rect, egui::Spinner::new());
