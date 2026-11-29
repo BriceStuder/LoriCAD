@@ -23,6 +23,8 @@ pub struct PlotPicture {
     pub contrast: u8,
     pub fade: u8,
     pub transparent: bool,
+    /// Drawn over the lines (`DRAWORDER`), not under them.
+    pub over: bool,
 }
 
 impl PlotPicture {
@@ -44,8 +46,7 @@ pub(super) fn add_picture(
     sheet: &mut PlotSheet,
     document: &Document,
     image: &crate::ImageEntity,
-    rgb: [u8; 3],
-    width: f64,
+    (rgb, width, object_over): ([u8; 3], f64, bool),
     view: (&dyn Fn(Point) -> Point, &Bounds, &Bounds),
 ) {
     let (to_paper, frame, _) = view;
@@ -76,6 +77,7 @@ pub(super) fn add_picture(
             contrast: image.contrast,
             fade: image.fade,
             transparent: image.transparency,
+            over: object_over,
         });
     }
     if document.raster_settings().frame == crate::ImageFrameMode::DisplayAndPlot {
@@ -182,6 +184,17 @@ mod tests {
         let doc = drawing_with(true, |i| i.show = false);
         let sheet = plot_sheet(&doc, PlotSpace::Model).unwrap();
         assert!(sheet.pictures.is_empty() && sheet.paths.is_empty());
+    }
+
+    #[test]
+    fn a_picture_plots_over_the_lines_only_when_it_is_drawn_after_them() {
+        let mut doc = drawing(true);
+        assert!(plot_sheet(&doc, PlotSpace::Model).unwrap().pictures[0].over);
+        doc.add(Entity::Line {
+            start: Point::new(0.0, 0.0),
+            end: Point::new(5.0, 5.0),
+        });
+        assert!(!plot_sheet(&doc, PlotSpace::Model).unwrap().pictures[0].over);
     }
 
     #[test]

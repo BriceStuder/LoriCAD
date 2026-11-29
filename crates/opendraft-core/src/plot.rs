@@ -238,7 +238,10 @@ pub(crate) fn add_viewed(
     let (to_paper, frame, window) = view;
     let (rgb, width) = look(document, object);
     if let Entity::Image(image) = &object.entity {
-        add_picture(sheet, document, image, rgb, width, view);
+        let over = document
+            .pictures_over_lines(object.layout)
+            .contains(&object.id);
+        add_picture(sheet, document, image, (rgb, width, over), view);
         return Ok(());
     }
     let ribbons = wide_ribbons(object, tolerance);

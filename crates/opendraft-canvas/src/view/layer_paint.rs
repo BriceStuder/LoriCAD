@@ -100,11 +100,9 @@ impl View {
         self.paint_space(slot, args, space, frozen, selection, hover);
     }
 
-    /// The entities of `space` but those on `frozen` layers, through the kept
-    /// layer of `slot` when the app has said when the drawing changes and the
-    /// settings want it, else directly. The camera is the one to paint
-    /// through now.
-    pub(super) fn paint_space(
+    /// The lines of a space, from the kept layer or directly, with the
+    /// highlights of the selection. The camera is the one to paint through now.
+    pub(super) fn paint_space_lines(
         &self,
         slot: Slot,
         (painter, rect, style, document): (&Painter, Rect, &CanvasStyle, &Document),
@@ -113,8 +111,6 @@ impl View {
         selection: &BTreeSet<EntityId>,
         hover: Option<EntityId>,
     ) {
-        // Pictures lie behind everything else, so before it, kept or not.
-        self.paint_pictures(painter, rect, document, space, frozen);
         let direct = || {
             self.paint_entities(
                 painter, rect, style, document, space, frozen, selection, hover,

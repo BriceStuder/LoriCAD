@@ -215,3 +215,29 @@ fn a_dialog_picture_that_cannot_be_read_says_so_and_attaches_nothing() {
     accept(&mut state, draft);
     assert!(state.session().document().objects().is_empty());
 }
+
+#[test]
+fn a_new_picture_goes_behind_the_lines_and_draworder_front_brings_it_over() {
+    let (_dir, path) = picture(4, 3);
+    let mut state = AppState::new();
+    state.add_entity(Entity::Line {
+        start: Point::new(0.0, 0.0),
+        end: Point::new(5.0, 5.0),
+    });
+    attach(&mut state, &[&path, "0,0", "1", "0"]);
+    let doc = state.session().document();
+    assert!(
+        matches!(doc.objects()[0].entity, Entity::Image(_)),
+        "last in, first drawn"
+    );
+    assert!(doc.pictures_over_lines(None).is_empty());
+    let id = doc.objects()[0].id;
+    state.perform(opendraft_commands::ReorderObjects::new(
+        vec![id],
+        opendraft_commands::Place::Front,
+    ));
+    assert_eq!(
+        state.session().document().pictures_over_lines(None),
+        vec![id]
+    );
+}

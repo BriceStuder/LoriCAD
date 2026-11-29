@@ -90,7 +90,7 @@ pub fn svg(sheet: &PlotSheet) -> String {
     );
     let _ = writeln!(out, "<rect width=\"{w}\" height=\"{h}\" fill=\"#ffffff\"/>");
     let _ = writeln!(out, "<g transform=\"translate(0 {h}) scale(1 -1)\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\">");
-    for (i, picture) in sheet.pictures.iter().enumerate() {
+    for (i, picture) in sheet.pictures.iter().enumerate().filter(|(_, p)| !p.over) {
         svg_picture(&mut out, sheet, picture, i);
     }
     for item in sheet.paint_order() {
@@ -127,6 +127,9 @@ pub fn svg(sheet: &PlotSheet) -> String {
                 );
             }
         }
+    }
+    for (i, picture) in sheet.pictures.iter().enumerate().filter(|(_, p)| p.over) {
+        svg_picture(&mut out, sheet, picture, i);
     }
     out.push_str("</g>\n</svg>\n");
     out
@@ -237,7 +240,9 @@ fn pdf_stream(entries: &str, data: &[u8]) -> Vec<u8> {
 /// The sheet as a one-page PDF.
 pub fn pdf(sheet: &PlotSheet) -> Vec<u8> {
     let mut content = format!("q\n{0:.6} 0 0 {0:.6} 0 0 cm\n1 J 1 j\n", POINTS_PER_MM);
-    // Pictures go first; each takes one or two objects after the page's four.
+    // Pictures go under the lines or over them; each takes one or two
+    // objects after the page's four.
+    let mut over = String::new();
     let mut images: Vec<Vec<u8>> = Vec::new();
     let mut names = String::new();
     for picture in &sheet.pictures {
@@ -267,8 +272,13 @@ pub fn pdf(sheet: &PlotSheet) -> Vec<u8> {
         let _ = write!(names, "/{name} {id} 0 R ");
         let (w, h) = (f64::from(picture.size_px.0), f64::from(picture.size_px.1));
         let (u, v, o, win) = (picture.u, picture.v, picture.origin, picture.window);
+        let target = if picture.over {
+            &mut over
+        } else {
+            &mut content
+        };
         let _ = writeln!(
-            content,
+            target,
             "q\n{} {} {} {} re W n\n{} {} {} {} {} {} cm\n/{name} Do\nQ",
             num(win.min.x),
             num(win.min.y),
@@ -288,6 +298,7 @@ pub fn pdf(sheet: &PlotSheet) -> Vec<u8> {
             Painted::Fill(fill) => content.push_str(&pdf_fill(fill)),
         }
     }
+    content.push_str(&over);
     content.push_str("Q\n");
     let (w, h) = (sheet.width * POINTS_PER_MM, sheet.height * POINTS_PER_MM);
     let resources = if names.is_empty() {

@@ -88,14 +88,43 @@ impl View {
         std::mem::take(&mut *self.pictures.used.borrow_mut())
     }
 
-    /// The pictures of `space` that show in `rect`, behind everything else.
+    /// One space: its pictures behind the lines, the lines, then the pictures
+    /// `DRAWORDER` put over them. Pictures are one layer of the drawing, so
+    /// they are neither part of the kept layer nor interleaved with it.
+    pub(super) fn paint_space(
+        &self,
+        slot: crate::layer_cache::Slot,
+        (painter, rect, style, document): (&egui::Painter, Rect, &CanvasStyle, &Document),
+        space: Option<LayoutId>,
+        frozen: &[LayerId],
+        selection: &std::collections::BTreeSet<opendraft_core::EntityId>,
+        hover: Option<opendraft_core::EntityId>,
+    ) {
+        let over = document.pictures_over_lines(space);
+        let pictures = (document, space, frozen);
+        self.paint_pictures(painter, rect, pictures, (&over, false));
+        self.paint_space_lines(
+            slot,
+            (painter, rect, style, document),
+            space,
+            frozen,
+            selection,
+            hover,
+        );
+        if !over.is_empty() {
+            self.paint_pictures(painter, rect, pictures, (&over, true));
+        }
+    }
+
+    /// The pictures of `space` that show in `rect`: those behind the lines
+    /// (`over` false) or those drawn over them (`over` true), the latter being
+    /// `over_lines`.
     pub(super) fn paint_pictures(
         &self,
         painter: &egui::Painter,
         rect: Rect,
-        document: &Document,
-        space: Option<LayoutId>,
-        frozen: &[LayerId],
+        (document, space, frozen): (&Document, Option<LayoutId>, &[LayerId]),
+        (over_lines, over): (&[opendraft_core::EntityId], bool),
     ) {
         if document.raster_defs().is_empty() {
             return;
@@ -106,6 +135,9 @@ impl View {
                 continue;
             };
             if !image.show || self.hidden == Some(object.id) {
+                continue;
+            }
+            if over_lines.contains(&object.id) != over {
                 continue;
             }
             let key = ImageKey::of(image);

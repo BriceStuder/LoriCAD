@@ -86,8 +86,8 @@ fn draw(sheet: &PlotSheet, part: [f64; 4], width: u32, height: u32) -> Result<Pi
     );
     let one_pixel = 1.0 / scale;
 
-    // Pictures lie under every line.
-    for picture in &sheet.pictures {
+    // Pictures lie under the lines, or over them when `DRAWORDER` said so.
+    for picture in sheet.pictures.iter().filter(|p| !p.over) {
         draw_picture(&mut pixmap, sheet, picture, to_pixels, f64::from(scale));
     }
     for item in sheet.paint_order() {
@@ -136,6 +136,9 @@ fn draw(sheet: &PlotSheet, part: [f64; 4], width: u32, height: u32) -> Result<Pi
                 }
             }
         }
+    }
+    for picture in sheet.pictures.iter().filter(|p| p.over) {
+        draw_picture(&mut pixmap, sheet, picture, to_pixels, f64::from(scale));
     }
     Ok(pixmap)
 }
