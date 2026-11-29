@@ -9,6 +9,7 @@ use std::path::Path;
 
 use opendraft_commands::{Answer, Cancelled, Command, Editor, PointOptions, Wording};
 use opendraft_core::{Entity, ImageEntity, PixelOp, Point};
+use opendraft_raster::Curve;
 use opendraft_ui::key;
 
 use crate::image_clip_cmd::select_pictures;
@@ -75,22 +76,9 @@ pub(crate) fn image_trace(ed: &mut Editor) -> Result<(), Cancelled> {
         ed.say(key!("No line work was found."));
         return Ok(());
     }
-    let (count, cut) = (traced.lines.len(), traced.cut);
+    let (count, curved, cut) = (traced.lines.len(), traced.curves, traced.cut);
     ed.transaction("Trace image", move |tx| {
-        for (points, closed) in traced.lines {
-            let entity = if points.len() == 2 && !closed {
-                Entity::Line {
-                    start: points[0],
-                    end: points[1],
-                }
-            } else {
-                Entity::Polyline {
-                    points,
-                    closed,
-                    bulges: Vec::new(),
-                    widths: Vec::new(),
-                }
-            };
+        for entity in traced.lines {
             tx.add(entity);
         }
         Ok(())
@@ -100,6 +88,13 @@ pub(crate) fn image_trace(ed: &mut Editor) -> Result<(), Cancelled> {
         key!("Traced %{count} line or polyline."),
         key!("Traced %{count} lines and polylines."),
     ));
+    if curved > 0 {
+        ed.say(Wording::count(
+            curved,
+            key!("%{count} of them is a circle or has an arc."),
+            key!("%{count} of them are circles or have arcs."),
+        ));
+    }
     if cut {
         ed.say(key!(
             "The trace was stopped at the most objects it may make; trace a smaller area for the rest."
@@ -110,8 +105,10 @@ pub(crate) fn image_trace(ed: &mut Editor) -> Result<(), Cancelled> {
 
 /// What a trace found.
 struct Traced {
-    /// Each line's points on the drawing, and whether it closes on itself.
-    lines: Vec<(Vec<Point>, bool)>,
+    /// The objects made, on the drawing.
+    lines: Vec<Entity>,
+    /// How many of them are circles, arcs or have arcs.
+    curves: usize,
     cut: bool,
 }
 
@@ -170,7 +167,7 @@ fn trace(
     let mut mask = opendraft_raster::dark_mask(&crop, cw as u32, ch as u32, LEVEL);
     opendraft_raster::thin(&mut mask, cw as u32, ch as u32);
     let mut lines = Vec::new();
-    let mut cut = false;
+    let (mut cut, mut curves) = (false, 0usize);
     let found = opendraft_raster::chains(&mask, cw as u32, ch as u32);
     for chain in opendraft_raster::join_chains(found) {
         let length: f64 = chain
@@ -184,22 +181,92 @@ fn trace(
             cut = true;
             break;
         }
-        let simple = opendraft_raster::simplify(&chain, TOLERANCE);
-        let mut points: Vec<Point> = simple
-            .iter()
-            .map(|(x, y)| {
-                // Back to the picture's pixels, up from the lower left.
-                let pixel = Point::new(x0 as f64 + x, h as f64 - (y0 as f64 + y));
-                image.world_from_pixel(pixel)
-            })
-            .collect();
-        let closed = points.len() > 3 && points.first() == points.last();
-        if closed {
-            points.pop();
-        }
-        lines.push((points, closed));
+        // Back to the picture's pixels, up from the lower left, and on.
+        let world = |(x, y): (f64, f64)| {
+            image.world_from_pixel(Point::new(x0 as f64 + x, h as f64 - (y0 as f64 + y)))
+        };
+        let entity = match opendraft_raster::curves(&chain, TOLERANCE) {
+            Curve::Circle { center, radius } => {
+                let c = world(center);
+                let edge = world((center.0 + radius, center.1));
+                curves += 1;
+                Entity::Circle {
+                    center: c,
+                    radius: (edge.x - c.x).hypot(edge.y - c.y),
+                }
+            }
+            Curve::Path {
+                points,
+                mids,
+                closed,
+            } => {
+                let points: Vec<Point> = points.iter().map(|p| world(*p)).collect();
+                let bulges = bulges(&points, &mids, &world);
+                if bulges.is_empty() {
+                    if points.len() == 2 && !closed {
+                        Entity::Line {
+                            start: points[0],
+                            end: points[1],
+                        }
+                    } else {
+                        polyline(points, closed, bulges)
+                    }
+                } else {
+                    curves += 1;
+                    match (points.as_slice(), mids.first()) {
+                        ([a, b], Some(Some(m))) if !closed => arc(*a, world(*m), *b)
+                            .unwrap_or_else(|| polyline(points.clone(), closed, bulges)),
+                        _ => polyline(points, closed, bulges),
+                    }
+                }
+            }
+        };
+        lines.push(entity);
     }
-    Ok(Traced { lines, cut })
+    Ok(Traced { lines, curves, cut })
+}
+
+fn polyline(points: Vec<Point>, closed: bool, bulges: Vec<f64>) -> Entity {
+    Entity::Polyline {
+        points,
+        closed,
+        bulges,
+        widths: Vec::new(),
+    }
+}
+
+/// The arc from `a` through `m` to `b`.
+fn arc(a: Point, m: Point, b: Point) -> Option<Entity> {
+    let (center, radius, start, end) = opendraft_core::arc::through_points(a, m, b)?;
+    Some(Entity::Arc {
+        center,
+        radius,
+        start,
+        end,
+    })
+}
+
+/// One bulge for each segment of the path, or none at all when it is all
+/// straight.
+fn bulges(
+    points: &[Point],
+    mids: &[Option<(f64, f64)>],
+    world: &dyn Fn((f64, f64)) -> Point,
+) -> Vec<f64> {
+    if mids.iter().all(Option::is_none) {
+        return Vec::new();
+    }
+    // One for each point; an open path's last has no segment after it.
+    (0..points.len())
+        .map(|i| {
+            let (a, b) = (points[i], points[(i + 1) % points.len()]);
+            mids.get(i)
+                .copied()
+                .flatten()
+                .and_then(|m| opendraft_core::bulge::through(a, world(m), b))
+                .unwrap_or(0.0)
+        })
+        .collect()
 }
 
 #[cfg(test)]

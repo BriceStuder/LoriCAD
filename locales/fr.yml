@@ -2348,6 +2348,8 @@
 "No line work was found.": "Aucun trait n'a été trouvé."
 "Traced %{count} line or polyline.": "%{count} ligne ou polyligne vectorisée."
 "Traced %{count} lines and polylines.": "%{count} lignes et polylignes vectorisées."
+"%{count} of them is a circle or has an arc.": "%{count} d'entre eux est un cercle ou comporte un arc."
+"%{count} of them are circles or have arcs.": "%{count} d'entre eux sont des cercles ou comportent des arcs."
 "The trace was stopped at the most objects it may make; trace a smaller area for the rest.": "La vectorisation s'est arrêtée au nombre maximal d'objets ; vectorisez une zone plus petite pour le reste."
 "Trace": "Vectoriser"
 "Vectorize": "Vectorisation"
