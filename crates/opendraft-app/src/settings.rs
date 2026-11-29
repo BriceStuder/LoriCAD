@@ -83,6 +83,8 @@ pub struct Settings {
     /// The colour of light paper (white unless chosen).
     pub layout_paper_colour: crate::paper_colour::PaperColour,
     pub show_grid: bool,
+    /// Lines are drawn at their lineweight (`LWDISPLAY`, the LWT button).
+    pub show_lineweights: bool,
     /// The navigation gizmo in the top right corner of the drawing.
     pub show_nav_gizmo: bool,
     /// Dialogs and floating panels open as their own operating system
@@ -171,6 +173,7 @@ impl Default for Settings {
             layout_paper: LayoutPaper::default(),
             layout_paper_colour: Default::default(),
             show_grid: true,
+            show_lineweights: false,
             show_nav_gizmo: true,
             popout_windows: true,
             show_viewport_controls: true,
@@ -430,6 +433,7 @@ mod tests {
             layout_paper: LayoutPaper::Dark,
             layout_paper_colour: crate::paper_colour::PaperColour::Cream,
             show_grid: false,
+            show_lineweights: true,
             show_nav_gizmo: false,
             popout_windows: false,
             show_viewport_controls: false,

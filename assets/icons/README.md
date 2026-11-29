@@ -314,6 +314,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](status-grid-display.svg) | `status-grid-display.svg` | grid-3x3 | app/status_toggles.rs |
 | ![](status-grid-snap.svg) | `status-grid-snap.svg` | magnet | app/status_toggles.rs |
 | ![](status-iso.svg) | `status-iso.svg` | grid-3x3 | (not used) |
+| ![](status-lineweight.svg) | `status-lineweight.svg` | align-justify | (not used) |
 | ![](status-ortho.svg) | `status-ortho.svg` | grid-3x3 | app/status_toggles.rs |
 | ![](status-osnap.svg) | `status-osnap.svg` | magnet | app/status_toggles.rs |
 | ![](status-otrack.svg) | `status-otrack.svg` | grid-3x3 | app/status_toggles.rs |

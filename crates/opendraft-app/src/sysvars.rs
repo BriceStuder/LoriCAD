@@ -71,6 +71,16 @@ fn build() -> Vec<SysVar<AppState>> {
             },
         ),
         SysVar::int(
+            "LWDISPLAY",
+            "Lines drawn at their lineweight: 0 off, 1 on",
+            (0, 1),
+            |s| flag(s.settings.show_lineweights),
+            |s, v| {
+                s.settings.show_lineweights = int(v) == 1;
+                Ok(())
+            },
+        ),
+        SysVar::int(
             "ORTHOMODE",
             "Ortho: 0 off, 1 on",
             (0, 1),

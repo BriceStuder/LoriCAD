@@ -38,7 +38,10 @@ impl View {
                 Entity::MText(text) => {
                     self.paint_mtext(painter, rect, style, document, text, line, false, false);
                 }
-                entity => self.stroke_entity(painter, rect, entity, Stroke::new(1.5_f32, line)),
+                entity => {
+                    let stroke = Stroke::new(self.line_px(document, piece), line);
+                    self.stroke_entity(painter, rect, entity, stroke);
+                }
             }
         }
     }

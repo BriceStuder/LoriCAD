@@ -89,8 +89,9 @@ pub struct View {
     ortho: Ortho,
     /// How point objects look: the drawing's, copied in when it is shown.
     point_style: opendraft_core::PointStyle,
-    /// The coordinate system in force this frame (tooltip angles count from
-    /// its X axis).
+    /// Lines are drawn at their lineweight (`LWDISPLAY`), not all alike.
+    lineweights: bool,
+    /// The coordinate system in force this frame.
     ccs: opendraft_core::Ccs,
     /// A Ctrl+middle-drag turning the view, while one is under way.
     twist_drag: Option<twist::TwistDrag>,
@@ -102,8 +103,7 @@ pub struct View {
     /// An entity the drawing leaves out (a text whose editor is open).
     hidden: Option<EntityId>,
     pub camera: Camera,
-    /// Where the pointer was last seen while an operation was in progress,
-    /// so the rubber band keeps following it past the canvas edge.
+    /// Where the pointer was last seen mid-operation (the rubber band follows).
     trailing: Option<Point>,
     /// Screen start and current position of a selection box drag.
     drag: Option<(Pos2, Pos2)>,

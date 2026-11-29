@@ -46,6 +46,15 @@ pub fn commands() -> Vec<Command<AppState>> {
             .checked(|s| s.settings.layout_paper == LayoutPaper::Light)
             .transparent()
             .global(),
+        Command::new(
+            "view.lineweights",
+            "Show Lineweights",
+            |s: &mut AppState| {
+                s.settings.show_lineweights = !s.settings.show_lineweights;
+            },
+        )
+        .checked(|s| s.settings.show_lineweights)
+        .transparent(),
     ]
 }
 
