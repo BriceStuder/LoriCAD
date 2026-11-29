@@ -91,6 +91,7 @@ icons! {
     RASTER_ERASE = '\u{e28e}';
     RASTER_INVERT = '\u{e0a1}';
     RASTER_THRESHOLD = '\u{e257}';
+    RASTER_TRACE = '\u{e542}';
     RASTER_FRAME = '\u{e290}';
     RASTER_MANAGER = '\u{e5c8}';
     RASTER_QUALITY = '\u{e1be}';

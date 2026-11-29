@@ -64,6 +64,15 @@ pub(super) fn raster() -> Tab {
                 ..Default::default()
             },
             Panel {
+                title: "Vectorize",
+                columns: vec![Column::Large(Item::new(
+                    "raster.trace",
+                    "Trace",
+                    icons::RASTER_TRACE,
+                ))],
+                ..Default::default()
+            },
+            Panel {
                 title: "Display",
                 columns: vec![
                     Column::Large(Item::new("raster.frame", "Frame", icons::RASTER_FRAME)),
@@ -101,7 +110,14 @@ mod tests {
         let titles: Vec<&str> = tab.panels.iter().map(|p| p.title).collect();
         assert_eq!(
             titles,
-            ["Reference", "Edit", "Correct", "Clean Up", "Display"]
+            [
+                "Reference",
+                "Edit",
+                "Correct",
+                "Clean Up",
+                "Vectorize",
+                "Display"
+            ]
         );
     }
 }
