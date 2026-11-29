@@ -108,6 +108,10 @@ impl OpenDraftApp {
         let Some(after) = self.state.confirm.as_ref().map(|c| c.after()) else {
             return;
         };
+        if self.state.hold_confirm() {
+            ctx.request_repaint();
+            return;
+        }
         let Some(name) = self.state.confirm_subject().map(|d| d.title.clone()) else {
             // The drawing went away behind the question: move on.
             self.state.answer_confirm(Choice::Discard);
@@ -163,7 +167,8 @@ impl OpenDraftApp {
             choice = Some(Choice::Cancel);
         }
         if let Some(choice) = choice {
-            self.state.answer_confirm(choice);
+            self.state.answer_confirm_later(choice);
+            ctx.request_repaint();
         }
     }
 }
