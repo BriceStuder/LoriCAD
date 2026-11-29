@@ -99,7 +99,9 @@ fn the_same_file_twice_shares_one_definition() {
 #[test]
 fn a_file_that_is_missing_or_not_a_picture_attaches_nothing() {
     let mut state = AppState::new();
-    attach(&mut state, &["c:/no/such/folder/plan.png"]);
+    let folder = tempfile::tempdir().unwrap();
+    let missing = folder.path().join("no-such-folder").join("plan.png");
+    attach(&mut state, &[&missing.to_string_lossy().replace('\\', "/")]);
     assert!(state.session().document().objects().is_empty());
     let dir = tempfile::tempdir().unwrap();
     let text = dir.path().join("notes.png");
