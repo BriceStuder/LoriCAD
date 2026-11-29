@@ -271,7 +271,6 @@ impl egui_dock::TabViewer for PanelViewer<'_> {
 
 impl PanelViewer<'_> {
     pub(super) fn canvas(&mut self, ui: &mut egui::Ui) {
-        let label_color = self.theme.colors.text_weak;
         self.prepare_dynamic_canvas(ui.ctx());
         self.state.docs[self.state.active].keep_space_valid();
         // A command line docked under the drawing shows them below itself.
@@ -392,16 +391,6 @@ impl PanelViewer<'_> {
             self.state.finish_mtext_editor(outcome);
         }
         self.dynamic_overlay(ui);
-        let view_name = match self.state.space() {
-            opendraft_canvas::Space::Model => "Top",
-            opendraft_canvas::Space::Paper(_) => "Layout",
-            opendraft_canvas::Space::Viewport(..) => "Top (viewport)",
-        };
-        if self.state.settings.show_viewport_controls {
-            let at = egui::Rect::from_min_size(ui.min_rect().min, egui::vec2(220.0, 18.0));
-            let text = egui::RichText::new(format!("[-][{view_name}][2D Wireframe]"));
-            ui.put(at, egui::Label::new(text.color(label_color)));
-        }
         if let Some(viewport) = viewport_edit {
             self.state.apply_viewport_edit(viewport);
         }

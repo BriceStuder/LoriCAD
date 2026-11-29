@@ -95,9 +95,6 @@ pub struct Settings {
     /// windows, which can be moved to another monitor, instead of inside the
     /// main window. On unless turned off.
     pub popout_windows: bool,
-    /// The `[-][Top][2D Wireframe]` label in the drawing's top-left corner
-    /// (`VPCONTROL`).
-    pub show_viewport_controls: bool,
     /// Grid spacing in drawing units.
     pub grid_spacing: f64,
     /// Interface scale in percent; one of [`UI_SCALES`].
@@ -183,7 +180,6 @@ impl Default for Settings {
             show_lineweights: false,
             show_nav_gizmo: true,
             popout_windows: true,
-            show_viewport_controls: true,
             grid_spacing: 10.0,
             ui_scale_percent: 100,
             snap: SnapModes::default(),
@@ -451,7 +447,6 @@ mod tests {
             show_lineweights: true,
             show_nav_gizmo: false,
             popout_windows: false,
-            show_viewport_controls: false,
             grid_spacing: 2.5,
             ui_scale_percent: 125,
             snap: SnapModes {
