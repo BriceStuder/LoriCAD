@@ -15,6 +15,7 @@
 //! format that does not report them yields `None` / `false` rather than a
 //! guess.
 
+mod adjust;
 mod bitmap;
 mod decode;
 mod error;
@@ -22,6 +23,7 @@ mod limits;
 mod metadata;
 mod probe;
 
+pub use adjust::{adjust_rgba, is_neutral, NEUTRAL};
 pub use bitmap::RasterBitmap;
 pub use decode::decode;
 pub use error::RasterError;

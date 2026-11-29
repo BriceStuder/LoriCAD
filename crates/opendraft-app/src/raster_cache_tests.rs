@@ -1,11 +1,18 @@
 use std::time::Duration;
 
-use opendraft_core::{Entity, ImageEntity, Point, RasterResolutionUnits};
+use opendraft_core::{
+    Entity, ImageEntity, ImageQuality, Point, RasterImageDefId, RasterResolutionUnits,
+};
+use opendraft_raster::DRAFT_DOWNSAMPLE_SIDE;
 
 use super::*;
 
 /// A drawing with one image of the picture at `path`.
 fn drawing(path: &str) -> Document {
+    drawing_at(path, 50, 50)
+}
+
+fn drawing_at(path: &str, brightness: u8, contrast: u8) -> Document {
     let mut doc = Document::default();
     doc.push_raster_def(RasterImageDef {
         id: RasterImageDefId(1),
@@ -16,7 +23,7 @@ fn drawing(path: &str) -> Document {
         loaded: true,
         resolution_units: RasterResolutionUnits::None,
     });
-    let image = ImageEntity::new(
+    let mut image = ImageEntity::new(
         RasterImageDefId(1),
         Point::new(0.0, 0.0),
         Point::new(1.0, 0.0),
@@ -24,6 +31,8 @@ fn drawing(path: &str) -> Document {
         (4, 3),
     )
     .unwrap();
+    image.brightness = brightness;
+    image.contrast = contrast;
     doc.add(Entity::Image(Box::new(image)));
     doc
 }
@@ -40,7 +49,7 @@ fn png(dir: &Path) -> String {
 fn settle(cache: &mut RasterCache, ctx: &egui::Context, doc: &Document) -> ImageSlot {
     for _ in 0..200 {
         let slots = cache.slots(ctx, 1, (1, 1), doc, None);
-        match slots.get(&RasterImageDefId(1)) {
+        match slots.get(&ImageKey::plain(RasterImageDefId(1))) {
             Some(ImageSlot::Loading) | None => std::thread::sleep(Duration::from_millis(25)),
             Some(slot) => return slot.clone(),
         }
@@ -55,7 +64,10 @@ fn a_picture_is_read_off_the_ui_thread_and_becomes_a_texture() {
     let ctx = egui::Context::default();
     let mut cache = RasterCache::default();
     let first = cache.slots(&ctx, 1, (1, 1), &doc, None);
-    assert_eq!(first.get(&RasterImageDefId(1)), Some(&ImageSlot::Loading));
+    assert_eq!(
+        first.get(&ImageKey::plain(RasterImageDefId(1))),
+        Some(&ImageSlot::Loading)
+    );
     assert!(matches!(
         settle(&mut cache, &ctx, &doc),
         ImageSlot::Ready(_)
@@ -138,7 +150,7 @@ fn ready(ctx: &egui::Context, last_used: u64, bytes: usize) -> Entry {
 }
 
 fn key(n: u64) -> Key {
-    (1, RasterImageDefId(n))
+    (1, ImageKey::plain(RasterImageDefId(n)))
 }
 
 #[test]
@@ -173,7 +185,7 @@ fn a_let_go_picture_comes_back_only_when_it_is_drawn_again() {
     let mut cache = RasterCache::default();
     cache.evicted.insert(key(1));
     cache.evicted.insert(key(2));
-    cache.mark_used(1, [RasterImageDefId(1)].into());
+    cache.mark_used(1, [ImageKey::plain(RasterImageDefId(1))].into());
     assert!(!cache.evicted.contains(&key(1)));
     assert!(cache.evicted.contains(&key(2)));
 }
@@ -182,12 +194,14 @@ fn a_let_go_picture_comes_back_only_when_it_is_drawn_again() {
 fn a_closed_drawing_takes_its_textures_with_it() {
     let ctx = egui::Context::default();
     let mut cache = RasterCache::default();
-    cache
-        .entries
-        .insert((1, RasterImageDefId(1)), ready(&ctx, 0, 100));
-    cache
-        .entries
-        .insert((2, RasterImageDefId(1)), ready(&ctx, 0, 50));
+    cache.entries.insert(
+        (1, ImageKey::plain(RasterImageDefId(1))),
+        ready(&ctx, 0, 100),
+    );
+    cache.entries.insert(
+        (2, ImageKey::plain(RasterImageDefId(1))),
+        ready(&ctx, 0, 50),
+    );
     cache.bytes = 150;
     cache.keep_only(&[2].into());
     assert_eq!(cache.entries.len(), 1);
@@ -216,4 +230,54 @@ fn a_changed_file_is_a_new_stamp() {
     let first = stamp_of(&path).unwrap();
     std::fs::write(&path, "three").unwrap();
     assert_ne!(stamp_of(&path).unwrap(), first);
+}
+
+/// The same drawing with its image shown at these levels.
+fn adjusted(path: &str, brightness: u8, contrast: u8) -> Document {
+    drawing_at(path, brightness, contrast)
+}
+
+#[test]
+fn an_adjusted_image_gets_its_own_texture_beside_the_plain_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let doc = adjusted(&png(dir.path()), 80, 50);
+    let ctx = egui::Context::default();
+    let mut cache = RasterCache::default();
+    let plain = ImageKey::plain(RasterImageDefId(1));
+    let shown = ImageKey {
+        brightness: 80,
+        ..plain
+    };
+    let mut slots = cache.slots(&ctx, 1, (1, 1), &doc, None);
+    for _ in 0..200 {
+        let ready = |k: &ImageKey| matches!(slots.get(k), Some(ImageSlot::Ready(_)));
+        if ready(&plain) && ready(&shown) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+        slots = cache.slots(&ctx, 1, (1, 1), &doc, None);
+    }
+    let (Some(ImageSlot::Ready(a)), Some(ImageSlot::Ready(b))) =
+        (slots.get(&plain), slots.get(&shown))
+    else {
+        panic!("both textures were expected: {slots:?}");
+    };
+    assert_ne!(a, b);
+    assert_eq!(cache.bytes(), 2 * 4 * 3 * 4);
+}
+
+#[test]
+fn the_worker_changes_the_pixels_only_for_an_adjusted_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = std::path::PathBuf::from(png(dir.path()));
+    let plain = ImageKey::plain(RasterImageDefId(1));
+    let lighter = ImageKey {
+        brightness: 100,
+        ..plain
+    };
+    let before = worker::load(&path, 64, plain).unwrap();
+    let after = worker::load(&path, 64, lighter).unwrap();
+    assert_eq!(before.image.pixels[0].r(), 10);
+    assert!(after.image.pixels[0].r() > 10);
+    assert_eq!(after.image.pixels[0].a(), 255);
 }

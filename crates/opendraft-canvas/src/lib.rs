@@ -38,7 +38,8 @@ pub use snap::{
 pub use snap_axis::Ortho;
 pub use view::{
     paint_text, CanvasOutput, CanvasStyle, Click, Crosshair, Ghost, GhostStyle, GridSettings,
-    ImageSlot, ImageSlots, PointPrompt, PointerSizes, RegionSelect, SelectionStyle, Space, View,
+    ImageKey, ImageSlot, ImageSlots, PointPrompt, PointerSizes, RegionSelect, SelectionStyle,
+    Space, View,
 };
 
 /// Helpers shared by the unit tests.

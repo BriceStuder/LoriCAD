@@ -149,7 +149,7 @@ pub use polyline_curve::{CurveFrame, PolylineCurve};
 pub use raster::{
     attach_pixel_size, ImageAttachDraft, ImageClip, ImageClipBoundary, ImageEntity, ImageFrameMode,
     ImageQuality, RasterImageDef, RasterImageDefId, RasterImageError, RasterResolutionUnits,
-    RasterSettings, RasterUnits,
+    RasterSettings, RasterUnits, NEUTRAL_LEVEL,
 };
 pub use single_line_text::{SingleLineText, TextAlignment, TextAlignmentMode};
 pub use spline::{KnotParameterization, Spline, SplineError, SplineFitData};

@@ -61,7 +61,7 @@ mod types;
 
 use layout::LayoutInput;
 pub use layout::Space;
-pub use raster_paint::{ImageSlot, ImageSlots};
+pub use raster_paint::{ImageKey, ImageSlot, ImageSlots};
 pub use select_gesture::SelectionStyle;
 use types::Request;
 pub use types::{

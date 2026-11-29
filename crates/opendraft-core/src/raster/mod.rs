@@ -14,6 +14,6 @@ mod validate;
 
 pub use attach_draft::ImageAttachDraft;
 pub use def::{RasterImageDef, RasterImageDefId, RasterResolutionUnits};
-pub use image::{ImageClip, ImageClipBoundary, ImageEntity, RasterImageError};
+pub use image::{ImageClip, ImageClipBoundary, ImageEntity, RasterImageError, NEUTRAL_LEVEL};
 pub use placement::attach_pixel_size;
 pub use settings::{ImageFrameMode, ImageQuality, RasterSettings, RasterUnits};
