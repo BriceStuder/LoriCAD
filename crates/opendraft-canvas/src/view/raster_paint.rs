@@ -7,7 +7,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use egui::{Color32, Mesh, Pos2, Rect, Shape};
-use opendraft_core::{Document, Entity, ImageEntity, LayerId, LayoutId, RasterImageDefId};
+use opendraft_core::{
+    Document, Entity, ImageEntity, LayerId, LayoutId, RasterImageDefId, NEUTRAL_LEVEL,
+};
 
 use super::*;
 use crate::picture_mesh::PictureMesh;
@@ -23,8 +25,41 @@ pub enum ImageSlot {
     Failed(String),
 }
 
-/// What the app has, by definition.
-pub type ImageSlots = Arc<HashMap<RasterImageDefId, ImageSlot>>;
+/// Which texture a picture needs: its definition, with the brightness and
+/// contrast it is shown at (the file's pixels are changed once for each pair).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ImageKey {
+    pub def: RasterImageDefId,
+    pub brightness: u8,
+    pub contrast: u8,
+}
+
+impl ImageKey {
+    /// The texture of `image` as it is shown.
+    pub fn of(image: &ImageEntity) -> Self {
+        Self {
+            def: image.def,
+            brightness: image.brightness,
+            contrast: image.contrast,
+        }
+    }
+
+    /// The same definition with no change to its pixels.
+    pub fn plain(def: RasterImageDefId) -> Self {
+        Self {
+            def,
+            brightness: NEUTRAL_LEVEL,
+            contrast: NEUTRAL_LEVEL,
+        }
+    }
+
+    pub fn is_plain(&self) -> bool {
+        *self == Self::plain(self.def)
+    }
+}
+
+/// What the app has, by picture.
+pub type ImageSlots = Arc<HashMap<ImageKey, ImageSlot>>;
 
 /// What a view keeps for its pictures.
 #[derive(Default)]
@@ -32,7 +67,7 @@ pub(super) struct Pictures {
     /// The textures the app has ready, for this frame.
     images: ImageSlots,
     /// The definitions drawn since the app last asked.
-    used: std::cell::RefCell<HashSet<RasterImageDefId>>,
+    used: std::cell::RefCell<HashSet<ImageKey>>,
     meshes: std::cell::RefCell<crate::picture_mesh::PictureMeshes>,
 }
 
@@ -44,7 +79,7 @@ impl View {
 
     /// The definitions drawn since this was last asked, so the app can keep
     /// what is in use and let the rest go.
-    pub fn take_used_images(&self) -> HashSet<RasterImageDefId> {
+    pub fn take_used_images(&self) -> HashSet<ImageKey> {
         std::mem::take(&mut *self.pictures.used.borrow_mut())
     }
 
@@ -68,8 +103,9 @@ impl View {
             if !image.show || self.hidden == Some(object.id) {
                 continue;
             }
-            self.pictures.used.borrow_mut().insert(image.def);
-            match self.pictures.images.get(&image.def) {
+            let key = ImageKey::of(image);
+            self.pictures.used.borrow_mut().insert(key);
+            match self.slot_for(key) {
                 Some(ImageSlot::Ready(texture)) => {
                     let mut meshes = self.pictures.meshes.borrow_mut();
                     if let Some(mesh) = meshes.get(object.id, image) {
@@ -79,6 +115,18 @@ impl View {
                 Some(ImageSlot::Failed(why)) => self.say_failed(painter, rect, image, why),
                 Some(ImageSlot::Loading) | None => {}
             }
+        }
+    }
+
+    /// The texture for `key`; while an adjusted one is being made, the
+    /// picture's plain one stands in, so a change does not blink it out.
+    fn slot_for(&self, key: ImageKey) -> Option<&ImageSlot> {
+        let images = &self.pictures.images;
+        match images.get(&key) {
+            Some(ImageSlot::Loading) | None if !key.is_plain() => {
+                images.get(&ImageKey::plain(key.def))
+            }
+            other => other,
         }
     }
 

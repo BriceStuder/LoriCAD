@@ -23,6 +23,8 @@ pub(super) const COORD_BOUND: f64 = 1e12;
 pub(super) const MIN_VECTOR: f64 = 1e-12;
 /// The most vertices a clip polygon may hold.
 pub(super) const MAX_CLIP_VERTICES: usize = 4_096;
+/// Brightness and contrast that leave a picture as it is.
+pub const NEUTRAL_LEVEL: u8 = 50;
 /// The range of a clip vertex, in image pixels.
 pub(super) const CLIP_PIXEL_BOUND: f64 = 1e6;
 
@@ -120,8 +122,8 @@ impl ImageEntity {
             show: true,
             show_when_not_aligned: false,
             transparency: false,
-            brightness: 50,
-            contrast: 50,
+            brightness: NEUTRAL_LEVEL,
+            contrast: NEUTRAL_LEVEL,
             fade: 0,
             clipping: false,
             clip: None,

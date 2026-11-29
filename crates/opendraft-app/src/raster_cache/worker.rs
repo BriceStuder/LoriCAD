@@ -6,9 +6,9 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::SystemTime;
 
 use eframe::egui;
-use opendraft_core::RasterImageDefId;
+use opendraft_canvas::ImageKey;
 
-pub(super) type Key = (u64, RasterImageDefId);
+pub(super) type Key = (u64, ImageKey);
 
 pub(super) struct Job {
     pub(super) key: Key,
@@ -55,7 +55,7 @@ pub(super) fn start(ctx: egui::Context) -> Option<Link> {
         .name("opendraft-raster".into())
         .spawn(move || {
             while let Ok(job) = wanted.recv() {
-                let result = load(&job.path, job.side);
+                let result = load(&job.path, job.side, job.key.1);
                 let sent = finished.send(Done {
                     key: job.key,
                     generation: job.generation,
@@ -71,13 +71,20 @@ pub(super) fn start(ctx: egui::Context) -> Option<Link> {
     Some(Link { jobs, done })
 }
 
-/// Read, shrink and convert one picture.
-fn load(path: &Path, side: u32) -> Result<Loaded, String> {
+/// Read, shrink, adjust and convert one picture.
+pub(super) fn load(path: &Path, side: u32, key: ImageKey) -> Result<Loaded, String> {
     let bitmap = opendraft_raster::decode(path).map_err(|e| e.to_string())?;
     let small = bitmap.downsampled(side);
     let size = [small.width() as usize, small.height() as usize];
+    let image = if key.is_plain() {
+        egui::ColorImage::from_rgba_unmultiplied(size, small.rgba())
+    } else {
+        let mut pixels = small.rgba().to_vec();
+        opendraft_raster::adjust_rgba(&mut pixels, key.brightness, key.contrast);
+        egui::ColorImage::from_rgba_unmultiplied(size, &pixels)
+    };
     Ok(Loaded {
-        image: egui::ColorImage::from_rgba_unmultiplied(size, small.rgba()),
+        image,
         bitonal: small.is_bitonal(),
     })
 }

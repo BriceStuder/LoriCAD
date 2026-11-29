@@ -14,13 +14,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use opendraft_canvas::{ImageSlot, ImageSlots};
-use opendraft_core::{Document, ImageQuality, RasterImageDef, RasterImageDefId};
-use opendraft_raster::{DRAFT_DOWNSAMPLE_SIDE, HIGH_DOWNSAMPLE_SIDE};
+use opendraft_canvas::{ImageKey, ImageSlot, ImageSlots};
+use opendraft_core::{Document, Entity, RasterImageDef};
 
 use crate::state::Doc;
 
+mod sizing;
 mod worker;
+use sizing::side_for;
 use worker::{stamp_of, start, Job, Key, Link, Stamp};
 
 /// Texture memory the pictures may use together. One picture never takes
@@ -57,10 +58,10 @@ struct Entry {
     last_used: u64,
 }
 
-/// The definitions of a drawing that images name, as of one drawing state.
+/// The pictures of a drawing that images name, as of one drawing state.
 struct Needs {
     token: (u64, u64),
-    defs: Vec<RasterImageDefId>,
+    keys: Vec<ImageKey>,
 }
 
 #[derive(Default)]
@@ -95,15 +96,15 @@ impl RasterCache {
         let side = side_for(ctx, document.raster_settings().quality);
         let now = Instant::now();
         let wanted = self.wanted(uid, token, document);
-        let wanted_set: HashSet<RasterImageDefId> = wanted.iter().copied().collect();
+        let wanted_set: HashSet<ImageKey> = wanted.iter().copied().collect();
         let mut slots = HashMap::new();
-        for id in wanted {
-            let Some(def) = document.raster_def(id) else {
+        for key in wanted {
+            let Some(def) = document.raster_def(key.def) else {
                 continue;
             };
-            self.ensure(ctx, uid, def, host_dir, side, now);
-            if let Some(slot) = self.entries.get(&(uid, id)).map(slot_of) {
-                slots.insert(id, slot);
+            self.ensure(ctx, (uid, key), def, host_dir, side, now);
+            if let Some(slot) = self.entries.get(&(uid, key)).map(slot_of) {
+                slots.insert(key, slot);
             }
         }
         self.retire(uid, &wanted_set);
@@ -127,7 +128,7 @@ impl RasterCache {
 
     /// Note which definitions were drawn, so what is in use is kept and a
     /// let-go picture that comes back on screen is read again.
-    pub fn mark_used(&mut self, uid: u64, used: HashSet<RasterImageDefId>) {
+    pub fn mark_used(&mut self, uid: u64, used: HashSet<ImageKey>) {
         for id in used {
             let key = (uid, id);
             if let Some(entry) = self.entries.get_mut(&key) {
@@ -172,42 +173,49 @@ impl RasterCache {
         self.bytes
     }
 
-    fn wanted(
-        &mut self,
-        uid: u64,
-        token: (u64, u64),
-        document: &Document,
-    ) -> Vec<RasterImageDefId> {
+    /// Every picture the drawing's images show: each definition plain (the
+    /// stand-in while an adjusted one is made), and each brightness and
+    /// contrast an image names.
+    fn wanted(&mut self, uid: u64, token: (u64, u64), document: &Document) -> Vec<ImageKey> {
         if let Some(known) = self.needs.get(&uid).filter(|n| n.token == token) {
-            return known.defs.clone();
+            return known.keys.clone();
         }
-        let used = document.raster_use_counts();
-        let defs: Vec<RasterImageDefId> = document
+        let loaded: HashSet<_> = document
             .raster_defs()
             .iter()
-            .filter(|d| d.loaded && used.contains_key(&d.id))
+            .filter(|d| d.loaded)
             .map(|d| d.id)
             .collect();
+        let mut keys: HashSet<ImageKey> = HashSet::new();
+        for object in document.objects() {
+            if let Entity::Image(image) = &object.entity {
+                if loaded.contains(&image.def) {
+                    keys.insert(ImageKey::plain(image.def));
+                    keys.insert(ImageKey::of(image));
+                }
+            }
+        }
+        let mut keys: Vec<ImageKey> = keys.into_iter().collect();
+        keys.sort_by_key(|k| (k.def.0, k.brightness, k.contrast));
         self.needs.insert(
             uid,
             Needs {
                 token,
-                defs: defs.clone(),
+                keys: keys.clone(),
             },
         );
-        defs
+        keys
     }
 
     fn ensure(
         &mut self,
         ctx: &egui::Context,
-        uid: u64,
+        key: Key,
         def: &RasterImageDef,
         host_dir: Option<&Path>,
         side: u32,
         now: Instant,
     ) {
-        let key = (uid, def.id);
         if self.evicted.contains(&key) {
             return;
         }
@@ -342,7 +350,15 @@ impl RasterCache {
                         wrap_mode: egui::TextureWrapMode::ClampToEdge,
                         mipmap_mode: Some(egui::TextureFilter::Linear),
                     };
-                    let name = format!("opendraft_image_{}_{}", done.key.0, done.key.1 .0);
+                    let ImageKey {
+                        def,
+                        brightness,
+                        contrast,
+                    } = done.key.1;
+                    let name = format!(
+                        "opendraft_image_{}_{}_{brightness}_{contrast}",
+                        done.key.0, def.0
+                    );
                     let texture = ctx.load_texture(name, loaded.image, options);
                     self.set_state(done.key, State::Ready { texture, bytes });
                     uploaded += 1;
@@ -373,7 +389,7 @@ impl RasterCache {
 
     /// Let go of what `uid`'s images no longer name (a definition detached,
     /// unloaded, or its images erased).
-    fn retire(&mut self, uid: u64, wanted: &HashSet<RasterImageDefId>) {
+    fn retire(&mut self, uid: u64, wanted: &HashSet<ImageKey>) {
         let gone: Vec<Key> = self
             .entries
             .keys()
@@ -417,22 +433,6 @@ fn slot_of(entry: &Entry) -> ImageSlot {
         State::Ready { texture, .. } => ImageSlot::Ready(texture.id()),
         State::Failed(why) => ImageSlot::Failed(why.clone()),
     }
-}
-
-/// The longest side a picture is shrunk to: what `IMAGEQUALITY` allows,
-/// within what the graphics can hold and half the budget.
-fn side_for(ctx: &egui::Context, quality: ImageQuality) -> u32 {
-    let wanted = match quality {
-        ImageQuality::High => HIGH_DOWNSAMPLE_SIDE,
-        ImageQuality::Draft => DRAFT_DOWNSAMPLE_SIDE,
-    };
-    let gpu = ctx.input(|i| i.max_texture_side).min(u32::MAX as usize) as u32;
-    wanted.min(gpu.max(1)).min(side_within(TEXTURE_BUDGET / 2))
-}
-
-/// The longest side a square picture can have in `bytes` of RGBA.
-fn side_within(bytes: usize) -> u32 {
-    ((bytes / 4) as f64).sqrt() as u32
 }
 
 #[cfg(test)]
