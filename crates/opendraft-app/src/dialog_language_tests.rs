@@ -27,7 +27,10 @@ const MARKED: &[&str] = &[
     "colour_ui/select_color",
     "colour_ui/select_color/index_tab",
     "colour_ui/select_color/true_tab",
+    "automation/settings_page",
+    "paper_colour",
     "performance_settings",
+    "settings_tracking",
     "settings_ui",
 ];
 

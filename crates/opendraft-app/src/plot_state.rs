@@ -78,7 +78,7 @@ impl AppState {
         let suggested = format!("{}-{}.{}", doc.title, name, format.extension());
         let directory = self.folder_for_dialogs(doc.path.as_deref());
         let Some(chosen) = self.picker.save(
-            "Plot to file",
+            &rust_i18n::t!("Plot to file"),
             &suggested,
             directory.as_deref(),
             format.filter(),

@@ -119,7 +119,7 @@ impl OpenDraftApp {
                 });
             ui.add_space(6.0);
             if let Some(why) = dialog.error.as_deref().or(controls.reason) {
-                ui.colored_label(theme.colors.accent, why);
+                ui.colored_label(theme.colors.accent, opendraft_ui::i18n::tr(why));
             }
             ui.horizontal(|ui| {
                 ui.checkbox(

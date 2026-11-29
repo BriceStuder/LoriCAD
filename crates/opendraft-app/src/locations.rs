@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use crate::profile::app_data;
 use crate::settings::Settings;
+use opendraft_ui::key;
 
 /// A folder the user can point somewhere else.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,19 +25,19 @@ impl Location {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Templates => "Template folder",
-            Self::Recovery => "Recovery folder",
-            Self::Library => "Block library folder",
+            Self::Templates => key!("Template folder"),
+            Self::Recovery => key!("Recovery folder"),
+            Self::Library => key!("Block library folder"),
         }
     }
 
     pub fn note(self) -> &'static str {
         match self {
-            Self::Templates => "The .odraftt files listed when starting a new drawing.",
+            Self::Templates => key!("The .odraftt files listed when starting a new drawing."),
             Self::Recovery => {
-                "Autosave copies of unsaved drawings. Takes effect the next time the app starts."
+                key!("Autosave copies of unsaved drawings. Takes effect the next time the app starts.")
             }
-            Self::Library => "Your own blocks, kept for use in any drawing. A synced folder works; two people should not write to it at once.",
+            Self::Library => key!("Your own blocks, kept for use in any drawing. A synced folder works; two people should not write to it at once."),
         }
     }
 

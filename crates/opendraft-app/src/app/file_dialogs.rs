@@ -85,8 +85,7 @@ impl OpenDraftApp {
                 ui.add_space(4.0);
                 ui.label(
                     egui::RichText::new(
-                        "OpenDraft is early in development: a drawing this large may be slow \
-                     to open and use a lot of memory.",
+                        t!("OpenDraft is early in development: a drawing this large may be slow to open and use a lot of memory."),
                     )
                     .color(self.theme.colors.text_weak),
                 );

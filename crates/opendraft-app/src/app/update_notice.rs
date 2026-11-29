@@ -43,9 +43,8 @@ pub(super) fn notice(view: &View, name: &str, version: &str) -> Notice {
         View::Unasked => Notice {
             text: t!("Allow internet access to stay up to date").into_owned(),
             tip: Some(
-                "Nothing is sent until you allow it. Click to open Home, where you can turn \
-                 on update checks."
-                    .to_owned(),
+                t!("Nothing is sent until you allow it. Click to open Home, where you can turn on update checks.")
+                    .into_owned(),
             ),
             tone: Tone::Muted,
             clickable: true,

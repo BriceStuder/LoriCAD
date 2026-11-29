@@ -93,8 +93,7 @@ fn cache_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         hint(
             ui,
             theme,
-            "Keeps the picture of your drawing between frames, so moving the pointer, \
-             hovering and selecting stay quick in large drawings. It uses memory.",
+            &t!("Keeps the picture of your drawing between frames, so moving the pointer, hovering and selecting stay quick in large drawings. It uses memory."),
         );
         ui.add_space(4.0);
         let automatic = format!("Automatic: for drawings of {AUTO_MIN_OBJECTS} objects or more");
@@ -134,8 +133,7 @@ fn cache_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         hint(
             ui,
             theme,
-            "The most the kept picture of one drawing may take. A drawing that needs more \
-             is painted without it.",
+            &t!("The most the kept picture of one drawing may take. A drawing that needs more is painted without it."),
         );
     });
     ui.add_space(6.0);
@@ -184,10 +182,7 @@ fn motion_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         hint(
             ui,
             theme,
-            "The old picture is slightly off while you zoom (lines keep their old \
-             width). Drawn as an image, the new one is made in the background and reaches a \
-             little past the edges, so a pan seldom shows a blank strip; drawn as triangles, \
-             it is made a little each frame and a pan leaves blank strips until it is done.",
+            &t!("The old picture is slightly off while you zoom (lines keep their old width). Drawn as an image, the new one is made in the background and reaches a little past the edges, so a pan seldom shows a blank strip; drawn as triangles, it is made a little each frame and a pan leaves blank strips until it is done."),
         );
         ui.add_space(6.0);
         let (least, most) = SETTLE_MS_RANGE;
@@ -201,8 +196,7 @@ fn motion_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         hint(
             ui,
             theme,
-            "Drawn as triangles: how long the view must stand still before the new picture \
-             is started. Drawn as an image it is started at once, in the background.",
+            &t!("Drawn as triangles: how long the view must stand still before the new picture is started. Drawn as an image it is started at once, in the background."),
         );
     });
 }

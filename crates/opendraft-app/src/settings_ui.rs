@@ -59,8 +59,7 @@ fn updates(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         if crate::updates::handled_by_the_store() {
             ui.label(
                 egui::RichText::new(
-                    "This copy of OpenDraft comes from Flathub, which updates it. It never checks \
-                     for new versions itself.",
+                    t!("This copy of OpenDraft comes from Flathub, which updates it. It never checks for new versions itself."),
                 )
                 .color(theme.colors.text_weak),
             );
@@ -99,7 +98,11 @@ fn display(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
 fn display_left(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     widgets::group_box(ui, theme, &t!("Color theme"), |ui| {
         for palette in Palette::ALL {
-            ui.radio_value(&mut draft.palette, palette, palette.label());
+            ui.radio_value(
+                &mut draft.palette,
+                palette,
+                opendraft_ui::i18n::tr(palette.label()),
+            );
         }
     });
     ui.add_space(6.0);
@@ -343,7 +346,7 @@ fn location_row(
     ui.horizontal(|ui| {
         ui.add_sized(
             [NAME_WIDTH, ui.spacing().interact_size.y],
-            egui::Label::new(location.label()),
+            egui::Label::new(opendraft_ui::i18n::tr(location.label())),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_enabled_ui(set, |ui| {
@@ -367,7 +370,7 @@ fn location_row(
     ui.horizontal(|ui| {
         ui.add_space(NAME_WIDTH + ui.spacing().item_spacing.x);
         ui.label(
-            egui::RichText::new(location.note())
+            egui::RichText::new(opendraft_ui::i18n::tr(location.note()))
                 .size(theme.font_size_small)
                 .color(theme.colors.text_weak),
         );

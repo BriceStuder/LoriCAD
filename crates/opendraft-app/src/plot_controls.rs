@@ -4,6 +4,7 @@
 
 use opendraft_core::plot_plan::validate_plot;
 use opendraft_core::{plot_settings::flags, PlotArea, PlotScale, PlotSettings, StandardScale};
+use opendraft_ui::key;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlotControlState {
@@ -53,27 +54,27 @@ pub fn control_state(settings: &PlotSettings, model_space: bool) -> PlotControlS
     let reason = match valid {
         Err(error) => Some(match error {
             opendraft_core::plot_plan::PlotValidationError::InvalidPaper => {
-                "The paper size is not usable."
+                key!("The paper size is not usable.")
             }
             opendraft_core::plot_plan::PlotValidationError::InvalidMargins => {
-                "The margins leave no room."
+                key!("The margins leave no room.")
             }
             opendraft_core::plot_plan::PlotValidationError::InvalidScale => {
-                "The scale is not a valid ratio."
+                key!("The scale is not a valid ratio.")
             }
             opendraft_core::plot_plan::PlotValidationError::InvalidWindow => {
-                "The window has no area."
+                key!("The window has no area.")
             }
-            _ => "The page setup has values that cannot be plotted.",
+            _ => key!("The page setup has values that cannot be plotted."),
         }),
         Ok(()) if matches!(settings.area, PlotArea::Display | PlotArea::View(_)) => {
-            Some("Display and named views cannot be plotted yet.")
+            Some(key!("Display and named views cannot be plotted yet."))
         }
         Ok(())
             if model_space
                 && !matches!(settings.area, PlotArea::Extents | PlotArea::Window { .. }) =>
         {
-            Some("The Model tab plots its Extents or a Window.")
+            Some(key!("The Model tab plots its Extents or a Window."))
         }
         Ok(()) => None,
     };
@@ -170,7 +171,7 @@ mod tests {
         };
         let c = control_state(&s, false);
         assert!(!c.can_preview && !c.can_submit);
-        assert_eq!(c.reason, Some("The window has no area."));
+        assert_eq!(c.reason, Some(key!("The window has no area.")));
         s.area = PlotArea::Display;
         let c = control_state(&s, false);
         assert!(!c.can_submit && c.reason.is_some());
@@ -187,7 +188,7 @@ mod tests {
         assert!(!c.can_submit);
         assert_eq!(
             c.reason,
-            Some("The Model tab plots its Extents or a Window.")
+            Some(key!("The Model tab plots its Extents or a Window."))
         );
         s.area = PlotArea::Window {
             first: Point::new(0.0, 0.0),
