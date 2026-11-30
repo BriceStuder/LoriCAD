@@ -188,10 +188,10 @@ fn knee(c: Point, u: (f64, f64), r: f64, y: f64, edge: f64, dx: f64) -> Option<P
     (t >= r && (edge - k.x) * dx >= 0.0).then_some(k)
 }
 
-/// The centre of horizontal text outside the circle whose line turns at
-/// `knee`, the landing running toward `dx`. `None` when the style puts
-/// outside text along the line instead.
-pub(super) fn horizontal_text_after(dim: &Dimension, knee: Point, dx: f64) -> Option<Point> {
+/// How far the centre of horizontal text outside the circle sits from the
+/// turn of its line: the landing, the gap and half the text. `None` when
+/// the style puts outside text along the line instead.
+fn landing_reach(dim: &Dimension) -> Option<f64> {
     let s = dim.style.resolved();
     if !s.outside_horizontal {
         return None;
@@ -202,8 +202,63 @@ pub(super) fn horizontal_text_after(dim: &Dimension, knee: Point, dx: f64) -> Op
         s.arrow_size
     };
     let width = font::contents_width(&dim.contents(), s.text_height);
-    let reach = size + s.text_gap + width / 2.0;
-    Some(Point::new(knee.x + dx * reach, knee.y))
+    Some(size + s.text_gap + width / 2.0)
+}
+
+/// The side, left (-1) or right (1), that a landing runs toward.
+fn side(dx: f64) -> f64 {
+    if dx < 0.0 {
+        -1.0
+    } else {
+        1.0
+    }
+}
+
+/// The centre of horizontal text outside the circle whose line turns at
+/// `knee`, the landing running toward `dx`. `None` when the style puts
+/// outside text along the line instead.
+pub(super) fn horizontal_text_after(dim: &Dimension, knee: Point, dx: f64) -> Option<Point> {
+    let reach = landing_reach(dim)?;
+    Some(Point::new(knee.x + side(dx) * reach, knee.y))
+}
+
+/// With the text moved to `to` and, while the text moves the dimension
+/// line (DIMTMOVE 0), the line turned about the centre to stay in line
+/// with the line to the text, as in AutoCAD. `None` for a dimension that
+/// is not a radius or diameter without a jog.
+pub(super) fn text_moved(dim: &Dimension, to: Point) -> Option<Dimension> {
+    let DimKind::Radial {
+        center,
+        chord_point,
+        jog: None,
+        ..
+    } = &dim.kind
+    else {
+        return None;
+    };
+    let (c, r) = (*center, dist(*center, *chord_point));
+    let mut out = dim.clone();
+    out.text_pos = Some(to);
+    if dim.style.resolved().text_move != 0 {
+        return Some(out);
+    }
+    // Horizontal text outside the circle: the line points at the turn
+    // before the landing; otherwise at the text itself.
+    let toward = match landing_reach(dim) {
+        Some(reach) if dist(c, to) > r => {
+            let knee = Point::new(to.x - side(to.x - c.x) * reach, to.y);
+            if dist(c, knee) > r {
+                knee
+            } else {
+                to
+            }
+        }
+        _ => to,
+    };
+    if let (Some(u), DimKind::Radial { chord_point, .. }) = (unit(sub(toward, c)), &mut out.kind) {
+        *chord_point = along(c, u, r);
+    }
+    Some(out)
 }
 
 #[cfg(test)]
@@ -323,6 +378,29 @@ mod tests {
         assert!((points[2].y - at.y).abs() < 1e-9);
         assert!(points[2].x > at.x);
         assert!(d.text_centre().unwrap().x > points[2].x);
+    }
+
+    #[test]
+    fn moving_the_text_turns_the_line_about_the_centre() {
+        let d = Dimension::diameter(p(0.0, 0.0), p(30.0, 0.0), &horizontal_outside());
+        let to = p(-50.0, -60.0);
+        let moved = d.with_grip_moved(2, to).unwrap();
+        assert_eq!(moved.text_centre(), Some(to));
+        let points = leader(&moved);
+        // Arrow, turn and centre all on one line, the turn level with the
+        // text and on the side the text faces.
+        let (a, k) = (points[0], points[1]);
+        assert!((a.x * k.y - a.y * k.x).abs() < 1e-6, "{points:?}");
+        assert!((dist(a, p(0.0, 0.0)) - 30.0).abs() < 1e-9);
+        assert!((k.y - to.y).abs() < 1e-9 && k.x > to.x);
+    }
+
+    #[test]
+    fn text_moved_freely_leaves_the_line_where_it_was() {
+        let mut d = Dimension::diameter(p(0.0, 0.0), p(30.0, 0.0), &horizontal_outside());
+        d.style.text_move = 1;
+        let moved = d.with_grip_moved(2, p(50.0, 60.0)).unwrap();
+        assert_eq!(moved.points(), d.points());
     }
 
     #[test]

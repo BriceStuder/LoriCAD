@@ -123,11 +123,7 @@ pub fn dim_text_edit(ed: &mut Editor) -> Result<(), Cancelled> {
         .keyword("Home", "H")
         .keyword("Angle", "A");
     let change: Change = match ed.ask_point(options)? {
-        Answer::Value(at) => Box::new(move |d| {
-            let mut next = d.clone();
-            next.text_pos = Some(at);
-            Some(next)
-        }),
+        Answer::Value(at) => Box::new(move |d| Some(d.with_text_at(at))),
         Answer::Keyword(k) => match k.as_str() {
             "Left" => Box::new(|d| d.with_text_justified(1)),
             "Right" => Box::new(|d| d.with_text_justified(2)),

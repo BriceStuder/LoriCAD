@@ -111,9 +111,8 @@ impl Dimension {
             Dimension::radius(center, chord, style)
         };
         if dist(center, toward) > radius {
-            let dx = if u.0 < 0.0 { -1.0 } else { 1.0 };
             dim.text_pos =
-                Some(super::radial::horizontal_text_after(&dim, toward, dx).unwrap_or(toward));
+                Some(super::radial::horizontal_text_after(&dim, toward, u.0).unwrap_or(toward));
         }
         Some(dim)
     }
