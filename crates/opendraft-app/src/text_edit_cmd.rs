@@ -2,9 +2,9 @@
 //! the words of a text already in the drawing. A multiline text opens the
 //! in-place editor, as MTEDIT does; a single-line text opens the same editor
 //! as one line of plain text, in its own place on the drawing, as TEXT does
-//! when it is made. A dimension opens it on its words, the measurement
-//! written out; the measurement left in the words keeps following the
-//! geometry.
+//! when it is made. A dimension opens the multiline editor on its words, as
+//! AutoCAD does, the measurement written out; the measurement left in the
+//! words keeps following the geometry.
 
 use opendraft_commands::{Answer, Cancelled, Editor, Options, Picked};
 use opendraft_core::{Entity, EntityId, SingleLineText, TextStyle};
@@ -67,25 +67,23 @@ fn edit_one(ed: &mut Editor, id: EntityId) -> Result<bool, Cancelled> {
     Ok(true)
 }
 
-/// Change the words of the dimension `id` in place, one line in the
-/// editor over its words; the lines and arrows stay drawn. Says whether
-/// anything changed (one undo step).
+/// Change the words of the dimension `id` in place, in the multiline text
+/// editor over its words (line breaks, bold, colours); the lines and arrows
+/// stay drawn. Says whether anything changed (one undo step).
 fn edit_dimension(ed: &mut Editor, id: EntityId) -> Result<bool, Cancelled> {
     let found = ed.read(move |doc| match doc.get(id) {
-        Some(Entity::Dimension(d)) => {
-            let words = opendraft_core::text::escape_for_contents(&d.editable_text());
-            d.text_in_place(&words).map(|text| ((**d).clone(), text))
-        }
+        Some(Entity::Dimension(d)) => d
+            .text_in_place(&d.editable_text())
+            .map(|text| ((**d).clone(), text)),
         _ => None,
     })?;
     let Some((original, in_place)) = found else {
         return Ok(false);
     };
-    let Some(typed) = ed.edit_line(Some(id), in_place)? else {
+    let Some(typed) = ed.edit_mtext_entity(id, in_place)? else {
         return Ok(false);
     };
-    let words = SingleLineText::contents_of_projection(&typed.contents);
-    let text = original.retyped_text(&words);
+    let text = original.retyped_text(&typed);
     if text == original.text {
         return Ok(false);
     }
@@ -434,7 +432,7 @@ mod tests {
         state.select_all();
         start(&mut state);
         let ask = state.waiting().expect("the editor waits");
-        assert!(ask.single_line, "one line of plain text");
+        assert!(!ask.single_line, "the multiline text editor");
         assert_eq!(ask.mtext.as_ref().expect("a draft").contents, "20.00");
         state.sync_mtext_editor();
         let active = state.active;

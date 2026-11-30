@@ -1,18 +1,21 @@
-//! Typing over a dimension's words in place (TEXTEDIT, double-click). The
-//! editor shows the words as drawn, the measurement written out where `<>`
-//! stands; what comes back keeps the measurement live wherever it is still
-//! written out in full, as AutoCAD's measurement field does.
+//! Typing over a dimension's words in place (TEXTEDIT, double-click), in
+//! the multiline text editor, as AutoCAD does. The words are multiline text
+//! contents (line breaks, bold, colours); the editor shows the measurement
+//! written out where `<>` stands, and what comes back keeps the measurement
+//! live wherever it is still written out in full, as AutoCAD's measurement
+//! field does.
 
 use super::{DimText, Dimension};
-use crate::mtext::MTextAttachment;
+use crate::mtext::{marker_index, MTextAttachment};
+use crate::text::escape_for_contents;
 use crate::{Entity, MText};
 
 impl Dimension {
-    /// The words the editor starts from: the typed text with the
+    /// The contents the editor starts from: the typed text with the
     /// measurement in place of its `<>`, the measurement alone, or nothing
     /// when the text is hidden.
     pub fn editable_text(&self) -> String {
-        let measured = self.measured_label();
+        let measured = escape_for_contents(&self.measured_label());
         match &self.text {
             DimText::Measured => measured,
             DimText::Hidden => String::new(),
@@ -20,13 +23,15 @@ impl Dimension {
         }
     }
 
-    /// The text for words `typed` over [`Self::editable_text`]: the
-    /// measurement alone (or `<>`) is the measurement again; the
-    /// measurement written out inside other words becomes `<>`, so it
-    /// still follows the geometry; anything else is fixed text.
-    pub fn retyped_text(&self, typed: &str) -> DimText {
-        let measured = self.measured_label();
-        let typed = typed.trim_end_matches(['\r', '\n']);
+    /// The text for the editor's `edited` text, opened on
+    /// [`Self::editable_text`]: the measurement alone (or `<>`) is the
+    /// measurement again; the measurement written out inside other words
+    /// becomes `<>`, so it still follows the geometry; anything else is
+    /// fixed text. A field is kept as the words it shows.
+    pub fn retyped_text(&self, edited: &MText) -> DimText {
+        let typed = baked(edited);
+        let typed = typed.trim_end_matches("\\P");
+        let measured = escape_for_contents(&self.measured_label());
         if typed == measured || typed == "<>" || typed.is_empty() {
             return DimText::Measured;
         }
@@ -64,6 +69,23 @@ impl Dimension {
     }
 }
 
+/// `text`'s contents with each field marker replaced by the words the field
+/// shows: a dimension keeps no fields of its own.
+fn baked(text: &MText) -> String {
+    let values = text.field_values();
+    let mut contents = text.contents.clone();
+    for span in text.field_spans().into_iter().rev() {
+        let shown = contents
+            .get(span.clone())
+            .and_then(marker_index)
+            .and_then(|i| values.get(i))
+            .map(|value| escape_for_contents(value))
+            .unwrap_or_default();
+        contents.replace_range(span, &shown);
+    }
+    contents
+}
+
 /// The first of a dimension's pieces that is words.
 fn first_label(pieces: &[Entity]) -> Option<MText> {
     pieces.iter().find_map(|piece| match piece {
@@ -96,26 +118,72 @@ mod tests {
         assert_eq!(d.editable_text(), "");
     }
 
+    fn typed(d: &Dimension, contents: &str) -> DimText {
+        let mut edited = d.text_in_place("").unwrap();
+        edited.contents = contents.to_owned();
+        d.retyped_text(&edited)
+    }
+
     #[test]
     fn the_measurement_kept_in_the_words_stays_live() {
         let d = twenty();
         assert_eq!(
-            d.retyped_text("2x 20.00 TYP"),
+            typed(&d, "2x 20.00 TYP"),
             DimText::Custom("2x <> TYP".into())
         );
-        assert_eq!(d.retyped_text("20.00"), DimText::Measured);
-        assert_eq!(d.retyped_text("<>"), DimText::Measured);
-        assert_eq!(d.retyped_text("<> H7"), DimText::Custom("<> H7".into()));
+        assert_eq!(typed(&d, "20.00"), DimText::Measured);
+        assert_eq!(typed(&d, "<>"), DimText::Measured);
+        assert_eq!(typed(&d, "<> H7"), DimText::Custom("<> H7".into()));
+        assert_eq!(
+            typed(&d, "{\\L20.00}\\PSEE NOTE"),
+            DimText::Custom("{\\L<>}\\PSEE NOTE".into()),
+            "formatting and line breaks are kept"
+        );
     }
 
     #[test]
     fn other_words_are_fixed_text() {
         let d = twenty();
-        assert_eq!(d.retyped_text("20.50"), DimText::Custom("20.50".into()));
+        assert_eq!(typed(&d, "20.50"), DimText::Custom("20.50".into()));
+        assert_eq!(typed(&d, "SEE NOTE"), DimText::Custom("SEE NOTE".into()));
         assert_eq!(
-            d.retyped_text("SEE NOTE"),
-            DimText::Custom("SEE NOTE".into())
+            typed(&d, "20.00\\P"),
+            DimText::Measured,
+            "a last empty line"
         );
+    }
+
+    #[test]
+    fn a_field_is_kept_as_the_words_it_shows() {
+        let d = twenty();
+        let mut edited = d.text_in_place("<> ").unwrap();
+        let at = edited.contents.len();
+        let shown = Some(crate::block::FieldValue::Text("A{1}".into()));
+        let field = crate::block::DataField::new("AcVar", "x", shown);
+        assert!(edited.insert_field(at, field).is_some());
+        assert_eq!(
+            d.retyped_text(&edited),
+            DimText::Custom("<> A\\{1\\}".into())
+        );
+    }
+
+    #[test]
+    fn several_lines_are_drawn_and_stand_taller() {
+        let mut d = twenty();
+        d.text = DimText::Custom("<>\\PSEE NOTE".into());
+        assert_eq!(d.label(), "20.00\nSEE NOTE");
+        let words: Vec<_> = d
+            .picture()
+            .into_iter()
+            .filter_map(|piece| match piece {
+                Entity::MText(t) => Some(t.contents),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(words, ["20.00\\PSEE NOTE"]);
+        let one = super::super::font::contents_height("20.00", 2.5);
+        let two = super::super::font::contents_height("20.00\\PSEE NOTE", 2.5);
+        assert!((one - 2.5).abs() < 1e-9 && two > 1.5 * one);
     }
 
     #[test]

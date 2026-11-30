@@ -12,7 +12,9 @@ pub enum DimText {
     Measured,
     /// No text at all (AutoCAD: a single space).
     Hidden,
-    /// Typed text; the first `<>` stands for the measurement.
+    /// Typed text, as multiline text contents (format codes, `\P` line
+    /// breaks), as AutoCAD files it; the first `<>` stands for the
+    /// measurement.
     Custom(String),
 }
 
@@ -105,12 +107,17 @@ pub fn angle_text(style: &DimStyle, radians: f64) -> String {
     shown
 }
 
-/// What to print for `text` given the generated `measured` string.
+/// What to print for `text` given the generated `measured` string, as plain
+/// words (format codes gone, line breaks as line breaks).
 pub fn shown(text: &DimText, measured: &str) -> String {
     match text {
         DimText::Measured => measured.to_owned(),
         DimText::Hidden => String::new(),
-        DimText::Custom(typed) => expand_codes(&typed.replacen("<>", measured, 1)),
+        DimText::Custom(typed) => {
+            let contents = expand_codes(typed);
+            let words = crate::text::plain_text_of(&contents, 0..contents.len());
+            words.replacen("<>", measured, 1)
+        }
     }
 }
 

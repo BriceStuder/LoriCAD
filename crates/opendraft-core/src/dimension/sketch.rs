@@ -187,7 +187,8 @@ impl Sketch {
         }
         self.pieces.push(Entity::MText(Box::new(label)));
         if style.text_frame {
-            let (half_w, half_h) = (width / 2.0 + style.text_gap, h / 2.0 + style.text_gap);
+            let tall = font::contents_height(contents, h);
+            let (half_w, half_h) = (width / 2.0 + style.text_gap, tall / 2.0 + style.text_gap);
             let (run, up) = (direction(angle), direction(angle + FRAC_PI_2));
             let corner =
                 |sx: f64, sy: f64| along(along(frame_at, run, sx * half_w), up, sy * half_h);

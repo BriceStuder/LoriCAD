@@ -35,6 +35,8 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     };
     let contents = dim.contents();
     let width = font::contents_width(&contents, h);
+    // Several lines of text stand taller than one.
+    let th = font::contents_height(&contents, h);
     let clearance = if label.is_empty() {
         0.0
     } else {
@@ -84,8 +86,8 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
             let up = direction(angle + FRAC_PI_2);
             let lift = match s.text_above {
                 0 => 0.0,
-                4 => -(g + h / 2.0),
-                _ => g + h / 2.0,
+                4 => -(g + th / 2.0),
+                _ => g + th / 2.0,
             };
             (along(on_line, up, lift), angle)
         }
@@ -124,7 +126,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let breaks = text_in && has_text && s.text_above == 0 && dim.text_pos.is_none();
     let draw = |out: &mut Sketch, a: Point, b: Point| {
         if breaks {
-            for (x, y) in outside_box(a, b, centre, text_angle, (width / 2.0 + g, h / 2.0 + g)) {
+            for (x, y) in outside_box(a, b, centre, text_angle, (width / 2.0 + g, th / 2.0 + g)) {
                 out.line(x, y);
             }
         } else {

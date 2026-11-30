@@ -106,6 +106,8 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let span = dist(q1, q2);
     let contents = dim.contents();
     let width = font::contents_width(&contents, h);
+    // Several lines of text stand taller than one.
+    let th = font::contents_height(&contents, h);
     let clearance = if label.is_empty() {
         0.0
     } else {
@@ -157,7 +159,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     } else {
         1.0
     };
-    let lift = g + h / 2.0;
+    let lift = g + th / 2.0;
     let offset = |above: u8| -> (f64, f64) {
         match above {
             1 | 3 => (up.0 * lift, up.1 * lift),
@@ -281,7 +283,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let breaks = has_text && text_in && centred && dim.text_pos.is_none();
     for (a, b) in lines {
         if breaks {
-            for (x, y) in outside_box(a, b, centre, text_angle, (width / 2.0 + g, h / 2.0 + g)) {
+            for (x, y) in outside_box(a, b, centre, text_angle, (width / 2.0 + g, th / 2.0 + g)) {
                 out.line(x, y);
             }
         } else {
@@ -294,7 +296,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
         let gap = dist(foot, centre);
         if gap > h {
             if let Some(u) = unit(sub(centre, foot)) {
-                out.line(foot, along(centre, u, -(h / 2.0 + g)));
+                out.line(foot, along(centre, u, -(th / 2.0 + g)));
             }
         }
     }

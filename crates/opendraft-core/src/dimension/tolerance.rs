@@ -135,16 +135,15 @@ impl Dimension {
         match &self.text {
             DimText::Measured => self.measured_contents(),
             DimText::Hidden => String::new(),
+            // Typed text is multiline text contents already (line breaks,
+            // bold, colours), as AutoCAD files it.
             DimText::Custom(typed) => {
                 let typed = expand_codes(typed);
                 match typed.split_once("<>") {
-                    Some((before, after)) => format!(
-                        "{}{}{}",
-                        escape_for_contents(before),
-                        self.measured_contents(),
-                        escape_for_contents(after)
-                    ),
-                    None => escape_for_contents(&typed),
+                    Some((before, after)) => {
+                        format!("{before}{}{after}", self.measured_contents())
+                    }
+                    None => typed,
                 }
             }
         }
@@ -227,7 +226,11 @@ mod tests {
             tol_plus: 0.1,
             ..DimStyle::default()
         });
+        // Typed text is multiline text contents: `{}` is a group, and
+        // braces to show are escaped.
         d.text = DimText::Custom("{<>} TYP".to_owned());
+        assert_eq!(d.contents(), "{10.00±0.10} TYP");
+        d.text = DimText::Custom("\\{<>\\} TYP".to_owned());
         assert_eq!(d.contents(), "\\{10.00±0.10\\} TYP");
         d.text = DimText::Custom("none".to_owned());
         assert_eq!(d.contents(), "none");

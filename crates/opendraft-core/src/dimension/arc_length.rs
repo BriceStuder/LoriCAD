@@ -184,7 +184,7 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     // so it is raised by how far the arc sags under the text's ends.
     let half = (width / 2.0).min(ra);
     let sag = ra - (ra * ra - half * half).sqrt();
-    let lift = g + h / 2.0 + if horizontal { 0.0 } else { sag };
+    let lift = g + font::contents_height(&contents, h) / 2.0 + if horizontal { 0.0 } else { sag };
     let centred = s.text_above == 0 && text_in && !horizontal;
     let default_centre = {
         let m = along(c, radial, ra);
