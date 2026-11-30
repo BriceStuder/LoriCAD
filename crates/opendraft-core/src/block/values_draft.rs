@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use super::attribute::{AttributeDefinitionId, AttributeReference};
-use super::{BlockDef, FieldText};
+use super::{BlockDef, DataField, FieldRun, FieldText};
 
 /// One attribute of the block being inserted.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,6 +21,9 @@ pub struct ValueRow {
     /// The definition's default, kept as it is (a data field stays a field)
     /// while `text` is still what it shows.
     pub default: FieldText,
+    /// A data field chosen for this row, kept while `text` is still what it
+    /// shows (typing over it makes the value plain text).
+    pub field: Option<FieldText>,
     pub invisible: bool,
     /// Preset: not asked, so it is shown with the others, folded away.
     pub preset: bool,
@@ -32,11 +35,16 @@ pub struct ValueRow {
 impl ValueRow {
     /// The value this row gives the insert.
     pub fn value(&self) -> FieldText {
-        if self.text == self.default.display() {
-            self.default.clone()
-        } else {
-            FieldText::Literal(self.text.clone())
+        match &self.field {
+            Some(field) if self.text == field.display() => field.clone(),
+            _ if self.text == self.default.display() => self.default.clone(),
+            _ => FieldText::Literal(self.text.clone()),
         }
+    }
+
+    /// Whether the value is a data field (chosen, or the default's).
+    pub fn is_field(&self) -> bool {
+        matches!(self.value(), FieldText::Runs(_))
     }
 
     /// Asked in the form's main list (not preset, not constant).
@@ -54,6 +62,9 @@ pub struct ValuesDraft {
     /// Radians counter-clockwise.
     pub rotation: f64,
     pub rows: Vec<ValueRow>,
+    /// The row to come back to when the form opens again (after the Field
+    /// dialog); the first asked one otherwise.
+    pub resume_at: Option<usize>,
 }
 
 impl ValuesDraft {
@@ -71,6 +82,7 @@ impl ValuesDraft {
                 },
                 text: d.default_value.display(),
                 default: d.default_value.clone(),
+                field: None,
                 invisible: d.flags.invisible(),
                 preset: d.flags.preset(),
                 constant: d.flags.constant(),
@@ -81,6 +93,18 @@ impl ValuesDraft {
             scale,
             rotation,
             rows,
+            resume_at: None,
+        }
+    }
+
+    /// Give row `row` the data field `field` (evaluated, so it shows its
+    /// value), and come back to that row.
+    pub fn set_field(&mut self, row: usize, field: DataField) {
+        if let Some(r) = self.rows.get_mut(row).filter(|r| !r.constant) {
+            let value = FieldText::Runs(vec![FieldRun::Field(field)]);
+            r.text = value.display();
+            r.field = Some(value);
+            self.resume_at = Some(row);
         }
     }
 
@@ -212,6 +236,20 @@ mod tests {
                 ("MAKER".into(), "ACME".into())
             ]
         );
+    }
+
+    #[test]
+    fn a_chosen_field_is_the_value_until_it_is_typed_over() {
+        let mut draft = ValuesDraft::new(block(), (1.0, 1.0), 0.0);
+        draft.set_field(0, DataField::variable("Title", ""));
+        assert!(draft.rows[0].is_field());
+        assert_eq!(draft.resume_at, Some(0));
+        assert!(matches!(draft.references()[0].value, FieldText::Runs(_)));
+        draft.rows[0].text = "typed".into();
+        assert!(!draft.rows[0].is_field());
+        assert_eq!(draft.references()[0].value.display(), "typed");
+        draft.set_field(2, DataField::variable("Title", ""));
+        assert_eq!(draft.rows[2].field, None, "a constant takes no field");
     }
 
     #[test]

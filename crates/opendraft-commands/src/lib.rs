@@ -63,7 +63,7 @@ pub use polyline_curve_action::SetPolylineCurve;
 pub use prompt::{
     Answer, BlockDialogButton, Cancelled, DynamicDimensions, Ghost, GhostStyle, Hint, Keyword,
     Marker, NumberOptions, NumberOrPoint, Options, Picked, PointOptions, Prompt, Reply, Swept,
-    TextOptions, Wants, Wording,
+    TextOptions, ValuesButton, Wants, Wording,
 };
 pub use properties_action::SetProperties;
 pub use raster_action::{SetRasterDefinitions, SetRasterSettings};

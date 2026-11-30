@@ -8,7 +8,7 @@ use opendraft_core::block::values_draft::ValuesDraft;
 use opendraft_core::block::{DataField, FieldDraft};
 
 use super::{Cancelled, Editor, Options, Prompt, Reply, Wants};
-use crate::BlockDialogButton;
+use crate::{BlockDialogButton, ValuesButton};
 
 /// What the user did with the Attribute Editor.
 #[derive(Clone, Debug, PartialEq)]
@@ -69,17 +69,16 @@ impl Editor {
     }
 
     /// Open the attribute values form of a block being inserted on `draft`
-    /// and wait: the draft as it was closed, and whether it was accepted (OK)
-    /// rather than dismissed (Cancel, which still inserts, with the defaults).
+    /// and wait: the draft as it was closed, and the button that closed it.
     pub fn ask_attribute_values(
         &self,
         draft: ValuesDraft,
-    ) -> Result<(ValuesDraft, bool), Cancelled> {
+    ) -> Result<(ValuesDraft, ValuesButton), Cancelled> {
         let options = Options::<()>::new("Edit Attributes");
         let mut prompt = Prompt::new(Wants::AttributeValuesDialog, &options, None);
         prompt.attribute_values = Some(Box::new(draft));
         match self.ask(prompt)? {
-            Reply::AttributeValues(draft, accepted) => Ok((*draft, accepted)),
+            Reply::AttributeValues(draft, button) => Ok((*draft, button)),
             _ => Err(Cancelled),
         }
     }

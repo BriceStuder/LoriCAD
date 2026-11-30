@@ -2,10 +2,11 @@
 //! placed (`ATTDIA` 1): the block's name, then the attribute values form
 //! (`attribute_form.rs`). OK (or Enter in a field) inserts with what was
 //! typed; Cancel (or Esc, or the close button) still inserts, with the
-//! defaults, since the block is already placed.
+//! defaults, since the block is already placed. A row's field button closes
+//! it for the Field dialog, and it opens again on that row.
 
 use eframe::egui;
-use opendraft_commands::{Reply, Wants};
+use opendraft_commands::{Reply, ValuesButton, Wants};
 use opendraft_ui::widgets;
 use rust_i18n::t;
 
@@ -34,7 +35,7 @@ impl OpenDraftApp {
         let Some(mut form) = self.state.command_dialogs.values.take() else {
             return;
         };
-        let (mut open, mut accepted) = (true, None);
+        let (mut open, mut pressed) = (true, None);
         let theme = &self.theme;
         let document = self.state.session().document();
         let title = opendraft_ui::i18n::tr("Edit Attributes");
@@ -42,26 +43,30 @@ impl OpenDraftApp {
         widgets::dialog(ctx, theme, &title, &mut open, width, |ui| {
             ui.label(t!("Block name: %{name}", name = form.draft.block.name));
             ui.add_space(8.0);
-            if form.show(ui, theme, document).submitted {
-                accepted = Some(true);
+            let shown = form.show(ui, theme, document);
+            if shown.submitted {
+                pressed = Some(ValuesButton::Ok);
+            }
+            if let Some(row) = shown.field {
+                pressed = Some(ValuesButton::Field(row));
             }
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
-                        accepted = Some(false);
+                        pressed = Some(ValuesButton::Cancel);
                     }
                     if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
-                        accepted = Some(true);
+                        pressed = Some(ValuesButton::Ok);
                     }
                 });
             });
         });
-        let accepted = accepted.or((!open).then_some(false));
-        match accepted {
-            Some(ok) => self
+        let pressed = pressed.or((!open).then_some(ValuesButton::Cancel));
+        match pressed {
+            Some(button) => self
                 .state
-                .reply(Reply::AttributeValues(Box::new(form.draft), ok)),
+                .reply(Reply::AttributeValues(Box::new(form.draft), button)),
             None => self.state.command_dialogs.values = Some(form),
         }
     }

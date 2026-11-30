@@ -14,7 +14,7 @@ use opendraft_core::{
 };
 
 pub use crate::answer::{Answer, NumberOrPoint, Picked, Swept};
-pub use crate::reply::{BlockDialogButton, Reply};
+pub use crate::reply::{BlockDialogButton, Reply, ValuesButton};
 pub use crate::wants::{Hint, Wants};
 pub use crate::wording::Wording;
 

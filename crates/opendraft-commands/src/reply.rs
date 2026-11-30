@@ -17,6 +17,18 @@ pub enum BlockDialogButton {
     SelectObjects,
 }
 
+/// What closed the attribute values form of a block being inserted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ValuesButton {
+    /// OK (or Enter in a field): insert with the values typed.
+    Ok,
+    /// Cancel: insert with the defaults.
+    Cancel,
+    /// The field button of this row: choose a data field for it, then come
+    /// back to the form.
+    Field(usize),
+}
+
 /// What the UI sends back.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Reply {
@@ -37,8 +49,8 @@ pub enum Reply {
     /// The Attribute Editor, closed to choose a data field for a value.
     AttributeEditorField(Box<EditorDraft>),
     /// The attribute values form of a block being inserted: what it holds,
-    /// and whether it was accepted (OK) or dismissed (Cancel: the defaults).
-    AttributeValues(Box<ValuesDraft>, bool),
+    /// and the button that closed it.
+    AttributeValues(Box<ValuesDraft>, ValuesButton),
     /// The Block Definition dialog, closed by a button.
     BlockDialog(Box<BlockDraft>, BlockDialogButton),
     /// The Field dialog, accepted: the field it made.
