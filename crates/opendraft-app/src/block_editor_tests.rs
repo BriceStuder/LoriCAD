@@ -181,3 +181,21 @@ fn a_drawing_with_unsaved_block_changes_does_not_close() {
     assert!(state.docs[0].block_edit.as_ref().unwrap().closing);
     assert!(!state.try_exit());
 }
+
+#[test]
+fn the_block_editor_draws_on_layer_0_and_gives_the_drawing_its_layer_back() {
+    use opendraft_core::LayerId;
+    let mut state = with_box();
+    let walls = state.new_layer();
+    state.set_current_layer(walls);
+    state.bedit();
+    let current = |state: &AppState| state.docs[state.active].session.document().current_layer();
+    assert_eq!(current(&state), LayerId::DEFAULT);
+    // Choosing another layer in the editor, then saving and closing, leaves
+    // the drawing's current layer as it was.
+    let other = state.new_layer();
+    state.set_current_layer(other);
+    state.close_block_editor(true);
+    assert!(!state.in_block_editor());
+    assert_eq!(current(&state), walls);
+}
