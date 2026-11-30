@@ -67,7 +67,9 @@ pub(super) fn viewport_mode(ctx: &egui::Context) -> bool {
 }
 
 /// The dialog as its own OS window (an immediate viewport): the same body,
-/// in a native frame the user can drag to another monitor.
+/// in a native frame the user can drag to another monitor and make wider
+/// (never narrower than `width`): the body follows the window's width, and
+/// the size is kept for the session.
 pub(super) fn dialog_window<R>(
     ctx: &egui::Context,
     theme: &Theme,
@@ -110,7 +112,8 @@ pub(super) fn dialog_window<R>(
     let builder = egui::ViewportBuilder::default()
         .with_title(title)
         .with_inner_size(size)
-        .with_resizable(false)
+        .with_min_inner_size(egui::vec2(width + 2.0 * margin, 1.0))
+        .with_resizable(true)
         .with_minimize_button(false)
         .with_maximize_button(false)
         .with_window_level(egui::WindowLevel::AlwaysOnTop);
@@ -130,6 +133,11 @@ pub(super) fn dialog_window<R>(
             let at = (outer.min.to_vec2() * ctx.pixels_per_point()).to_pos2();
             ctx.data_mut(|d| d.insert_temp(last_pos_id, (at, epoch_now)));
         }
+        // The body is as wide as the window the user may have widened.
+        let inside = ctx
+            .input(|i| i.viewport().inner_rect)
+            .map_or(width, |r| r.width() - 2.0 * margin);
+        let body = width.max(inside);
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
@@ -141,7 +149,7 @@ pub(super) fn dialog_window<R>(
                 // about the content; measure the content in a scope of its own.
                 let content = ui.scope(|ui| {
                     ui.spacing_mut().item_spacing = egui::vec2(theme.unit, theme.unit * 0.5);
-                    ui.set_width(width);
+                    ui.set_width(body);
                     add.take().map(|f| f(ui))
                 });
                 result = content.inner;

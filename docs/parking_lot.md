@@ -144,6 +144,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 
 ## Interface
 
+- Resizing dialogs: only their width, not their height (lists in dialogs have fixed heights); the width added is kept for the session, not saved; other dialogs with fixed inner widths do not use the extra room yet (the Attribute Editor's list does); resizing a dialog in its own OS window checked by hand on Windows only.
 - Ribbon: stages between a whole panel and a collapsed one (small icon-only rows, large buttons turning small: only whole-panel-to-button collapse is built), a scroll arrow for a tab too wide even when every panel is collapsed, pinning a flyout open, contextual tabs for a selected object (only the Block Editor and layouts have contextual tabs), Alt-key hints.
 - Command line: history kept between sessions and answers typed inside a command recorded, a user-editable alias table, user-rebindable shortcuts, icons in suggestions.
 - Command line strip: dragging the grip straight to a new place (it floats first), a settings button on the grip, Ctrl+9 reopening it where it was.

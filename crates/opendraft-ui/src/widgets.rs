@@ -8,6 +8,7 @@ use crate::Theme;
 
 mod cards;
 mod containers;
+mod dialog_resize;
 mod dialog_window;
 mod placement;
 
