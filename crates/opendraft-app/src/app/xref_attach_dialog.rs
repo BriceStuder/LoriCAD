@@ -1,7 +1,8 @@
 //! The Attach External Reference dialog XATTACH opens, laid out as AutoCAD's:
 //! the name and path on top; the reference type and path type side by side;
 //! the insertion point, scale and rotation below, each "specified on-screen"
-//! or typed. Anything left on-screen is asked in the drawing after OK.
+//! or typed. The file chooser opens first, as AutoCAD's does. Anything left
+//! on-screen is asked in the drawing after OK.
 
 use eframe::egui;
 use opendraft_commands::{Reply, Wants};
@@ -9,9 +10,9 @@ use opendraft_core::{Point, XrefAttachDraft, XrefKind, XrefPathType};
 use opendraft_ui::widgets;
 
 use super::OpenDraftApp;
+use crate::xref_source::{source_problem, stem_of, DRAWINGS};
 
 const WIDTH: f32 = 560.0;
-const DRAWINGS: (&str, &[&str]) = ("Drawings", &["odraft", "dxf", "dwg"]);
 
 impl OpenDraftApp {
     pub(super) fn xref_attach_window(&mut self, ctx: &egui::Context) {
@@ -24,14 +25,34 @@ impl OpenDraftApp {
             self.state.command_dialogs.xref_attach = None;
             return;
         };
+        let dir = self.state.xref_host_dir().map(std::path::PathBuf::from);
         if self.state.command_dialogs.xref_attach.is_none() {
-            self.state.command_dialogs.xref_attach = start.map(|draft| *draft);
+            let Some(mut draft) = start.map(|draft| *draft) else {
+                return;
+            };
+            // The file chooser opens first, as AutoCAD's does; cancelling it
+            // ends the command.
+            if draft.source_path.trim().is_empty() {
+                match self.state.picker.open_file(
+                    "Attach External Reference",
+                    dir.as_deref(),
+                    DRAWINGS,
+                ) {
+                    Some(path) => choose(&mut draft, &path),
+                    None => {
+                        self.state.cancel_command();
+                        return;
+                    }
+                }
+            }
+            self.state.command_dialogs.xref_attach = Some(draft);
         }
         let Some(mut draft) = self.state.command_dialogs.xref_attach.take() else {
             return;
         };
-        let problem = draft.problem(self.state.session().document());
-        let dir = self.state.xref_host_dir().map(std::path::PathBuf::from);
+        let problem = draft
+            .problem(self.state.session().document())
+            .or_else(|| source_problem(&draft.source_path, self.state.xref_host_dir().as_deref()));
         let picker = &mut self.state.picker;
         let theme = &self.theme;
         let (mut open, mut accepted, mut cancel) = (true, false, false);
@@ -128,14 +149,9 @@ fn name_and_path(
                 let room = (ui.available_width() - 88.0).max(120.0);
                 ui.add(egui::TextEdit::singleline(&mut draft.source_path).desired_width(room));
                 if widgets::secondary_button(ui, theme, "Browse...").clicked() {
-                    let old_stem = stem_of(&draft.source_path);
                     if let Some(path) = picker.open_file("Attach External Reference", dir, DRAWINGS)
                     {
-                        let stem = stem_of(&path.to_string_lossy());
-                        if draft.name.trim().is_empty() || draft.name == old_stem {
-                            draft.name = stem;
-                        }
-                        draft.source_path = path.to_string_lossy().into_owned();
+                        choose(draft, &path);
                     }
                 }
             });
@@ -143,11 +159,14 @@ fn name_and_path(
         });
 }
 
-fn stem_of(path: &str) -> String {
-    std::path::Path::new(path)
-        .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "xref".to_owned())
+/// A file was chosen: use it, and name the reference for it unless the name
+/// was changed by hand.
+fn choose(draft: &mut XrefAttachDraft, path: &std::path::Path) {
+    let old_stem = stem_of(&draft.source_path);
+    if draft.name.trim().is_empty() || draft.name == old_stem {
+        draft.name = stem_of(&path.to_string_lossy());
+    }
+    draft.source_path = path.to_string_lossy().into_owned();
 }
 
 fn insertion(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, value: &mut Option<Point>) {

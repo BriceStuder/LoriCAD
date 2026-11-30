@@ -1,10 +1,13 @@
 //! What the palette's toolbar and row menu can do, and when each is allowed.
 
+use std::path::{Path, PathBuf};
+
 use opendraft_ui::{icons, key};
 
 use super::rows::Row;
 use crate::state::AppState;
 use crate::xref_cmd;
+use crate::xref_source::DRAWINGS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Action {
@@ -79,7 +82,20 @@ impl Action {
                 state.start_command("XREFDETACH", move |ed| xref_cmd::detach_block(ed, b));
             }
             (Self::Path, Some(b)) => {
-                state.start_command("XREFPATH", move |ed| xref_cmd::edit_path_block(ed, b));
+                // The file chooser opens where the reference is found, or
+                // beside the drawing; cancelling it changes nothing.
+                let found = row
+                    .and_then(|r| Path::new(&r.found).parent().map(Path::to_path_buf))
+                    .filter(|dir| !dir.as_os_str().is_empty());
+                let start = found.or_else(|| state.xref_host_dir().map(PathBuf::from));
+                let chosen = state
+                    .picker
+                    .open_file("Select New Path", start.as_deref(), DRAWINGS);
+                if let Some(file) = chosen {
+                    state.start_command("XREFPATH", move |ed| {
+                        crate::xref_apply::repath(ed, b, file)
+                    });
+                }
             }
             (Self::Bind, Some(b)) => {
                 let kind = state.xref_defaults().bind_type;
@@ -132,5 +148,21 @@ mod tests {
         assert!(Action::Detach.refused(Some(&row(None))).is_none());
         assert!(Action::Detach.refused(Some(&row(Some(0)))).is_some());
         assert!(Action::Reload.refused(Some(&row(Some(0)))).is_none());
+    }
+
+    #[test]
+    fn change_path_asks_for_a_file_and_cancelling_it_changes_nothing() {
+        use crate::picker::{Script, ScriptedPicker};
+
+        let script = Script::default();
+        script.will_open_file(None);
+        let mut state = AppState::new();
+        state.picker = Box::new(ScriptedPicker(script.clone()));
+        Action::Path.run(&mut state, Some(&row(None)));
+        assert_eq!(
+            script.file_dialogs(),
+            [("Select New Path".to_owned(), "Drawings".to_owned())]
+        );
+        assert!(!state.command_running(), "nothing to change");
     }
 }

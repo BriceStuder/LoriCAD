@@ -3,6 +3,8 @@
 //! one transaction, so attach, reload, unload, detach and path edits undo in
 //! one step and a failure leaves the drawing as it was.
 
+use std::path::PathBuf;
+
 use opendraft_commands::{
     AddLayer, Cancelled, Editor, ModifyAttributes, ModifyEntities, ModifyLayers, RemoveEntities,
     RemoveLayer, SetBlocks, SetLayouts, SetLinetypes, SetTextStyles, SetXrefs, Transaction,
@@ -262,6 +264,30 @@ pub(crate) fn edit_path(
     })
 }
 
+/// The palette's Change path: point the reference at the chosen `file`,
+/// written in the form its path already has, then reload it from there. A
+/// reference saved with no path keeps none only when the file sits beside
+/// the drawing; elsewhere it could not be found again, so it goes relative.
+pub(crate) fn repath(ed: &mut Editor, block: BlockId, file: PathBuf) -> Result<(), Cancelled> {
+    let host = crate::xref_cmd::host_dir(ed).map(PathBuf::from);
+    let Some(kind) = ed.read(move |doc| doc.xref(block).map(|x| x.path_type))? else {
+        ed.say(key!("That external reference is not in the drawing."));
+        return Ok(());
+    };
+    let beside = host.is_some() && file.parent() == host.as_deref();
+    let kind = match kind {
+        XrefPathType::NoPath if !beside => XrefPathType::Relative,
+        kind => kind,
+    };
+    let (saved, used, note) = opendraft_files::format_saved_path(&file, host.as_deref(), kind);
+    edit_path(ed, block, saved, used)?;
+    ed.say(key!("Edited the external reference path."));
+    if let Some(note) = note {
+        ed.say(Wording::plain(note));
+    }
+    crate::xref_cmd::reload_block(ed, block)
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::atomic::AtomicBool;
@@ -479,6 +505,43 @@ mod tests {
     /// The public `reload` name clashes with the local variable above.
     fn reload_plan(ed: &mut Editor, plan: XrefPlan) -> Result<(), Cancelled> {
         super::reload(ed, plan)
+    }
+
+    #[test]
+    fn a_chosen_file_becomes_the_path_and_the_reference_reloads_from_it() {
+        use opendraft_commands::Wants;
+        use opendraft_files::{FileFormat, NativeFormat};
+
+        let mut state = AppState::new();
+        let plan = planned(state.session().document(), request());
+        let root = plan.xref.block;
+        state.start_command("XATTACH", move |ed| {
+            attach(ed, plan, Point::new(0.0, 0.0), (1.0, 1.0), 0.0)
+        });
+        state.settle_command();
+        state.start_command("Unload", move |ed| unload(ed, root));
+        state.settle_command();
+        assert!(state.session().document().xref_is_unloaded(root));
+
+        let file =
+            std::env::temp_dir().join(format!("od-xref-repath-{}.odraft", std::process::id()));
+        std::fs::write(&file, NativeFormat.write(&source()).unwrap().bytes).unwrap();
+        let chosen = file.clone();
+        state.start_command("XREFPATH", move |ed| repath(ed, root, chosen));
+        state.settle_command();
+        assert_eq!(state.waiting().map(|ask| ask.wants), Some(Wants::XrefLoad));
+        state.sync_xref_load();
+        state.settle_command();
+
+        let doc = state.session().document();
+        let record = doc.xref(root).unwrap();
+        // An unsaved drawing has no folder to be relative to.
+        assert_eq!(record.path, file.to_string_lossy());
+        assert_eq!(record.path_type, XrefPathType::Full);
+        assert!(!doc.xref_is_unloaded(root), "reloaded from the new file");
+        assert_eq!(doc.block(root).unwrap().entities.len(), 1);
+        assert_eq!(doc.validate(), Ok(()));
+        let _ = std::fs::remove_file(file);
     }
 }
 
