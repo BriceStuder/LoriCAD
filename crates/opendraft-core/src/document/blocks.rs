@@ -160,8 +160,18 @@ impl Document {
             ..self.clone_tables()
         };
         // As in AutoCAD, what is drawn in a block goes on layer 0 unless
-        // chosen otherwise; the drawing keeps its own current layer.
-        doc.current_layer = LayerId::DEFAULT;
+        // chosen otherwise; the drawing keeps its own current layer. Layer 0
+        // turned off is turned on here, and off again by the save
+        // (`block_edit_save`); frozen, it cannot be current, so the drawing's
+        // current layer stays; locked, it stays locked.
+        if let Some(zero) = doc.layer(LayerId::DEFAULT).filter(|l| !l.frozen) {
+            if !zero.on {
+                let mut zero = zero.clone();
+                zero.on = true;
+                doc.replace_layer(zero);
+            }
+            doc.current_layer = LayerId::DEFAULT;
+        }
         // The schema moves with the geometry, to the origin.
         doc.block_editor_dynamic = block
             .dynamic

@@ -199,3 +199,69 @@ fn the_block_editor_draws_on_layer_0_and_gives_the_drawing_its_layer_back() {
     assert!(!state.in_block_editor());
     assert_eq!(current(&state), walls);
 }
+
+/// `with_box`, with a current layer "Walls" and layer 0 changed by `change`.
+fn with_layer_0(
+    change: impl Fn(&mut opendraft_core::Layer),
+) -> (AppState, opendraft_core::LayerId) {
+    use opendraft_core::LayerId;
+    let mut state = with_box();
+    let walls = state.new_layer();
+    state.set_current_layer(walls);
+    let mut zero = state
+        .session()
+        .document()
+        .layer(LayerId::DEFAULT)
+        .unwrap()
+        .clone();
+    change(&mut zero);
+    state.perform(opendraft_commands::ModifyLayers::new("Layers", vec![zero]));
+    (state, walls)
+}
+
+/// Open the Block Editor on "Box" (its reference may not be selectable).
+fn edit_box(state: &mut AppState) {
+    let id = state.session().document().blocks()[0].id;
+    state.open_block_editor(id);
+    assert!(state.in_block_editor());
+}
+
+fn layer_0(state: &AppState) -> opendraft_core::Layer {
+    let document = state.docs[state.active].session.document();
+    document
+        .layer(opendraft_core::LayerId::DEFAULT)
+        .unwrap()
+        .clone()
+}
+
+#[test]
+fn layer_0_turned_off_is_on_in_the_block_editor_and_off_again_after() {
+    use opendraft_core::LayerId;
+    for save in [true, false] {
+        let (mut state, walls) = with_layer_0(|l| l.on = false);
+        edit_box(&mut state);
+        assert!(layer_0(&state).on);
+        let current = state.session().document().current_layer();
+        assert_eq!(current, LayerId::DEFAULT);
+        state.close_block_editor(save);
+        assert!(!layer_0(&state).on);
+        assert_eq!(state.session().document().current_layer(), walls);
+    }
+}
+
+#[test]
+fn layer_0_frozen_leaves_the_current_layer_in_the_block_editor() {
+    let (mut state, walls) = with_layer_0(|l| l.frozen = true);
+    edit_box(&mut state);
+    assert_eq!(state.session().document().current_layer(), walls);
+    assert!(layer_0(&state).frozen);
+}
+
+#[test]
+fn layer_0_locked_is_current_and_stays_locked() {
+    use opendraft_core::LayerId;
+    let (mut state, _) = with_layer_0(|l| l.locked = true);
+    edit_box(&mut state);
+    assert_eq!(state.session().document().current_layer(), LayerId::DEFAULT);
+    assert!(layer_0(&state).locked);
+}
