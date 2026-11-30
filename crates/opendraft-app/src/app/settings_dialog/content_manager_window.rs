@@ -49,6 +49,11 @@ impl OpenDraftApp {
                 Request::InsertDrawingBlock(name) => self.state.insert_drawing_block(&name),
                 Request::AddObjects => self.state.start_command("LIBADD", library_add),
                 Request::PickImport => self.state.pick_blocks_to_import(),
+                Request::Export(which) => {
+                    if let Some(said) = self.state.export_block(which) {
+                        self.state.command_dialogs.content.say(said);
+                    }
+                }
                 Request::RenameDrawingBlock(id, name) => {
                     let before = self.state.session().revision();
                     let result = self.state.rename_block(id, &name);

@@ -88,6 +88,11 @@ impl AppState {
                 let place = crate::content_manager::Place::default();
                 self.command_dialogs.content.open_on(place);
             }
+            Request::Export(which) => {
+                if let Some(said) = self.export_block(which) {
+                    self.command_dialogs.blocks.say(said);
+                }
+            }
             Request::AddToLibrary(name) => {
                 let defaults = Arc::clone(self.defaults());
                 let doc = &self.docs[self.active];

@@ -81,6 +81,8 @@ pub enum Request {
     AddToLibrary(String),
     /// Open the Content Manager.
     ContentManager,
+    /// Ask where to write this block and write it, as WBLOCK does.
+    Export(crate::block_export::Exported),
 }
 
 /// A block's name being typed in place of its label.

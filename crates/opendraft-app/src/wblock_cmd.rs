@@ -22,7 +22,7 @@ impl AppState {
 }
 
 /// Whether `path` names a DXF.
-fn is_dxf(path: &std::path::Path) -> bool {
+pub(crate) fn is_dxf(path: &std::path::Path) -> bool {
     path.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("dxf"))
 }

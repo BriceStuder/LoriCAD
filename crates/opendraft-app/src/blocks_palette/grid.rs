@@ -10,6 +10,7 @@ use opendraft_core::BlockId;
 
 use super::lists::Tile;
 use super::{Palette, Renaming, Request};
+use crate::block_export::Exported;
 use crate::content_manager::thumbnails::Thumbnails;
 use crate::content_manager::Env as LibraryEnv;
 
@@ -101,6 +102,10 @@ fn library_menu(ui: &mut egui::Ui, info: &BlockInfo, requests: &mut Vec<Request>
         requests.push(Request::ShowInManager(info.id));
         ui.close_menu();
     }
+    if ui.button(t!("Export...")).clicked() {
+        requests.push(Request::Export(Exported::Library(info.id)));
+        ui.close_menu();
+    }
 }
 
 /// The right-click menu of a block of the drawing.
@@ -130,6 +135,10 @@ fn drawing_menu(
     }
     if ui.button(t!("Add to library")).clicked() {
         requests.push(Request::AddToLibrary(name.to_owned()));
+        ui.close_menu();
+    }
+    if ui.button(t!("Export...")).clicked() {
+        requests.push(Request::Export(Exported::Drawing(name.to_owned())));
         ui.close_menu();
     }
 }

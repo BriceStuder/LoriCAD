@@ -29,6 +29,20 @@ pub trait FilePicker {
         filter: Filter,
     ) -> Option<PathBuf>;
 
+    /// Like [`save`](Self::save), offering several kinds of file, the first
+    /// chosen at the start (a block as an `.oblock` or a DXF, say). A picker
+    /// that cannot offer more than one offers the first.
+    fn save_as_one_of(
+        &mut self,
+        title: &str,
+        suggested: &str,
+        directory: Option<&Path>,
+        filters: &[Filter],
+    ) -> Option<PathBuf> {
+        let first = filters.first().copied()?;
+        self.save(title, suggested, directory, first)
+    }
+
     /// Ask for a folder; `None` if the user cancelled.
     fn folder(&mut self, title: &str) -> Option<PathBuf>;
 
@@ -143,6 +157,25 @@ impl FilePicker for NativePicker {
             .set_title(title)
             .set_file_name(suggested)
             .add_filter(name, extensions);
+        if let Some(directory) = directory {
+            dialog = dialog.set_directory(directory);
+        }
+        self.shown(|| dialog.save_file())
+    }
+
+    fn save_as_one_of(
+        &mut self,
+        title: &str,
+        suggested: &str,
+        directory: Option<&Path>,
+        filters: &[Filter],
+    ) -> Option<PathBuf> {
+        let mut dialog = rfd::FileDialog::new()
+            .set_title(title)
+            .set_file_name(suggested);
+        for (name, extensions) in filters {
+            dialog = dialog.add_filter(*name, extensions);
+        }
         if let Some(directory) = directory {
             dialog = dialog.set_directory(directory);
         }
@@ -283,6 +316,22 @@ mod scripted {
             data.suggested.push(suggested.to_owned());
             data.filters.push(filter.0.to_owned());
             data.saves.pop_front().flatten()
+        }
+
+        fn save_as_one_of(
+            &mut self,
+            title: &str,
+            suggested: &str,
+            directory: Option<&Path>,
+            filters: &[Filter],
+        ) -> Option<PathBuf> {
+            let names: Vec<&str> = filters.iter().map(|f| f.0).collect();
+            let first = filters.first().copied()?;
+            let chosen = self.save(title, suggested, directory, first);
+            if let Some(last) = self.0 .0.borrow_mut().filters.last_mut() {
+                *last = names.join(" | ");
+            }
+            chosen
         }
 
         fn folder(&mut self, _title: &str) -> Option<PathBuf> {
