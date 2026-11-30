@@ -21,6 +21,7 @@ mod linear;
 mod ordinate;
 mod pick;
 mod radial;
+mod retype;
 mod sketch;
 mod style;
 mod text;
