@@ -1,12 +1,14 @@
 //! What the attribute values form holds while a block is inserted (`ATTDIA`
 //! 1): one row per attribute definition of the block, in definition order,
-//! each with the text typed so far. The form is drawn by the app (the insert
+//! each with the value typed so far (text and data fields, a field kept as
+//! one unit: see [`super::field_edit`]). The form is drawn by the app (the insert
 //! dialog, later the Blocks palette); turning it into the insert's references
 //! is here, so it is tested without a window.
 
 use std::sync::Arc;
 
 use super::attribute::{AttributeDefinitionId, AttributeReference};
+use super::field_edit;
 use super::{BlockDef, DataField, FieldRun, FieldText};
 
 /// One attribute of the block being inserted.
@@ -16,14 +18,13 @@ pub struct ValueRow {
     pub tag: String,
     /// The definition's prompt; the tag when it has none.
     pub prompt: String,
-    /// What the field shows and the user edits.
-    pub text: String,
-    /// The definition's default, kept as it is (a data field stays a field)
-    /// while `text` is still what it shows.
+    /// The value as it is being edited: text and data fields.
+    pub runs: Vec<FieldRun>,
+    /// The definition's default, kept as it is while the value is unchanged.
     pub default: FieldText,
-    /// A data field chosen for this row, kept while `text` is still what it
-    /// shows (typing over it makes the value plain text).
-    pub field: Option<FieldText>,
+    /// Where the caret was in the value, in characters as it reads, for a
+    /// field to go in there; the end when it is not known.
+    pub caret: Option<usize>,
     pub invisible: bool,
     /// Preset: not asked, so it is shown with the others, folded away.
     pub preset: bool,
@@ -35,16 +36,26 @@ pub struct ValueRow {
 impl ValueRow {
     /// The value this row gives the insert.
     pub fn value(&self) -> FieldText {
-        match &self.field {
-            Some(field) if self.text == field.display() => field.clone(),
-            _ if self.text == self.default.display() => self.default.clone(),
-            _ => FieldText::Literal(self.text.clone()),
+        if self.runs == field_edit::runs_of(&self.default) {
+            self.default.clone()
+        } else {
+            field_edit::text_of(&self.runs)
         }
     }
 
-    /// Whether the value is a data field (chosen, or the default's).
-    pub fn is_field(&self) -> bool {
-        matches!(self.value(), FieldText::Runs(_))
+    /// The value as it reads, each field by its value.
+    pub fn text(&self) -> String {
+        field_edit::shown(&self.runs)
+    }
+
+    /// Make the value the plain text `text`.
+    pub fn set_text(&mut self, text: &str) {
+        self.runs = field_edit::runs_of(&FieldText::Literal(text.to_owned()));
+    }
+
+    /// Whether the value holds a data field.
+    pub fn has_field(&self) -> bool {
+        self.runs.iter().any(|r| matches!(r, FieldRun::Field(_)))
     }
 
     /// Asked in the form's main list (not preset, not constant).
@@ -80,9 +91,9 @@ impl ValuesDraft {
                 } else {
                     d.prompt.clone()
                 },
-                text: d.default_value.display(),
+                runs: field_edit::runs_of(&d.default_value),
                 default: d.default_value.clone(),
-                field: None,
+                caret: None,
                 invisible: d.flags.invisible(),
                 preset: d.flags.preset(),
                 constant: d.flags.constant(),
@@ -97,13 +108,13 @@ impl ValuesDraft {
         }
     }
 
-    /// Give row `row` the data field `field` (evaluated, so it shows its
-    /// value), and come back to that row.
+    /// Put the data field `field` (evaluated, so it shows its value) in row
+    /// `row` where its caret was, and come back to that row.
     pub fn set_field(&mut self, row: usize, field: DataField) {
         if let Some(r) = self.rows.get_mut(row).filter(|r| !r.constant) {
-            let value = FieldText::Runs(vec![FieldRun::Field(field)]);
-            r.text = value.display();
-            r.field = Some(value);
+            let at = r.caret.unwrap_or_else(|| r.text().chars().count());
+            r.runs = field_edit::with_field(&r.runs, at, field);
+            r.caret = None;
             self.resume_at = Some(row);
         }
     }
@@ -202,15 +213,15 @@ mod tests {
         let rows: Vec<_> = draft
             .rows
             .iter()
-            .map(|r| (r.prompt.as_str(), r.text.as_str(), r.asked(), r.invisible))
+            .map(|r| (r.prompt.clone(), r.text(), r.asked(), r.invisible))
             .collect();
         assert_eq!(
             rows,
             [
-                ("Reference", "A-01", true, false),
-                ("MAKER", "ACME", false, false),
-                ("Kind", "Valve", false, false),
-                ("Note", "", true, true),
+                ("Reference".into(), "A-01".into(), true, false),
+                ("MAKER".into(), "ACME".into(), false, false),
+                ("Kind".into(), "Valve".into(), false, false),
+                ("Note".into(), String::new(), true, true),
             ]
         );
         assert!(draft.asks_anything());
@@ -219,8 +230,8 @@ mod tests {
     #[test]
     fn typed_values_become_the_references_and_constants_have_none() {
         let mut draft = ValuesDraft::new(block(), (1.0, 1.0), 0.0);
-        draft.rows[0].text = "A-02".into();
-        draft.rows[1].text = "Other".into();
+        draft.rows[0].set_text("A-02");
+        draft.rows[1].set_text("Other");
         assert_eq!(
             values(&draft.references()),
             [
@@ -239,17 +250,22 @@ mod tests {
     }
 
     #[test]
-    fn a_chosen_field_is_the_value_until_it_is_typed_over() {
+    fn a_field_goes_in_where_the_caret_was_and_text_stays_around_it() {
         let mut draft = ValuesDraft::new(block(), (1.0, 1.0), 0.0);
+        draft.rows[0].caret = Some(2);
         draft.set_field(0, DataField::variable("Title", ""));
-        assert!(draft.rows[0].is_field());
+        assert!(draft.rows[0].has_field());
         assert_eq!(draft.resume_at, Some(0));
-        assert!(matches!(draft.references()[0].value, FieldText::Runs(_)));
-        draft.rows[0].text = "typed".into();
-        assert!(!draft.rows[0].is_field());
+        let FieldText::Runs(runs) = &draft.references()[0].value else {
+            panic!("text and a field")
+        };
+        assert_eq!(runs.len(), 3, "A- then the field then 01");
+        draft.rows[0].set_text("typed");
+        assert!(!draft.rows[0].has_field());
         assert_eq!(draft.references()[0].value.display(), "typed");
+        let before = draft.rows[2].clone();
         draft.set_field(2, DataField::variable("Title", ""));
-        assert_eq!(draft.rows[2].field, None, "a constant takes no field");
+        assert_eq!(draft.rows[2], before, "a constant takes no field");
     }
 
     #[test]

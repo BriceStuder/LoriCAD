@@ -30,8 +30,8 @@ fn the_dialog_opens_after_placement_and_ok_inserts_what_was_typed() {
     run(&mut state, "INSERT", insert_block, &["tag", "10,10"]);
     let mut draft = opened(&state);
     assert_eq!(draft.rows.len(), 1);
-    assert_eq!(draft.rows[0].text, "n/a", "it starts from the default");
-    draft.rows[0].text = "Bob".into();
+    assert_eq!(draft.rows[0].text(), "n/a", "it starts from the default");
+    draft.rows[0].set_text("Bob");
     answer(&mut state, draft, ValuesButton::Ok);
     assert!(!state.command_running());
     assert_eq!(last_insert_values(&state), ["Bob"]);
@@ -46,7 +46,7 @@ fn cancel_still_inserts_the_block_with_the_defaults() {
     let before = state.session().document().len();
     run(&mut state, "INSERT", insert_block, &["tag", "10,10"]);
     let mut draft = opened(&state);
-    draft.rows[0].text = "typed, then cancelled".into();
+    draft.rows[0].set_text("typed, then cancelled");
     answer(&mut state, draft, ValuesButton::Cancel);
     assert!(!state.command_running());
     assert_eq!(state.session().document().len(), before + 1);
@@ -58,7 +58,7 @@ fn a_verify_attribute_is_not_asked_again_after_the_dialog() {
     let mut state = tag_block(&["V"]);
     run(&mut state, "INSERT", insert_block, &["tag", "10,10"]);
     let mut draft = opened(&state);
-    draft.rows[0].text = "checked".into();
+    draft.rows[0].set_text("checked");
     answer(&mut state, draft, ValuesButton::Ok);
     assert!(!state.command_running(), "nothing more is asked");
     assert_eq!(last_insert_values(&state), ["checked"]);
@@ -109,7 +109,7 @@ fn esc_while_the_dialog_is_open_inserts_nothing_only_when_the_command_is_cancell
 }
 
 #[test]
-fn the_field_button_puts_a_field_in_the_row_and_comes_back_to_it() {
+fn the_field_button_puts_a_field_after_the_text_and_comes_back_to_it() {
     use opendraft_core::block::{DataField, FieldText};
     use opendraft_core::drawing_properties::DrawingProperties;
     let mut state = tag_block(&[]);
@@ -118,25 +118,26 @@ fn the_field_button_puts_a_field_in_the_row_and_comes_back_to_it() {
         ..DrawingProperties::default()
     });
     run(&mut state, "INSERT", insert_block, &["tag", "10,10"]);
-    let draft = opened(&state);
+    let mut draft = opened(&state);
+    draft.rows[0].set_text("Room: ");
     answer(&mut state, draft, ValuesButton::Field(0));
     assert_eq!(state.waiting().map(|a| a.wants), Some(Wants::FieldDialog));
     state.reply(Reply::Field(Box::new(DataField::variable("Title", ""))));
     state.settle_command();
     let back = opened(&state);
     assert_eq!(back.resume_at, Some(0), "it comes back on that row");
-    assert_eq!(back.rows[0].text, "Plant room", "the field shows its value");
+    assert_eq!(back.rows[0].text(), "Room: Plant room", "at the caret");
     answer(&mut state, back, ValuesButton::Ok);
     assert!(!state.command_running());
-    assert_eq!(last_insert_values(&state), ["Plant room"]);
+    assert_eq!(last_insert_values(&state), ["Room: Plant room"]);
     let doc = state.session().document();
     let Some(opendraft_core::Entity::Insert(insert)) = doc.objects().last().map(|o| &o.entity)
     else {
         panic!("an insert")
     };
     assert!(
-        matches!(insert.attributes[0].value, FieldText::Runs(_)),
-        "a field"
+        matches!(&insert.attributes[0].value, FieldText::Runs(r) if r.len() == 2),
+        "text, then a field that still updates"
     );
 }
 
@@ -145,10 +146,10 @@ fn cancelling_the_field_dialog_comes_back_to_the_form_unchanged() {
     let mut state = tag_block(&[]);
     run(&mut state, "INSERT", insert_block, &["tag", "10,10"]);
     let mut draft = opened(&state);
-    draft.rows[0].text = "typed".into();
+    draft.rows[0].set_text("typed");
     answer(&mut state, draft, ValuesButton::Field(0));
     state.reply(Reply::Cancel);
     state.settle_command();
     let back = opened(&state);
-    assert_eq!(back.rows[0].text, "typed");
+    assert_eq!(back.rows[0].text(), "typed");
 }

@@ -106,6 +106,7 @@ mod field_context;
 mod field_dialog_cmd;
 mod field_picker;
 mod field_refresh;
+mod field_text_edit;
 mod file_io;
 mod files;
 mod frame_readout;

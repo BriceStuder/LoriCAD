@@ -59,3 +59,37 @@ fn escape_inserts_the_defaults() {
     finish(&mut app, &ctx);
     assert_eq!(last_insert_values(&app.state), ["n/a"]);
 }
+
+/// The value of the first row, as runs, while the dialog is open.
+fn runs(app: &OpenDraftApp) -> Vec<opendraft_core::block::FieldRun> {
+    app.state
+        .command_dialogs
+        .values
+        .as_ref()
+        .map(|form| form.draft.rows[0].runs.clone())
+        .expect("the dialog is open")
+}
+
+#[test]
+fn a_field_takes_text_after_it_and_goes_whole_with_backspace() {
+    use opendraft_core::block::{DataField, FieldRun, FieldValue};
+    let (mut app, ctx) = inserting(&[]);
+    let field = DataField::new("AcVar", "x", Some(FieldValue::Text("12".into())));
+    if let Some(form) = app.state.command_dialogs.values.as_mut() {
+        form.draft.rows[0].runs = vec![FieldRun::Field(field.clone())];
+    }
+    frame_with_windows(&mut app, &ctx, key(Key::End), 0.04);
+    frame_with_windows(&mut app, &ctx, vec![Event::Text("m".into())], 0.06);
+    assert_eq!(
+        runs(&app),
+        [
+            FieldRun::Field(field.clone()),
+            FieldRun::Literal("m".into())
+        ],
+        "text right after the field keeps it a field"
+    );
+    frame_with_windows(&mut app, &ctx, key(Key::Backspace), 0.08);
+    assert_eq!(runs(&app), [FieldRun::Field(field)]);
+    frame_with_windows(&mut app, &ctx, key(Key::Backspace), 0.10);
+    assert_eq!(runs(&app), [], "one Backspace takes the whole field");
+}

@@ -12,6 +12,8 @@ use opendraft_core::block::values_draft::ValuesDraft;
 use opendraft_core::block::Insert;
 use opendraft_core::{Attributes, Document, Entity, EntityId, LayerId, Object, Point};
 use opendraft_ui::{icons, Theme};
+
+use crate::field_text_edit;
 use rust_i18n::t;
 
 /// How tall the rows' list may grow before it scrolls.
@@ -170,20 +172,24 @@ impl Form {
             // grid).
             ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
         }
-        let field = egui::TextEdit::singleline(&mut row.text)
-            .desired_width((ui.available_width() - FIELD_CELL).max(120.0));
+        let width = (ui.available_width() - FIELD_CELL).max(120.0);
+        let id = egui::Id::new(("attribute_value", i));
+        let edited = ui
+            .add_enabled_ui(!row.constant, |ui| {
+                field_text_edit::show(ui, theme, id, &mut row.runs, width)
+            })
+            .inner;
+        if let Some(caret) = edited.caret {
+            row.caret = Some(caret);
+        }
         let response = if row.constant {
-            ui.add_enabled(false, field)
+            edited
+                .response
                 .on_disabled_hover_text(t!("Constant: the same in every insert"))
         } else {
-            ui.add(field)
+            edited.response
         };
-        let is_field = row.is_field();
-        let response = if is_field && !row.constant {
-            response.on_hover_text(t!("This value is a data field. Typing replaces it."))
-        } else {
-            response
-        };
+        let is_field = row.has_field();
         let icon = opendraft_ui::icon_set::Icon::new(icons::INSERT_FIELD, 14.0).button();
         let icon = if is_field {
             icon.color(theme.colors.accent_text)
@@ -233,7 +239,7 @@ impl Preview {
         draft: &ValuesDraft,
         focus: Option<usize>,
     ) {
-        let key = (draft.rows.iter().map(|r| r.text.clone()).collect(), focus);
+        let key = (draft.rows.iter().map(|r| r.text()).collect(), focus);
         if self.made_for.as_ref() != Some(&key) {
             self.texture = picture(ui.ctx(), theme, document, draft, focus);
             self.made_for = Some(key);
