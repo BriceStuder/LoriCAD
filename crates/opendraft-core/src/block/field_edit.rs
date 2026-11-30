@@ -209,7 +209,7 @@ mod tests {
     #[test]
     fn a_field_reads_as_its_value_and_has_its_place() {
         assert_eq!(shown(&value()), "Room 12 A");
-        assert_eq!(field_spans(&value()), [5..7]);
+        assert_eq!(field_spans(&value()), vec![5..7]);
     }
 
     #[test]
