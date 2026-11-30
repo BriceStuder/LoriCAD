@@ -16,10 +16,13 @@ use crate::text_style::{FontDescriptor, TextStyle};
 const CAPACITY: usize = 512;
 
 /// Everything layout reads, and nothing it does not (not the position, the
-/// direction or the attachment, so moving text keeps its layout).
+/// direction or the attachment, so moving text keeps its layout). The
+/// contents only hold a marker where a field shows, so what each field shows
+/// is part of the key too.
 #[derive(PartialEq, Eq, Hash)]
 struct Key {
     contents: String,
+    fields: Vec<String>,
     numbers: [u64; 7],
     codes: [u8; 3],
     font: FontDescriptor,
@@ -29,6 +32,7 @@ impl Key {
     fn new(text: &MText, style: &TextStyle) -> Self {
         Self {
             contents: text.contents.clone(),
+            fields: text.field_values(),
             numbers: [
                 text.nominal_height.to_bits(),
                 text.reference_width.to_bits(),
@@ -100,6 +104,8 @@ pub(crate) fn layout(text: &MText, style: &TextStyle) -> Rc<TextLayout> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::block::{DataField, FieldValue};
+    use crate::mtext::marker;
     use crate::text_style::TextStyleId;
     use crate::Point;
 
@@ -119,5 +125,23 @@ mod tests {
             assert!(Rc::ptr_eq(&first, &layout(&in_use, &style)), "lost at {n}");
             assert!(kept() <= CAPACITY);
         }
+    }
+
+    #[test]
+    fn a_field_with_a_new_value_is_laid_out_again() {
+        // A field followed by text: the contents stay `%<\_FldIdx 0>%m`
+        // whatever the field shows, so the value must be part of the key.
+        let style = TextStyle::new(TextStyleId(0), "Standard");
+        let shows = |v: &str| DataField::new("AcVar", "x", Some(FieldValue::Text(v.into())));
+        let mut text = MText::new(
+            Point::default(),
+            1.0,
+            format!("{}m", marker(0)),
+            TextStyleId(0),
+        );
+        text.fields.push(shows("100.5"));
+        assert_eq!(*layout(&text, &style), layout_text(&text, &style));
+        text.fields[0] = shows("120.25");
+        assert_eq!(*layout(&text, &style), layout_text(&text, &style));
     }
 }
