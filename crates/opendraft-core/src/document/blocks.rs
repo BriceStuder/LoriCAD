@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::{after, Document};
 use crate::block::{BlockDef, BlockId, Insert};
-use crate::{Attributes, Entity, EntityId, Object, Point};
+use crate::{Attributes, Entity, EntityId, LayerId, Object, Point};
 
 impl Document {
     /// Block definitions in table order (the order they were made).
@@ -138,6 +138,7 @@ impl Document {
     /// tables (layers, text styles, blocks, linetypes, units, dimension style) and id
     /// counters, no layouts, and as its only objects the block's, moved so
     /// the base point is the origin, as AutoCAD's Block Editor shows it.
+    /// Its current layer is 0.
     /// `None` for an unknown block.
     pub fn block_editor_document(&self, id: BlockId) -> Option<Document> {
         // An external reference is edited in its source drawing.
@@ -158,6 +159,19 @@ impl Document {
             ccs_previous: Vec::new(),
             ..self.clone_tables()
         };
+        // As in AutoCAD, what is drawn in a block goes on layer 0 unless
+        // chosen otherwise; the drawing keeps its own current layer. Layer 0
+        // turned off is turned on here, and off again by the save
+        // (`block_edit_save`); frozen, it cannot be current, so the drawing's
+        // current layer stays; locked, it stays locked.
+        if let Some(zero) = doc.layer(LayerId::DEFAULT).filter(|l| !l.frozen) {
+            if !zero.on {
+                let mut zero = zero.clone();
+                zero.on = true;
+                doc.replace_layer(zero);
+            }
+            doc.current_layer = LayerId::DEFAULT;
+        }
         // The schema moves with the geometry, to the origin.
         doc.block_editor_dynamic = block
             .dynamic

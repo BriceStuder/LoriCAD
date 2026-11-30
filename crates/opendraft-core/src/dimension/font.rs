@@ -29,6 +29,17 @@ pub fn contents_width(contents: &str, height: f64) -> f64 {
         .frame_width
 }
 
+/// How tall text written as multiline text `contents` stands at cap height
+/// `height`, from the top of the first line's capitals to the last line's
+/// baseline: `height` for one line.
+pub fn contents_height(contents: &str, height: f64) -> f64 {
+    let layout = label_at_origin(contents, height).layout(&TextStyle::standard());
+    match (layout.lines.first(), layout.lines.last()) {
+        (Some(first), Some(last)) => height + (first.baseline - last.baseline).abs(),
+        _ => height,
+    }
+}
+
 /// `text` as a text object whose capitals are centred on `centre`, running
 /// along `angle`. `None` when there is nothing to show.
 pub fn place(
@@ -41,7 +52,8 @@ pub fn place(
     place_contents(&escape_for_contents(text), height, centre, angle, style)
 }
 
-/// As [`place`] for text written as multiline text `contents`.
+/// As [`place`] for text written as multiline text `contents`; several
+/// lines are centred on `centre` as a block.
 pub fn place_contents(
     contents: &str,
     height: f64,
@@ -55,7 +67,9 @@ pub fn place_contents(
     let mut label = label_at_origin(contents, height);
     label.style = style;
     let layout = label.layout(&TextStyle::standard());
-    let baseline = layout.lines.first()?.baseline;
+    // Several lines are centred as a whole: halfway between the middle of
+    // the first line's capitals and the middle of the last's.
+    let baseline = (layout.lines.first()?.baseline + layout.lines.last()?.baseline) / 2.0;
     // Layout `x` runs along the text and `y` up from the top of the block;
     // the insertion point is the block's top left.
     let (across, up) = (layout.frame_width / 2.0, baseline + height / 2.0);
