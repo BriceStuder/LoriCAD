@@ -39,16 +39,12 @@ fn address(doc: &Document, name: &str) -> Option<usize> {
 }
 
 /// What every picture of the drawing's blocks takes from the drawing besides
-/// the block itself: the layers, linetypes and text styles.
+/// the block itself: the layers, linetypes and text styles. Not whether a
+/// layer is on, frozen, locked or plotted: a picture shows every layer.
 fn look_of(doc: &Document) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    format!(
-        "{:?}{:?}{:?}",
-        doc.layers(),
-        doc.linetypes(),
-        doc.text_styles()
-    )
-    .hash(&mut hasher);
+    let layers: Vec<_> = doc.layers().iter().map(crate::purge_cmd::shown).collect();
+    format!("{:?}{:?}{:?}", layers, doc.linetypes(), doc.text_styles()).hash(&mut hasher);
     hasher.finish()
 }
 
@@ -353,5 +349,29 @@ mod tests {
         thumbs.drawing_block_renamed("Crate", "Tile", (5, 7));
         thumbs.keep_current(&env_at(&handle, &doc, 7));
         assert!(thumbs.drawing.is_empty());
+    }
+
+    #[test]
+    fn switching_a_layer_off_or_freezing_it_keeps_the_pictures() {
+        let doc = Document::default();
+        let mut copy = doc.clone();
+        for layer in doc.layers() {
+            let mut hidden = layer.clone();
+            hidden.on = false;
+            hidden.frozen = true;
+            hidden.locked = true;
+            hidden.frozen_in_model = true;
+            hidden.plot = false;
+            copy.replace_layer(hidden);
+        }
+        assert_eq!(look_of(&copy), look_of(&doc));
+
+        // A new colour shows in the pictures, so they are made again.
+        for layer in doc.layers() {
+            let mut red = layer.clone();
+            red.color = opendraft_core::Color::Rgb(255, 0, 0);
+            copy.replace_layer(red);
+        }
+        assert_ne!(look_of(&copy), look_of(&doc));
     }
 }

@@ -73,16 +73,34 @@ impl crate::state::AppState {
 }
 
 /// A picture of what a block draws, or `None` when it is empty or too
-/// detailed to draw.
+/// detailed to draw. Every layer is shown: a layer switched off or frozen
+/// in the drawing does not take parts out of the picture.
 pub fn block_picture(doc: &Document, id: BlockId) -> Option<opendraft_canvas::preview::Preview> {
     let block = doc.block(id)?;
     let mut copy = doc.clone();
+    for layer in doc.layers() {
+        copy.replace_layer(shown(layer));
+    }
+    copy.set_active_frozen(Vec::new());
     let ids: Vec<_> = copy.objects().iter().map(|o| o.id).collect();
     copy.remove_many(&ids);
     for part in &block.entities {
         copy.add_with(part.entity.clone(), part.attrs.clone());
     }
     opendraft_canvas::preview::render(&copy).ok()
+}
+
+/// `layer` as a block picture draws it: on, thawed everywhere. Its colour,
+/// linetype and lineweight are kept.
+pub fn shown(layer: &opendraft_core::Layer) -> opendraft_core::Layer {
+    opendraft_core::Layer {
+        on: true,
+        frozen: false,
+        frozen_in_model: false,
+        locked: false,
+        plot: true,
+        ..layer.clone()
+    }
 }
 
 /// What was deleted, one line for each, then the total.
