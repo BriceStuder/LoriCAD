@@ -2,13 +2,15 @@
 
 use egui::{Align2, CornerRadius, FontId, Margin, Rect, Sense, Stroke, Ui};
 
+use super::dialog_resize;
 use super::dialog_window::{dialog_window, viewport_mode};
 use super::icon_button;
 use crate::{icons::DIALOG_CLOSE, Theme};
 
 /// Modal-style dialog window with a themed header (left-aligned title and a
-/// close button), a divider and a padded body. Draggable, not resizable, and
-/// centered each time it opens. It is held by its top-left corner, so content
+/// close button), a divider and a padded body. Draggable, made wider by its
+/// right edge (never narrower than `width`; the width added is kept for the
+/// session, see `dialog_resize`), and centered each time it opens. It is held by its top-left corner, so content
 /// that grows or shrinks (a warning appearing) moves the bottom edge only.
 /// Sets `*open = false` when closed with the X button or Escape. Returns the
 /// closure's result while the dialog is visible.
@@ -23,6 +25,7 @@ pub fn dialog<R>(
     if viewport_mode(ctx) {
         return dialog_window(ctx, theme, title, open, width, add_contents);
     }
+    let width = width + dialog_resize::extra(ctx, title);
     let c = &theme.colors;
     let radius = theme.radius + 3;
     let frame = egui::Frame::new()
@@ -113,6 +116,7 @@ pub fn dialog<R>(
                 FontId::proportional(theme.font_size_body + 0.5),
                 c.text,
             );
+            dialog_resize::right_edge(ui, title, ui.min_rect());
             let mut corner = ui.new_child(
                 egui::UiBuilder::new()
                     .max_rect(Rect::from_min_max(

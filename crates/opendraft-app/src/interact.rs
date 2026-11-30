@@ -477,6 +477,7 @@ mod tests {
             default_hint: None,
             sweep: false,
             no_snap: false,
+            no_dynamic_input: false,
             along: None,
             turn: false,
             mtext: None,

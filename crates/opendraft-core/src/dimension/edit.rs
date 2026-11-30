@@ -259,7 +259,8 @@ impl Dimension {
     }
 
     /// With grip `index` dragged to `to`. Dragging the text fixes its
-    /// position; the rest move one point.
+    /// position (and turns a radius or diameter to follow it); the rest
+    /// move one point.
     pub fn with_grip_moved(&self, index: usize, to: Point) -> Option<Dimension> {
         if !(to.x.is_finite() && to.y.is_finite()) {
             return None;
@@ -268,8 +269,7 @@ impl Dimension {
         let count = self.points().len();
         if index == count {
             self.text_centre()?;
-            out.text_pos = Some(to);
-            return Some(out);
+            return Some(self.with_text_at(to));
         }
         match (&mut out.kind, index) {
             (DimKind::Linear { p1, .. }, 0) => *p1 = to,
@@ -294,6 +294,15 @@ impl Dimension {
         // A dimension left with nothing to measure is refused.
         out.measurement()?;
         Some(out)
+    }
+
+    /// With the text moved to `at`. A radius or diameter turns about its
+    /// centre to stay in line with the line to its text, as in AutoCAD.
+    pub fn with_text_at(&self, at: Point) -> Dimension {
+        super::radial::text_moved(self, at).unwrap_or_else(|| Dimension {
+            text_pos: Some(at),
+            ..self.clone()
+        })
     }
 
     /// With the text turned to `angle` radians (`None` for the style's own

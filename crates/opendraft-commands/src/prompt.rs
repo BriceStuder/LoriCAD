@@ -126,6 +126,8 @@ pub struct Options<T> {
     pub sweep: bool,
     /// For a point prompt: no object snaps, tracking or ortho (ZOOM's window).
     pub no_snap: bool,
+    /// For a point prompt: no dynamic input at the pointer (a dimension's grips).
+    pub no_dynamic_input: bool,
     /// For a point prompt: the direction of the line the point places, when
     /// that is all there is of it (XLINE's Ang). Tangent and Perpendicular
     /// then find their point from the direction, with no last point.
@@ -159,6 +161,7 @@ impl<T> Options<T> {
             esc_backs: false,
             sweep: false,
             no_snap: false,
+            no_dynamic_input: false,
             along: None,
             turn: false,
         }
@@ -272,12 +275,6 @@ impl<T> Options<T> {
         self.snap_geometry = entities.into();
         self
     }
-
-    /// Draw the ghost in the colours of a selection region.
-    pub fn ghost_style(mut self, style: GhostStyle) -> Self {
-        self.ghost_style = style;
-        self
-    }
 }
 
 impl<T> From<&str> for Options<T> {
@@ -319,6 +316,8 @@ pub struct Prompt {
     /// See [`Options::sweep`].
     pub sweep: bool,
     pub no_snap: bool,
+    /// See [`Options::no_dynamic_input`].
+    pub no_dynamic_input: bool,
     /// See [`Options::along`].
     pub along: Option<Point>,
     /// See [`Options::turn`].
@@ -373,6 +372,7 @@ impl Prompt {
             esc_backs: options.esc_backs,
             sweep: options.sweep,
             no_snap: options.no_snap,
+            no_dynamic_input: options.no_dynamic_input,
             along: options.along,
             turn: options.turn,
             mtext: None,

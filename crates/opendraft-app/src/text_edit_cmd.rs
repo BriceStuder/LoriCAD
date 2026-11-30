@@ -1,7 +1,10 @@
-//! TEXTEDIT (and double-clicking a single-line text): change the words of a
-//! text already in the drawing. A multiline text opens the in-place editor,
-//! as MTEDIT does; a single-line text opens the same editor as one line of
-//! plain text, in its own place on the drawing, as TEXT does when it is made.
+//! TEXTEDIT (and double-clicking a single-line text or a dimension): change
+//! the words of a text already in the drawing. A multiline text opens the
+//! in-place editor, as MTEDIT does; a single-line text opens the same editor
+//! as one line of plain text, in its own place on the drawing, as TEXT does
+//! when it is made. A dimension opens the multiline editor on its words, as
+//! AutoCAD does, the measurement written out; the measurement left in the
+//! words keeps following the geometry.
 
 use opendraft_commands::{Answer, Cancelled, Editor, Options, Picked};
 use opendraft_core::{Entity, EntityId, SingleLineText, TextStyle};
@@ -12,7 +15,10 @@ use crate::mtext::edit_mtext_with_id;
 
 /// The kinds TEXTEDIT edits.
 fn is_text(entity: Option<&Entity>) -> bool {
-    matches!(entity, Some(Entity::Text(_) | Entity::MText(_)))
+    matches!(
+        entity,
+        Some(Entity::Text(_) | Entity::MText(_) | Entity::Dimension(_))
+    )
 }
 
 /// Whether `id` is a text TEXTEDIT edits.
@@ -23,6 +29,9 @@ fn is_text_id(ed: &Editor, id: EntityId) -> Result<bool, Cancelled> {
 /// Change the words of the text `id` in place. Says whether anything
 /// changed (one undo step).
 fn edit_one(ed: &mut Editor, id: EntityId) -> Result<bool, Cancelled> {
+    if ed.read(move |doc| matches!(doc.get(id), Some(Entity::Dimension(_))))? {
+        return edit_dimension(ed, id);
+    }
     let found = ed.read(move |doc| match doc.get(id) {
         Some(Entity::Text(text)) => {
             let style = doc.text_style(text.style()).cloned();
@@ -36,7 +45,10 @@ fn edit_one(ed: &mut Editor, id: EntityId) -> Result<bool, Cancelled> {
     let Some(typed) = ed.edit_line(Some(id), original.projection())? else {
         return Ok(false);
     };
-    let contents = SingleLineText::contents_of_projection(&typed.contents);
+    let contents = opendraft_core::text::percent_codes(
+        &SingleLineText::contents_of_projection(&typed.contents),
+        false,
+    );
     if contents == original.contents {
         return Ok(false);
     }
@@ -53,6 +65,35 @@ fn edit_one(ed: &mut Editor, id: EntityId) -> Result<bool, Cancelled> {
     };
     ed.transaction("Edit text", move |tx| {
         tx.modify(id, |_| Entity::Text(Box::new(edited.clone())));
+        Ok(())
+    })?;
+    Ok(true)
+}
+
+/// Change the words of the dimension `id` in place, in the multiline text
+/// editor over its words (line breaks, bold, colours); the lines and arrows
+/// stay drawn. Says whether anything changed (one undo step).
+fn edit_dimension(ed: &mut Editor, id: EntityId) -> Result<bool, Cancelled> {
+    let found = ed.read(move |doc| match doc.get(id) {
+        Some(Entity::Dimension(d)) => d
+            .text_in_place(&d.editable_text())
+            .map(|text| ((**d).clone(), text)),
+        _ => None,
+    })?;
+    let Some((original, in_place)) = found else {
+        return Ok(false);
+    };
+    let Some(typed) = ed.edit_mtext_entity(id, in_place)? else {
+        return Ok(false);
+    };
+    let text = original.retyped_text(&typed);
+    if text == original.text {
+        return Ok(false);
+    }
+    let mut edited = original;
+    edited.text = text;
+    ed.transaction("Edit text", move |tx| {
+        tx.modify(id, |_| Entity::Dimension(Box::new(edited.clone())));
         Ok(())
     })?;
     Ok(true)
@@ -167,6 +208,19 @@ mod tests {
 
     fn first(state: &AppState) -> Entity {
         state.session().document().objects()[0].entity.clone()
+    }
+
+    #[test]
+    fn typed_character_codes_become_characters() {
+        let mut state = state_with(Entity::Text(Box::new(room())));
+        state.select_all();
+        start(&mut state);
+        state.sync_mtext_editor();
+        edit_in_place(&mut state, " %%c20", Outcome::Accept);
+        let Entity::Text(edited) = first(&state) else {
+            panic!("still a single-line text");
+        };
+        assert_eq!(edited.contents, "ROOM 1 \u{D8}20");
     }
 
     #[test]
@@ -369,5 +423,61 @@ mod tests {
         start(&mut state);
         edit_in_place(&mut state, "", Outcome::Accept);
         assert!(!state.command_running(), "no prompt for a next text");
+    }
+
+    fn twenty() -> Entity {
+        Entity::Dimension(Box::new(opendraft_core::Dimension::aligned(
+            Point::new(0.0, 0.0),
+            Point::new(20.0, 0.0),
+            Point::new(0.0, 8.0),
+            &opendraft_core::DimStyle::default(),
+        )))
+    }
+
+    fn dimension_text(state: &AppState) -> opendraft_core::DimText {
+        match first(state) {
+            Entity::Dimension(d) => d.text,
+            _ => panic!("still a dimension"),
+        }
+    }
+
+    #[test]
+    fn a_dimension_is_edited_in_place_and_keeps_its_measurement() {
+        use opendraft_core::DimText;
+        let mut state = state_with(twenty());
+        state.select_all();
+        start(&mut state);
+        let ask = state.waiting().expect("the editor waits");
+        assert!(!ask.single_line, "the multiline text editor");
+        assert_eq!(ask.mtext.as_ref().expect("a draft").contents, "20.00");
+        state.sync_mtext_editor();
+        let active = state.active;
+        let id = state.session().document().objects()[0].id;
+        let editor = state.docs[active].mtext_editor.as_ref().expect("open");
+        assert_eq!(
+            editor.replaces,
+            Some(id),
+            "its words give way to the editor"
+        );
+        // The caret starts at the end.
+        edit_in_place(&mut state, " TYP", Outcome::Accept);
+        assert!(!state.command_running() && !state.mtext_editing());
+        assert_eq!(dimension_text(&state), DimText::Custom("<> TYP".into()));
+        state.undo();
+        assert_eq!(dimension_text(&state), DimText::Measured, "one undo step");
+    }
+
+    #[test]
+    fn a_dimension_is_picked_like_a_text() {
+        let mut state = state_with(twenty());
+        start(&mut state);
+        let id = state.session().document().objects()[0].id;
+        state.answer_object(Point::new(10.0, 8.0), Some(id), false);
+        state.settle_command();
+        edit_in_place(&mut state, "!", Outcome::Accept);
+        assert_eq!(
+            dimension_text(&state),
+            opendraft_core::DimText::Custom("<>!".into())
+        );
     }
 }

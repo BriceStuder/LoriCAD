@@ -1,6 +1,8 @@
 //! The attribute list in the Attribute Editor's first tab: Tag, Prompt and
 //! Value of every attribute, the selected one picked out in grey (the accent
-//! colour is kept for the OK button).
+//! colour is kept for the OK button). The columns share the list's width, so
+//! a dialog made wider shows more of each; a row whose text is cut shows it
+//! whole on hover.
 
 use eframe::egui;
 use opendraft_core::block::attribute_draft::EditorDraft;
@@ -9,8 +11,9 @@ use opendraft_ui::Theme;
 const ROW: f32 = 24.0;
 const HEIGHT: f32 = 148.0;
 const PAD: f32 = 8.0;
-/// Widths of the Tag and Prompt columns; the Value column takes the rest.
-const COLUMNS: [f32; 2] = [110.0, 130.0];
+/// Shares of the width for the Tag and Prompt columns; the Value column
+/// takes the rest.
+const COLUMNS: [f32; 2] = [0.26, 0.32];
 
 /// Draw the list and select the attribute that is clicked.
 pub(super) fn list(ui: &mut egui::Ui, theme: &Theme, draft: &mut EditorDraft) {
@@ -49,20 +52,32 @@ pub(super) fn list(ui: &mut egui::Ui, theme: &Theme, draft: &mut EditorDraft) {
                             ui.painter().rect_filled(rect, 0.0, c.hover);
                         }
                         let row = &draft.rows[i];
+                        let mut cut = false;
                         for (cell, text) in
                             columns(rect, width)
                                 .iter()
                                 .zip([&row.tag, &row.prompt, &row.value])
                         {
                             let clip = cell.shrink2(egui::vec2(PAD, 0.0));
-                            ui.painter().with_clip_rect(clip).text(
+                            let drawn = ui.painter().with_clip_rect(clip).text(
                                 clip.left_center(),
                                 egui::Align2::LEFT_CENTER,
                                 text,
                                 font.clone(),
                                 c.text,
                             );
+                            cut |= drawn.width() > clip.width();
                         }
+                        let response = if cut {
+                            response.on_hover_text(format!(
+                                "{}
+{}
+{}",
+                                row.tag, row.prompt, row.value
+                            ))
+                        } else {
+                            response
+                        };
                         if response.clicked() {
                             draft.selected = i;
                         }
@@ -73,8 +88,11 @@ pub(super) fn list(ui: &mut egui::Ui, theme: &Theme, draft: &mut EditorDraft) {
 
 /// The three cells of a row.
 fn columns(row: egui::Rect, width: f32) -> [egui::Rect; 3] {
-    let first = egui::Rect::from_min_size(row.min, egui::vec2(COLUMNS[0], row.height()));
-    let second = egui::Rect::from_min_size(first.right_top(), egui::vec2(COLUMNS[1], row.height()));
+    let first = egui::Rect::from_min_size(row.min, egui::vec2(width * COLUMNS[0], row.height()));
+    let second = egui::Rect::from_min_size(
+        first.right_top(),
+        egui::vec2(width * COLUMNS[1], row.height()),
+    );
     let third = egui::Rect::from_min_max(
         second.right_top(),
         egui::pos2(row.min.x + width, row.bottom()),

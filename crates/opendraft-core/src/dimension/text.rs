@@ -12,7 +12,9 @@ pub enum DimText {
     Measured,
     /// No text at all (AutoCAD: a single space).
     Hidden,
-    /// Typed text; the first `<>` stands for the measurement.
+    /// Typed text, as multiline text contents (format codes, `\P` line
+    /// breaks), as AutoCAD files it; the first `<>` stands for the
+    /// measurement.
     Custom(String),
 }
 
@@ -39,27 +41,7 @@ impl DimText {
 /// `%%c`, `%%d` and `%%p` become the diameter, degree and plus-minus signs;
 /// `%%%` a percent sign.
 pub fn expand_codes(text: &str) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(i) = rest.find("%%") {
-        out.push_str(&rest[..i]);
-        let code = rest[i + 2..].chars().next();
-        let symbol = match code {
-            Some('c' | 'C') => 'Ø',
-            Some('d' | 'D') => '°',
-            Some('p' | 'P') => '±',
-            Some('%') => '%',
-            _ => {
-                out.push_str("%%");
-                rest = &rest[i + 2..];
-                continue;
-            }
-        };
-        out.push(symbol);
-        rest = &rest[i + 2 + 1..];
-    }
-    out.push_str(rest);
-    out
+    crate::text::percent_codes(text, false)
 }
 
 /// The measured `value` as the style writes it: scaled by `DIMLFAC`,
@@ -105,13 +87,39 @@ pub fn angle_text(style: &DimStyle, radians: f64) -> String {
     shown
 }
 
-/// What to print for `text` given the generated `measured` string.
+/// What to print for `text` given the generated `measured` string, as plain
+/// words (format codes gone, line breaks as line breaks).
 pub fn shown(text: &DimText, measured: &str) -> String {
     match text {
         DimText::Measured => measured.to_owned(),
         DimText::Hidden => String::new(),
-        DimText::Custom(typed) => expand_codes(&typed.replacen("<>", measured, 1)),
+        DimText::Custom(typed) => {
+            let mut contents = expand_codes(typed);
+            if let Some(at) = below_line_at(&contents) {
+                contents.replace_range(at..at + 2, "\\P");
+            }
+            let words = crate::text::plain_text_of(&contents, 0..contents.len());
+            words.replacen("<>", measured, 1)
+        }
     }
+}
+
+/// Where AutoCAD's `\X` is in multiline text `contents`: the words after it
+/// go below the dimension line. An escaped backslash (`\\X`) is not one.
+pub(crate) fn below_line_at(contents: &str) -> Option<usize> {
+    let bytes = contents.as_bytes();
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        if bytes[i] == b'\\' {
+            if bytes[i + 1] == b'X' {
+                return Some(i);
+            }
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    None
 }
 
 #[cfg(test)]

@@ -20,6 +20,8 @@ use opendraft_core::{
     Entity, FontDescriptor, MText, Point, SingleLineText, TextStyle, TextStyleId,
 };
 
+use opendraft_core::text::percent_codes;
+
 use super::{aci_color, decode, Importer, Record};
 
 /// The text styles the file named, by lower-cased name and by handle.
@@ -156,7 +158,12 @@ impl Importer {
             .and_then(|n| self.text_styles.by_name.get(&decode(n).to_lowercase()))
             .copied()
             .unwrap_or(TextStyleId::STANDARD);
-        let mut text = SingleLineText::new(at, height, decode(record.text(1).unwrap_or("")), style);
+        let mut text = SingleLineText::new(
+            at,
+            height,
+            percent_codes(&decode(record.text(1).unwrap_or("")), false),
+            style,
+        );
         text.placement.rotation = record.number(50).unwrap_or(0.0).to_radians();
         text.placement.width_factor = record.number(41).unwrap_or(1.0);
         text.placement.oblique = record.number(51).unwrap_or(0.0).to_radians();
@@ -216,7 +223,7 @@ impl Importer {
             .and_then(|n| self.text_styles.by_name.get(&decode(n).to_lowercase()))
             .copied()
             .unwrap_or(TextStyleId::STANDARD);
-        let mut text = MText::new(at, height, decode(&contents), style);
+        let mut text = MText::new(at, height, percent_codes(&decode(&contents), true), style);
         text.reference_width = record.number(41).filter(|w| *w > 0.0).unwrap_or(0.0);
         text.attachment = record
             .int(71)
@@ -357,6 +364,34 @@ mod tests {
 
     fn file(entity: &str) -> Vec<u8> {
         format!("0\nSECTION\n2\nENTITIES\n0\nMTEXT\n{entity}0\nENDSEC\n0\nEOF\n").into_bytes()
+    }
+
+    #[test]
+    fn character_codes_in_mtext_become_characters_and_underline() {
+        let bytes = file("10\n0\n20\n0\n40\n2\n1\n%%C50 45%%d %%p0.1 5%%% %%uend%%u 7 %\n");
+        assert_eq!(
+            texts(&bytes)[0].contents,
+            "\u{D8}50 45\u{B0} \u{B1}0.1 5% \\Lend\\l 7 %"
+        );
+    }
+
+    #[test]
+    fn character_codes_in_text_become_characters_and_come_back_from_a_save() {
+        let file = "0\nSECTION\n2\nENTITIES\n0\nTEXT\n10\n0\n20\n0\n40\n2\n\
+                    1\n%%c50 45%%D %%p0.1 5%%% %%uend%%u %<\\AcVar Date>% 7 %\n0\nENDSEC\n0\nEOF\n";
+        let back = read_dxf(file.as_bytes()).unwrap().document;
+        let Entity::Text(found) = &back.objects()[0].entity else {
+            panic!("not text")
+        };
+        // Single-line text has no underline: `%%u` stays, so a save keeps it.
+        let words = "\u{D8}50 45\u{B0} \u{B1}0.1 5% %%uend%%u %<\\AcVar Date>% 7 %";
+        assert_eq!(found.contents, words);
+        let bytes = crate::dxf::write2000::write(&back).unwrap().bytes;
+        let again = read_dxf(&bytes).unwrap().document;
+        let Entity::Text(found) = &again.objects()[0].entity else {
+            panic!("not text")
+        };
+        assert_eq!(found.contents, words);
     }
 
     #[test]

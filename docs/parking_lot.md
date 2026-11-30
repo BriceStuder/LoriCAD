@@ -45,7 +45,8 @@ Keep it current: when something here is built, delete its line in the same chang
 - MTEXT editor: a font menu in the toolbar (the style menu is built), symbols, the ruler's tab kinds (centre, right, decimal) and right indent, distributed alignment, paragraph spacing kinds, lists beyond the basics (renumbering, continuing, nesting), automatic stacking and stack options, find and replace, spell check, columns, `-MTEXT`, and a look at the Paragraph dialog in the running app. Several of these wait for AutoCAD-made samples of their codes.
 - Text bounds, snapping, grips and picking lay text out in the `Standard` style, so a style with another width factor or slant is picked slightly off its drawn size; a style-aware `Document::object_bounds` is the fix.
 - Installed system fonts: text uses the four bundled DejaVu faces (regular, bold, italic, bold italic) and OD Roman.
-- TEXT: a Contents row in Properties, TEXTEDIT on attribute definitions and dimensions, a ribbon item, an editor box readable at any zoom.
+- TEXT: a Contents row in Properties, TEXTEDIT on attribute definitions and multileaders; for a dimension's words, a stacked tolerance shown in the editor, an emptied editor bringing the measurement back (it now leaves the words as they were), and fields kept live (they are kept as their words), a ribbon item, an editor box readable at any zoom.
+- Character codes: `%%u` and `%%o` become underline and overline in MTEXT only when the editor is accepted, not as they are typed; typed attribute values (ATTDEF, ATTEDIT, insertion) keep them as typed. Single-line text and attributes do not draw `%%u` and `%%o` underlined or overlined (they are kept for the file).
 - Text styles: Annotative, renaming, a `TEXTSTYLE` variable.
 - OD Roman font (`private_material/od_roman_font_specification.md`): the PDF hidden text layer, the DXF round trip (`RomanS.shx` plus OpenDraft XDATA), and the glyphs still to draw: `` $ % / : < > @ [ \ ] ^ ` { | } ~ ``, `Ø`, `±`, `×`.
 
@@ -144,6 +145,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 
 ## Interface
 
+- Resizing dialogs: only their width, not their height (lists in dialogs have fixed heights); the width added is kept for the session, not saved; other dialogs with fixed inner widths do not use the extra room yet (the Attribute Editor's list does); resizing a dialog in its own OS window checked by hand on Windows only.
 - Ribbon: stages between a whole panel and a collapsed one (small icon-only rows, large buttons turning small: only whole-panel-to-button collapse is built), a scroll arrow for a tab too wide even when every panel is collapsed, pinning a flyout open, contextual tabs for a selected object (only the Block Editor and layouts have contextual tabs), Alt-key hints.
 - Command line: history kept between sessions and answers typed inside a command recorded, a user-editable alias table, user-rebindable shortcuts, icons in suggestions.
 - Command line strip: dragging the grip straight to a new place (it floats first), a settings button on the grip, Ctrl+9 reopening it where it was.

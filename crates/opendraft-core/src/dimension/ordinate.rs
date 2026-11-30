@@ -5,8 +5,7 @@
 
 use std::f64::consts::FRAC_PI_2;
 
-use super::font;
-use super::sketch::{readable, Sketch};
+use super::sketch::{readable, words_width, Sketch};
 use super::{Built, DimKind, Dimension};
 use crate::Point;
 
@@ -48,8 +47,9 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let s = dim.style.resolved();
     let label = dim.label();
     let (h, g) = (s.text_height, s.text_gap);
-    let contents = dim.contents();
-    let width = font::contents_width(&contents, h);
+    // Words after AutoCAD's `\X` go below the line, the rest above it.
+    let (contents, below) = dim.contents_parts();
+    let width = words_width(&contents, below.as_deref(), h);
     // The leader runs along `axis` (the unit step of its main direction)
     // from the feature, standing off by the extension offset, to the end.
     let (fx, fy) = (feature.x, feature.y);
@@ -92,7 +92,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
         .text_pos
         .unwrap_or_else(|| Point::new(end.x + step.x * beyond, end.y + step.y * beyond));
     if !label.is_empty() {
-        out.label(&s, &contents, width, centre, centre, angle);
+        out.words(&s, &contents, below.as_deref(), width, centre, angle);
     }
     Some(Built {
         pieces: out.pieces,

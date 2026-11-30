@@ -18,6 +18,8 @@ use opendraft_core::block::{
 };
 use opendraft_core::{Entity, Point, TextStyleId};
 
+use opendraft_core::text::percent_codes;
+
 use super::{decode, Importer, Record};
 use crate::plural;
 
@@ -205,7 +207,10 @@ impl Importer {
         let definition = AttributeDefinition {
             id: self.document.allocate_attribute_definition_id(),
             prompt: decode(record.text(3).unwrap_or("")),
-            default_value: FieldText::Literal(decode(record.text(1).unwrap_or(""))),
+            default_value: FieldText::Literal(percent_codes(
+                &decode(record.text(1).unwrap_or("")),
+                false,
+            )),
             tag,
             flags,
             lock_position,
@@ -274,7 +279,7 @@ impl Importer {
         let reference = AttributeReference {
             source: None,
             tag,
-            value: FieldText::Literal(decode(record.text(1).unwrap_or(""))),
+            value: FieldText::Literal(percent_codes(&decode(record.text(1).unwrap_or("")), false)),
             flags,
             lock_position,
             field_length,
@@ -402,6 +407,24 @@ mod tests {
             i.attributes[0].source,
             Some(i.block.attribute_definitions().next().unwrap().1.id)
         );
+    }
+
+    #[test]
+    fn character_codes_in_an_attribute_and_its_default_become_characters() {
+        let block: Pairs = tag_block()
+            .into_iter()
+            .map(|(code, value)| (code, if value == "dflt" { "%%p0.1" } else { value }))
+            .collect();
+        let mut e = insert("0", true);
+        e.extend(attrib("%%c12", &[]));
+        e.push((0, "SEQEND"));
+        let loaded = read(&file(&block, &e)).unwrap();
+        assert_eq!(values(&loaded.document), [["\u{D8}12"]]);
+        let Entity::Insert(i) = &loaded.document.objects()[0].entity else {
+            panic!("an insert")
+        };
+        let definition = i.block.attribute_definitions().next().unwrap().1;
+        assert_eq!(definition.default_value.display(), "\u{B1}0.1");
     }
 
     #[test]

@@ -303,7 +303,11 @@ impl MTextEditor {
         } else {
             Kind::Typing
         };
-        self.apply(self.selected_range(), text, kind, now)
+        let done = self.apply(self.selected_range(), text, kind, now);
+        if done {
+            self.typed_code(now);
+        }
+        done
     }
 
     /// Backspace: the selection, or the cluster (or word) before the caret.
@@ -421,6 +425,7 @@ mod formatting_tests;
 mod paragraph;
 #[cfg(test)]
 mod paragraph_tests;
+mod percent_typing;
 mod pointer;
 #[cfg(test)]
 mod roman_tests;

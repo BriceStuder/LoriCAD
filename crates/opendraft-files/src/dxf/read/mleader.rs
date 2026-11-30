@@ -20,6 +20,8 @@ use opendraft_core::mleader::{
 };
 use opendraft_core::{Arrow, Attr, Color, Lineweight, MText, Point, TextStyleId};
 
+use opendraft_core::text::percent_codes;
+
 use super::{aci_color, decode, Importer, Record};
 
 /// A colour code in a multileader record: by layer, by block, a true colour
@@ -416,7 +418,7 @@ fn read(
             let mut mtext = MText::new(
                 ctx.text_at.unwrap_or(at),
                 height,
-                decode(&text),
+                percent_codes(&decode(&text), true),
                 ctx.text_style
                     .as_ref()
                     .and_then(|h| text_styles.by_handle.get(h))

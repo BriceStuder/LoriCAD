@@ -122,12 +122,19 @@ pub fn draw_mtext(ed: &mut Editor) -> Result<(), Cancelled> {
     text.attachment = attachment;
     text.reference_width = width.unwrap_or(drag_width);
     text.reference_height = drag_height(first, second, rotation);
-    match ed.edit_mtext(text)? {
+    match ed.edit_mtext(text)?.map(with_characters) {
         Some(text) if !text.contents.trim().is_empty() => {
             add(ed, Entity::MText(Box::new(text)), "Multiline Text")
         }
         _ => Ok(()),
     }
+}
+
+/// The text as the editor closed, with its typed character codes (`%%c`,
+/// `%%u`...) as the characters and switches they stand for.
+fn with_characters(mut text: MText) -> MText {
+    text.contents = opendraft_core::text::percent_codes(&text.contents, true);
+    text
 }
 
 /// The text object to edit: the one preselected, or one the user clicks.
@@ -173,7 +180,10 @@ pub(crate) fn edit_mtext_with_id(
             _ => None,
         })?
         .ok_or(Cancelled)?;
-    let Some(edited) = ed.edit_mtext_entity(id, original.clone())? else {
+    let Some(edited) = ed
+        .edit_mtext_entity(id, original.clone())?
+        .map(with_characters)
+    else {
         return Ok(false);
     };
     if edited == original {
@@ -352,6 +362,29 @@ mod tests {
             opendraft_core::TextStyleId::STANDARD,
         ))));
         state
+    }
+
+    #[test]
+    fn typed_character_codes_become_characters_and_switches() {
+        let mut state = AppState::new();
+        start(&mut state, draw_mtext);
+        submit(&mut state, &["10,50", "50,20"]);
+        opened_with(&mut state);
+        type_and_close(
+            &mut state,
+            "%%c50 45%%d %%p1 5%%% %%uA%%u 7 %",
+            Outcome::Accept,
+        );
+        assert_eq!(
+            texts(&state)[0].contents,
+            "\u{D8}50 45\u{B0} \u{B1}1 5% \\LA\\l 7 %"
+        );
+        let mut state = state_with_text("Hello");
+        state.select_all();
+        start(&mut state, edit_mtext_object);
+        opened_with(&mut state);
+        type_and_close(&mut state, " %%c8", Outcome::Accept);
+        assert_eq!(texts(&state)[0].contents, "Hello \u{D8}8");
     }
 
     #[test]

@@ -6,6 +6,9 @@ use std::path::Path;
 use opendraft_core::path_problem;
 use opendraft_ui::key;
 
+/// The files a reference can be made of, for the file chooser.
+pub(crate) const DRAWINGS: (&str, &[&str]) = ("Drawings", &["odraft", "dxf", "dwg"]);
+
 /// The name a source file suggests for its reference: the stem, or "xref".
 pub(crate) fn stem_of(path: &str) -> String {
     Path::new(path)

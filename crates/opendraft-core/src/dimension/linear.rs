@@ -5,7 +5,7 @@ use std::f64::consts::FRAC_PI_2;
 use super::fit::fit;
 use super::font;
 use super::sketch::{
-    along, cross, direction, dist, dot, left, outside_box, readable, sub, unit, Sketch,
+    along, cross, direction, dist, dot, left, outside_box, readable, sub, unit, words_width, Sketch,
 };
 use super::{Built, DimKind, Dimension};
 use crate::Point;
@@ -104,8 +104,11 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
         s.arrow_size
     };
     let span = dist(q1, q2);
-    let contents = dim.contents();
-    let width = font::contents_width(&contents, h);
+    // Words after AutoCAD's `\X` go below the line, the rest above it.
+    let (contents, below) = dim.contents_parts();
+    let width = words_width(&contents, below.as_deref(), h);
+    // Several lines of text stand taller than one.
+    let th = font::contents_height(&contents, h);
     let clearance = if label.is_empty() {
         0.0
     } else {
@@ -157,7 +160,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     } else {
         1.0
     };
-    let lift = g + h / 2.0;
+    let lift = g + th / 2.0;
     let offset = |above: u8| -> (f64, f64) {
         match above {
             1 | 3 => (up.0 * lift, up.1 * lift),
@@ -169,8 +172,9 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
             _ => (0.0, 0.0),
         }
     };
-    // Text sitting on the line (not lifted off it) breaks the line.
-    let centred = s.text_above == 0 || (text_in && sloped);
+    // Text sitting on the line (not lifted off it) breaks the line; text
+    // split by `\X` sits on both sides of it.
+    let centred = below.is_none() && (s.text_above == 0 || (text_in && sloped));
     let tc_along = if text_in {
         let lead = if arrows_in { size } else { 0.0 } + g + width / 2.0;
         match s.text_just {
@@ -188,7 +192,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
         along(over_foot.1, over_dir, s.ext_extend + g + width / 2.0)
     } else {
         let on_line = along(q1, dir, tc_along);
-        let (ox, oy) = if centred && text_in {
+        let (ox, oy) = if below.is_some() || (centred && text_in) {
             (0.0, 0.0)
         } else {
             offset(s.text_above)
@@ -281,7 +285,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let breaks = has_text && text_in && centred && dim.text_pos.is_none();
     for (a, b) in lines {
         if breaks {
-            for (x, y) in outside_box(a, b, centre, text_angle, (width / 2.0 + g, h / 2.0 + g)) {
+            for (x, y) in outside_box(a, b, centre, text_angle, (width / 2.0 + g, th / 2.0 + g)) {
                 out.line(x, y);
             }
         } else {
@@ -294,12 +298,12 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
         let gap = dist(foot, centre);
         if gap > h {
             if let Some(u) = unit(sub(centre, foot)) {
-                out.line(foot, along(centre, u, -(h / 2.0 + g)));
+                out.line(foot, along(centre, u, -(th / 2.0 + g)));
             }
         }
     }
     if has_text {
-        out.label(&s, &contents, width, centre, centre, text_angle);
+        out.words(&s, &contents, below.as_deref(), width, centre, text_angle);
     }
     Some(Built {
         pieces: out.pieces,
@@ -482,5 +486,36 @@ mod tests {
                 assert!(bb.min.x.is_finite() && bb.max.y.is_finite());
             }
         }
+    }
+
+    #[test]
+    fn words_after_x_go_below_a_whole_line() {
+        let mut d = Dimension::linear(p(0.0, 0.0), p(100.0, 0.0), p(0.0, 10.0), 0.0, &style());
+        d.text = super::super::DimText::Custom("<>\\Xbelow".into());
+        let picture = d.picture();
+        let words: Vec<_> = picture
+            .iter()
+            .filter_map(|piece| match piece {
+                Entity::MText(t) => Some(t),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(words.len(), 2, "above and below");
+        assert_eq!(words[1].contents, "below");
+        let h = style().text_height;
+        // The insertion is the top left: the first text stands on the line,
+        // the second hangs under it.
+        assert!(words[0].insertion.y > 10.0 + h, "{:?}", words[0].insertion);
+        assert!(words[1].insertion.y < 10.0, "{:?}", words[1].insertion);
+        let whole = picture.iter().any(|piece| match piece {
+            Entity::Line { start, end } => {
+                (start.y - 10.0).abs() < 1e-9
+                    && (end.y - 10.0).abs() < 1e-9
+                    && (end.x - start.x).abs() > 99.0
+            }
+            _ => false,
+        });
+        assert!(whole, "the dimension line is not broken");
+        assert_eq!(d.label(), "100.00\nbelow");
     }
 }
