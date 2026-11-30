@@ -7,6 +7,7 @@ use opendraft_core::mtext::{
     BackgroundFill, EntityLineSpacing, LineSpacingStyle, MTextAttachment, MTextBackground,
     MTextFlow,
 };
+use opendraft_core::text::percent_codes;
 use opendraft_core::{
     Document, Entity, FontDescriptor, MText, Point, SingleLineText, TextStyle, TextStyleId,
 };
@@ -86,51 +87,6 @@ impl Styles {
     }
 }
 
-/// `%%c`, `%%d`, `%%p` and `%%%`, the character codes AutoCAD's text takes,
-/// as the characters; `%%u` and `%%o` (and, in single-line text only, which
-/// has no other markup) as underline and overline switches.
-fn percent_codes(text: &str, markup: bool) -> String {
-    let mut out = String::with_capacity(text.len());
-    let (mut under, mut over) = (false, false);
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '%' || chars.peek() != Some(&'%') {
-            out.push(c);
-            continue;
-        }
-        chars.next();
-        match chars.peek().map(char::to_ascii_lowercase) {
-            Some('c') => out.push('\u{D8}'),
-            Some('d') => out.push('\u{B0}'),
-            Some('p') => out.push('\u{B1}'),
-            Some('%') => out.push('%'),
-            Some('u') => {
-                under = !under;
-                out.push_str(if under { "\\L" } else { "\\l" });
-            }
-            Some('o') => {
-                over = !over;
-                out.push_str(if over { "\\O" } else { "\\o" });
-            }
-            _ => {
-                out.push_str("%%");
-                continue;
-            }
-        }
-        chars.next();
-    }
-    if markup {
-        // A switch left on at the end of single-line text ends with the text.
-        if under {
-            out.push_str("\\l");
-        }
-        if over {
-            out.push_str("\\o");
-        }
-    }
-    out
-}
-
 /// The settings of an attribute's text (a [`Shape::Text`] placed in the
 /// drawing) and the value it shows, or `None` when it is not valid text.
 pub(super) fn attribute_text(shape: &Shape, styles: &Styles) -> Option<(AttributeText, String)> {
@@ -203,7 +159,7 @@ pub(super) fn entity(shape: &Shape, styles: &Styles) -> Option<Entity> {
             let mut text = MText::new(
                 Point::new(at[0], at[1]),
                 *height,
-                percent_codes(contents, false),
+                percent_codes(contents, true),
                 styles.id(*style),
             );
             text.reference_width = *width;
@@ -262,17 +218,6 @@ mod tests {
             Some(Entity::Text(t)) => *t,
             _ => panic!("a text"),
         }
-    }
-
-    #[test]
-    fn percent_codes_become_characters_and_switches() {
-        assert_eq!(
-            percent_codes("45%%d %%c10 %%p1 100%%%", false),
-            "45° Ø10 ±1 100%"
-        );
-        assert_eq!(percent_codes("%%uab%%u c", true), "\\Lab\\l c");
-        assert_eq!(percent_codes("%%oab", true), "\\Oab\\o");
-        assert_eq!(percent_codes("%%x", true), "%%x");
     }
 
     #[test]
