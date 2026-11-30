@@ -147,7 +147,12 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
             let dx = sx(centre.x - pt.x);
             let edge = Point::new(centre.x - dx * (width / 2.0 + g), centre.y);
             if dim.text_pos.is_some() {
-                out.line(pt, edge);
+                // The line goes on from the circle as the dimension line,
+                // then turns along the text, as in AutoCAD.
+                match knee(c, u, r, centre.y, edge.x, dx) {
+                    Some(k) => out.polyline(vec![pt, k, edge]),
+                    None => out.line(pt, edge),
+                }
             } else {
                 out.polyline(vec![pt, Point::new(edge.x - dx * size, edge.y), edge]);
             }
@@ -169,6 +174,36 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
         pieces: out.pieces,
         text_centre: centre,
     })
+}
+
+/// Where the line from the circle along `u` meets the row of the text at
+/// height `y`, if it does so outside the circle and before the text's near
+/// `edge`, which lies on the `dx` side of it.
+fn knee(c: Point, u: (f64, f64), r: f64, y: f64, edge: f64, dx: f64) -> Option<Point> {
+    if u.1.abs() < 1e-9 {
+        return None;
+    }
+    let t = (y - c.y) / u.1;
+    let k = along(c, u, t);
+    (t >= r && (edge - k.x) * dx >= 0.0).then_some(k)
+}
+
+/// The centre of horizontal text outside the circle whose line turns at
+/// `knee`, the landing running toward `dx`. `None` when the style puts
+/// outside text along the line instead.
+pub(super) fn horizontal_text_after(dim: &Dimension, knee: Point, dx: f64) -> Option<Point> {
+    let s = dim.style.resolved();
+    if !s.outside_horizontal {
+        return None;
+    }
+    let size = if s.arrow == Arrow::None {
+        0.0
+    } else {
+        s.arrow_size
+    };
+    let width = font::contents_width(&dim.contents(), s.text_height);
+    let reach = size + s.text_gap + width / 2.0;
+    Some(Point::new(knee.x + dx * reach, knee.y))
 }
 
 #[cfg(test)]
@@ -252,5 +287,56 @@ mod tests {
         d.text_pos = Some(p(80.0, 30.0));
         assert_eq!(d.text_centre(), Some(p(80.0, 30.0)));
         assert!(has_line(&d, |a, _| a == p(50.0, 0.0)));
+    }
+
+    fn horizontal_outside() -> DimStyle {
+        DimStyle {
+            outside_horizontal: true,
+            ..DimStyle::default()
+        }
+    }
+
+    /// The bent line drawn from the circle out to the text.
+    fn leader(d: &Dimension) -> Vec<Point> {
+        d.picture()
+            .into_iter()
+            .find_map(|e| match e {
+                Entity::Polyline { points, closed, .. } if !closed && points.len() == 3 => {
+                    Some(points)
+                }
+                _ => None,
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn a_diameter_placed_outside_goes_on_in_line_then_turns_to_the_text() {
+        // Clicked up and to the right of a circle of radius 30.
+        let at = p(60.0, 30.0);
+        let d =
+            Dimension::radial_toward(p(0.0, 0.0), 30.0, at, true, &horizontal_outside()).unwrap();
+        let points = leader(&d);
+        assert_eq!(points.len(), 3);
+        // The turn is where it was clicked, on the line through the centre.
+        assert!(dist(points[1], at) < 1e-9, "{points:?}");
+        // Then a level landing to the text, which starts after it.
+        assert!((points[2].y - at.y).abs() < 1e-9);
+        assert!(points[2].x > at.x);
+        assert!(d.text_centre().unwrap().x > points[2].x);
+    }
+
+    #[test]
+    fn text_moved_level_with_the_circle_gets_a_straight_line() {
+        let mut d = Dimension::diameter(p(0.0, 0.0), p(30.0, 0.0), &horizontal_outside());
+        d.text_pos = Some(p(80.0, 0.0));
+        assert!(has_line(&d, |a, b| a == p(30.0, 0.0) && b.y.abs() < 1e-9));
+    }
+
+    #[test]
+    fn text_moved_off_the_line_bends_where_the_line_reaches_its_row() {
+        let mut d = Dimension::diameter(p(0.0, 0.0), p(30.0, 30.0), &horizontal_outside());
+        d.text_pos = Some(p(100.0, 40.0));
+        let points = leader(&d);
+        assert!(dist(points[1], p(40.0, 40.0)) < 1e-9, "{points:?}");
     }
 }

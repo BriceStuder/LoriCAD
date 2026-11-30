@@ -91,7 +91,8 @@ pub fn auto_rotation(p1: Point, p2: Point, at: Point) -> f64 {
 impl Dimension {
     /// A radius or diameter of the circle of `radius` about `center`, its
     /// line pointing toward `toward`. Text clicked outside the circle stays
-    /// where it was clicked. `None` for a radius that is not positive.
+    /// where it was clicked; horizontal text starts there, after the turn of
+    /// the line, as in AutoCAD. `None` for a radius that is not positive.
     pub fn radial_toward(
         center: Point,
         radius: f64,
@@ -110,7 +111,9 @@ impl Dimension {
             Dimension::radius(center, chord, style)
         };
         if dist(center, toward) > radius {
-            dim.text_pos = Some(toward);
+            let dx = if u.0 < 0.0 { -1.0 } else { 1.0 };
+            dim.text_pos =
+                Some(super::radial::horizontal_text_after(&dim, toward, dx).unwrap_or(toward));
         }
         Some(dim)
     }
@@ -201,7 +204,9 @@ mod tests {
         assert_eq!(inside.measurement(), Some(10.0));
         let outside =
             Dimension::radial_toward(p(0.0, 0.0), 10.0, p(30.0, 0.0), true, &style).unwrap();
-        assert_eq!(outside.text_pos, Some(p(30.0, 0.0)));
+        // Horizontal text starts after the turn of the line at the click.
+        let text = outside.text_pos.unwrap();
+        assert!(text.y == 0.0 && text.x > 30.0, "{text:?}");
         assert_eq!(outside.measurement(), Some(20.0));
         assert!(Dimension::radial_toward(p(0.0, 0.0), 0.0, p(1.0, 0.0), false, &style).is_none());
     }
