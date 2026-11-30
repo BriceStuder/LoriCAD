@@ -287,11 +287,14 @@ fn sizes(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         }
         let (min, max) = GRIP_LIMIT_RANGE;
         ui.horizontal(|ui| {
-            ui.label("Show grips for up to");
-            ui.add(egui::Slider::new(&mut draft.grip_limit, min..=max).suffix(" objects"))
-                .on_hover_text(
-                    "No grips appear when more objects are selected; 0 for no limit (GRIPOBJLIMIT)",
-                );
+            ui.label(t!("Show grips for up to"));
+            ui.add(
+                egui::Slider::new(&mut draft.grip_limit, min..=max)
+                    .suffix(format!(" {}", t!("objects"))),
+            )
+            .on_hover_text(t!(
+                "No grips appear when more objects are selected; 0 for no limit (GRIPOBJLIMIT)"
+            ));
         });
     });
 }
