@@ -141,21 +141,15 @@ pub(crate) fn host_dir(ed: &Editor) -> Option<String> {
         .and_then(|dir| dir.0.clone())
 }
 
-/// `XATTACH`: the source file is named, then the Attach External Reference
-/// dialog fills in the rest. Anything left "on-screen" is asked in the
-/// drawing once the dialog closes.
+/// `XATTACH`: the Attach External Reference dialog asks for the file (its
+/// file chooser opens first, as AutoCAD's does), the name and the rest.
+/// Anything left "on-screen" is asked in the drawing once the dialog closes.
 pub(crate) fn attach_dialog(ed: &mut Editor) -> Result<(), Cancelled> {
     let dir = host_dir(ed);
     let defaults = defaults_of(ed);
-    let source_path =
-        ed.get_string(Options::<String>::new(key!("Enter name of file to attach")))?;
-    if let Some(problem) = source_problem(&source_path, dir.as_deref()) {
-        ed.say(problem);
-        return Ok(());
-    }
     let draft = XrefAttachDraft {
-        name: stem_of(&source_path),
-        source_path,
+        name: String::new(),
+        source_path: String::new(),
         kind: if defaults.overlay {
             XrefKind::Overlay
         } else {
@@ -167,6 +161,10 @@ pub(crate) fn attach_dialog(ed: &mut Editor) -> Result<(), Cancelled> {
         rotation: None,
     };
     let draft = ed.ask_xref_attach(draft)?;
+    if let Some(problem) = source_problem(&draft.source_path, dir.as_deref()) {
+        ed.say(problem);
+        return Ok(());
+    }
     let at = match draft.insertion {
         Some(at) => at,
         None => ed.get_point(PointOptions::new(key!("Specify insertion point")))?,
@@ -384,16 +382,6 @@ pub(crate) fn detach_block(ed: &mut Editor, block: BlockId) -> Result<(), Cancel
     xref_apply::detach(ed, vec![block])
 }
 
-/// Edit one reference's path (the palette's Path).
-pub(crate) fn edit_path_block(ed: &mut Editor, block: BlockId) -> Result<(), Cancelled> {
-    let Some((path, path_type)) = ask_path(ed)? else {
-        return Ok(());
-    };
-    xref_apply::edit_path(ed, block, path, path_type)?;
-    ed.say(key!("Edited the external reference path."));
-    Ok(())
-}
-
 fn edit_path(ed: &mut Editor) -> Result<(), Cancelled> {
     let blocks = chosen(ed, key!("Enter xref name(s) to edit"))?;
     if blocks.is_empty() {
@@ -481,14 +469,15 @@ mod tests {
         let mut state = AppState::new();
         state.start_command("XATTACH", attach_dialog);
         state.settle_command();
-        state.cmd_submit(&path.to_string_lossy());
-        state.settle_command();
-        let draft = state
+        let mut draft = state
             .waiting()
             .and_then(|ask| ask.xref_attach.clone())
             .expect("the Attach External Reference dialog");
+        assert_eq!(draft.source_path, "", "the dialog's file chooser names it");
         assert_eq!(draft.kind, XrefKind::Attach);
         assert_eq!(draft.path_type, XrefPathType::Relative);
+        draft.source_path = path.to_string_lossy().into_owned();
+        draft.name = "base".to_owned();
         state.reply(Reply::XrefAttach(draft));
         state.settle_command();
         state.answer_point(Point::new(3.0, 4.0));
@@ -531,12 +520,12 @@ mod tests {
         let mut state = AppState::new();
         state.start_command("XATTACH", attach_dialog);
         state.settle_command();
-        state.cmd_submit(&path.to_string_lossy());
-        state.settle_command();
         let mut draft = state
             .waiting()
             .and_then(|ask| ask.xref_attach.clone())
             .expect("the Attach External Reference dialog");
+        draft.source_path = path.to_string_lossy().into_owned();
+        draft.name = "base".to_owned();
         draft.insertion = Some(Point::new(5.0, 6.0));
         draft.scale = Some((2.0, 2.0));
         draft.rotation = Some(std::f64::consts::FRAC_PI_2);
@@ -569,12 +558,20 @@ mod early_check_tests {
 
     #[test]
     fn a_missing_source_ends_the_dialog_command_before_it_asks_for_a_point() {
+        use opendraft_commands::Reply;
+
         let path =
             std::env::temp_dir().join(format!("od-xref-missing-{}.odraft", std::process::id()));
         let mut state = AppState::new();
         state.start_command("XATTACH", attach_dialog);
         state.settle_command();
-        state.cmd_submit(&path.to_string_lossy());
+        let mut draft = state
+            .waiting()
+            .and_then(|ask| ask.xref_attach.clone())
+            .expect("the Attach External Reference dialog");
+        draft.source_path = path.to_string_lossy().into_owned();
+        draft.name = "missing".to_owned();
+        state.reply(Reply::XrefAttach(draft));
         state.settle_command();
         assert!(!state.command_running());
         assert!(said(&state, "not found"), "{:?}", state.cmdline.log);

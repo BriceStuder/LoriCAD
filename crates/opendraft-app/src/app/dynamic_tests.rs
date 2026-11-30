@@ -27,6 +27,7 @@ mod text_styles;
 mod trim_window;
 mod units;
 mod wheel_double_click;
+mod xref_browse;
 
 fn app() -> OpenDraftApp {
     OpenDraftApp {
@@ -93,7 +94,6 @@ fn sized_frame(
         app.panels(ctx);
     });
 }
-
 fn click(pos: Pos2) -> Vec<Event> {
     let mut events = vec![Event::PointerMoved(pos)];
     events.extend([true, false].map(|pressed| Event::PointerButton {
