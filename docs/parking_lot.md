@@ -46,7 +46,7 @@ Keep it current: when something here is built, delete its line in the same chang
 - Text bounds, snapping, grips and picking lay text out in the `Standard` style, so a style with another width factor or slant is picked slightly off its drawn size; a style-aware `Document::object_bounds` is the fix.
 - Installed system fonts: text uses the four bundled DejaVu faces (regular, bold, italic, bold italic) and OD Roman.
 - TEXT: a Contents row in Properties, TEXTEDIT on attribute definitions and dimensions, a ribbon item, an editor box readable at any zoom.
-- Character codes (`%%c` and the rest) become characters when TEXT, TEXTEDIT or the MTEXT editor accepts the text, not live while typing; typed attribute values (ATTDEF, ATTEDIT, insertion) keep them as typed. Single-line text and attributes do not draw `%%u` and `%%o` underlined or overlined (they are kept for the file).
+- Character codes: `%%u` and `%%o` become underline and overline in MTEXT only when the editor is accepted, not as they are typed; typed attribute values (ATTDEF, ATTEDIT, insertion) keep them as typed. Single-line text and attributes do not draw `%%u` and `%%o` underlined or overlined (they are kept for the file).
 - Text styles: Annotative, renaming, a `TEXTSTYLE` variable.
 - OD Roman font (`private_material/od_roman_font_specification.md`): the PDF hidden text layer, the DXF round trip (`RomanS.shx` plus OpenDraft XDATA), and the glyphs still to draw: `` $ % / : < > @ [ \ ] ^ ` { | } ~ ``, `Ø`, `±`, `×`.
 
