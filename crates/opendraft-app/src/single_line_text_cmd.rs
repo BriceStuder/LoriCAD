@@ -159,7 +159,8 @@ fn ask_height(ed: &Editor, start: &Start, rubber_band: bool) -> Result<f64, Canc
     }
 }
 
-/// Make the text from what was asked, and add it as one undo step.
+/// Make the text from what was asked, and add it as one undo step. Typed
+/// character codes (`%%c`...) become their characters, as in a DXF file.
 fn add_text(
     ed: &mut Editor,
     start: &Start,
@@ -167,6 +168,7 @@ fn add_text(
     rotation: f64,
     contents: String,
 ) -> Result<(), Cancelled> {
+    let contents = opendraft_core::text::percent_codes(&contents, false);
     if contents.trim().is_empty() {
         return Ok(());
     }
@@ -361,6 +363,16 @@ mod tests {
             Entity::Text(text) => text,
             other => panic!("expected text, found {other:?}"),
         }
+    }
+
+    #[test]
+    fn typed_character_codes_become_characters_and_underline_stays_as_typed() {
+        let typed = "%%c50 45%%D %%p0.1 5%%% %%uA%%u 7 %";
+        let words = "\u{D8}50 45\u{B0} \u{B1}0.1 5% %%uA%%u 7 %";
+        let state = in_place(&["10,20", "10,30", "4"], typed, Outcome::Accept);
+        assert_eq!(text(&state).contents, words);
+        let state = run(&["10,20", "4", "30", typed]);
+        assert_eq!(text(&state).contents, words);
     }
 
     #[test]

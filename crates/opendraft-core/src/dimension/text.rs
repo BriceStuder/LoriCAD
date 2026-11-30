@@ -41,27 +41,7 @@ impl DimText {
 /// `%%c`, `%%d` and `%%p` become the diameter, degree and plus-minus signs;
 /// `%%%` a percent sign.
 pub fn expand_codes(text: &str) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(i) = rest.find("%%") {
-        out.push_str(&rest[..i]);
-        let code = rest[i + 2..].chars().next();
-        let symbol = match code {
-            Some('c' | 'C') => 'Ø',
-            Some('d' | 'D') => '°',
-            Some('p' | 'P') => '±',
-            Some('%') => '%',
-            _ => {
-                out.push_str("%%");
-                rest = &rest[i + 2..];
-                continue;
-            }
-        };
-        out.push(symbol);
-        rest = &rest[i + 2 + 1..];
-    }
-    out.push_str(rest);
-    out
+    crate::text::percent_codes(text, false)
 }
 
 /// The measured `value` as the style writes it: scaled by `DIMLFAC`,

@@ -21,6 +21,7 @@ mod numbers;
 mod paragraph;
 mod paragraph_edit;
 mod parse;
+mod percent;
 mod stack;
 mod stroke_font;
 mod stroke_outline;
@@ -49,6 +50,7 @@ pub use parse::{
     parse, parse_with, Diagnostic, DiagnosticKind, Format, Node, NodeKind, OpaqueReason,
     ParsedMText, Scalar,
 };
+pub use percent::percent_codes;
 pub use stack::{split_stack, toggle_stack, StackParts};
 pub use stroke_font::{
     od_roman, Segment, Stroke, StrokeFont, StrokeFontError, StrokeGlyph, StrokeMetrics,
