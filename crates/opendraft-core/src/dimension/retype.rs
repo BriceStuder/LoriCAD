@@ -13,13 +13,14 @@ use crate::{Entity, MText};
 impl Dimension {
     /// The contents the editor starts from: the typed text with the
     /// measurement in place of its `<>`, the measurement alone, or nothing
-    /// when the text is hidden.
+    /// when the text is hidden. AutoCAD's `\X` shows as typed, so it can be
+    /// seen and changed.
     pub fn editable_text(&self) -> String {
         let measured = escape_for_contents(&self.measured_label());
         match &self.text {
             DimText::Measured => measured,
             DimText::Hidden => String::new(),
-            DimText::Custom(typed) => typed.replacen("<>", &measured, 1),
+            DimText::Custom(typed) => x_as_typed(&typed.replacen("<>", &measured, 1)),
         }
     }
 
@@ -27,9 +28,10 @@ impl Dimension {
     /// [`Self::editable_text`]: the measurement alone (or `<>`) is the
     /// measurement again; the measurement written out inside other words
     /// becomes `<>`, so it still follows the geometry; anything else is
-    /// fixed text. A field is kept as the words it shows.
+    /// fixed text. A field is kept as the words it shows, and `\X` typed in
+    /// the words is AutoCAD's `\X`, as in AutoCAD's editor.
     pub fn retyped_text(&self, edited: &MText) -> DimText {
-        let typed = baked(edited);
+        let typed = x_from_typed(&baked(edited));
         let typed = typed.trim_end_matches("\\P");
         let measured = escape_for_contents(&self.measured_label());
         if typed == measured || typed == "<>" || typed.is_empty() {
@@ -84,6 +86,53 @@ fn baked(text: &MText) -> String {
         contents.replace_range(span, &shown);
     }
     contents
+}
+
+/// `contents` with AutoCAD's `\X` code written as the editor holds a typed
+/// backslash and X (`\\X`), so the editor shows it.
+fn x_as_typed(contents: &str) -> String {
+    let mut out = String::with_capacity(contents.len() + 2);
+    let mut chars = contents.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('X') => out.push_str("\\\\X"),
+            Some(next) => {
+                out.push('\\');
+                out.push(next);
+            }
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+/// `contents` with each typed backslash and X (`\\X`) turned back into
+/// AutoCAD's `\X` code.
+fn x_from_typed(contents: &str) -> String {
+    let mut out = String::with_capacity(contents.len());
+    let mut chars = contents.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('\\') if chars.peek() == Some(&'X') => {
+                chars.next();
+                out.push_str("\\X");
+            }
+            Some(next) => {
+                out.push('\\');
+                out.push(next);
+            }
+            None => out.push('\\'),
+        }
+    }
+    out
 }
 
 /// The first of a dimension's pieces that is words.
@@ -151,6 +200,27 @@ mod tests {
             DimText::Measured,
             "a last empty line"
         );
+    }
+
+    /// The editor holds a typed backslash as `\\`: typed `\X` is AutoCAD's
+    /// `\X`, and a `\X` already there shows as typed.
+    #[test]
+    fn x_typed_in_the_editor_splits_the_words() {
+        let mut d = twenty();
+        assert_eq!(
+            typed(&d, "20.00\\\\Xtest"),
+            DimText::Custom("<>\\Xtest".into())
+        );
+        assert_eq!(
+            typed(&d, "a\\\\\\\\Xb"),
+            DimText::Custom("a\\\\\\Xb".into()),
+            "a backslash typed before \\X stays one"
+        );
+        d.text = DimText::Custom("<>\\Xtest".into());
+        assert_eq!(d.editable_text(), "20.00\\\\Xtest");
+        let mut same = d.text_in_place(&d.editable_text()).unwrap();
+        same.contents = d.editable_text();
+        assert_eq!(d.retyped_text(&same), d.text, "unchanged words stay");
     }
 
     #[test]
