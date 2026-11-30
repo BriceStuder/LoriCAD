@@ -13,6 +13,7 @@ use super::{paint_row, paint_sample, Choice, Draft, LIST_HEIGHT, LOAD_WIDTH, ROW
 use crate::app::OpenDraftApp;
 use crate::state::AppState;
 use crate::text::plural;
+use rust_i18n::t;
 
 /// The kind of file the Load window's File button asks for.
 pub(in crate::app) const LIN_FILTER: crate::picker::Filter = ("Linetype files", &["lin"]);
@@ -52,7 +53,7 @@ impl LoadState {
             })
             .collect();
         Self {
-            source: "Stock library".to_owned(),
+            source: t!("Stock library").into_owned(),
             ticked: vec![false; offers.len()],
             offers,
             unreadable: Vec::new(),
@@ -117,12 +118,12 @@ impl LoadState {
 pub(super) fn choose_lin_file(state: &mut AppState, draft: &mut Draft) {
     let Some(path) = state
         .picker
-        .open_file("Select Linetype File", None, LIN_FILTER)
+        .open_file(&t!("Select Linetype File"), None, LIN_FILTER)
     else {
         return;
     };
     let name = path.file_name().map_or_else(
-        || "linetype file".to_owned(),
+        || t!("linetype file").into_owned(),
         |n| n.to_string_lossy().into_owned(),
     );
     match std::fs::read(&path) {
@@ -143,18 +144,18 @@ impl OpenDraftApp {
         widgets::dialog(
             ctx,
             theme,
-            "Load or Reload Linetypes",
+            &t!("Load or Reload Linetypes"),
             &mut open,
             LOAD_WIDTH,
             |ui| {
                 ui.horizontal(|ui| {
-                    widgets::field_label(ui, theme, "Source:");
+                    widgets::field_label(ui, theme, &t!("Source:"));
                     ui.label(&state.source);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if widgets::secondary_button(ui, theme, "File...").clicked() {
+                        if widgets::secondary_button(ui, theme, &t!("File...")).clicked() {
                             choice = Some(Choice::LoadFile);
                         }
-                        if widgets::secondary_button(ui, theme, "Stock library").clicked() {
+                        if widgets::secondary_button(ui, theme, &t!("Stock library")).clicked() {
                             choice = Some(Choice::LoadStock);
                         }
                     });
@@ -165,7 +166,7 @@ impl OpenDraftApp {
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         if state.offers.is_empty() {
-                            ui.label("There are no linetypes to load in this file.");
+                            ui.label(t!("There are no linetypes to load in this file."));
                         }
                         for (offer, ticked) in state.offers.iter().zip(&mut state.ticked) {
                             let exists = table.named(&offer.name).is_some();
@@ -200,10 +201,10 @@ impl OpenDraftApp {
                 notes(ui, theme, state);
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
-                    if widgets::primary_button(ui, theme, "OK").clicked() {
+                    if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
                         choice = Some(Choice::LoadOk);
                     }
-                    if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                    if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                         choice = Some(Choice::LoadCancel);
                     }
                 });
@@ -232,8 +233,9 @@ fn notes(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, state: &LoadState) {
         ui.add_space(4.0);
         let count = plural(state.dashes_only, "linetype");
         ui.label(
-            egui::RichText::new(format!(
-                "{count} with text or shapes will be drawn as plain dashes."
+            egui::RichText::new(t!(
+                "%{count} with text or shapes will be drawn as plain dashes.",
+                count = count
             ))
             .size(theme.font_size_small)
             .color(theme.colors.text_weak),

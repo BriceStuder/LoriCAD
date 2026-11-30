@@ -2,12 +2,18 @@
 //! the note shown where there is nothing to list.
 
 use eframe::egui;
+use opendraft_ui::i18n::tr;
+use opendraft_ui::key;
 use opendraft_ui::{icon_set, icons, Theme};
 
 /// A centred note and nothing else, for a place with nothing in it: `plain`,
 /// or that nothing matches when a search or filter has narrowed the place.
 pub(super) fn empty_state(ui: &mut egui::Ui, theme: &Theme, narrowed: bool, plain: &str) {
-    let text = if narrowed { "Nothing matches." } else { plain };
+    let text = if narrowed {
+        key!("Nothing matches.")
+    } else {
+        plain
+    };
     ui.add_space(48.0);
     ui.vertical_centered(|ui| {
         let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(40.0), egui::Sense::hover());
@@ -20,8 +26,17 @@ pub(super) fn empty_state(ui: &mut egui::Ui, theme: &Theme, narrowed: bool, plai
             theme.colors.text_disabled,
         );
         ui.add_space(6.0);
-        ui.label(egui::RichText::new(text).color(theme.colors.text_weak));
+        ui.label(egui::RichText::new(tr(text)).color(theme.colors.text_weak));
     });
+}
+
+/// A block's folder as shown: "My blocks" for the top of the library.
+pub(super) fn shown_folder(folder: &str) -> std::borrow::Cow<'_, str> {
+    if folder.is_empty() {
+        rust_i18n::t!("My blocks")
+    } else {
+        folder.into()
+    }
 }
 
 const ROW: f32 = 22.0;
@@ -42,7 +57,7 @@ pub(super) fn list_header(ui: &mut egui::Ui, theme: &Theme, widths: [f32; 2], na
         ui.painter().text(
             egui::pos2(x, rect.center().y),
             egui::Align2::LEFT_CENTER,
-            text,
+            tr(text),
             egui::FontId::proportional(theme.font_size_small),
             theme.colors.text_weak,
         );

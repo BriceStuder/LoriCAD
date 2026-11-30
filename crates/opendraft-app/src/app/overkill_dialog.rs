@@ -6,6 +6,7 @@ use opendraft_commands::{Reply, Wants};
 use opendraft_ui::widgets;
 
 use super::OpenDraftApp;
+use rust_i18n::t;
 
 const WIDTH: f32 = 400.0;
 
@@ -13,7 +14,7 @@ const WIDTH: f32 = 400.0;
 fn unavailable(ui: &mut egui::Ui, label: &str) {
     let mut off = false;
     ui.add_enabled(false, egui::Checkbox::new(&mut off, label))
-        .on_disabled_hover_text("OpenDraft does not have this yet.");
+        .on_disabled_hover_text(t!("OpenDraft does not have this yet."));
 }
 
 impl OpenDraftApp {
@@ -38,13 +39,13 @@ impl OpenDraftApp {
         widgets::dialog(
             ctx,
             theme,
-            "Delete Duplicate Objects",
+            &t!("Delete Duplicate Objects"),
             &mut open,
             WIDTH,
             |ui| {
-                widgets::group_box(ui, theme, "Object Comparison Settings", |ui| {
+                widgets::group_box(ui, theme, &t!("Object Comparison Settings"), |ui| {
                     ui.horizontal(|ui| {
-                        ui.label("Tolerance:");
+                        ui.label(t!("Tolerance:"));
                         ui.add(
                             egui::DragValue::new(&mut draft.tolerance)
                                 .range(0.0..=1.0e9)
@@ -53,54 +54,54 @@ impl OpenDraftApp {
                         );
                     });
                     ui.add_space(4.0);
-                    ui.label("Ignore object property:");
+                    ui.label(t!("Ignore object property:"));
                     let ignore = &mut draft.ignore;
                     egui::Grid::new("overkill_ignore")
                         .num_columns(2)
                         .show(ui, |ui| {
-                            ui.checkbox(&mut ignore.color, "Color");
-                            unavailable(ui, "Thickness");
+                            ui.checkbox(&mut ignore.color, t!("Color"));
+                            unavailable(ui, &t!("Thickness"));
                             ui.end_row();
-                            ui.checkbox(&mut ignore.layer, "Layer");
-                            unavailable(ui, "Transparency");
+                            ui.checkbox(&mut ignore.layer, t!("Layer"));
+                            unavailable(ui, &t!("Transparency"));
                             ui.end_row();
-                            ui.checkbox(&mut ignore.linetype, "Linetype");
-                            unavailable(ui, "Plot style");
+                            ui.checkbox(&mut ignore.linetype, t!("Linetype"));
+                            unavailable(ui, &t!("Plot style"));
                             ui.end_row();
-                            ui.checkbox(&mut ignore.linetype_scale, "Linetype scale");
-                            unavailable(ui, "Material");
+                            ui.checkbox(&mut ignore.linetype_scale, t!("Linetype scale"));
+                            unavailable(ui, &t!("Material"));
                             ui.end_row();
-                            ui.checkbox(&mut ignore.lineweight, "Lineweight");
+                            ui.checkbox(&mut ignore.lineweight, t!("Lineweight"));
                             ui.end_row();
                         });
                 });
                 ui.add_space(6.0);
-                widgets::group_box(ui, theme, "Options", |ui| {
+                widgets::group_box(ui, theme, &t!("Options"), |ui| {
                     ui.checkbox(
                         &mut draft.optimize_polylines,
-                        "Optimize segments within polylines",
+                        t!("Optimize segments within polylines"),
                     );
                     ui.indent("overkill_polyline", |ui| {
-                        unavailable(ui, "Ignore polyline segment widths");
-                        unavailable(ui, "Do not break polylines");
+                        unavailable(ui, &t!("Ignore polyline segment widths"));
+                        unavailable(ui, &t!("Do not break polylines"));
                     });
                     ui.checkbox(
                         &mut draft.overlapping,
-                        "Combine co-linear objects that partially overlap",
+                        t!("Combine co-linear objects that partially overlap"),
                     );
                     ui.checkbox(
                         &mut draft.end_to_end,
-                        "Combine co-linear objects when aligned end to end",
+                        t!("Combine co-linear objects when aligned end to end"),
                     );
                     ui.checkbox(
                         &mut draft.maintain_associative,
-                        "Maintain associative objects",
+                        t!("Maintain associative objects"),
                     );
                 });
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
-                    ok = widgets::primary_button(ui, theme, "OK").clicked();
-                    if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                    ok = widgets::primary_button(ui, theme, &t!("OK")).clicked();
+                    if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                         cancel = true;
                     }
                 });

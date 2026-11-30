@@ -6,6 +6,8 @@ use eframe::egui;
 use opendraft_ui::{icons, Theme};
 
 use super::chrome::icon_button;
+use opendraft_ui::key;
+use rust_i18n::t;
 
 /// What the name line asks for this frame.
 #[derive(Debug, PartialEq, Eq)]
@@ -35,7 +37,16 @@ pub(super) fn name_line(
                     .size(theme.font_size_heading)
                     .color(theme.colors.text),
             );
-            if icon_button(ui, theme, icons::CONTENT_RENAME, false, true, "Rename").clicked() {
+            if icon_button(
+                ui,
+                theme,
+                icons::CONTENT_RENAME,
+                false,
+                true,
+                key!("Rename"),
+            )
+            .clicked()
+            {
                 asked = NameEdit::Start;
             }
             facts(ui);
@@ -58,10 +69,10 @@ pub(super) fn name_line(
                 .desired_width(220.0),
         )
         .request_focus();
-        if ui.button("OK").clicked() || (typing_here && enter) {
+        if ui.button(t!("OK")).clicked() || (typing_here && enter) {
             asked = NameEdit::Accept(text.trim().to_owned());
         }
-        if ui.button("Cancel").clicked() || escape {
+        if ui.button(t!("Cancel")).clicked() || escape {
             asked = NameEdit::Cancel;
         }
     });

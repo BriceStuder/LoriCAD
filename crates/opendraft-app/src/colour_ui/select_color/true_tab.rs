@@ -7,6 +7,7 @@ use opendraft_core::hsl::Hsl;
 use opendraft_ui::{menu, widgets, Theme};
 
 use super::{shading, State};
+use rust_i18n::t;
 
 const FIELD: Vec2 = egui::vec2(250.0, 160.0);
 const BAR_WIDTH: f32 = 18.0;
@@ -22,7 +23,7 @@ pub enum Model {
 
 pub fn show(ui: &mut Ui, theme: &Theme, state: &mut State) {
     ui.horizontal(|ui| {
-        widgets::field_label(ui, theme, "Color model:");
+        widgets::field_label(ui, theme, &t!("Color model:"));
         let current = usize::from(state.model == Model::Rgb);
         let entries = MODELS.map(str::to_owned);
         let size = egui::vec2(90.0, theme.control_height);
@@ -90,9 +91,23 @@ fn hsl_page(ui: &mut Ui, theme: &Theme, state: &mut State) {
 
         ui.add_space(20.0);
         ui.vertical(|ui| {
-            changed |= spinner(ui, theme, "Hue:", &mut hsl.hue, 359.0, 1.0);
-            changed |= spinner(ui, theme, "Saturation:", &mut hsl.saturation, 100.0, 100.0);
-            changed |= spinner(ui, theme, "Luminance:", &mut hsl.luminance, 100.0, 100.0);
+            changed |= spinner(ui, theme, &t!("Hue:"), &mut hsl.hue, 359.0, 1.0);
+            changed |= spinner(
+                ui,
+                theme,
+                &t!("Saturation:"),
+                &mut hsl.saturation,
+                100.0,
+                100.0,
+            );
+            changed |= spinner(
+                ui,
+                theme,
+                &t!("Luminance:"),
+                &mut hsl.luminance,
+                100.0,
+                100.0,
+            );
         });
     });
     if changed {
@@ -149,7 +164,10 @@ fn rgb_page(ui: &mut Ui, theme: &Theme, state: &mut State) {
     let (r, g, b) = state.rgb();
     let mut rgb = [r, g, b];
     let mut changed = false;
-    for (k, name) in ["Red:", "Green:", "Blue:"].into_iter().enumerate() {
+    for (k, name) in [t!("Red:"), t!("Green:"), t!("Blue:")]
+        .into_iter()
+        .enumerate()
+    {
         ui.horizontal(|ui| {
             ui.add_sized(egui::vec2(48.0, 20.0), egui::Label::new(name));
             let width = ui.available_width() - 64.0;

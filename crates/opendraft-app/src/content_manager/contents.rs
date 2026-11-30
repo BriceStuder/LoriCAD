@@ -8,9 +8,12 @@ use opendraft_ui::{icons, Theme};
 
 use super::actions::Action;
 use super::drawing::drawing_menu;
-use super::list::{empty_state, list_header, list_row, list_widths};
+use super::list::{empty_state, list_header, list_row, list_widths, shown_folder};
 use super::snapshot::Snapshot;
 use super::{Editing, Env, Place, Selected, View, Window};
+use opendraft_ui::i18n::tr;
+use opendraft_ui::key;
+use rust_i18n::t;
 
 const TILE: egui::Vec2 = egui::vec2(128.0, 106.0);
 const PICTURE: egui::Vec2 = egui::vec2(112.0, 70.0);
@@ -28,7 +31,9 @@ impl Window {
             ui.add_space(20.0);
             ui.vertical_centered(|ui| {
                 ui.label(problem);
-                ui.weak("Choose the folder on Settings > Files > Block library folder.");
+                ui.weak(t!(
+                    "Choose the folder on Settings > Files > Block library folder."
+                ));
             });
             return;
         }
@@ -62,17 +67,17 @@ impl Window {
     fn title(&self, snap: &Snapshot) -> String {
         if snap.searching {
             return match self.search.trim() {
-                "" => "Blocks that match the filters".to_owned(),
-                words => format!("Search results for \"{words}\""),
+                "" => t!("Blocks that match the filters").into_owned(),
+                words => t!("Search results for \"%{words}\"", words = words).into_owned(),
             };
         }
         match &self.place {
-            Place::Mine(path) if path.is_empty() => "My blocks".to_owned(),
+            Place::Mine(path) if path.is_empty() => t!("My blocks").into_owned(),
             Place::Mine(path) => format!("My blocks / {}", path.replace('/', " / ")),
-            Place::Drawing => "Blocks in this drawing".to_owned(),
-            Place::Favourites => "Favourites".to_owned(),
-            Place::Recent => "Recent".to_owned(),
-            Place::Trash => "Trash (kept for 30 days)".to_owned(),
+            Place::Drawing => t!("Blocks in this drawing").into_owned(),
+            Place::Favourites => t!("Favourites").into_owned(),
+            Place::Recent => t!("Recent").into_owned(),
+            Place::Trash => t!("Trash (kept for 30 days)").into_owned(),
         }
     }
 
@@ -83,13 +88,13 @@ impl Window {
         };
         // A block is renamed in its details, where its name is.
         let (label, text) = match editing {
-            Editing::NewFolder { text, .. } => ("New folder name", text),
-            Editing::RenameFolder { text, .. } => ("Folder name", text),
+            Editing::NewFolder { text, .. } => (key!("New folder name"), text),
+            Editing::RenameFolder { text, .. } => (key!("Folder name"), text),
             Editing::RenameBlock { .. } | Editing::RenameDrawingBlock { .. } => return,
         };
         let (mut accept, mut cancel) = (false, false);
         ui.horizontal(|ui| {
-            ui.label(label);
+            ui.label(tr(label));
             // Read before the field: on Enter it gives up the focus it is
             // given again below, so it never reports having lost it.
             let id = egui::Id::new("content_manager_folder_name");
@@ -97,9 +102,9 @@ impl Window {
             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
             ui.add(egui::TextEdit::singleline(text).id(id).desired_width(200.0))
                 .request_focus();
-            accept = ui.button("OK").clicked() || (typing_here && enter);
+            accept = ui.button(t!("OK")).clicked() || (typing_here && enter);
             cancel =
-                ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
+                ui.button(t!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
         });
         if cancel {
             actions.push(Action::Edit(None));
@@ -130,9 +135,9 @@ impl Window {
         };
         if folders.is_empty() && snap.shown.is_empty() {
             let text = match &self.place {
-                Place::Favourites => "No favourites yet: pick a block and choose Favourite.",
-                Place::Recent => "Blocks you insert are listed here.",
-                _ => "Nothing here yet. Add blocks with Add to library.",
+                Place::Favourites => key!("No favourites yet: pick a block and choose Favourite."),
+                Place::Recent => key!("Blocks you insert are listed here."),
+                _ => key!("Nothing here yet. Add blocks with Add to library."),
             };
             empty_state(ui, theme, snap.narrowed, text);
             return;
@@ -154,14 +159,20 @@ impl Window {
             }
             View::List => {
                 let widths = list_widths(ui);
-                list_header(ui, theme, widths, ["Name", "Folder", "Tags"]);
+                list_header(
+                    ui,
+                    theme,
+                    widths,
+                    [key!("Name"), key!("Folder"), key!("Tags")],
+                );
                 for path in folders {
+                    let kind = t!("Folder");
                     let row = list_row(
                         ui,
                         theme,
                         widths,
                         false,
-                        [folder::name(path), "Folder", ""],
+                        [folder::name(path), &kind, ""],
                         Some(icons::CONTENT_FOLDER),
                     );
                     if row.double_clicked() {
@@ -208,11 +219,7 @@ impl Window {
         actions: &mut Vec<Action>,
     ) {
         let selected = self.selected == Selected::Block(block.id);
-        let folder = if block.folder.is_empty() {
-            "My blocks"
-        } else {
-            &block.folder
-        };
+        let folder = shown_folder(&block.folder);
         let icon = block.favourite.then_some(icons::CONTENT_FAVOURITE);
         let tags = block.tags.join(", ");
         let response = list_row(
@@ -220,7 +227,7 @@ impl Window {
             theme,
             widths,
             selected,
-            [&block.name, folder, &tags],
+            [&block.name, &folder, &tags],
             icon,
         );
         self.block_interactions(&response, block, actions);
@@ -245,20 +252,20 @@ impl Window {
         }
         let (id, name, favourite) = (block.id, block.name.clone(), block.favourite);
         response.context_menu(|ui| {
-            if ui.button("Insert").clicked() {
+            if ui.button(t!("Insert")).clicked() {
                 actions.push(Action::Insert(id));
                 ui.close_menu();
             }
             let star = if favourite {
-                "Remove from Favourites"
+                t!("Remove from Favourites")
             } else {
-                "Add to Favourites"
+                t!("Add to Favourites")
             };
             if ui.button(star).clicked() {
                 actions.push(Action::Favourite(id, !favourite));
                 ui.close_menu();
             }
-            if ui.button("Rename").clicked() {
+            if ui.button(t!("Rename")).clicked() {
                 actions.push(Action::Select(Selected::Block(id)));
                 actions.push(Action::Edit(Some(Editing::RenameBlock {
                     id,
@@ -266,7 +273,7 @@ impl Window {
                 })));
                 ui.close_menu();
             }
-            if ui.button("Delete").clicked() {
+            if ui.button(t!("Delete")).clicked() {
                 actions.push(Action::Delete(id));
                 ui.close_menu();
             }
@@ -282,7 +289,7 @@ impl Window {
         actions: &mut Vec<Action>,
     ) {
         if snap.drawing.is_empty() {
-            let plain = "This drawing has no blocks. Make one with BLOCK.";
+            let plain = key!("This drawing has no blocks. Make one with BLOCK.");
             empty_state(ui, theme, snap.narrowed, plain);
             return;
         }
@@ -319,23 +326,19 @@ impl Window {
         actions: &mut Vec<Action>,
     ) {
         if snap.trash.is_empty() {
-            empty_state(ui, theme, snap.narrowed, "The Trash is empty.");
+            empty_state(ui, theme, snap.narrowed, key!("The Trash is empty."));
             return;
         }
-        if ui.button("Empty Trash").clicked() {
+        if ui.button(t!("Empty Trash")).clicked() {
             actions.push(Action::EmptyTrash);
         }
         ui.add_space(4.0);
         let widths = list_widths(ui);
-        list_header(ui, theme, widths, ["Name", "Deleted from", ""]);
+        list_header(ui, theme, widths, [key!("Name"), key!("Deleted from"), ""]);
         for item in &snap.trash {
             let selected = self.selected == Selected::Trashed(item.id);
-            let from = if item.folder.is_empty() {
-                "My blocks"
-            } else {
-                &item.folder
-            };
-            let response = list_row(ui, theme, widths, selected, [&item.name, from, ""], None);
+            let from = shown_folder(&item.folder);
+            let response = list_row(ui, theme, widths, selected, [&item.name, &from, ""], None);
             if response.clicked() {
                 actions.push(Action::Select(Selected::Trashed(item.id)));
             }
@@ -408,9 +411,9 @@ fn tile(
         Picture::Empty | Picture::Pending => {
             painter.rect_filled(area, 2.0, c.canvas_bg);
             let note = if matches!(picture, Picture::Empty) {
-                "no preview"
+                t!("no preview")
             } else {
-                ""
+                "".into()
             };
             painter.text(
                 area.center(),

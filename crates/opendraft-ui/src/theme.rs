@@ -201,8 +201,8 @@ impl Palette {
 
     pub fn label(self) -> &'static str {
         match self {
-            Palette::Neutral => "Neutral gray",
-            Palette::Slate => "Blue slate",
+            Palette::Neutral => crate::key!("Neutral gray"),
+            Palette::Slate => crate::key!("Blue slate"),
         }
     }
 

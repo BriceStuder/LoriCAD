@@ -13,12 +13,15 @@ use opendraft_ui::{widgets, Theme};
 
 use super::names::{self, index_of};
 use super::{paint_swatch, Pick};
+use opendraft_ui::i18n::tr;
+use opendraft_ui::key;
+use rust_i18n::t;
 use true_tab::Model;
 
 /// The dialog body's side margins and the tab page's, added to the grid's
 /// width.
 const MARGINS: f32 = 32.0 + 26.0;
-const TABS: [&str; 2] = ["Index Color", "True Color"];
+const TABS: [&str; 2] = [key!("Index Color"), key!("True Color")];
 const INDEX_TAB: usize = 0;
 const TRUE_TAB: usize = 1;
 /// The tab pages' height, so the dialog keeps its size between tabs.
@@ -113,9 +116,9 @@ fn rgb_of(color: Color) -> (u8, u8, u8) {
 
 fn label(pick: Pick) -> String {
     match pick {
-        Pick::ByLayer => "ByLayer".to_owned(),
-        Pick::ByBlock => "ByBlock".to_owned(),
-        Pick::Color(color) => names::name(color),
+        Pick::ByLayer => tr(key!("ByLayer")).into_owned(),
+        Pick::ByBlock => tr(key!("ByBlock")).into_owned(),
+        Pick::Color(color) => tr(&names::name(color)).into_owned(),
     }
 }
 
@@ -128,40 +131,49 @@ pub fn show(ui: &Ui, theme: &Theme, id: Id, by_layer: bool) -> Option<Pick> {
     let mut ok = false;
     let mut cancel = false;
     let width = index_tab::WIDTH + MARGINS;
-    widgets::dialog(ui.ctx(), theme, "Select Color", &mut open, width, |ui| {
-        let mut tab = state.tab;
-        ok |= widgets::tabbed_page(ui, theme, &mut tab, &TABS, PAGE_HEIGHT, |ui, tab| {
-            if tab == TRUE_TAB {
-                true_tab::show(ui, theme, &mut state);
-                false
-            } else {
-                index_tab::show(ui, theme, &mut state)
+    widgets::dialog(
+        ui.ctx(),
+        theme,
+        &t!("Select Color"),
+        &mut open,
+        width,
+        |ui| {
+            let mut tab = state.tab;
+            let titles = TABS.map(tr);
+            let titles = [titles[0].as_ref(), titles[1].as_ref()];
+            ok |= widgets::tabbed_page(ui, theme, &mut tab, &titles, PAGE_HEIGHT, |ui, tab| {
+                if tab == TRUE_TAB {
+                    true_tab::show(ui, theme, &mut state);
+                    false
+                } else {
+                    index_tab::show(ui, theme, &mut state)
+                }
+            });
+            if tab != state.tab {
+                state.tab = tab;
+                if let Some(pick) = state.chosen {
+                    state.text = state.text_for(pick);
+                }
             }
-        });
-        if tab != state.tab {
-            state.tab = tab;
-            if let Some(pick) = state.chosen {
-                state.text = state.text_for(pick);
+            ui.add_space(10.0);
+            ok |= colour_row(ui, theme, &mut state, by_layer);
+            if state.chosen.is_none() && !state.text.trim().is_empty() {
+                ui.colored_label(
+                    ui.visuals().error_fg_color,
+                    t!("Type a color name, a number from 1 to 255, or R,G,B."),
+                );
             }
-        }
-        ui.add_space(10.0);
-        ok |= colour_row(ui, theme, &mut state, by_layer);
-        if state.chosen.is_none() && !state.text.trim().is_empty() {
-            ui.colored_label(
-                ui.visuals().error_fg_color,
-                "Type a color name, a number from 1 to 255, or R,G,B.",
-            );
-        }
-        ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                cancel = widgets::secondary_button(ui, theme, "Cancel").clicked();
-                ui.add_enabled_ui(state.chosen.is_some(), |ui| {
-                    ok |= widgets::primary_button(ui, theme, "OK").clicked();
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    cancel = widgets::secondary_button(ui, theme, &t!("Cancel")).clicked();
+                    ui.add_enabled_ui(state.chosen.is_some(), |ui| {
+                        ok |= widgets::primary_button(ui, theme, &t!("OK")).clicked();
+                    });
                 });
             });
-        });
-    });
+        },
+    );
     let picked = state.chosen.filter(|_| ok);
     ui.data_mut(|d| {
         if ok || cancel || !open {
@@ -179,7 +191,7 @@ pub fn show(ui: &Ui, theme: &Theme, id: Id, by_layer: bool) -> Option<Pick> {
 fn colour_row(ui: &mut Ui, theme: &Theme, state: &mut State, by_layer: bool) -> bool {
     let mut entered = false;
     ui.horizontal(|ui| {
-        widgets::field_label(ui, theme, "Color:");
+        widgets::field_label(ui, theme, &t!("Color:"));
         let typed = ui.add(egui::TextEdit::singleline(&mut state.text).desired_width(140.0));
         if typed.changed() {
             state.chosen = names::parse(&state.text, by_layer);

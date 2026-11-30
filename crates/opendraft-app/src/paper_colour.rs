@@ -14,6 +14,7 @@ use opendraft_ui::{widgets, Theme};
 use serde::{Deserialize, Serialize};
 
 use crate::settings::{LayoutPaper, Settings};
+use rust_i18n::t;
 
 /// The least relative luminance of light paper (about #D9D9D9 as a grey):
 /// every preset is at least this, and the marks are chosen to be seen on it.
@@ -46,12 +47,12 @@ impl PaperColour {
 
     pub const fn label(self) -> &'static str {
         match self {
-            Self::White => "White",
-            Self::OffWhite => "Off-white",
-            Self::LightGrey => "Light grey",
-            Self::Grey => "Grey",
-            Self::Cream => "Cream",
-            Self::Sepia => "Sepia",
+            Self::White => opendraft_ui::key!("White"),
+            Self::OffWhite => opendraft_ui::key!("Off-white"),
+            Self::LightGrey => opendraft_ui::key!("Light grey"),
+            Self::Grey => opendraft_ui::key!("Grey"),
+            Self::Cream => opendraft_ui::key!("Cream"),
+            Self::Sepia => opendraft_ui::key!("Sepia"),
         }
     }
 
@@ -70,11 +71,11 @@ impl PaperColour {
 /// Settings > Display's Layout paper group: light or dark, and light
 /// paper's colour.
 pub fn settings_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
-    widgets::group_box(ui, theme, "Layout paper", |ui| {
+    widgets::group_box(ui, theme, &t!("Layout paper"), |ui| {
         ui.horizontal(|ui| {
             let paper = &mut draft.layout_paper;
-            ui.radio_value(paper, LayoutPaper::Light, "Light, as printed");
-            ui.radio_value(paper, LayoutPaper::Dark, "Dark, as model space");
+            ui.radio_value(paper, LayoutPaper::Light, t!("Light, as printed"));
+            ui.radio_value(paper, LayoutPaper::Dark, t!("Dark, as model space"));
         });
         let light = draft.layout_paper == LayoutPaper::Light;
         ui.add_enabled_ui(light, |ui| paper_colour(ui, theme, draft));
@@ -86,17 +87,20 @@ pub fn settings_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
 fn paper_colour(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     let colour = &mut draft.layout_paper_colour;
     ui.horizontal(|ui| {
-        ui.label("Colour");
+        ui.label(t!("Colour"));
         for paper in PaperColour::ALL {
             let chosen = *colour == paper;
             if swatch(ui, theme, paper.color32(), chosen)
-                .on_hover_text(paper.label())
+                .on_hover_text(opendraft_ui::i18n::tr(paper.label()))
                 .clicked()
             {
                 *colour = paper;
             }
         }
-        ui.label(egui::RichText::new(colour.label()).color(theme.colors.text_weak));
+        ui.label(
+            egui::RichText::new(opendraft_ui::i18n::tr(colour.label()))
+                .color(theme.colors.text_weak),
+        );
     });
 }
 

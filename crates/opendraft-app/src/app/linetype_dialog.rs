@@ -14,6 +14,7 @@ use crate::linetype_ui;
 mod load;
 
 use load::LoadState;
+use rust_i18n::t;
 
 const WIDTH: f32 = 580.0;
 const LOAD_WIDTH: f32 = 560.0;
@@ -68,30 +69,30 @@ impl OpenDraftApp {
         widgets::dialog(
             ctx,
             &self.theme,
-            "Linetype Manager",
+            &t!("Linetype Manager"),
             &mut open,
             WIDTH,
             |ui| {
                 let theme = &self.theme;
                 ui.add_enabled_ui(!loading, |ui| {
-                widgets::group_box(ui, theme, "Linetypes", |ui| list(ui, theme, &mut draft));
+                widgets::group_box(ui, theme, &t!("Linetypes"), |ui| list(ui, theme, &mut draft));
                 ui.add_space(6.0);
-                widgets::group_box(ui, theme, "Details", |ui| {
+                widgets::group_box(ui, theme, &t!("Details"), |ui| {
                     ui.horizontal(|ui| {
-                        widgets::field_label(ui, theme, "Global scale factor:");
+                        widgets::field_label(ui, theme, &t!("Global scale factor:"));
                         widgets::number_field(ui, theme, &mut draft.scale, "", 0.05);
                     });
                 });
                 draft.scale = draft.scale.max(1e-6);
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
-                    if widgets::primary_button(ui, theme, "OK").clicked() {
+                    if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
                         choice = Some(Choice::Ok);
                     }
-                    if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                    if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                         choice = Some(Choice::Cancel);
                     }
-                    if widgets::secondary_button(ui, theme, "Load...").clicked() {
+                    if widgets::secondary_button(ui, theme, &t!("Load...")).clicked() {
                         choice = Some(Choice::Load);
                     }
                     let deletable = draft
@@ -100,14 +101,14 @@ impl OpenDraftApp {
                         .filter(|r| !r.id.is_special() && !document.linetype_in_use(r.id))
                         .map(|r| r.id);
                     let button = ui.add_enabled_ui(deletable.is_some(), |ui| {
-                        widgets::secondary_button(ui, theme, "Delete")
+                        widgets::secondary_button(ui, theme, &t!("Delete"))
                     });
                     if let Some(id) = deletable.filter(|_| button.inner.clicked()) {
                         choice = Some(Choice::Delete(id));
                     }
                     if deletable.is_none() && draft.selected.is_some() {
                         button.response.on_hover_text(
-                            "A linetype that is in use, or one of the three built in, cannot be deleted",
+                            t!("A linetype that is in use, or one of the three built in, cannot be deleted"),
                         );
                     }
                 });

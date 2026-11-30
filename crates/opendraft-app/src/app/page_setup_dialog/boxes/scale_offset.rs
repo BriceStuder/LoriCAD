@@ -7,6 +7,9 @@ use opendraft_ui::widgets;
 
 use super::{flag_checkbox, has_flag, set_flag, Placed};
 use crate::layouts::PageDraft;
+use opendraft_ui::i18n::tr_in;
+use opendraft_ui::key;
+use rust_i18n::t;
 
 /// Fit to paper, or plotted millimetres = drawing units.
 pub(super) fn scale_row(
@@ -26,7 +29,7 @@ pub(super) fn scale_row(
         );
         let changed = ui
             .add_enabled_ui(controls.can_fit, |ui| {
-                ui.checkbox(&mut fit, "Fit").changed()
+                ui.checkbox(&mut fit, t!("Fit")).changed()
             })
             .inner;
         if changed {
@@ -66,7 +69,7 @@ pub(super) fn scale_row(
             };
             widgets::number_field_width(ui, theme, paper, "mm", 0.1, 62.0);
             ui.label("=");
-            widgets::number_field_width(ui, theme, drawing, "units", 0.1, 74.0);
+            widgets::number_field_width(ui, theme, drawing, &t!("units"), 0.1, 74.0);
         });
     });
 }
@@ -81,10 +84,15 @@ pub(super) fn offset_row(
 ) {
     ui.horizontal(|ui| {
         ui.add_enabled_ui(controls.can_center, |ui| {
-            flag_checkbox(ui, draft, flags::PLOT_CENTERED, "Center");
+            flag_checkbox(
+                ui,
+                draft,
+                flags::PLOT_CENTERED,
+                &tr_in(key!("plot: Center")),
+            );
         })
         .response
-        .on_disabled_hover_text("A layout plots from the corner of its printable area.");
+        .on_disabled_hover_text(t!("A layout plots from the corner of its printable area."));
         ui.add_enabled_ui(controls.can_edit_offset, |ui| {
             // Centred, the fields show the offset the centring comes to.
             let mut centred = placed.map(|p| p.origin);

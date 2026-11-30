@@ -6,6 +6,7 @@
 use eframe::egui;
 
 use crate::updates::View;
+use rust_i18n::t;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Tone {
@@ -40,20 +41,24 @@ pub(super) fn notice(view: &View, name: &str, version: &str) -> Notice {
             plain(format!("{name} {version}"), Tone::Muted)
         }
         View::Unasked => Notice {
-            text: "Allow internet access to stay up to date".to_owned(),
+            text: t!("Allow internet access to stay up to date").into_owned(),
             tip: Some(
-                "Nothing is sent until you allow it. Click to open Home, where you can turn \
-                 on update checks."
-                    .to_owned(),
+                t!("Nothing is sent until you allow it. Click to open Home, where you can turn on update checks.")
+                    .into_owned(),
             ),
             tone: Tone::Muted,
             clickable: true,
         },
         View::Available { version: newer } => Notice {
-            text: format!("Version {newer} is available. See Home"),
-            tip: Some(format!(
-                "OpenDraft {newer} is available; you are running {version}. Click to open Home."
-            )),
+            text: t!("Version %{newer} is available. See Home", newer = newer).into_owned(),
+            tip: Some(
+                t!(
+                    "OpenDraft %{newer} is available; you are running %{version}. Click to open Home.",
+                    newer = newer,
+                    version = version
+                )
+                .into_owned(),
+            ),
             tone: Tone::Accent,
             clickable: true,
         },

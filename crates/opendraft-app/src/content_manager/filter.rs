@@ -7,6 +7,9 @@ use opendraft_core::InsertUnits;
 use opendraft_ui::Theme;
 
 use super::chrome;
+use opendraft_ui::i18n::tr;
+use opendraft_ui::key;
+use rust_i18n::t;
 
 /// A yes/no question that may be left unasked.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -55,29 +58,29 @@ impl Filter {
     /// The menu. `units` are the units the library's blocks are in.
     pub fn menu(&mut self, ui: &mut egui::Ui, theme: &Theme, units: &[InsertUnits]) {
         let label = if self.active() {
-            "Filter \u{2022}"
+            format!("{} \u{2022}", t!("Filter"))
         } else {
-            "Filter"
+            t!("Filter").into_owned()
         };
         ui.menu_button(label, |ui| {
-            ui.checkbox(&mut self.favourites, "Favourites only");
+            ui.checkbox(&mut self.favourites, t!("Favourites only"));
             ui.add_space(4.0);
             egui::Grid::new("cm_filter_grid")
                 .num_columns(2)
                 .spacing([12.0, 6.0])
                 .show(ui, |ui| {
-                    ui.label("Dynamic");
+                    ui.label(t!("Dynamic"));
                     tri(ui, theme, &mut self.dynamic);
                     ui.end_row();
-                    ui.label("Has attributes");
+                    ui.label(t!("Has attributes"));
                     tri(ui, theme, &mut self.attributes);
                     ui.end_row();
-                    ui.label("Unit");
-                    let shown = self.unit.map_or("Any", InsertUnits::label);
+                    ui.label(t!("Unit"));
+                    let shown = tr(self.unit.map_or(key!("Any"), InsertUnits::label));
                     egui::ComboBox::from_id_salt("cm_filter_unit")
                         .selected_text(shown)
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.unit, None, "Any");
+                            ui.selectable_value(&mut self.unit, None, t!("Any"));
                             for unit in units {
                                 ui.selectable_value(&mut self.unit, Some(*unit), unit.label());
                             }
@@ -86,7 +89,7 @@ impl Filter {
                 });
             ui.separator();
             if ui
-                .add_enabled(self.active(), egui::Button::new("Clear filters"))
+                .add_enabled(self.active(), egui::Button::new(t!("Clear filters")))
                 .clicked()
             {
                 *self = Filter::default();
@@ -100,7 +103,11 @@ fn tri(ui: &mut egui::Ui, theme: &Theme, value: &mut Tri) {
         ui,
         theme,
         value,
-        &[(Tri::Any, "Any"), (Tri::Yes, "Yes"), (Tri::No, "No")],
+        &[
+            (Tri::Any, key!("Any")),
+            (Tri::Yes, key!("Yes")),
+            (Tri::No, key!("No")),
+        ],
     );
 }
 

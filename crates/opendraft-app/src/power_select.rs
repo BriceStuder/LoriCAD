@@ -6,6 +6,7 @@ use opendraft_core::{Attr, Color};
 use opendraft_core::{Document, EntityId, EntityKind, Object, Units};
 
 use crate::properties::{self, Field, Unit};
+use opendraft_ui::key;
 
 /// Which objects the search looks through.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -42,12 +43,12 @@ pub enum Operator {
 impl Operator {
     pub fn label(self) -> &'static str {
         match self {
-            Operator::Equals => "= Equals",
-            Operator::NotEqual => "<> Not Equal to",
-            Operator::Greater => "> Greater than",
-            Operator::Less => "< Less than",
-            Operator::Wildcard => "Wildcard Match",
-            Operator::All => "*  Select All",
+            Operator::Equals => key!("= Equals"),
+            Operator::NotEqual => key!("<> Not Equal to"),
+            Operator::Greater => key!("> Greater than"),
+            Operator::Less => key!("< Less than"),
+            Operator::Wildcard => key!("Wildcard Match"),
+            Operator::All => key!("*  Select All"),
         }
     }
 }
@@ -103,11 +104,11 @@ enum Reading {
 impl Prop {
     pub fn label(self, rows: &[properties::Row]) -> String {
         match self {
-            Prop::Layer => "Layer".to_owned(),
-            Prop::Color => "Color".to_owned(),
-            Prop::Linetype => "Linetype".to_owned(),
-            Prop::Lineweight => "Lineweight".to_owned(),
-            Prop::LinetypeScale => "Linetype scale".to_owned(),
+            Prop::Layer => key!("Layer").to_owned(),
+            Prop::Color => key!("Color").to_owned(),
+            Prop::Linetype => key!("Linetype").to_owned(),
+            Prop::Lineweight => key!("Lineweight").to_owned(),
+            Prop::LinetypeScale => key!("Linetype scale").to_owned(),
             Prop::Field(f) => rows
                 .iter()
                 .find(|r| r.field == f)
@@ -148,9 +149,9 @@ impl Prop {
 
 fn colour_text(color: &Attr<Color>) -> String {
     match color {
-        Attr::ByLayer => "ByLayer".to_owned(),
-        Attr::ByBlock => "ByBlock".to_owned(),
-        Attr::Set(Color::Foreground) => "White/Black".to_owned(),
+        Attr::ByLayer => key!("ByLayer").to_owned(),
+        Attr::ByBlock => key!("ByBlock").to_owned(),
+        Attr::Set(Color::Foreground) => key!("White/Black").to_owned(),
         Attr::Set(Color::Rgb(r, g, b)) => format!("{r},{g},{b}"),
     }
 }
@@ -166,16 +167,16 @@ fn read(document: &Document, object: &Object, prop: Prop) -> Reading {
         ),
         Prop::Color => Reading::Text(colour_text(&attrs.color)),
         Prop::Linetype => Reading::Text(match &attrs.linetype {
-            Attr::ByLayer => "ByLayer".to_owned(),
-            Attr::ByBlock => "ByBlock".to_owned(),
+            Attr::ByLayer => key!("ByLayer").to_owned(),
+            Attr::ByBlock => key!("ByBlock").to_owned(),
             Attr::Set(id) => document
                 .linetypes()
                 .get(*id)
                 .map_or_else(String::new, |r| r.name.clone()),
         }),
         Prop::Lineweight => Reading::Text(match &attrs.lineweight {
-            Attr::ByLayer => "ByLayer".to_owned(),
-            Attr::ByBlock => "ByBlock".to_owned(),
+            Attr::ByLayer => key!("ByLayer").to_owned(),
+            Attr::ByBlock => key!("ByBlock").to_owned(),
             Attr::Set(w) => format!("{:.2} mm", f64::from(w.0) / 100.0),
         }),
         Prop::LinetypeScale => Reading::Number(attrs.linetype_scale),

@@ -7,6 +7,7 @@ use opendraft_core::BlockId;
 
 use super::{Editing, Env, Place, Request, Selected, Window};
 use crate::content_library::now;
+use rust_i18n::t;
 
 /// How a block of the drawing is added when the library has its name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,16 +135,16 @@ impl Window {
             }
             Action::SetDescription(id, text) => {
                 lib.set_description(id, &text)?;
-                "Description saved.".to_owned()
+                t!("Description saved.").into_owned()
             }
             Action::SetTags(id, tags) => {
                 lib.set_tags(id, tags)?;
-                "Tags saved.".to_owned()
+                t!("Tags saved.").into_owned()
             }
             Action::Move(id, to) => {
                 lib.move_block(id, &to)?;
                 if to.is_empty() {
-                    "Moved to My blocks.".to_owned()
+                    t!("Moved to My blocks.").into_owned()
                 } else {
                     format!("Moved to {to}.")
                 }

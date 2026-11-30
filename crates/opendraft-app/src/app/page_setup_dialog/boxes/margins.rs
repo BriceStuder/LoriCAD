@@ -9,10 +9,11 @@ use opendraft_core::PlotRotation;
 use opendraft_ui::{icons, widgets};
 
 use crate::layouts::PageDraft;
+use rust_i18n::t;
 
 /// The margins row of the Plot box: the caption, then the controls.
 pub(super) fn margins_row(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, draft: &mut PageDraft) {
-    widgets::field_label(ui, theme, "Margins");
+    widgets::field_label(ui, theme, &t!("Margins"));
     let (.., read) = draft.page_as_read();
     let mut margins = read;
     let same = margins.iter().all(|m| (m - margins[0]).abs() < 1e-9);
@@ -24,15 +25,15 @@ pub(super) fn margins_row(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, draft:
         let (icon, tip) = if linked {
             (
                 icons::LAYER_LOCK,
-                "One margin for all four sides; click to set each side",
+                t!("One margin for all four sides; click to set each side"),
             )
         } else {
             (
                 icons::LAYER_UNLOCK,
-                "Each side its own margin; click for one margin",
+                t!("Each side its own margin; click for one margin"),
             )
         };
-        if widgets::icon_toggle(ui, theme, icon, linked, tip).clicked() {
+        if widgets::icon_toggle(ui, theme, icon, linked, &tip).clicked() {
             ui.data_mut(|d| d.insert_temp(id, !linked));
             if !linked {
                 margins = [margins[0]; 4];

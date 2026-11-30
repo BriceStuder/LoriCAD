@@ -28,3 +28,16 @@ pub fn tr(text: &str) -> Cow<'_, str> {
         shown
     }
 }
+
+/// A word that means something else elsewhere ("Open" a file, a drawing
+/// that is "Open"): `key` is "context: English", marked with [`key!`]. It
+/// gives the translation of `key`, or the English after the context when
+/// the language has none.
+pub fn tr_in(key: &str) -> Cow<'_, str> {
+    let shown = tr(key);
+    if shown == key {
+        Cow::Borrowed(key.split_once(": ").map_or(key, |(_, english)| english))
+    } else {
+        shown
+    }
+}

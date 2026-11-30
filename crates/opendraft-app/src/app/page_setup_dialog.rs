@@ -10,6 +10,7 @@ pub(in crate::app) mod boxes;
 mod preview;
 
 use boxes::{left_column, right_column};
+use rust_i18n::t;
 
 const WIDTH: f32 = 1040.0;
 
@@ -28,34 +29,41 @@ impl OpenDraftApp {
         let error_id = egui::Id::new("page_setup_error");
         let error: Option<String> = ctx.data(|d| d.get_temp(error_id));
         let placed = placed_of(ctx, self.state.session().document(), &draft);
-        widgets::dialog(ctx, theme, "Page Setup", &mut open, WIDTH, |ui| {
-            ui.horizontal(|ui| {
-                widgets::field_label(ui, theme, "Layout name:");
-                ui.add_enabled_ui(
-                    draft.space != opendraft_core::plot::PlotSpace::Model,
-                    |ui| {
-                        widgets::text_field(ui, theme, &mut draft.name, "Layout name");
-                    },
-                );
-            });
-            ui.add_space(6.0);
-            ui.columns(3, |columns| {
-                left_column(&mut columns[0], theme, &mut draft, placed);
-                right_column(&mut columns[1], theme, &mut draft);
-                preview_column(&mut columns[2], theme, &draft);
-            });
-            if let Some(why) = &error {
-                ui.colored_label(theme.colors.accent, why);
-            }
-            ui.horizontal(|ui| {
-                if widgets::primary_button(ui, theme, "OK").clicked() {
-                    choice = Some(Choice::Ok);
+        widgets::dialog(
+            ctx,
+            theme,
+            &opendraft_ui::i18n::tr("Page Setup"),
+            &mut open,
+            WIDTH,
+            |ui| {
+                ui.horizontal(|ui| {
+                    widgets::field_label(ui, theme, &t!("Layout name:"));
+                    ui.add_enabled_ui(
+                        draft.space != opendraft_core::plot::PlotSpace::Model,
+                        |ui| {
+                            widgets::text_field(ui, theme, &mut draft.name, &t!("Layout name"));
+                        },
+                    );
+                });
+                ui.add_space(6.0);
+                ui.columns(3, |columns| {
+                    left_column(&mut columns[0], theme, &mut draft, placed);
+                    right_column(&mut columns[1], theme, &mut draft);
+                    preview_column(&mut columns[2], theme, &draft);
+                });
+                if let Some(why) = &error {
+                    ui.colored_label(theme.colors.accent, why);
                 }
-                if widgets::secondary_button(ui, theme, "Cancel").clicked() {
-                    choice = Some(Choice::Cancel);
-                }
-            });
-        });
+                ui.horizontal(|ui| {
+                    if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
+                        choice = Some(Choice::Ok);
+                    }
+                    if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
+                        choice = Some(Choice::Cancel);
+                    }
+                });
+            },
+        );
         if !open {
             choice = Some(Choice::Cancel);
         }
@@ -100,7 +108,7 @@ fn placed_of(
 }
 
 fn preview_column(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, draft: &PageDraft) {
-    widgets::group_box(ui, theme, "Live preview", |ui| {
+    widgets::group_box(ui, theme, &t!("Live preview"), |ui| {
         let size = egui::vec2(ui.available_width(), 430.0);
         let (canvas, _) = ui.allocate_exact_size(size, egui::Sense::hover());
         let painter = ui.painter_at(canvas);
@@ -150,6 +158,8 @@ fn preview_column(ui: &mut egui::Ui, theme: &opendraft_ui::Theme, draft: &PageDr
             egui::FontId::proportional(12.0),
             ui.visuals().text_color(),
         );
-        ui.small("White: paper · blue: printable area · green: plotted area");
+        ui.small(t!(
+            "White: paper · blue: printable area · green: plotted area"
+        ));
     });
 }

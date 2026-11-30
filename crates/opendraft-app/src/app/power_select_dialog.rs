@@ -5,21 +5,25 @@ use std::collections::BTreeSet;
 
 use eframe::egui;
 use opendraft_core::{EntityId, EntityKind};
+use opendraft_ui::i18n::tr;
 use opendraft_ui::key;
 use opendraft_ui::{icons, widgets};
 
 use super::OpenDraftApp;
 use crate::power_select::{self as ps, Operator, Prop, Scope};
 use crate::text::plural;
+use rust_i18n::t;
 
 const WIDTH: f32 = 400.0;
 const COMBO: f32 = 190.0;
 
-fn scope_name(scope: Scope) -> &'static str {
-    match scope {
-        Scope::Drawing => "Entire drawing",
-        Scope::Selection => "Current selection",
-    }
+/// The scope's name in the language of the interface.
+fn scope_name(scope: Scope) -> String {
+    let name = match scope {
+        Scope::Drawing => key!("Entire drawing"),
+        Scope::Selection => key!("Current selection"),
+    };
+    tr(name).into_owned()
 }
 
 impl OpenDraftApp {
@@ -67,12 +71,12 @@ impl OpenDraftApp {
         let usable = ps::value_is_usable(&units, draft);
         let (mut open, mut ok, mut pick, mut cancel) = (true, false, false, false);
         let theme = &self.theme;
-        widgets::dialog(ctx, theme, "Power Select", &mut open, WIDTH, |ui| {
+        widgets::dialog(ctx, theme, &t!("Power Select"), &mut open, WIDTH, |ui| {
             egui::Grid::new("power_select")
                 .num_columns(2)
                 .spacing([12.0, 8.0])
                 .show(ui, |ui| {
-                    ui.label("Apply to:");
+                    ui.label(t!("Apply to:"));
                     ui.horizontal(|ui| {
                         egui::ComboBox::from_id_salt("ps_scope")
                             .width(COMBO)
@@ -99,19 +103,19 @@ impl OpenDraftApp {
                     });
                     ui.end_row();
 
-                    ui.label("Object type:");
+                    ui.label(t!("Object type:"));
                     egui::ComboBox::from_id_salt("ps_kind")
                         .width(COMBO)
-                        .selected_text(draft.kind.map_or("Multiple", EntityKind::title))
+                        .selected_text(tr(draft.kind.map_or(key!("Multiple"), EntityKind::title)))
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut draft.kind, None, "Multiple");
+                            ui.selectable_value(&mut draft.kind, None, t!("Multiple"));
                             for kind in &kinds {
-                                ui.selectable_value(&mut draft.kind, Some(*kind), kind.title());
+                                ui.selectable_value(&mut draft.kind, Some(*kind), tr(kind.title()));
                             }
                         });
                     ui.end_row();
 
-                    ui.label("Properties:");
+                    ui.label(t!("Properties:"));
                     egui::Frame::new()
                         .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
                         .show(ui, |ui| {
@@ -125,25 +129,25 @@ impl OpenDraftApp {
                                         egui::Layout::top_down_justified(egui::Align::LEFT);
                                     ui.with_layout(layout, |ui| {
                                         for (prop, label) in &props {
-                                            ui.selectable_value(&mut draft.prop, *prop, label);
+                                            ui.selectable_value(&mut draft.prop, *prop, tr(label));
                                         }
                                     });
                                 });
                         });
                     ui.end_row();
 
-                    ui.label("Operator:");
+                    ui.label(t!("Operator:"));
                     egui::ComboBox::from_id_salt("ps_operator")
                         .width(COMBO)
-                        .selected_text(draft.operator.label())
+                        .selected_text(tr(draft.operator.label()))
                         .show_ui(ui, |ui| {
                             for op in draft.prop.operators() {
-                                ui.selectable_value(&mut draft.operator, *op, op.label());
+                                ui.selectable_value(&mut draft.operator, *op, tr(op.label()));
                             }
                         });
                     ui.end_row();
 
-                    ui.label("Value:");
+                    ui.label(t!("Value:"));
                     ui.add_enabled_ui(draft.operator != Operator::All, |ui| {
                         if draft.prop.typed() || draft.operator == Operator::Wildcard {
                             let edit = egui::TextEdit::singleline(&mut draft.value);
@@ -151,10 +155,10 @@ impl OpenDraftApp {
                         } else {
                             egui::ComboBox::from_id_salt("ps_value")
                                 .width(COMBO)
-                                .selected_text(draft.value.clone())
+                                .selected_text(tr(&draft.value).into_owned())
                                 .show_ui(ui, |ui| {
                                     for v in &values {
-                                        ui.selectable_value(&mut draft.value, v.clone(), v);
+                                        ui.selectable_value(&mut draft.value, v.clone(), tr(v));
                                     }
                                 });
                         }
@@ -162,18 +166,22 @@ impl OpenDraftApp {
                     ui.end_row();
                 });
             ui.add_space(8.0);
-            widgets::group_box(ui, theme, "How to apply:", |ui| {
-                ui.radio_value(&mut draft.include, true, "Include in new selection set");
-                ui.radio_value(&mut draft.include, false, "Exclude from new selection set");
+            widgets::group_box(ui, theme, &t!("How to apply:"), |ui| {
+                ui.radio_value(&mut draft.include, true, t!("Include in new selection set"));
+                ui.radio_value(
+                    &mut draft.include,
+                    false,
+                    t!("Exclude from new selection set"),
+                );
             });
             ui.add_space(6.0);
-            ui.checkbox(&mut draft.append, "Append to current selection set");
+            ui.checkbox(&mut draft.append, t!("Append to current selection set"));
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 ui.add_enabled_ui(usable, |ui| {
-                    ok = widgets::primary_button(ui, theme, "OK").clicked();
+                    ok = widgets::primary_button(ui, theme, &t!("OK")).clicked();
                 });
-                if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                     cancel = true;
                 }
             });

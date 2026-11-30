@@ -7,6 +7,7 @@ use eframe::egui::{self, vec2};
 use opendraft_ui::{widgets, Theme};
 
 use super::OpenDraftApp;
+use rust_i18n::t;
 
 const WIDTH: f32 = 460.0;
 const LABEL: f32 = 110.0;
@@ -28,32 +29,39 @@ impl OpenDraftApp {
         };
         let (mut open, mut ok, mut cancel) = (true, false, false);
         let theme = &self.theme;
-        widgets::dialog(ctx, theme, "Drawing Properties", &mut open, WIDTH, |ui| {
-            widgets::group_box(ui, theme, "Summary", |ui| {
-                line(ui, theme, "Title:", &mut draft.title);
-                line(ui, theme, "Subject:", &mut draft.subject);
-                line(ui, theme, "Author:", &mut draft.author);
-                line(ui, theme, "Keywords:", &mut draft.keywords);
-                ui.horizontal_top(|ui| {
-                    ui.add_sized(
-                        vec2(LABEL, theme.control_height),
-                        egui::Label::new("Comments:"),
-                    );
-                    ui.add(
-                        egui::TextEdit::multiline(&mut draft.comments)
-                            .desired_rows(4)
-                            .desired_width(ui.available_width()),
-                    );
+        widgets::dialog(
+            ctx,
+            theme,
+            &t!("Drawing Properties"),
+            &mut open,
+            WIDTH,
+            |ui| {
+                widgets::group_box(ui, theme, &t!("Summary"), |ui| {
+                    line(ui, theme, &t!("Title:"), &mut draft.title);
+                    line(ui, theme, &t!("Subject:"), &mut draft.subject);
+                    line(ui, theme, &t!("Author:"), &mut draft.author);
+                    line(ui, theme, &t!("Keywords:"), &mut draft.keywords);
+                    ui.horizontal_top(|ui| {
+                        ui.add_sized(
+                            vec2(LABEL, theme.control_height),
+                            egui::Label::new(t!("Comments:")),
+                        );
+                        ui.add(
+                            egui::TextEdit::multiline(&mut draft.comments)
+                                .desired_rows(4)
+                                .desired_width(ui.available_width()),
+                        );
+                    });
+                    ui.add_space(4.0);
+                    line(ui, theme, &t!("Hyperlink base:"), &mut draft.hyperlink_base);
                 });
-                ui.add_space(4.0);
-                line(ui, theme, "Hyperlink base:", &mut draft.hyperlink_base);
-            });
-            ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                ok = widgets::primary_button(ui, theme, "OK").clicked();
-                cancel = widgets::secondary_button(ui, theme, "Cancel").clicked();
-            });
-        });
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    ok = widgets::primary_button(ui, theme, &t!("OK")).clicked();
+                    cancel = widgets::secondary_button(ui, theme, &t!("Cancel")).clicked();
+                });
+            },
+        );
         if ok {
             self.state.set_drawing_properties(draft);
         } else if !(cancel || !open) {

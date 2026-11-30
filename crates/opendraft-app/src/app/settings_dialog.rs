@@ -9,6 +9,7 @@ mod content_manager_window;
 use super::OpenDraftApp;
 use crate::settings::Settings;
 use crate::settings_ui::{self, FolderRequest};
+use rust_i18n::t;
 
 #[derive(Clone, Copy)]
 enum DialogAction {
@@ -97,10 +98,10 @@ impl OpenDraftApp {
         let page_height = (room.y - 230.0).clamp(100.0, 500.0);
         let width = (room.x - 80.0).clamp(360.0, 880.0);
 
-        widgets::dialog(ctx, &self.theme, "Settings", &mut open, width, |ui| {
+        widgets::dialog(ctx, &self.theme, &t!("Settings"), &mut open, width, |ui| {
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new("Current drawing:").color(self.theme.colors.text_weak),
+                    egui::RichText::new(t!("Current drawing:")).color(self.theme.colors.text_weak),
                 );
                 ui.label(document);
             });
@@ -135,14 +136,14 @@ impl OpenDraftApp {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.add_enabled_ui(dirty, |ui| {
-                        if widgets::secondary_button(ui, &self.theme, "Apply").clicked() {
+                        if widgets::secondary_button(ui, &self.theme, &t!("Apply")).clicked() {
                             action = Some(DialogAction::Apply);
                         }
                     });
-                    if widgets::secondary_button(ui, &self.theme, "Cancel").clicked() {
+                    if widgets::secondary_button(ui, &self.theme, &t!("Cancel")).clicked() {
                         action = Some(DialogAction::Cancel);
                     }
-                    if widgets::primary_button(ui, &self.theme, "OK").clicked() {
+                    if widgets::primary_button(ui, &self.theme, &t!("OK")).clicked() {
                         action = Some(DialogAction::Ok);
                     }
                 });

@@ -5,18 +5,19 @@ use opendraft_core::BlockId;
 
 use super::actions::{Action, Taken};
 use super::{Editing, Selected};
+use rust_i18n::t;
 
 /// The right-click menu of a block of the drawing.
 pub(super) fn drawing_menu(ui: &mut egui::Ui, id: BlockId, name: &str, actions: &mut Vec<Action>) {
-    if ui.button("Insert").clicked() {
+    if ui.button(t!("Insert")).clicked() {
         actions.push(Action::InsertDrawing(name.to_owned()));
         ui.close_menu();
     }
-    if ui.button("Add to library").clicked() {
+    if ui.button(t!("Add to library")).clicked() {
         actions.push(Action::AddFromDrawing(name.to_owned(), Taken::Cancel));
         ui.close_menu();
     }
-    if ui.button("Rename").clicked() {
+    if ui.button(t!("Rename")).clicked() {
         actions.extend(rename(id, name));
         ui.close_menu();
     }

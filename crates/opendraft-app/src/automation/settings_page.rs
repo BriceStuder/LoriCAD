@@ -4,6 +4,7 @@ use eframe::egui;
 use opendraft_ui::{widgets, Theme};
 
 use crate::settings::Settings;
+use rust_i18n::t;
 
 /// One open connection as the page shows it.
 pub struct ConnectionRow {
@@ -33,17 +34,14 @@ pub fn page(
 }
 
 fn server_groups(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
-    widgets::group_box(ui, theme, "MCP server (experimental)", |ui| {
+    widgets::group_box(ui, theme, &t!("MCP server (experimental)"), |ui| {
         ui.checkbox(
             &mut draft.automation_enabled,
-            "Let AI assistants work with the open drawings",
+            t!("Let AI assistants work with the open drawings"),
         );
         ui.label(
             egui::RichText::new(
-                "Starts a local, per-user endpoint that the opendraft-mcp program connects to. \
-                 A connection can only read until you tick Allow changes for it below; \
-                 each change it makes is one undo step. Turn this off to disconnect everything. \
-                 (Setting OPENDRAFT_AUTOMATION=1 turns it on for one run without saving.)",
+                t!("Starts a local, per-user endpoint that the opendraft-mcp program connects to. A connection can only read until you tick Allow changes for it below; each change it makes is one undo step. Turn this off to disconnect everything. (Setting OPENDRAFT_AUTOMATION=1 turns it on for one run without saving.)"),
             )
             .size(theme.font_size_small)
             .color(theme.colors.text_weak),
@@ -53,7 +51,7 @@ fn server_groups(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     widgets::group_box(
         ui,
         theme,
-        "Connect an assistant",
+        &t!("Connect an assistant"),
         |ui| match super::setup::sidecar_path() {
             Some(program) => {
                 ui.add(
@@ -64,12 +62,12 @@ fn server_groups(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
                     .truncate(),
                 )
                 .on_hover_text(program.display().to_string());
-                if widgets::secondary_button(ui, theme, "Copy MCP config").clicked() {
+                if widgets::secondary_button(ui, theme, &t!("Copy MCP config")).clicked() {
                     ui.ctx().copy_text(super::setup::config_snippet(&program));
                 }
                 ui.label(
                     egui::RichText::new(
-                        "Paste it into your assistant's MCP settings (see docs/mcp.md), then restart the assistant.",
+                        t!("Paste it into your assistant's MCP settings (see docs/mcp.md), then restart the assistant."),
                     )
                     .size(theme.font_size_small)
                     .color(theme.colors.text_weak),
@@ -78,7 +76,7 @@ fn server_groups(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
             None => {
                 ui.label(
                     egui::RichText::new(
-                        "The opendraft-mcp program is not next to this one. Build it with cargo build --release -p opendraft-mcp, or use a release that includes it.",
+                        t!("The opendraft-mcp program is not next to this one. Build it with cargo build --release -p opendraft-mcp, or use a release that includes it."),
                     )
                     .size(theme.font_size_small)
                     .color(theme.colors.text_weak),
@@ -95,10 +93,10 @@ fn connection_groups(
     connections: &mut [ConnectionRow],
     request: &mut Option<crate::settings_ui::FolderRequest>,
 ) {
-    widgets::group_box(ui, theme, "Connections", |ui| {
+    widgets::group_box(ui, theme, &t!("Connections"), |ui| {
         if connections.is_empty() {
             ui.label(
-                egui::RichText::new("None")
+                egui::RichText::new(t!("None"))
                     .size(theme.font_size_small)
                     .color(theme.colors.text_weak),
             );
@@ -106,17 +104,17 @@ fn connection_groups(
         for row in connections.iter_mut() {
             ui.horizontal(|ui| {
                 ui.label(&row.client);
-                ui.checkbox(&mut row.write, "Allow changes");
-                ui.checkbox(&mut row.commands, "Allow commands");
-                ui.checkbox(&mut row.files, "Allow files");
+                ui.checkbox(&mut row.write, t!("Allow changes"));
+                ui.checkbox(&mut row.commands, t!("Allow commands"));
+                ui.checkbox(&mut row.files, t!("Allow files"));
             });
         }
     });
     ui.add_space(6.0);
-    widgets::group_box(ui, theme, "Approved folders", |ui| {
+    widgets::group_box(ui, theme, &t!("Approved folders"), |ui| {
         ui.label(
             egui::RichText::new(
-                "A connection with Allow files can open and write files only inside these folders. Replacing an existing file asks you first.",
+                t!("A connection with Allow files can open and write files only inside these folders. Replacing an existing file asks you first."),
             )
             .size(theme.font_size_small)
             .color(theme.colors.text_weak),
@@ -125,7 +123,7 @@ fn connection_groups(
         for (i, root) in draft.automation_roots.iter().enumerate() {
             ui.horizontal(|ui| {
                 ui.label(root.display().to_string());
-                if ui.small_button("Remove").clicked() {
+                if ui.small_button(t!("Remove")).clicked() {
                     remove = Some(i);
                 }
             });
@@ -133,7 +131,7 @@ fn connection_groups(
         if let Some(i) = remove {
             draft.automation_roots.remove(i);
         }
-        if widgets::secondary_button(ui, theme, "Add folder...").clicked() {
+        if widgets::secondary_button(ui, theme, &t!("Add folder...")).clicked() {
             *request = Some(crate::settings_ui::FolderRequest::Approve);
         }
     });
