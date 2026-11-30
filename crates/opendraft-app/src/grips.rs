@@ -238,6 +238,9 @@ fn ask(
             if copies > 0 {
                 options = options.keyword("Undo", "U");
             }
+            if has_dimension(hot) {
+                options = options.no_dynamic_input();
+            }
             // Ctrl answers this one (see `AppState::cycle_grip_option`).
             if lengthenable(&hot) {
                 options = match mode {
@@ -291,6 +294,12 @@ fn ask(
             }
         }
     })
+}
+
+/// A dimension among the objects: their grips are edited with dynamic input
+/// off, its fields measuring from the grip having no meaning for them.
+fn has_dimension(hot: &[Hot]) -> bool {
+    hot.iter().any(|h| matches!(h.entity, Entity::Dimension(_)))
 }
 
 /// Read the objects the hot grips belong to, one entry per object.
@@ -362,8 +371,11 @@ fn edit_grips(ed: &mut Editor, hits: &[GripHit]) -> Result<(), Cancelled> {
             Reply::Keyword(k) => {
                 match k.as_str() {
                     "Base point" => {
-                        base =
-                            ed.get_point(PointOptions::new(key!("Specify base point")).base(base))?;
+                        let mut options = PointOptions::new(key!("Specify base point")).base(base);
+                        if has_dimension(&hot) {
+                            options = options.no_dynamic_input();
+                        }
+                        base = ed.get_point(options)?;
                     }
                     "Copy" => copy = true,
                     "Lengthen" => mode = Mode::Lengthen,
@@ -476,6 +488,25 @@ mod tests {
         assert_eq!(entity(&state), line(p(0.0, 0.0), p(7.0, 3.0)));
         state.undo();
         assert_eq!(entity(&state), line(p(0.0, 0.0), p(10.0, 0.0)));
+    }
+
+    #[test]
+    fn a_dimension_s_grips_are_edited_without_dynamic_input() {
+        let dim = Entity::Dimension(Box::new(opendraft_core::Dimension::diameter(
+            p(0.0, 0.0),
+            p(30.0, 0.0),
+            &opendraft_core::DimStyle::default(),
+        )));
+        // The text grip comes after the centre and the chord point.
+        let mut state = begin(&[dim], &[(0, 2)]);
+        assert!(state.waiting().is_some_and(|ask| ask.no_dynamic_input));
+        assert!(state.dynamic_ask().is_none());
+        // Base point asks without it too.
+        submit(&mut state, "B");
+        assert!(state.dynamic_ask().is_none());
+        // A line keeps it.
+        let state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
+        assert!(state.dynamic_ask().is_some());
     }
 
     #[test]

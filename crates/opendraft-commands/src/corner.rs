@@ -4,7 +4,7 @@
 
 use opendraft_core::{Entity, Point};
 
-use crate::prompt::{Answer, Cancelled, DynamicDimensions, Options};
+use crate::prompt::{Answer, Cancelled, DynamicDimensions, GhostStyle, Options};
 use crate::Editor;
 
 impl Editor {
@@ -44,6 +44,19 @@ impl<T> Options<T> {
     /// ortho (see [`Options::no_snap`]).
     pub fn no_snap(mut self) -> Self {
         self.no_snap = true;
+        self
+    }
+
+    /// No dynamic input at the pointer for this prompt: no fields, prompt
+    /// or coordinates there; the command line still takes typed answers.
+    pub fn no_dynamic_input(mut self) -> Self {
+        self.no_dynamic_input = true;
+        self
+    }
+
+    /// Draw the ghost in the colours of a selection region.
+    pub fn ghost_style(mut self, style: GhostStyle) -> Self {
+        self.ghost_style = style;
         self
     }
 }

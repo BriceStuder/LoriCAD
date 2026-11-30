@@ -66,7 +66,8 @@ impl AppState {
     }
 
     pub(crate) fn dynamic_ask(&self) -> Option<Prompt> {
-        self.waiting().cloned().or_else(|| {
+        let waiting = self.waiting().filter(|ask| !ask.no_dynamic_input);
+        waiting.cloned().or_else(|| {
             self.sysvar_prompt().map(|p| Prompt {
                 wants: Wants::Text,
                 message: p.text.into_owned(),
@@ -84,6 +85,7 @@ impl AppState {
                 esc_backs: false,
                 sweep: false,
                 no_snap: false,
+                no_dynamic_input: false,
                 along: None,
                 turn: false,
                 mtext: None,
@@ -125,6 +127,7 @@ impl AppState {
             esc_backs: false,
             sweep: false,
             no_snap: false,
+            no_dynamic_input: false,
             along: None,
             turn: false,
             mtext: None,
