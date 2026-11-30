@@ -4,7 +4,9 @@ use std::f64::consts::FRAC_PI_2;
 
 use super::centre::centre_segments;
 use super::font;
-use super::sketch::{along, direction, dist, outside_box, readable, sub, unit, Sketch};
+use super::sketch::{
+    along, direction, dist, outside_box, readable, sub, unit, words_width, Sketch,
+};
 use super::{Arrow, Built, DimKind, Dimension};
 use crate::Point;
 
@@ -33,8 +35,11 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     } else {
         s.arrow_size
     };
-    let contents = dim.contents();
-    let width = font::contents_width(&contents, h);
+    // Words after AutoCAD's `\X` go below the line, the rest above it.
+    let (contents, below) = dim.contents_parts();
+    let width = words_width(&contents, below.as_deref(), h);
+    // Several lines of text stand taller than one.
+    let th = font::contents_height(&contents, h);
     let clearance = if label.is_empty() {
         0.0
     } else {
@@ -83,9 +88,11 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
             };
             let up = direction(angle + FRAC_PI_2);
             let lift = match s.text_above {
+                // Split words sit on both sides of the line.
+                _ if below.is_some() => 0.0,
                 0 => 0.0,
-                4 => -(g + h / 2.0),
-                _ => g + h / 2.0,
+                4 => -(g + th / 2.0),
+                _ => g + th / 2.0,
             };
             (along(on_line, up, lift), angle)
         }
@@ -121,10 +128,11 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
         }
     }
 
-    let breaks = text_in && has_text && s.text_above == 0 && dim.text_pos.is_none();
+    let breaks =
+        text_in && has_text && s.text_above == 0 && dim.text_pos.is_none() && below.is_none();
     let draw = |out: &mut Sketch, a: Point, b: Point| {
         if breaks {
-            for (x, y) in outside_box(a, b, centre, text_angle, (width / 2.0 + g, h / 2.0 + g)) {
+            for (x, y) in outside_box(a, b, centre, text_angle, (width / 2.0 + g, th / 2.0 + g)) {
                 out.line(x, y);
             }
         } else {
@@ -163,7 +171,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
         }
     }
     if has_text {
-        out.label(&s, &contents, width, centre, centre, text_angle);
+        out.words(&s, &contents, below.as_deref(), width, centre, text_angle);
     }
     Some(Built {
         pieces: out.pieces,
