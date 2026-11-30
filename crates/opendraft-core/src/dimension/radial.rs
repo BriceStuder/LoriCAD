@@ -209,7 +209,12 @@ fn landing_reach(dim: &Dimension) -> Option<f64> {
     } else {
         s.arrow_size
     };
-    let width = font::contents_width(&dim.contents(), s.text_height);
+    let (above, below) = dim.contents_parts();
+    let width = below
+        .iter()
+        .fold(font::contents_width(&above, s.text_height), |w, below| {
+            w.max(font::contents_width(below, s.text_height))
+        });
     Some(size + s.text_gap + width / 2.0)
 }
 
