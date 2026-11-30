@@ -49,3 +49,22 @@ fn up_and_down_browse_the_command_history_when_idle() {
     frame(&mut app, &ctx, key(Key::ArrowDown), 0.04);
     assert_eq!(app.state.cmdline.input, "CIRCLE");
 }
+
+#[test]
+fn escape_clears_text_typed_on_the_command_line_when_idle() {
+    for visibility in [0, 2] {
+        let (mut app, ctx) = (app(), egui::Context::default());
+        app.state.settings.dynamic_input.pointer_visibility = visibility;
+        frame(
+            &mut app,
+            &ctx,
+            vec![Event::PointerMoved(Pos2::new(300.0, 300.0))],
+            0.0,
+        );
+        frame(&mut app, &ctx, vec![Event::Text("L".into())], 0.01);
+        frame(&mut app, &ctx, Vec::new(), 0.02);
+        assert_eq!(app.state.cmdline.input, "L");
+        frame(&mut app, &ctx, key(Key::Escape), 0.03);
+        assert_eq!(app.state.cmdline.input, "", "visibility {visibility}");
+    }
+}

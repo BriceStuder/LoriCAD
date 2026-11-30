@@ -4,7 +4,12 @@
 use super::*;
 
 /// A frame of the app with its windows, as `update` draws them.
-fn frame_with_windows(app: &mut OpenDraftApp, ctx: &egui::Context, events: Vec<Event>, t: f64) {
+pub(super) fn frame_with_windows(
+    app: &mut OpenDraftApp,
+    ctx: &egui::Context,
+    events: Vec<Event>,
+    t: f64,
+) {
     if t == 0.0 {
         app.theme.apply(ctx);
     }

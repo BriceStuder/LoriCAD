@@ -5,6 +5,7 @@ use opendraft_core::Point;
 use super::{dynamic_input::field_id, OpenDraftApp};
 use crate::{dock, dynamic_input::Field, state::AppState};
 
+mod attribute_values;
 mod command_line_focus;
 mod command_line_strip;
 mod content_rename;
@@ -428,23 +429,4 @@ fn down_arrow_click_keeps_draft_focus_and_does_not_place_a_point() {
     frame(&mut app, &ctx, key(Key::Escape), 0.06);
     assert!(!app.state.docs[0].dynamic_input.menu);
     assert_eq!(app.state.docs[0].dynamic_input.draft, "10");
-}
-
-#[test]
-fn escape_clears_text_typed_on_the_command_line_when_idle() {
-    for visibility in [0, 2] {
-        let (mut app, ctx) = (app(), egui::Context::default());
-        app.state.settings.dynamic_input.pointer_visibility = visibility;
-        frame(
-            &mut app,
-            &ctx,
-            vec![Event::PointerMoved(Pos2::new(300.0, 300.0))],
-            0.0,
-        );
-        frame(&mut app, &ctx, vec![Event::Text("L".into())], 0.01);
-        frame(&mut app, &ctx, Vec::new(), 0.02);
-        assert_eq!(app.state.cmdline.input, "L");
-        frame(&mut app, &ctx, key(Key::Escape), 0.03);
-        assert_eq!(app.state.cmdline.input, "", "visibility {visibility}");
-    }
 }

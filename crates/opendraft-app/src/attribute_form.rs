@@ -117,7 +117,9 @@ impl Form {
             )
             .on_hover_text(t!("Invisible: not shown in the drawing"));
         } else {
-            ui.add_space(18.0);
+            // An empty cell as wide as the icon (`add_space` is refused in a
+            // grid).
+            ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
         }
         let field = egui::TextEdit::singleline(&mut row.text)
             .desired_width(ui.available_width().max(120.0));
