@@ -126,7 +126,8 @@ impl View {
         if sized && on_screen < self.min_draw_px() && !selection.contains(id) {
             return;
         }
-        if self.hidden == Some(*id) {
+        let editing = self.hidden == Some(*id);
+        if editing && !matches!(entity, Entity::Dimension(_)) {
             return;
         }
         // A picture's frame is its only line: hidden (`IMAGEFRAME` 0) it
@@ -141,6 +142,17 @@ impl View {
             Color::Foreground => style.entity,
             Color::Rgb(r, g, b) => egui::Color32::from_rgb(r, g, b),
         };
+        // A dimension whose words are being typed over keeps its lines and
+        // arrows; only its words give way to the editor.
+        if let (true, Entity::Dimension(d)) = (editing, entity) {
+            let stroke = Stroke::new(self.line_px(document, object), line);
+            for piece in d.picture() {
+                if !matches!(piece, Entity::MText(_)) {
+                    self.stroke_entity(painter, rect, &piece, stroke);
+                }
+            }
+            return;
+        }
         if let Entity::MText(text) = entity {
             let (selected, hovered) = (selection.contains(id), hover == Some(*id));
             self.paint_mtext(

@@ -1,8 +1,7 @@
 //! Jogged radius dimensions: the line heads for a centre shown elsewhere,
 //! with a zigzag where the real centre is too far off the drawing to reach.
 
-use super::font;
-use super::sketch::{along, dist, dot, left, readable, sub, unit, Sketch};
+use super::sketch::{along, dist, dot, left, readable, sub, unit, words_width, Sketch};
 use super::{Arrow, Built, DimKind, Dimension};
 use crate::Point;
 
@@ -23,8 +22,9 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     } else {
         s.arrow_size
     };
-    let contents = dim.contents();
-    let width = font::contents_width(&contents, h);
+    // Words after AutoCAD's `\X` go below the line, the rest above it.
+    let (contents, below) = dim.contents_parts();
+    let width = words_width(&contents, below.as_deref(), h);
     let pt = *chord_point;
     let dir = unit(sub(*shown, pt))?;
     let normal = left(dir);
@@ -77,11 +77,11 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     path.dedup();
     out.polyline(path);
     if !label.is_empty() {
-        out.label(
+        out.words(
             &s,
             &contents,
+            below.as_deref(),
             width,
-            centre,
             centre,
             dim.text_angle.unwrap_or(angle),
         );

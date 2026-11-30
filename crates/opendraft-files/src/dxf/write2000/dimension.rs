@@ -309,12 +309,16 @@ mod tests {
         }
         let mut hidden = Dimension::radius(p(100.0, 0.0), p(110.0, 0.0), &style);
         hidden.text = DimText::Hidden;
+        // Typed words are multiline text contents, as AutoCAD files them:
+        // underline, a line break and a sign written as `\U+`.
+        let mut formatted = Dimension::diameter(p(100.0, 30.0), p(100.0, 40.0), &style);
+        formatted.text = DimText::Custom("{\\L<>}\\P4 TROUS ±0,1".to_owned());
         vec![
             linear,
             aligned,
             slanted,
             hidden,
-            Dimension::diameter(p(100.0, 30.0), p(100.0, 40.0), &style),
+            formatted,
             Dimension::angular(
                 p(0.0, 50.0),
                 p(20.0, 50.0),

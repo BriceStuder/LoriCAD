@@ -13,7 +13,7 @@
 use std::sync::Arc;
 
 use crate::block::{BlockDef, BlockEntity, BlockId, BlockObjectId};
-use crate::{Document, Entity, EntityId, Layer, Point};
+use crate::{Document, Entity, EntityId, Layer, LayerId, Point};
 
 /// What saving the Block Editor changes in the drawing, ready to be
 /// recorded as actions.
@@ -47,6 +47,13 @@ impl Document {
         let mut work = self.clone();
         let (mut new_layers, mut changed_layers) = (Vec::new(), Vec::new());
         for layer in editor.layers() {
+            let mut layer = layer.clone();
+            // The editor turns on layer 0 to make it current; it goes back
+            // off with the drawing, as in AutoCAD.
+            if layer.id == LayerId::DEFAULT && self.layer(layer.id).is_some_and(|l| !l.on) {
+                layer.on = false;
+            }
+            let layer = &layer;
             match work.layer(layer.id) {
                 None => {
                     new_layers.push(layer.clone());
