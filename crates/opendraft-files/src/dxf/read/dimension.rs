@@ -132,7 +132,9 @@ impl Importer {
     }
 
     fn read_dimension(&self, record: &Record) -> Option<Dimension> {
-        let flags = record.int(70)?;
+        // AutoCAD leaves the type out when it is 0 (a rotated, horizontal
+        // or vertical dimension), as DXF lets it.
+        let flags = record.int(70).unwrap_or(0);
         let at = |x: i32| Self::point(record, x, x + 10);
         let name = record.text(3).map(decode).unwrap_or_default();
         let mut style = self
@@ -251,5 +253,45 @@ mod tests {
             ]
         );
         assert!(overrides(&[group(1001, "ACAD"), group(1000, "OTHER")]).is_empty());
+    }
+
+    /// As AutoCAD 2018 saves a horizontal dimension: no type (70), as it is
+    /// 0, and no rotation (50), as it is 0.
+    #[test]
+    fn a_dimension_without_a_type_is_a_rotated_one() {
+        let mut text = String::from("0\nSECTION\n2\nENTITIES\n0\nDIMENSION\n8\n0\n");
+        for (code, value) in [
+            (100, "AcDbDimension"),
+            (10, "136.27"),
+            (20, "135.31"),
+            (11, "109.75"),
+            (21, "139.27"),
+            (1, "<> TYP"),
+            (71, "5"),
+            (42, "-1.0"),
+            (3, "Standard"),
+            (100, "AcDbAlignedDimension"),
+            (13, "59.75"),
+            (23, "124.5"),
+            (14, "159.75"),
+            (24, "124.5"),
+            (100, "AcDbRotatedDimension"),
+        ] {
+            text.push_str(&format!("{code}\n{value}\n"));
+        }
+        text.push_str("0\nENDSEC\n0\nEOF\n");
+        let loaded = super::super::read(text.as_bytes()).unwrap();
+        let found: Vec<_> = loaded
+            .document
+            .objects()
+            .iter()
+            .filter_map(|o| match &o.entity {
+                Entity::Dimension(d) => Some(d.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(found.len(), 1, "{:?}", loaded.warnings);
+        assert!((found[0].measurement().unwrap() - 100.0).abs() < 1e-9);
+        assert_eq!(found[0].text, DimText::Custom("<> TYP".into()));
     }
 }
