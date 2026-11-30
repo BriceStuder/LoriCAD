@@ -130,8 +130,27 @@ impl Dimension {
         }
     }
 
-    /// The text drawn, as multiline text contents.
+    /// The text drawn, as multiline text contents; words after AutoCAD's
+    /// `\X` start a new line here (see [`Self::contents_parts`]).
+    #[cfg(test)]
     pub(crate) fn contents(&self) -> String {
+        match self.contents_parts() {
+            (above, Some(below)) => format!("{above}\\P{below}"),
+            (all, None) => all,
+        }
+    }
+
+    /// The text drawn, split at AutoCAD's `\X`: the words above the
+    /// dimension line, and those below it when there is a `\X`.
+    pub(crate) fn contents_parts(&self) -> (String, Option<String>) {
+        let all = self.whole_contents();
+        match super::text::below_line_at(&all) {
+            Some(at) => (all[..at].to_owned(), Some(all[at + 2..].to_owned())),
+            None => (all, None),
+        }
+    }
+
+    fn whole_contents(&self) -> String {
         match &self.text {
             DimText::Measured => self.measured_contents(),
             DimText::Hidden => String::new(),

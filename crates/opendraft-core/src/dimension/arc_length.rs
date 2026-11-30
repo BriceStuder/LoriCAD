@@ -5,7 +5,7 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 
 use super::fit::fit;
 use super::font;
-use super::sketch::{along, direction, dist, readable, sub, Sketch};
+use super::sketch::{along, beside_line, direction, dist, readable, sub, Sketch};
 use super::{Arrow, Built, DimKind, Dimension};
 use crate::Point;
 
@@ -97,7 +97,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
             leader: *leader,
             symbol: true,
             label: dim.label(),
-            contents: dim.contents(),
+            words: dim.contents_parts(),
         },
     )
 }
@@ -119,8 +119,9 @@ pub(super) struct Layout {
     /// Whether the arc-length symbol goes with the text.
     pub symbol: bool,
     pub label: String,
-    /// The label as multiline text contents.
-    pub contents: String,
+    /// The label as multiline text contents, and the words after AutoCAD's
+    /// `\X`, which go below the arc.
+    pub words: (String, Option<String>),
 }
 
 pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
@@ -134,7 +135,7 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
         leader,
         symbol,
         label,
-        contents,
+        words: (contents, below),
     } = layout;
     let s = dim.style.resolved();
     let size = if s.arrow == Arrow::None {
@@ -159,7 +160,8 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     } else {
         0.0
     };
-    let width = font::contents_width(&contents, h) + lead * h;
+    let above_width = font::contents_width(&contents, h) + lead * h;
+    let width = above_width.max(below.as_deref().map_or(0.0, |b| font::contents_width(b, h)));
     let clearance = if label.is_empty() {
         0.0
     } else {
@@ -185,10 +187,12 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     let half = (width / 2.0).min(ra);
     let sag = ra - (ra * ra - half * half).sqrt();
     let lift = g + font::contents_height(&contents, h) / 2.0 + if horizontal { 0.0 } else { sag };
-    let centred = s.text_above == 0 && text_in && !horizontal;
+    // Words split by `\X` sit on both sides of the arc, which runs whole.
+    let centred = s.text_above == 0 && text_in && !horizontal && below.is_none();
     let default_centre = {
         let m = along(c, radial, ra);
         let offset = match s.text_above {
+            _ if below.is_some() => 0.0,
             4 if !text_in || horizontal => -lift,
             4 => -lift,
             0 if centred => 0.0,
@@ -242,10 +246,19 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     }
     if !label.is_empty() {
         let (run, up) = (direction(text_angle), direction(text_angle + FRAC_PI_2));
+        // Split words: the first part stands on the arc, the rest hangs
+        // under it.
+        let under = below
+            .as_deref()
+            .map(|b| (b, beside_line(&s, b, centre, text_angle, -1.0)));
+        let centre = match under {
+            Some(_) => beside_line(&s, &contents, centre, text_angle, 1.0),
+            None => centre,
+        };
         match symbol_mode {
             // In front of the number, its top level with the capitals.
             0 => {
-                let front = along(centre, run, (SYMBOL_WIDTH * h - width) / 2.0);
+                let front = along(centre, run, (SYMBOL_WIDTH * h - above_width) / 2.0);
                 arc_symbol(&mut out, along(front, up, 0.2 * h), text_angle, h);
             }
             // Over the number.
@@ -253,7 +266,17 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
             _ => {}
         }
         let text_at = along(centre, run, lead * h / 2.0);
-        out.label(&s, &contents, width, centre, text_at, text_angle);
+        out.label(&s, &contents, above_width, centre, text_at, text_angle);
+        if let Some((below, at)) = under {
+            out.label(
+                &s,
+                below,
+                font::contents_width(below, h),
+                at,
+                at,
+                text_angle,
+            );
+        }
     }
     // The leader runs radially, a quarter of the way along, so it clears
     // the text at the middle.

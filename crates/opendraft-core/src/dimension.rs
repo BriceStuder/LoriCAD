@@ -447,4 +447,63 @@ mod tests {
         assert!(b.min.x <= 0.0 && b.max.x >= 10.0);
         assert!(b.max.y >= 5.0);
     }
+
+    /// AutoCAD's `\X` puts the words after it below the dimension line (or
+    /// leader, or arc), the rest above it, on every kind of dimension.
+    #[test]
+    fn words_after_x_go_under_the_line_on_every_kind() {
+        let style = DimStyle::default();
+        let kinds = [
+            Dimension::linear(p(0.0, 0.0), p(100.0, 0.0), p(0.0, 10.0), 0.0, &style),
+            Dimension::aligned(p(0.0, 0.0), p(60.0, 80.0), p(-5.0, 5.0), &style),
+            Dimension::radius(p(0.0, 0.0), p(30.0, 0.0), &style),
+            Dimension::diameter(p(0.0, 0.0), p(30.0, 0.0), &style),
+            Dimension::radius(p(0.0, 0.0), p(3.0, 0.0), &style),
+            Dimension::jogged(
+                p(0.0, 0.0),
+                p(30.0, 0.0),
+                p(60.0, 20.0),
+                p(45.0, 10.0),
+                &style,
+            ),
+            Dimension::angular(
+                p(0.0, 0.0),
+                p(50.0, 0.0),
+                p(0.0, 50.0),
+                p(30.0, 30.0),
+                false,
+                &style,
+            ),
+            Dimension::arc_length(
+                p(0.0, 0.0),
+                p(50.0, 0.0),
+                p(0.0, 50.0),
+                p(40.0, 40.0),
+                &style,
+            ),
+            Dimension::ordinate(p(10.0, 10.0), p(30.0, 40.0), true, &style),
+        ];
+        for mut d in kinds {
+            d.text = DimText::Custom("<>\\Xbelow".into());
+            let words: Vec<crate::MText> = d
+                .picture()
+                .into_iter()
+                .filter_map(|piece| match piece {
+                    Entity::MText(t) => Some(*t),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(words.len(), 2, "{:?}", d.kind);
+            let (above, below) = (&words[0], &words[1]);
+            assert_eq!(below.contents, "below", "{:?}", d.kind);
+            assert!(!above.contents.contains("\\X"), "{:?}", d.kind);
+            // Insertions are top left corners: the upper words stand more
+            // than a line higher, measured across the text.
+            let dir = above.unit_direction();
+            let up = Point::new(-dir.1, dir.0);
+            let rise = (above.insertion.x - below.insertion.x) * up.x
+                + (above.insertion.y - below.insertion.y) * up.y;
+            assert!(rise > style.text_height, "{:?}: {rise}", d.kind);
+        }
+    }
 }

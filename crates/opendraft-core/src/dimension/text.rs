@@ -94,11 +94,32 @@ pub fn shown(text: &DimText, measured: &str) -> String {
         DimText::Measured => measured.to_owned(),
         DimText::Hidden => String::new(),
         DimText::Custom(typed) => {
-            let contents = expand_codes(typed);
+            let mut contents = expand_codes(typed);
+            if let Some(at) = below_line_at(&contents) {
+                contents.replace_range(at..at + 2, "\\P");
+            }
             let words = crate::text::plain_text_of(&contents, 0..contents.len());
             words.replacen("<>", measured, 1)
         }
     }
+}
+
+/// Where AutoCAD's `\X` is in multiline text `contents`: the words after it
+/// go below the dimension line. An escaped backslash (`\\X`) is not one.
+pub(crate) fn below_line_at(contents: &str) -> Option<usize> {
+    let bytes = contents.as_bytes();
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        if bytes[i] == b'\\' {
+            if bytes[i + 1] == b'X' {
+                return Some(i);
+            }
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    None
 }
 
 #[cfg(test)]

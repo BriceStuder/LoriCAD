@@ -161,6 +161,36 @@ impl Sketch {
         }
     }
 
+    /// A dimension's words centred on `at`, along `angle`: one label, or,
+    /// split by AutoCAD's `\X` (`below`), the first part standing on the
+    /// line through `at` and the rest hanging under it.
+    pub fn words(
+        &mut self,
+        style: &DimStyle,
+        contents: &str,
+        below: Option<&str>,
+        width: f64,
+        at: Point,
+        angle: f64,
+    ) {
+        let Some(below) = below else {
+            self.label(style, contents, width, at, at, angle);
+            return;
+        };
+        let h = style.text_height;
+        for (words, side) in [(contents, 1.0), (below, -1.0)] {
+            let centre = beside_line(style, words, at, angle, side);
+            self.label(
+                style,
+                words,
+                font::contents_width(words, h),
+                centre,
+                centre,
+                angle,
+            );
+        }
+    }
+
     /// A dimension's words as multiline text `contents`, `width` wide, with
     /// the middle of its capitals at `text_at` and along `angle`; with the
     /// style's mask behind it and box round it (centred on `frame_at`) when
@@ -203,6 +233,25 @@ impl Sketch {
             }
         }
     }
+}
+
+/// Where the middle of `words` goes to stand on (`side` 1) or hang under
+/// (`side` -1) the line through `at`, text running along `angle`.
+pub(super) fn beside_line(
+    style: &DimStyle,
+    words: &str,
+    at: Point,
+    angle: f64,
+    side: f64,
+) -> Point {
+    let lift = style.text_gap + font::contents_height(words, style.text_height) / 2.0;
+    along(at, direction(angle + FRAC_PI_2), side * lift)
+}
+
+/// The width of a dimension's words: the wider part when `\X` splits them.
+pub(super) fn words_width(contents: &str, below: Option<&str>, height: f64) -> f64 {
+    font::contents_width(contents, height)
+        .max(below.map_or(0.0, |b| font::contents_width(b, height)))
 }
 
 #[cfg(test)]
