@@ -125,7 +125,7 @@ pub fn place(
         let Some(placement) = ask_placement(ed, &block, &live, ratio)? else {
             return Ok(());
         };
-        let attributes = ask_values(ed, &block)?;
+        let attributes = ask_values(ed, &block, placement.scale, placement.rotation)?;
         let entity = placed(
             &block,
             placement.at,

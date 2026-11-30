@@ -485,6 +485,7 @@ mod tests {
             overkill: None,
             attribute_definition: None,
             attribute_editor: None,
+            attribute_values: None,
             block_dialog: None,
             field_dialog: None,
             xref_load: None,

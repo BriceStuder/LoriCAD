@@ -56,6 +56,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](block-actionset.svg) | `block-actionset.svg` | sliders-horizontal | Action Objects |
 | ![](block-attdef.svg) | `block-attdef.svg` | tag | Define Attributes |
 | ![](block-attedit.svg) | `block-attedit.svg` | pen-line | Edit Attributes, Single |
+| ![](block-attribute-invisible.svg) | `block-attribute-invisible.svg` | eye-off | attribute_form.rs |
 | ![](block-attsync.svg) | `block-attsync.svg` | refresh-cw | Synchronize |
 | ![](block-close.svg) | `block-close.svg` | x | Close Block Editor |
 | ![](block-create.svg) | `block-create.svg` | component | Create |

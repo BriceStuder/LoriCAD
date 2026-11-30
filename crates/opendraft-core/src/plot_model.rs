@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 
 use crate::plot::{add_viewed, PlotError, PlotSheet, TOLERANCE_MM};
-use crate::{Bounds, Document, EntityId, Point};
+use crate::{Bounds, Document, EntityId, Object, Point};
 
 /// `region` of model space drawn `width` units wide (the height follows),
 /// with only the objects in `only` when it is given. The window must have
@@ -16,6 +16,30 @@ pub fn plot_region(
     region: Bounds,
     width: f64,
     only: Option<&HashSet<EntityId>>,
+) -> Result<PlotSheet, PlotError> {
+    let objects = document
+        .visible_in(None)
+        .filter(|o| only.is_none_or(|ids| ids.contains(&o.id)));
+    plot_in(document, objects, region, width)
+}
+
+/// As [`plot_region`], for `objects` that need not be in `document` (a
+/// block reference not placed yet, drawn with the drawing's layers and text
+/// styles), all of them, as given.
+pub fn plot_objects<'a>(
+    document: &Document,
+    objects: impl IntoIterator<Item = &'a Object>,
+    region: Bounds,
+    width: f64,
+) -> Result<PlotSheet, PlotError> {
+    plot_in(document, objects, region, width)
+}
+
+fn plot_in<'a>(
+    document: &Document,
+    objects: impl IntoIterator<Item = &'a Object>,
+    region: Bounds,
+    width: f64,
 ) -> Result<PlotSheet, PlotError> {
     let span = region.max.x - region.min.x;
     let rise = region.max.y - region.min.y;
@@ -36,9 +60,9 @@ pub fn plot_region(
     let to_paper =
         |p: Point| Point::new((p.x - region.min.x) * scale, (p.y - region.min.y) * scale);
     let tolerance = TOLERANCE_MM / scale;
-    let objects = document
-        .visible_in(None)
-        .filter(|o| only.is_none_or(|ids| ids.contains(&o.id)) && o.bounds().intersects(&region));
+    let objects = objects
+        .into_iter()
+        .filter(|o| o.bounds().intersects(&region));
     for object in objects.flat_map(|o| document.drawn_with_frame(o)) {
         add_viewed(
             &mut sheet,

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use opendraft_core::block::attribute_draft::{DefinitionDraft, EditorDraft};
 use opendraft_core::block::block_draft::BlockDraft;
+use opendraft_core::block::values_draft::ValuesDraft;
 use opendraft_core::block::FieldDraft;
 use opendraft_core::{
     overkill, Entity, EntityId, ImageAdjustDraft, ImageAttachDraft, MText, Point, XrefAttachDraft,
@@ -14,6 +15,7 @@ use opendraft_core::{
 
 pub use crate::answer::{Answer, NumberOrPoint, Picked, Swept};
 pub use crate::reply::{BlockDialogButton, Reply};
+pub use crate::wants::{Hint, Wants};
 pub use crate::wording::Wording;
 
 /// The user cancelled (Esc), or the command was abandoned. Commands pass it up
@@ -290,66 +292,6 @@ impl<T> From<String> for Options<T> {
     }
 }
 
-/// What kind of answer a prompt wants.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wants {
-    Point,
-    /// A length: typed, or picked as the distance from the base point.
-    Distance,
-    /// An angle in radians, counter-clockwise: typed in degrees, or picked as
-    /// the direction from the base point.
-    Angle,
-    /// An angle as a typed value, or a first point (the caller then asks for
-    /// a second to measure the direction between them).
-    AngleOrPoint,
-    /// Likewise for a length.
-    DistanceOrPoint,
-    Number,
-    Text,
-    /// One of the keywords, nothing else.
-    Keyword,
-    /// Objects chosen on the canvas; Enter accepts the current selection.
-    Selection,
-    /// One object, clicked: the answer is the object and where it was clicked.
-    Object,
-    /// The text in [`Prompt::mtext`] edited in place; the answer is the
-    /// edited text.
-    MTextEditor,
-    /// The OVERKILL settings dialog, opened on [`Prompt::overkill`]; the
-    /// answer is the settings it was closed with.
-    OverkillDialog,
-    /// The Attribute Definition dialog, opened on
-    /// [`Prompt::attribute_definition`].
-    AttributeDefinitionDialog,
-    /// The Attribute Editor, opened on [`Prompt::attribute_editor`].
-    AttributeEditorDialog,
-    /// The Block Definition dialog, opened on [`Prompt::block_dialog`].
-    BlockDialog,
-    /// The Field dialog, opened on [`Prompt::field_dialog`].
-    FieldDialog,
-    /// An external reference's source is being read and planned; the answer
-    /// is a plan or the reason it failed.
-    XrefLoad,
-    /// The Attach External Reference dialog, opened on
-    /// [`Prompt::xref_attach`].
-    XrefAttachDialog,
-    /// The Attach Image dialog, opened on [`Prompt::image_attach`].
-    ImageAttachDialog,
-    /// The Image Adjust dialog, opened on [`Prompt::image_adjust`].
-    ImageAdjustDialog,
-}
-
-/// The default a prompt offers, left as a value so the UI can write it in the
-/// drawing's units (`<0'-5">`, `<45d30'>`) once it knows which kind it is.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Hint {
-    Text(String),
-    /// A distance, an angle (radians) or a plain number, by the prompt's
-    /// [`Wants`].
-    Number(f64),
-    Point(Point),
-}
-
 /// A request for input, as the UI sees it.
 #[derive(Clone)]
 pub struct Prompt {
@@ -395,6 +337,8 @@ pub struct Prompt {
     pub attribute_definition: Option<Box<DefinitionDraft>>,
     /// For [`Wants::AttributeEditorDialog`]: what it opens with.
     pub attribute_editor: Option<Box<EditorDraft>>,
+    /// For [`Wants::AttributeValuesDialog`]: what it opens with.
+    pub attribute_values: Option<Box<ValuesDraft>>,
     /// For [`Wants::BlockDialog`]: what it opens with.
     pub block_dialog: Option<Box<BlockDraft>>,
     /// For [`Wants::FieldDialog`]: what it opens with.
@@ -437,6 +381,7 @@ impl Prompt {
             overkill: None,
             attribute_definition: None,
             attribute_editor: None,
+            attribute_values: None,
             block_dialog: None,
             field_dialog: None,
             xref_load: None,

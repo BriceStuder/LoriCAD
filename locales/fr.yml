@@ -2741,3 +2741,10 @@
 "Imported %{count} blocks into %{into}.": "%{count} blocs importés dans %{into}."
 "Not imported: %{names}.": "Non importés : %{names}."
 "1 item": "1 élément"
+
+# Saisie des attributs à l'insertion (ATTDIA)
+"Block name: %{name}": "Nom du bloc : %{name}"
+"Others": "Autres"
+"Tag: %{tag}": "Étiquette : %{tag}"
+"Invisible: not shown in the drawing": "Invisible : non affiché dans le dessin"
+"Constant: the same in every insert": "Constante : la même dans chaque insertion"

@@ -72,6 +72,7 @@ icons! {
     BLOCK_ACTIONSET = '\u{e299}';
     BLOCK_ATTDEF = '\u{e182}';
     BLOCK_ATTEDIT = '\u{e133}';
+    BLOCK_ATTRIBUTE_INVISIBLE = '\u{e0bf}';
     BLOCK_ATTSYNC = '\u{e148}';
     BLOCK_CLOSE = '\u{e1b1}';
     BLOCK_CREATE = '\u{e2ac}';

@@ -2,6 +2,7 @@
 
 use opendraft_core::block::attribute_draft::{DefinitionDraft, EditorDraft};
 use opendraft_core::block::block_draft::BlockDraft;
+use opendraft_core::block::values_draft::ValuesDraft;
 use opendraft_core::block::{DataField, FieldDraft};
 use opendraft_core::{
     overkill, EntityId, ImageAdjustDraft, ImageAttachDraft, MText, Point, XrefAttachDraft, XrefPlan,
@@ -35,6 +36,9 @@ pub enum Reply {
     AttributeEditorSelect(Box<EditorDraft>),
     /// The Attribute Editor, closed to choose a data field for a value.
     AttributeEditorField(Box<EditorDraft>),
+    /// The attribute values form of a block being inserted: what it holds,
+    /// and whether it was accepted (OK) or dismissed (Cancel: the defaults).
+    AttributeValues(Box<ValuesDraft>, bool),
     /// The Block Definition dialog, closed by a button.
     BlockDialog(Box<BlockDraft>, BlockDialogButton),
     /// The Field dialog, accepted: the field it made.

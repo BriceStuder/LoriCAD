@@ -37,6 +37,7 @@ mod sysvar;
 mod text_style_action;
 mod transaction;
 mod units_action;
+mod wants;
 mod wording;
 mod xref_action;
 

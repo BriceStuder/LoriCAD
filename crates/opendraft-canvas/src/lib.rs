@@ -18,6 +18,7 @@ mod picture_mesh;
 #[cfg(test)]
 mod picture_tests;
 pub mod preview;
+pub mod preview_parts;
 mod select;
 mod snap;
 mod snap_axis;

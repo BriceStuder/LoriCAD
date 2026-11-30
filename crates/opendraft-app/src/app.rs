@@ -5,6 +5,7 @@
 mod attribute_definition_dialog;
 mod attribute_editor_dialog;
 mod attribute_editor_table;
+mod attribute_values_dialog;
 mod automation_update;
 mod badge;
 mod block_dialog;

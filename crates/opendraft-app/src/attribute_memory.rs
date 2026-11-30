@@ -1,6 +1,7 @@
 //! What the attribute commands remember between uses: the modes new
-//! definitions start with (`AFLAGS`) and whether INSERT asks for attribute
-//! values (`ATTREQ`), saved with the user's settings.
+//! definitions start with (`AFLAGS`), whether INSERT asks for attribute
+//! values (`ATTREQ`) and whether it asks in a dialog (`ATTDIA`), saved with
+//! the user's settings.
 
 use opendraft_core::block::AttributeFlags;
 
@@ -13,6 +14,8 @@ pub struct Memory {
     pub lock_position: bool,
     /// Whether INSERT asks for the values (otherwise it uses the defaults).
     pub prompt_on_insert: bool,
+    /// Whether it asks for them in a dialog (otherwise at the command line).
+    pub dialog_on_insert: bool,
 }
 
 impl Default for Memory {
@@ -26,6 +29,8 @@ const DEFAULT: Memory = Memory {
     // AutoCAD's Attribute Definition dialog opens with Lock position ticked.
     lock_position: true,
     prompt_on_insert: true,
+    // AutoCAD's default since 2014.
+    dialog_on_insert: true,
 };
 
 /// The bits `AFLAGS` may hold: the four modes and lock position (16).
@@ -33,6 +38,7 @@ pub const AFLAGS_MASK: u16 = 31;
 
 const FLAGS_KEY: &str = "attribute_flags";
 const PROMPT_KEY: &str = "attribute_prompt";
+const DIALOG_KEY: &str = "attribute_dialog";
 
 impl Memory {
     /// `AFLAGS` as AutoCAD numbers it: the mode bits, and 16 for a locked
@@ -66,12 +72,16 @@ pub fn load(storage: Option<&dyn eframe::Storage>) -> Memory {
     if let Some(v) = storage.get_string(PROMPT_KEY) {
         m.prompt_on_insert = v != "0";
     }
+    if let Some(v) = storage.get_string(DIALOG_KEY) {
+        m.dialog_on_insert = v != "0";
+    }
     m
 }
 
 pub fn save(m: &Memory, storage: &mut dyn eframe::Storage) {
     storage.set_string(FLAGS_KEY, m.aflags().to_string());
     storage.set_string(PROMPT_KEY, u8::from(m.prompt_on_insert).to_string());
+    storage.set_string(DIALOG_KEY, u8::from(m.dialog_on_insert).to_string());
 }
 
 #[cfg(test)]
@@ -112,6 +122,7 @@ mod tests {
             flags: 5,
             lock_position: true,
             prompt_on_insert: false,
+            dialog_on_insert: false,
         };
         save(&m, &mut saved);
         assert_eq!(load(Some(&saved)), m);

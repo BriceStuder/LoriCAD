@@ -19,7 +19,7 @@ pub const HEIGHT: u32 = 320;
 const MARGIN: f64 = 0.06;
 /// The plot works in millimetres, where its tolerance is 0.02: a sheet this
 /// wide is 20 pixels to the millimetre, so curves stay within half a pixel.
-const SHEET_WIDTH: f64 = 25.6;
+pub(crate) const SHEET_WIDTH: f64 = 25.6;
 /// What the picture is drawn on: a dark grey, a little lighter than the page.
 pub const BACKGROUND: [u8; 3] = [43, 43, 43];
 /// What the picture is drawn on in the light palette.

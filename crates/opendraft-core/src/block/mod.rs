@@ -45,6 +45,7 @@ mod materialize;
 mod picture;
 mod same;
 mod table;
+pub mod values_draft;
 
 use std::sync::Arc;
 

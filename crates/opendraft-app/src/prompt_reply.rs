@@ -125,6 +125,7 @@ pub(crate) fn typed_reply_with_mode(
         | Wants::OverkillDialog
         | Wants::AttributeDefinitionDialog
         | Wants::AttributeEditorDialog
+        | Wants::AttributeValuesDialog
         | Wants::BlockDialog
         | Wants::FieldDialog
         | Wants::XrefLoad

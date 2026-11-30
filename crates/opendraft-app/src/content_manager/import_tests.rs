@@ -161,6 +161,11 @@ fn the_blocks_of_a_dxf_with_attributes_import_with_their_attributes() {
         .map(|b| b.id)
         .expect("one");
     state.defaults().library.queue_pick(id);
+    // The values are answered at the command line (`ATTDIA` 0).
+    state
+        .defaults()
+        .attribute
+        .change(|m| m.dialog_on_insert = false);
     state.start_command("LIBINSERT", crate::library_insert_cmd::library_insert);
     state.settle_command();
     state.cmd_submit("0,0");

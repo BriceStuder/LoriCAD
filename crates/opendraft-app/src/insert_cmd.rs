@@ -182,8 +182,8 @@ fn place_block(ed: &mut Editor, block: Arc<BlockDef>) -> Result<(), Cancelled> {
             Answer::Enter => {}
         }
     };
-    let attributes = ask_values(ed, &block)?;
     let scale = (scale.0 * units, scale.1 * units);
+    let attributes = ask_values(ed, &block, scale, rotation)?;
     let entity = placed(&block, at, scale, rotation, attributes);
     ed.transaction("Insert", move |tx| {
         tx.add(entity);
