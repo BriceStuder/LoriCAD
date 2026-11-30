@@ -16,8 +16,14 @@ use rust_i18n::t;
 
 /// How tall the rows' list may grow before it scrolls.
 const LIST_HEIGHT: f32 = 260.0;
-/// The width of the prompts' column.
-const LABEL_WIDTH: f32 = 150.0;
+/// The prompts' column is as wide as the longest prompt, within these; a
+/// longer prompt goes on to more lines, never cut.
+const LABEL_MIN: f32 = 120.0;
+const LABEL_MAX: f32 = 300.0;
+/// The narrowest a value field gets.
+const FIELD_MIN: f32 = 200.0;
+/// The invisible mark's cell, and the grid's gaps around it.
+const MARK_CELL: f32 = 18.0 + 2.0 * 6.0;
 /// The preview is never taller than this.
 const PREVIEW_HEIGHT: f32 = 200.0;
 
@@ -29,6 +35,8 @@ pub struct Form {
     focus: Option<usize>,
     /// The first asked field takes the keyboard on the first frame.
     focus_first: bool,
+    /// The prompts' column, once measured.
+    label_width: Option<f32>,
     preview: Preview,
 }
 
@@ -46,14 +54,45 @@ impl Form {
             draft,
             focus,
             focus_first: true,
+            label_width: None,
             preview: Preview::default(),
         }
+    }
+
+    /// How wide the form would like to be: room for the longest prompt (up
+    /// to a limit) and a value field. A dialog holding it takes at least this.
+    pub fn width_wanted(&mut self, ctx: &egui::Context) -> f32 {
+        self.label_width(ctx) + MARK_CELL + FIELD_MIN
+    }
+
+    fn label_width(&mut self, ctx: &egui::Context) -> f32 {
+        if let Some(w) = self.label_width {
+            return w;
+        }
+        let font = egui::TextStyle::Body.resolve(&ctx.style());
+        let widest = ctx.fonts(|fonts| {
+            self.draft
+                .rows
+                .iter()
+                .map(|r| {
+                    fonts
+                        .layout_no_wrap(r.prompt.clone(), font.clone(), egui::Color32::WHITE)
+                        .size()
+                        .x
+                })
+                .fold(0.0_f32, f32::max)
+        });
+        // A little more than measured, so the last letter is never squeezed.
+        let w = (widest.ceil() + 4.0).clamp(LABEL_MIN, LABEL_MAX);
+        self.label_width = Some(w);
+        w
     }
 
     /// Draw the form in `ui`, `document` lending its layers and text styles
     /// to the preview.
     pub fn show(&mut self, ui: &mut egui::Ui, theme: &Theme, document: &Document) -> Shown {
         let mut shown = Shown::default();
+        let label_width = self.label_width(ui.ctx());
         self.preview
             .show(ui, theme, document, &self.draft, self.focus);
         ui.add_space(8.0);
@@ -68,14 +107,15 @@ impl Form {
             .auto_shrink([false, true])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
-                self.rows(ui, theme, "attribute_values_asked", &asked, &mut shown);
+                let rows = Rows { theme, label_width };
+                self.rows(ui, &rows, "attribute_values_asked", &asked, &mut shown);
                 if !others.is_empty() {
                     ui.add_space(4.0);
                     egui::CollapsingHeader::new(t!("Others"))
                         .id_salt("attribute_values_others")
                         .default_open(false)
                         .show(ui, |ui| {
-                            self.rows(ui, theme, "attribute_values_others", &others, &mut shown);
+                            self.rows(ui, &rows, "attribute_values_others", &others, &mut shown);
                         });
                 }
             });
@@ -86,7 +126,7 @@ impl Form {
     fn rows(
         &mut self,
         ui: &mut egui::Ui,
-        theme: &Theme,
+        look: &Rows<'_>,
         id: &str,
         which: &[usize],
         shown: &mut Shown,
@@ -96,19 +136,21 @@ impl Form {
             .spacing([6.0, 4.0])
             .show(ui, |ui| {
                 for &i in which {
-                    self.row(ui, theme, i, shown);
+                    self.row(ui, look, i, shown);
                     ui.end_row();
                 }
             });
     }
 
-    fn row(&mut self, ui: &mut egui::Ui, theme: &Theme, i: usize, shown: &mut Shown) {
+    fn row(&mut self, ui: &mut egui::Ui, look: &Rows<'_>, i: usize, shown: &mut Shown) {
+        let theme = look.theme;
         let row = &mut self.draft.rows[i];
         let tag = t!("Tag: %{tag}", tag = row.tag);
-        ui.add_sized(
-            [LABEL_WIDTH, 20.0],
-            egui::Label::new(row.prompt.as_str()).truncate(),
-        )
+        ui.vertical(|ui| {
+            ui.set_width(look.label_width);
+            ui.add(egui::Label::new(row.prompt.as_str()).wrap())
+        })
+        .inner
         .on_hover_text(tag.as_ref());
         if row.invisible {
             ui.add(
@@ -140,6 +182,12 @@ impl Form {
             shown.submitted = true;
         }
     }
+}
+
+/// What every row is drawn with.
+struct Rows<'a> {
+    theme: &'a Theme,
+    label_width: f32,
 }
 
 /// The preview's picture, made again only when what it shows changes.
@@ -249,4 +297,57 @@ fn object(entity: Entity) -> Object {
         Attributes::on_layer(LayerId::DEFAULT),
         None,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use opendraft_core::block::attribute::{
+        AttributeDefinition, AttributeDefinitionId, AttributeFlags, AttributeText,
+    };
+    use opendraft_core::block::{BlockEntity, FieldText};
+    use opendraft_core::{BlockDef, BlockId, BlockObjectId, TextStyleId};
+
+    use super::*;
+
+    fn form(prompt: &str) -> Form {
+        let d = AttributeDefinition {
+            id: AttributeDefinitionId(1),
+            tag: "REF".into(),
+            prompt: prompt.into(),
+            default_value: FieldText::from("1"),
+            flags: AttributeFlags(0),
+            lock_position: true,
+            field_length: 0,
+            text: AttributeText::new(Point::default(), 2.5, TextStyleId::STANDARD),
+        };
+        let block = BlockDef {
+            unit: Default::default(),
+            id: BlockId(1),
+            name: "B".into(),
+            base: Point::default(),
+            description: String::new(),
+            entities: vec![BlockEntity::new(
+                BlockObjectId(1),
+                Entity::AttributeDefinition(Box::new(d)),
+                Attributes::on_layer(LayerId::DEFAULT),
+            )],
+            dynamic: None,
+        };
+        Form::new(ValuesDraft::new(Arc::new(block), (1.0, 1.0), 0.0))
+    }
+
+    #[test]
+    fn the_form_widens_for_a_long_prompt_up_to_a_limit() {
+        let ctx = egui::Context::default();
+        Theme::default().apply(&ctx);
+        let _ = ctx.run(egui::RawInput::default(), |_| {});
+        let short = form("Ref").width_wanted(&ctx);
+        let long = form("Enter the number of the boiler in the plant room").width_wanted(&ctx);
+        let huge = form(&"very long prompt ".repeat(20)).width_wanted(&ctx);
+        assert_eq!(short, LABEL_MIN + MARK_CELL + FIELD_MIN);
+        assert!(long > short, "{long} > {short}");
+        assert_eq!(huge, LABEL_MAX + MARK_CELL + FIELD_MIN, "longer wraps");
+    }
 }

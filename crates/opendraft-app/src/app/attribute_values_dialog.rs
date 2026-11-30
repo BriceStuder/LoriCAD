@@ -12,7 +12,10 @@ use rust_i18n::t;
 use super::OpenDraftApp;
 use crate::attribute_form::Form;
 
+/// The narrowest the dialog gets; it widens for long prompts.
 const WIDTH: f32 = 460.0;
+/// The dialog's frame round its body, on both sides.
+const FRAME: f32 = 32.0;
 
 impl OpenDraftApp {
     pub(super) fn attribute_values_window(&mut self, ctx: &egui::Context) {
@@ -35,7 +38,8 @@ impl OpenDraftApp {
         let theme = &self.theme;
         let document = self.state.session().document();
         let title = opendraft_ui::i18n::tr("Edit Attributes");
-        widgets::dialog(ctx, theme, &title, &mut open, WIDTH, |ui| {
+        let width = WIDTH.max(form.width_wanted(ctx) + FRAME);
+        widgets::dialog(ctx, theme, &title, &mut open, width, |ui| {
             ui.label(t!("Block name: %{name}", name = form.draft.block.name));
             ui.add_space(8.0);
             if form.show(ui, theme, document).submitted {
