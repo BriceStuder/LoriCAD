@@ -1,17 +1,17 @@
-# Maintainer: The OpenDraft project <contact@openengineering.uk>
+# Maintainer: The LoriCAD project <contact@openengineering.uk>
 #
-# Builds OpenDraft from a release tag. This is the file to submit to the AUR as
-# `opendraft`; .github/workflows/packages.yml builds it in an Arch container with
+# Builds LoriCAD from a release tag. This is the file to submit to the AUR as
+# `loricad`; .github/workflows/packages.yml builds it in an Arch container with
 # the sources replaced by the checked-out tree. (The third-party licence notices
 # that the release archives carry are not generated here: a package built on the
 # user's own machine redistributes nothing.) On a new release: set pkgver, run
 # `updpkgsums`, and rebuild with `makepkg -s`.
-pkgname=opendraft
+pkgname=loricad
 pkgver=0.4.2
 pkgrel=1
 pkgdesc='Free, open-source 2D CAD with an AutoCAD-style command line'
 arch=('x86_64')
-url='https://github.com/OpenEngineeringSoftware/OpenDraft'
+url='https://github.com/OpenEngineeringSoftware/LoriCAD'
 license=('GPL-3.0-or-later')
 depends=(
   'gcc-libs'
@@ -38,7 +38,7 @@ source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('d60430b4213d8dd581dc9e1caf661be158c3b829cd540b4f79a9ffbcc554d02a') # run updpkgsums for a release
 
 # The directory the source unpacks to (the CI build overrides it).
-_srcdir="OpenDraft-$pkgver"
+_srcdir="LoriCAD-$pkgver"
 
 prepare() {
   cd "$_srcdir"
@@ -50,21 +50,21 @@ build() {
   cd "$_srcdir"
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR=target
-  cargo build --frozen --release -p opendraft-app -p opendraft-mcp
+  cargo build --frozen --release -p loricad-app -p loricad-mcp
 }
 
 package() {
   cd "$_srcdir"
-  install -Dm755 target/release/opendraft "$pkgdir/usr/bin/opendraft"
-  install -Dm755 target/release/opendraft-mcp "$pkgdir/usr/bin/opendraft-mcp"
+  install -Dm755 target/release/loricad "$pkgdir/usr/bin/loricad"
+  install -Dm755 target/release/loricad-mcp "$pkgdir/usr/bin/loricad-mcp"
 
-  install -Dm644 installer/linux/share/opendraft.desktop \
-    "$pkgdir/usr/share/applications/opendraft.desktop"
-  install -Dm644 installer/linux/opendraft.xml \
-    "$pkgdir/usr/share/mime/packages/opendraft.xml"
+  install -Dm644 installer/linux/share/loricad.desktop \
+    "$pkgdir/usr/share/applications/loricad.desktop"
+  install -Dm644 installer/linux/loricad.xml \
+    "$pkgdir/usr/share/mime/packages/loricad.xml"
   for size in 16 32 48 64 128 256; do
     install -Dm644 "assets/app-icons/${size}x${size}.png" \
-      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/opendraft.png"
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/loricad.png"
   done
 
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tells the desktop what an .lcad file is, so a file manager shows it as an LoriCAD drawing and
+     opens it with LoriCAD. Installed to /usr/share/mime/packages by the .deb. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-loricad-drawing">
+    <comment>LoriCAD drawing</comment>
+    <glob pattern="*.lcad"/>
+  </mime-type>
+</mime-info>

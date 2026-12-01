@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run OpenDraft under a headless Wayland compositor (sway, with the pixman
+# Run LoriCAD under a headless Wayland compositor (sway, with the pixman
 # renderer, so no GPU is needed) and drive it (scripts/linux_smoke.py).
 #
-#   scripts/linux_smoke_wayland.sh <folder with opendraft and opendraft-mcp> <output folder> [label]
+#   scripts/linux_smoke_wayland.sh <folder with loricad and loricad-mcp> <output folder> [label]
 #
-# Needs sway, grim, wtype and python3 on the machine, and the libraries OpenDraft
+# Needs sway, grim, wtype and python3 on the machine, and the libraries LoriCAD
 # opens at run time (see docs/linux.md). The program is given no DISPLAY, so it
 # cannot fall back to X11: a pass means the Wayland path itself worked.
 set -euo pipefail
@@ -17,9 +17,9 @@ label=${3:-smoke-wayland}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 
-if ldd "$bin/opendraft" | grep -q "not found"; then
-  echo "opendraft needs libraries this system does not have:"
-  ldd "$bin/opendraft" | grep "not found"
+if ldd "$bin/loricad" | grep -q "not found"; then
+  echo "loricad needs libraries this system does not have:"
+  ldd "$bin/loricad" | grep "not found"
   exit 1
 fi
 
@@ -56,10 +56,10 @@ fi
 export SWAYSOCK=$sock WAYLAND_DISPLAY=$wl
 swaymsg -t get_outputs | head -c 400 || true
 
-sample="$repo/crates/opendraft-files/tests/fixtures/ezdxf_sample.dxf"
+sample="$repo/crates/loricad-files/tests/fixtures/ezdxf_sample.dxf"
 status=0
-python3 "$here/linux_smoke.py" --session wayland --binary "$bin/opendraft" --mcp "$bin/opendraft-mcp" \
+python3 "$here/linux_smoke.py" --session wayland --binary "$bin/loricad" --mcp "$bin/loricad-mcp" \
   --sample "$sample" --out "$out" --label "$label" --scenario drawing || status=1
-python3 "$here/linux_smoke.py" --session wayland --binary "$bin/opendraft" --mcp "$bin/opendraft-mcp" \
+python3 "$here/linux_smoke.py" --session wayland --binary "$bin/loricad" --mcp "$bin/loricad-mcp" \
   --sample "$sample" --out "$out" --label "$label-home" --scenario home || status=1
 exit $status

@@ -30,7 +30,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          version=$(cargo pkgid -p opendraft-app | sed 's/.*[#@]//')
+          version=$(cargo pkgid -p loricad-app | sed 's/.*[#@]//')
           echo "version=$version" >> "$GITHUB_OUTPUT"
           case "$version" in
             *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
@@ -117,7 +117,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          for exe in target/release/opendraft.exe target/release/opendraft-mcp.exe; do
+          for exe in target/release/loricad.exe target/release/loricad-mcp.exe; do
             if grep -aqi 'vcruntime140' "$exe"; then
               echo "::error::$exe imports vcruntime140.dll: the static runtime flag was not applied"
               exit 1
@@ -131,7 +131,7 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           cargo packager --release -f wix
-          cp "dist/packager/opendraft_${VERSION}_x64_en-US.msi" "dist/OpenDraft-${VERSION}-windows-x64.msi"
+          cp "dist/packager/loricad_${VERSION}_x64_en-US.msi" "dist/LoriCAD-${VERSION}-windows-x64.msi"
       - name: Linux packages (.deb and AppImage)
         if: runner.os == 'Linux' && !contains(needs.verify.outputs.version, '-')
         shell: bash
@@ -152,26 +152,26 @@ jobs:
           # On ARM the AppImage's AppRun does not search usr/lib/aarch64-linux-gnu, where
           # the bundled libraries land; this moves them where it looks.
           if [ "$machine" != x86_64 ]; then bash scripts/fix_appimage_libs.sh dist/packager/*.AppImage; fi
-          cp dist/packager/*.deb "dist/OpenDraft-${VERSION}-linux-${deb_arch}.deb"
-          cp dist/packager/*.AppImage "dist/OpenDraft-${VERSION}-linux-${machine}.AppImage"
-          chmod +x "dist/OpenDraft-${VERSION}-linux-${machine}.AppImage"
+          cp dist/packager/*.deb "dist/LoriCAD-${VERSION}-linux-${deb_arch}.deb"
+          cp dist/packager/*.AppImage "dist/LoriCAD-${VERSION}-linux-${machine}.AppImage"
+          chmod +x "dist/LoriCAD-${VERSION}-linux-${machine}.AppImage"
       - name: The .deb installs, works (the full smoke test) and removes cleanly on a bare Ubuntu 22.04
         if: runner.os == 'Linux' && !contains(needs.verify.outputs.version, '-')
         shell: bash
         env:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD:/repo:ro" ubuntu:22.04             bash /repo/scripts/test_deb.sh "/dist/OpenDraft-${VERSION}-linux-${DEB_ARCH}.deb"
+          docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD:/repo:ro" ubuntu:22.04             bash /repo/scripts/test_deb.sh "/dist/LoriCAD-${VERSION}-linux-${DEB_ARCH}.deb"
       - name: The AppImage starts on a bare Ubuntu 22.04, bringing its own libraries
         if: runner.os == 'Linux' && !contains(needs.verify.outputs.version, '-')
         shell: bash
         env:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/scripts:/scripts:ro" ubuntu:22.04             bash /scripts/test_appimage.sh "/dist/OpenDraft-${VERSION}-linux-${MACHINE}.AppImage"
+          docker run --rm -v "$PWD/dist:/dist:ro" -v "$PWD/scripts:/scripts:ro" ubuntu:22.04             bash /scripts/test_appimage.sh "/dist/LoriCAD-${VERSION}-linux-${MACHINE}.AppImage"
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenDraft-${{ matrix.os }}
+          name: LoriCAD-${{ matrix.os }}
           path: |
             dist/*.zip
             dist/*.tar.gz
@@ -189,7 +189,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: OpenDraft-*
+          pattern: LoriCAD-*
           path: dist
           merge-multiple: true
       - name: Checksums

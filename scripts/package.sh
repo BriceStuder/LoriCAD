@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a release and assemble it as dist/OpenDraft-<version>-<os>/ plus an
+# Build a release and assemble it as dist/LoriCAD-<version>-<os>/ plus an
 # archive of it: the app, the MCP program that must sit next to it, the icon
 # drawings it reads at start (icons/), the licence, the third-party licence
 # notices (needs cargo-about, see scripts/third_party.sh) and the MCP guide. Works
@@ -7,20 +7,20 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version=$(cargo pkgid -p opendraft-app | sed 's/.*[#@]//')
+version=$(cargo pkgid -p loricad-app | sed 's/.*[#@]//')
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*) os=windows; ext=.exe ;;
   # The x86_64 name stays plain "linux"; other CPUs (ARM) carry theirs.
   Linux) os=linux; ext=; [ "$(uname -m)" = x86_64 ] || os="linux-$(uname -m)" ;;
   *) echo "unsupported system: $(uname -s)" >&2; exit 1 ;;
 esac
-name="OpenDraft-${version}-${os}"
+name="LoriCAD-${version}-${os}"
 
-cargo build --release -p opendraft-app -p opendraft-mcp
+cargo build --release -p loricad-app -p loricad-mcp
 
 rm -rf "dist/${name}"
 mkdir -p "dist/${name}"
-cp "target/release/opendraft${ext}" "target/release/opendraft-mcp${ext}" "dist/${name}/"
+cp "target/release/loricad${ext}" "target/release/loricad-mcp${ext}" "dist/${name}/"
 cp LICENSE "dist/${name}/LICENSE"
 cp README.md "dist/${name}/README.md"
 cp docs/mcp.md "dist/${name}/MCP.md"

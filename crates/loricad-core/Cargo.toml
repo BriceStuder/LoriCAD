@@ -1,0 +1,13 @@
+[package]
+name = "loricad-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rstar = "0.12"
+rustybuzz = "0.20"

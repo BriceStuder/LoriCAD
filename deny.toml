@@ -1,4 +1,4 @@
-# Licence policy for `cargo deny check licenses` (CI runs it). OpenDraft is
+# Licence policy for `cargo deny check licenses` (CI runs it). LoriCAD is
 # GPL-3.0-or-later; everything it links must be under one of these. A new
 # dependency whose licence is not listed fails the build, so someone looks at
 # it before it ships (and its notice is added to THIRD-PARTY-LICENSES, made by

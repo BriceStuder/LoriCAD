@@ -1,4 +1,4 @@
-# Publishing OpenDraft on the AUR
+# Publishing LoriCAD on the AUR
 
 The AUR (Arch User Repository) is a collection of build recipes users install with a helper
 such as `yay`. A package there is a git repository holding a `PKGBUILD` (and a `.SRCINFO`
@@ -19,12 +19,12 @@ The AUR's own guide is the authority: <https://wiki.archlinux.org/title/AUR_subm
 
 ```bash
 # 1. An empty repository for the package name (it is created by cloning it).
-git clone ssh://aur@aur.archlinux.org/opendraft.git
-cd opendraft
+git clone ssh://aur@aur.archlinux.org/loricad.git
+cd loricad
 
 # 2. The recipe from this repository. For a release it already has the right pkgver and the
 #    sha256sums of that release's source tarball.
-cp /path/to/OpenDraft/installer/linux/arch/PKGBUILD .
+cp /path/to/LoriCAD/installer/linux/arch/PKGBUILD .
 
 # 3. Check it builds, and make the file the AUR indexes.
 makepkg -si                      # builds and installs it here; try the program
@@ -32,11 +32,11 @@ makepkg --printsrcinfo > .SRCINFO
 
 # 4. Publish.
 git add PKGBUILD .SRCINFO
-git commit -m "opendraft 0.1.4"
+git commit -m "loricad 0.1.4"
 git push
 ```
 
-The package appears at <https://aur.archlinux.org/packages/opendraft> within a minute.
+The package appears at <https://aur.archlinux.org/packages/loricad> within a minute.
 
 ## For each release
 

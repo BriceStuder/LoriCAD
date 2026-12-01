@@ -2237,6 +2237,155 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
+name = "loricad-agent"
+version = "0.4.2"
+dependencies = [
+ "loricad-api",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
+name = "loricad-api"
+version = "0.4.2"
+dependencies = [
+ "loricad-core",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "loricad-app"
+version = "0.4.2"
+dependencies = [
+ "arboard",
+ "base64 0.23.1",
+ "chrono",
+ "eframe",
+ "egui_dock",
+ "fontdb",
+ "getrandom 0.3.4",
+ "image",
+ "interprocess",
+ "keyring",
+ "loricad-agent",
+ "loricad-api",
+ "loricad-canvas",
+ "loricad-commands",
+ "loricad-content",
+ "loricad-core",
+ "loricad-files",
+ "loricad-raster",
+ "loricad-ui",
+ "png",
+ "rfd",
+ "ron",
+ "rust-i18n",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sys-locale",
+ "tempfile",
+ "ureq",
+ "winresource",
+ "x11rb",
+]
+
+[[package]]
+name = "loricad-canvas"
+version = "0.4.2"
+dependencies = [
+ "egui",
+ "loricad-core",
+ "lyon_tessellation",
+ "serde",
+]
+
+[[package]]
+name = "loricad-commands"
+version = "0.4.2"
+dependencies = [
+ "loricad-core",
+]
+
+[[package]]
+name = "loricad-content"
+version = "0.4.2"
+dependencies = [
+ "loricad-core",
+ "loricad-files",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "unicode-normalization",
+ "uuid",
+]
+
+[[package]]
+name = "loricad-core"
+version = "0.4.2"
+dependencies = [
+ "rstar",
+ "rustybuzz",
+]
+
+[[package]]
+name = "loricad-dwg"
+version = "0.4.2"
+
+[[package]]
+name = "loricad-files"
+version = "0.4.2"
+dependencies = [
+ "dxf",
+ "loricad-core",
+ "loricad-dwg",
+ "loricad-raster",
+ "miniz_oxide 0.8.9",
+ "png",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tiny-skia",
+]
+
+[[package]]
+name = "loricad-mcp"
+version = "0.4.2"
+dependencies = [
+ "interprocess",
+ "loricad-api",
+ "rmcp",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "loricad-raster"
+version = "0.4.2"
+dependencies = [
+ "image",
+]
+
+[[package]]
+name = "loricad-ui"
+version = "0.4.2"
+dependencies = [
+ "eframe",
+ "egui",
+ "resvg",
+ "rust-i18n",
+ "serde",
+]
+
+[[package]]
 name = "lyon_geom"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2818,155 +2967,6 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
-
-[[package]]
-name = "opendraft-agent"
-version = "0.4.2"
-dependencies = [
- "opendraft-api",
- "serde",
- "serde_json",
- "ureq",
-]
-
-[[package]]
-name = "opendraft-api"
-version = "0.4.2"
-dependencies = [
- "opendraft-core",
- "schemars",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opendraft-app"
-version = "0.4.2"
-dependencies = [
- "arboard",
- "base64 0.23.1",
- "chrono",
- "eframe",
- "egui_dock",
- "fontdb",
- "getrandom 0.3.4",
- "image",
- "interprocess",
- "keyring",
- "opendraft-agent",
- "opendraft-api",
- "opendraft-canvas",
- "opendraft-commands",
- "opendraft-content",
- "opendraft-core",
- "opendraft-files",
- "opendraft-raster",
- "opendraft-ui",
- "png",
- "rfd",
- "ron",
- "rust-i18n",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "sys-locale",
- "tempfile",
- "ureq",
- "winresource",
- "x11rb",
-]
-
-[[package]]
-name = "opendraft-canvas"
-version = "0.4.2"
-dependencies = [
- "egui",
- "lyon_tessellation",
- "opendraft-core",
- "serde",
-]
-
-[[package]]
-name = "opendraft-commands"
-version = "0.4.2"
-dependencies = [
- "opendraft-core",
-]
-
-[[package]]
-name = "opendraft-content"
-version = "0.4.2"
-dependencies = [
- "opendraft-core",
- "opendraft-files",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "unicode-normalization",
- "uuid",
-]
-
-[[package]]
-name = "opendraft-core"
-version = "0.4.2"
-dependencies = [
- "rstar",
- "rustybuzz",
-]
-
-[[package]]
-name = "opendraft-dwg"
-version = "0.4.2"
-
-[[package]]
-name = "opendraft-files"
-version = "0.4.2"
-dependencies = [
- "dxf",
- "miniz_oxide 0.8.9",
- "opendraft-core",
- "opendraft-dwg",
- "opendraft-raster",
- "png",
- "serde",
- "serde_json",
- "tempfile",
- "tiny-skia",
-]
-
-[[package]]
-name = "opendraft-mcp"
-version = "0.4.2"
-dependencies = [
- "interprocess",
- "opendraft-api",
- "rmcp",
- "schemars",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "opendraft-raster"
-version = "0.4.2"
-dependencies = [
- "image",
-]
-
-[[package]]
-name = "opendraft-ui"
-version = "0.4.2"
-dependencies = [
- "eframe",
- "egui",
- "resvg",
- "rust-i18n",
- "serde",
-]
 
 [[package]]
 name = "orbclient"

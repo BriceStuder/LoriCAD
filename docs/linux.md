@@ -1,17 +1,17 @@
-# OpenDraft on Linux
+# LoriCAD on Linux
 
-OpenDraft is a native Linux program: it needs no interpreter and no runtime, and runs on X11 and on Wayland. This page says how to install it, what it needs, what is tested (and what is not), and what to do when something does not work.
+LoriCAD is a native Linux program: it needs no interpreter and no runtime, and runs on X11 and on Wayland. This page says how to install it, what it needs, what is tested (and what is not), and what to do when something does not work.
 
 ## Install
 
 | How | Good for | Notes |
 |---|---|---|
 | **Flatpak** | Any distribution | `installer/linux/flatpak/` (see its README). Sandboxed; the assistant connection needs the one extra step described there |
-| **AppImage** | Any distribution, no root | One file from the [releases](https://github.com/OpenEngineeringSoftware/OpenDraft/releases). Make it executable and run it |
-| **.deb** | Debian, Ubuntu, Mint | `sudo apt install ./OpenDraft-<version>-linux-amd64.deb`. Adds the menu entry, icons and the `.odraft` file type |
+| **AppImage** | Any distribution, no root | One file from the [releases](https://github.com/OpenEngineeringSoftware/LoriCAD/releases). Make it executable and run it |
+| **.deb** | Debian, Ubuntu, Mint | `sudo apt install ./LoriCAD-<version>-linux-amd64.deb`. Adds the menu entry, icons and the `.lcad` file type |
 | **Arch (AUR)** | Arch and derivatives | The `PKGBUILD` is in `installer/linux/arch/` |
-| **Archive** | Anything else | `OpenDraft-<version>-linux.tar.gz`: `opendraft` and `opendraft-mcp` side by side. Needs the libraries below |
-| **From source** | Developers | `cargo build --release -p opendraft-app -p opendraft-mcp` |
+| **Archive** | Anything else | `LoriCAD-<version>-linux.tar.gz`: `loricad` and `loricad-mcp` side by side. Needs the libraries below |
+| **From source** | Developers | `cargo build --release -p loricad-app -p loricad-mcp` |
 
 The programs in the .deb, AppImage and archive are built on Ubuntu 22.04, so they need glibc 2.35 or newer.
 
@@ -19,7 +19,7 @@ The programs in the .deb, AppImage and archive are built on Ubuntu 22.04, so the
 
 ## What it needs
 
-OpenDraft opens these libraries when it starts, so a bare system must have them. Desktop installations almost always do.
+LoriCAD opens these libraries when it starts, so a bare system must have them. Desktop installations almost always do.
 
 | Distribution | Packages |
 |---|---|
@@ -40,7 +40,7 @@ Every change is built once on Ubuntu 22.04, and that same program is run on the 
 - the drawing is open and has its objects;
 - the screen is drawn, not blank;
 - typing `L`, clicking twice and pressing Enter draws one line (keyboard, mouse, command and repaint), and Ctrl+Z takes it back;
-- `opendraft-mcp --check` reaches the running program.
+- `loricad-mcp --check` reaches the running program.
 
 A second launch with no drawing checks that it starts on the Home page, that Open with no file dialog available says so (a picture is kept), and that Ctrl+Q ends it with exit code 0. A third does the same with `XDG_RUNTIME_DIR` unset.
 
@@ -71,25 +71,25 @@ Be careful how far to trust a green tick. These runs use a virtual display with 
 
 **It does not start, or starts and closes at once.** Run it from a terminal and read the last line.
 
-- `NoGlutinConfigs` or "no matching configuration": the graphics setup offers no OpenGL configuration the program could use. OpenDraft asks for smooth (multisampled) edges first and settles for plain ones, so this now only appears when there is no usable OpenGL at all. Install the Mesa packages above; for a quick test try `LIBGL_ALWAYS_SOFTWARE=1 opendraft`.
+- `NoGlutinConfigs` or "no matching configuration": the graphics setup offers no OpenGL configuration the program could use. LoriCAD asks for smooth (multisampled) edges first and settles for plain ones, so this now only appears when there is no usable OpenGL at all. Install the Mesa packages above; for a quick test try `LIBGL_ALWAYS_SOFTWARE=1 loricad`.
 - "error while loading shared libraries": install the packages in the table above.
 
-**Open or Save As does nothing.** The status bar says that no file dialog is available (and the command line keeps the longer explanation). Install `xdg-desktop-portal` and a backend for your desktop, or `zenity`. Until then you can drop a file on the window or give its name when you start the program: `opendraft drawing.dxf`. Saving a drawing that has no file yet needs a dialog.
+**Open or Save As does nothing.** The status bar says that no file dialog is available (and the command line keeps the longer explanation). Install `xdg-desktop-portal` and a backend for your desktop, or `zenity`. Until then you can drop a file on the window or give its name when you start the program: `loricad drawing.dxf`. Saving a drawing that has no file yet needs a dialog.
 
-**The window is too small or too large on a high-resolution screen.** The program follows the desktop's scale. To force one on X11: `WINIT_X11_SCALE_FACTOR=1.5 opendraft`.
+**The window is too small or too large on a high-resolution screen.** The program follows the desktop's scale. To force one on X11: `WINIT_X11_SCALE_FACTOR=1.5 loricad`.
 
-**Force X11 or Wayland.** The program uses Wayland when `WAYLAND_DISPLAY` is set and falls back to X11 otherwise. To run under X11 in a Wayland session: `env -u WAYLAND_DISPLAY opendraft`. To make sure it is on Wayland: `env -u DISPLAY opendraft`.
+**Force X11 or Wayland.** The program uses Wayland when `WAYLAND_DISPLAY` is set and falls back to X11 otherwise. To run under X11 in a Wayland session: `env -u WAYLAND_DISPLAY loricad`. To make sure it is on Wayland: `env -u DISPLAY loricad`.
 
-**The menu entry has a generic icon on Wayland.** The window's id must match the desktop file's name. OpenDraft's is `opendraft` (and `uk.openengineering.opendraft` inside the Flatpak); a custom launcher needs `StartupWMClass=opendraft`.
+**The menu entry has a generic icon on Wayland.** The window's id must match the desktop file's name. LoriCAD's is `loricad` (and `uk.openengineering.loricad` inside the Flatpak); a custom launcher needs `StartupWMClass=loricad`.
 
-**The assistant (MCP) connection.** It is off by default; turn it on in Settings, Automation. The program and `opendraft-mcp` find each other through a socket in `$XDG_RUNTIME_DIR/OpenDraft/automation`. If your session has no `XDG_RUNTIME_DIR` (a plain `ssh` or `su` login, some containers), the folder `~/.cache/OpenDraft/automation` is used instead. `opendraft-mcp --check` says whether it can reach the program. `OPENDRAFT_AUTOMATION=1` turns the connection on without the setting, and `OPENDRAFT_AUTOMATION_DIR` moves the socket's folder (give both programs the same value).
+**The assistant (MCP) connection.** It is off by default; turn it on in Settings, Automation. The program and `loricad-mcp` find each other through a socket in `$XDG_RUNTIME_DIR/LoriCAD/automation`. If your session has no `XDG_RUNTIME_DIR` (a plain `ssh` or `su` login, some containers), the folder `~/.cache/LoriCAD/automation` is used instead. `loricad-mcp --check` says whether it can reach the program. `LORICAD_AUTOMATION=1` turns the connection on without the setting, and `LORICAD_AUTOMATION_DIR` moves the socket's folder (give both programs the same value).
 
-**Where things are kept.** Settings, recent files, autosave copies and `crash.log` are in `~/.local/share/opendraft` (`$XDG_DATA_HOME/opendraft`). Delete the folder to start afresh. A crash report there is worth attaching to a bug report.
+**Where things are kept.** Settings, recent files, autosave copies and `crash.log` are in `~/.local/share/loricad` (`$XDG_DATA_HOME/loricad`). Delete the folder to start afresh. A crash report there is worth attaching to a bug report.
 
 ## Reporting a problem
 
-Please include: your distribution and version, X11 or Wayland (`echo $XDG_SESSION_TYPE`), the desktop environment, your graphics hardware or "virtual machine", how you installed OpenDraft, what you did, what you expected and what happened, the terminal output if you started it from a terminal, and `crash.log` if there is one. A screenshot helps.
+Please include: your distribution and version, X11 or Wayland (`echo $XDG_SESSION_TYPE`), the desktop environment, your graphics hardware or "virtual machine", how you installed LoriCAD, what you did, what you expected and what happened, the terminal output if you started it from a terminal, and `crash.log` if there is one. A screenshot helps.
 
 ## For packagers
 
-A distribution package needs: `opendraft` and `opendraft-mcp` in `PATH`; `installer/linux/share/opendraft.desktop`; the icons `assets/app-icons/<size>x<size>.png` as `hicolor/<size>x<size>/apps/opendraft.png`; `installer/linux/opendraft.xml` in `/usr/share/mime/packages`; and, for software centres, `installer/linux/share/uk.openengineering.opendraft.metainfo.xml`. The icon drawings the program reads at start are built in, so nothing else is needed at run time. `scripts/check_packaging.py` keeps these files in agreement with each other and with the version.
+A distribution package needs: `loricad` and `loricad-mcp` in `PATH`; `installer/linux/share/loricad.desktop`; the icons `assets/app-icons/<size>x<size>.png` as `hicolor/<size>x<size>/apps/loricad.png`; `installer/linux/loricad.xml` in `/usr/share/mime/packages`; and, for software centres, `installer/linux/share/uk.openengineering.loricad.metainfo.xml`. The icon drawings the program reads at start are built in, so nothing else is needed at run time. `scripts/check_packaging.py` keeps these files in agreement with each other and with the version.
