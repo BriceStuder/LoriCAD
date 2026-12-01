@@ -1,0 +1,15 @@
+[package]
+name = "loricad-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+loricad-core.workspace = true
+schemars = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }

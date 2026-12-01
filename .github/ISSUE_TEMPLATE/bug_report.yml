@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem with OpenDraft
+description: Report a reproducible problem with LoriCAD
 title: "[Bug]: "
 labels:
   - bug
@@ -7,17 +7,17 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve OpenDraft. Please search the existing issues before filing a new one.
+        Thanks for helping improve LoriCAD. Please search the existing issues before filing a new one.
 
-        **Security problem?** Do not report it here, because issues are public. See the [security policy](https://github.com/OpenEngineeringSoftware/OpenDraft/security/policy) instead.
+        **Security problem?** Do not report it here, because issues are public. See the [security policy](https://github.com/OpenEngineeringSoftware/LoriCAD/security/policy) instead.
 
         **Keep private things out of the report.** Do not attach confidential drawings. DXF and DWG files often hold names, company names or file paths in their headers, and screenshots can show your user name in a file path. If a drawing is needed to reproduce the problem, attach a small, sanitised example. GitHub accepts only some file types as attachments, so put a drawing in a `.zip` first.
 
   - type: input
     id: version
     attributes:
-      label: OpenDraft version
-      description: Shown under the OpenDraft title on the Home page, for example "version 0.1.2". A build from source also shows a commit hash.
+      label: LoriCAD version
+      description: Shown under the LoriCAD title on the Home page, for example "version 0.1.2". A build from source also shows a commit hash.
       placeholder: "For example: 0.1.2, or 0.1.2-dev (a1b2c3d4e) for a build from source"
     validations:
       required: true
@@ -65,7 +65,7 @@ body:
       description: Select the main format involved in the problem.
       options:
         - Not file-related
-        - ODRAFT
+        - LCAD
         - DXF
         - DWG
         - Other
@@ -109,8 +109,8 @@ body:
   - type: textarea
     id: crash
     attributes:
-      label: If OpenDraft crashed or would not start (optional)
-      description: From version 0.1.3 OpenDraft records crashes in a file called crash.log (Windows - the folder %APPDATA%\OpenDraft\data; Linux - ~/.local/share/opendraft; from version 0.1.4 the Crash log item in the app menu shows it). If it exists, paste its newest report here. On Linux you can also start OpenDraft from a terminal and paste what it prints (`opendraft` if you installed the .deb, `./opendraft` in the folder of the extracted tarball, or the AppImage file itself). Otherwise say whether a window appeared and what any error message said, and if it offered to recover a drawing the next time you started it, mention that.
+      label: If LoriCAD crashed or would not start (optional)
+      description: From version 0.1.3 LoriCAD records crashes in a file called crash.log (Windows - the folder %APPDATA%\LoriCAD\data; Linux - ~/.local/share/loricad; from version 0.1.4 the Crash log item in the app menu shows it). If it exists, paste its newest report here. On Linux you can also start LoriCAD from a terminal and paste what it prints (`loricad` if you installed the .deb, `./loricad` in the folder of the extracted tarball, or the AppImage file itself). Otherwise say whether a window appeared and what any error message said, and if it offered to recover a drawing the next time you started it, mention that.
       render: text
 
   - type: textarea

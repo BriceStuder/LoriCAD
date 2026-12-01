@@ -1,0 +1,393 @@
+//! What a command can ask the user, and what comes back. The command line,
+//! the canvas and (later) plugins all answer these same requests.
+
+use std::fmt;
+use std::sync::Arc;
+
+use loricad_core::block::attribute_draft::{DefinitionDraft, EditorDraft};
+use loricad_core::block::block_draft::BlockDraft;
+use loricad_core::block::values_draft::ValuesDraft;
+use loricad_core::block::FieldDraft;
+use loricad_core::{
+    overkill, Entity, EntityId, ImageAdjustDraft, ImageAttachDraft, MText, Point, XrefAttachDraft,
+    XrefLoadRequest,
+};
+
+pub use crate::answer::{Answer, NumberOrPoint, Picked, Swept};
+pub use crate::reply::{BlockDialogButton, Reply, ValuesButton};
+pub use crate::wants::{Hint, Wants};
+pub use crate::wording::Wording;
+
+/// The user cancelled (Esc), or the command was abandoned. Commands pass it up
+/// with `?`; a cancelled transaction leaves no trace in the drawing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cancelled;
+
+impl fmt::Display for Cancelled {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("cancelled")
+    }
+}
+
+impl std::error::Error for Cancelled {}
+
+/// An option offered at a prompt, like `Undo` in `[Undo]`. Typing `key` (or
+/// the start of the label) picks it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Keyword {
+    pub label: String,
+    pub key: String,
+    /// Tells apart, for translation, two options with the same English label
+    /// and different meanings (TEXT's Fit and SPLINE's Fit).
+    pub context: Option<&'static str>,
+}
+
+impl Keyword {
+    pub fn new(label: impl Into<String>, key: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            key: key.into(),
+            context: None,
+        }
+    }
+}
+
+/// Draws the objects a command is about to make while the user chooses a
+/// point: given the pointer position, returns the entities to show.
+pub type Ghost = Arc<dyn Fn(Point) -> Vec<Entity> + Send + Sync>;
+
+/// Draws marks that keep one size on the screen: called with how many
+/// drawing units a screen point spans.
+pub type Marker = Arc<dyn Fn(f64) -> Vec<Entity> + Send + Sync>;
+
+/// How the ghost is drawn: as a new object (in the colour new objects get),
+/// in the accent for existing objects, or in a selection region's colours
+/// (blue for Window, green and dashed for Crossing and Fence).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GhostStyle {
+    #[default]
+    Normal,
+    Existing,
+    Window,
+    Crossing,
+}
+
+/// Cursor field layout declared by the command, independent of its UI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DynamicDimensions {
+    #[default]
+    None,
+    Polar,
+    Cartesian,
+    /// X and Y give the size of a box centred on the base point: twice the
+    /// pointer's offset from it (a rectangle drawn from its centre).
+    Centred,
+    /// A length and an angle from the base point, which is the middle of a
+    /// line: the length is half the line's, and a second field takes the
+    /// whole length.
+    Mirrored,
+}
+
+/// How a prompt is worded and what it accepts. Build with
+/// `Options::new("Specify base point")`, or pass a plain `&str`.
+#[derive(Clone)]
+pub struct Options<T> {
+    pub dynamic_dimensions: DynamicDimensions,
+    pub message: String,
+    /// For a message with a value in it: its wording, to translate.
+    pub wording: Option<Wording>,
+    pub keywords: Vec<Keyword>,
+    /// Used when the user presses Enter with nothing typed.
+    pub default: Option<T>,
+    /// Origin for relative input, the rubber band, and distances and angles.
+    pub base: Option<Point>,
+    /// Live preview shown while choosing a point.
+    pub ghost: Option<Ghost>,
+    pub ghost_style: GhostStyle,
+    /// Objects not yet in the drawing that the pointer snaps to as well (the
+    /// parts of a polyline drawn so far).
+    pub snap_geometry: Arc<[Entity]>,
+    /// Draw a line from `base` to the pointer (the default).
+    pub rubber_band: bool,
+    /// Marks drawn at a fixed size on the screen, whatever the zoom.
+    pub marker: Option<Marker>,
+    /// For a selection prompt: Enter with nothing selected is an answer (an
+    /// empty selection), not a request to select something first.
+    pub allow_empty: bool,
+    /// For an object prompt: objects on locked layers may be picked too, as
+    /// LAYULK needs.
+    pub pick_locked: bool,
+    /// Esc steps back out of this prompt (it answers [`Reply::Back`], and the
+    /// ask fails with `Cancelled`) without ending the command, for a command
+    /// that returns to a dialog.
+    pub esc_backs: bool,
+    /// For an object prompt: a click in empty space, or a drag started
+    /// there, answers it too (TRIM's crossing window and freehand path).
+    pub sweep: bool,
+    /// For a point prompt: no object snaps, tracking or ortho (ZOOM's window).
+    pub no_snap: bool,
+    /// For a point prompt: no dynamic input at the pointer (a dimension's grips).
+    pub no_dynamic_input: bool,
+    /// For a point prompt: the direction of the line the point places, when
+    /// that is all there is of it (XLINE's Ang). Tangent and Perpendicular
+    /// then find their point from the direction, with no last point.
+    pub along: Option<Point>,
+    /// For an angle prompt: the angle is an amount to turn by (ROTATE's), not
+    /// a direction, so it is read without the base angle or the coordinate
+    /// system's turn, and a picked point measures from the system's X axis.
+    pub turn: bool,
+}
+
+pub type PointOptions = Options<Point>;
+pub type NumberOptions = Options<f64>;
+pub type TextOptions = Options<String>;
+
+impl<T> Options<T> {
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            dynamic_dimensions: DynamicDimensions::None,
+            message: message.into(),
+            wording: None,
+            keywords: Vec::new(),
+            default: None,
+            base: None,
+            ghost: None,
+            ghost_style: GhostStyle::Normal,
+            snap_geometry: Arc::default(),
+            rubber_band: true,
+            marker: None,
+            allow_empty: false,
+            pick_locked: false,
+            esc_backs: false,
+            sweep: false,
+            no_snap: false,
+            no_dynamic_input: false,
+            along: None,
+            turn: false,
+        }
+    }
+
+    /// Offer a keyword; answer it with `ask_*`.
+    pub fn keyword(mut self, label: impl Into<String>, key: impl Into<String>) -> Self {
+        self.keywords.push(Keyword::new(label, key));
+        self
+    }
+
+    /// Offer a keyword whose label means something else in other commands:
+    /// it is translated under `context` (see [`Keyword::context`]).
+    pub fn keyword_in(
+        mut self,
+        context: &'static str,
+        label: impl Into<String>,
+        key: impl Into<String>,
+    ) -> Self {
+        self.keywords.push(Keyword {
+            context: Some(context),
+            ..Keyword::new(label, key)
+        });
+        self
+    }
+
+    pub fn default(mut self, value: T) -> Self {
+        self.default = Some(value);
+        self
+    }
+
+    /// Measure from `base`: shows a rubber band and lets `@x,y` be relative.
+    pub fn base(mut self, base: Point) -> Self {
+        self.base = Some(base);
+        self
+    }
+
+    /// The point places a line running along `direction` (see
+    /// [`Options::along`]).
+    pub fn along(mut self, direction: Point) -> Self {
+        self.along = Some(direction);
+        self
+    }
+
+    /// The angle asked for is an amount to turn by (see [`Options::turn`]).
+    pub fn turn(mut self) -> Self {
+        self.turn = true;
+        self
+    }
+
+    /// Take the corner of a box: the base still anchors relative input and
+    /// the dimensions, but no line is drawn to the pointer.
+    pub fn corner(mut self) -> Self {
+        self.rubber_band = false;
+        self
+    }
+
+    pub fn dimensions(mut self, dimensions: DynamicDimensions) -> Self {
+        self.dynamic_dimensions = dimensions;
+        self
+    }
+
+    /// Show marks that stay the same size on the screen (a vertex cross,
+    /// say): `marker` is given how many drawing units a screen point spans.
+    pub fn marker(mut self, marker: impl Fn(f64) -> Vec<Entity> + Send + Sync + 'static) -> Self {
+        self.marker = Some(Arc::new(marker));
+        self
+    }
+
+    /// A ghost of objects that already exist, drawn in the accent.
+    pub fn ghost_existing(self, f: impl Fn(Point) -> Vec<Entity> + Send + Sync + 'static) -> Self {
+        self.ghost(f).ghost_style(GhostStyle::Existing)
+    }
+
+    /// Preview what the command will make at each pointer position.
+    pub fn ghost(mut self, ghost: impl Fn(Point) -> Vec<Entity> + Send + Sync + 'static) -> Self {
+        self.ghost = Some(Arc::new(ghost));
+        self
+    }
+}
+
+impl<T> Options<T> {
+    /// Let a selection prompt be answered with nothing selected.
+    pub fn allow_empty(mut self) -> Self {
+        self.allow_empty = true;
+        self
+    }
+
+    /// Let Esc step back out of the prompt instead of ending the command
+    /// (see [`Options::esc_backs`]).
+    pub fn esc_backs(mut self) -> Self {
+        self.esc_backs = true;
+        self
+    }
+
+    /// Let an object prompt pick objects on locked layers.
+    pub fn pick_locked(mut self) -> Self {
+        self.pick_locked = true;
+        self
+    }
+
+    /// Let an object prompt be answered by a click in empty space or a path
+    /// dragged from there (see [`Options::sweep`]).
+    pub fn sweep(mut self) -> Self {
+        self.sweep = true;
+        self
+    }
+
+    /// Let the pointer snap to `entities` too, as if they were in the drawing.
+    pub fn snap_to(mut self, entities: Vec<Entity>) -> Self {
+        self.snap_geometry = entities.into();
+        self
+    }
+}
+
+impl<T> From<&str> for Options<T> {
+    fn from(message: &str) -> Self {
+        Self::new(message)
+    }
+}
+
+impl<T> From<String> for Options<T> {
+    fn from(message: String) -> Self {
+        Self::new(message)
+    }
+}
+
+/// A request for input, as the UI sees it.
+#[derive(Clone)]
+pub struct Prompt {
+    pub dynamic_dimensions: DynamicDimensions,
+    pub wants: Wants,
+    pub message: String,
+    /// See [`Options::wording`].
+    pub wording: Option<Wording>,
+    pub keywords: Vec<Keyword>,
+    pub base: Option<Point>,
+    pub ghost: Option<Ghost>,
+    pub ghost_style: GhostStyle,
+    /// See [`Options::snap_geometry`].
+    pub snap_geometry: Arc<[Entity]>,
+    pub rubber_band: bool,
+    pub marker: Option<Marker>,
+    /// Enter alone is accepted (a default exists); the UI may show it.
+    pub default_hint: Option<Hint>,
+    /// See [`Options::allow_empty`].
+    pub allow_empty: bool,
+    /// See [`Options::pick_locked`].
+    pub pick_locked: bool,
+    /// See [`Options::esc_backs`].
+    pub esc_backs: bool,
+    /// See [`Options::sweep`].
+    pub sweep: bool,
+    pub no_snap: bool,
+    /// See [`Options::no_dynamic_input`].
+    pub no_dynamic_input: bool,
+    /// See [`Options::along`].
+    pub along: Option<Point>,
+    /// See [`Options::turn`].
+    pub turn: bool,
+    /// For [`Wants::MTextEditor`]: the text to edit.
+    pub mtext: Option<Box<MText>>,
+    /// For [`Wants::MTextEditor`]: the text object being edited, if there is
+    /// one, so the drawing can leave it out while its draft is shown.
+    pub mtext_of: Option<EntityId>,
+    /// For [`Wants::MTextEditor`]: the editor takes one line of plain text
+    /// (single-line TEXT): Enter accepts, and it has no formatting.
+    pub single_line: bool,
+    /// For [`Wants::OverkillDialog`]: the settings to start from.
+    pub overkill: Option<overkill::Settings>,
+    /// For [`Wants::AttributeDefinitionDialog`]: what it opens with.
+    pub attribute_definition: Option<Box<DefinitionDraft>>,
+    /// For [`Wants::AttributeEditorDialog`]: what it opens with.
+    pub attribute_editor: Option<Box<EditorDraft>>,
+    /// For [`Wants::AttributeValuesDialog`]: what it opens with.
+    pub attribute_values: Option<Box<ValuesDraft>>,
+    /// For [`Wants::BlockDialog`]: what it opens with.
+    pub block_dialog: Option<Box<BlockDraft>>,
+    /// For [`Wants::FieldDialog`]: what it opens with.
+    pub field_dialog: Option<Box<FieldDraft>>,
+    /// For [`Wants::XrefLoad`]: the source to read and plan.
+    pub xref_load: Option<Box<XrefLoadRequest>>,
+    /// For [`Wants::XrefAttachDialog`]: what it opens with.
+    pub xref_attach: Option<Box<XrefAttachDraft>>,
+    /// For [`Wants::ImageAttachDialog`]: what it opens with.
+    pub image_attach: Option<Box<ImageAttachDraft>>,
+    /// For [`Wants::ImageAdjustDialog`]: what it opens with.
+    pub image_adjust: Option<Box<ImageAdjustDraft>>,
+}
+
+impl Prompt {
+    pub(crate) fn new<T>(wants: Wants, options: &Options<T>, hint: Option<Hint>) -> Self {
+        Self {
+            dynamic_dimensions: options.dynamic_dimensions,
+            wants,
+            message: options.message.clone(),
+            wording: options.wording.clone(),
+            keywords: options.keywords.clone(),
+            base: options.base,
+            ghost: options.ghost.clone(),
+            ghost_style: options.ghost_style,
+            snap_geometry: options.snap_geometry.clone(),
+            rubber_band: options.rubber_band,
+            marker: options.marker.clone(),
+            default_hint: hint,
+            allow_empty: options.allow_empty,
+            pick_locked: options.pick_locked,
+            esc_backs: options.esc_backs,
+            sweep: options.sweep,
+            no_snap: options.no_snap,
+            no_dynamic_input: options.no_dynamic_input,
+            along: options.along,
+            turn: options.turn,
+            mtext: None,
+            mtext_of: None,
+            single_line: false,
+            overkill: None,
+            attribute_definition: None,
+            attribute_editor: None,
+            attribute_values: None,
+            block_dialog: None,
+            field_dialog: None,
+            xref_load: None,
+            xref_attach: None,
+            image_attach: None,
+            image_adjust: None,
+        }
+    }
+}

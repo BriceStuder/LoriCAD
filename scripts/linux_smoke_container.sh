@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Run INSIDE a clean distribution container (see .github/workflows/linux.yml):
 #
-#   SMOKE_SCALES="1 2" scripts/linux_smoke_container.sh <folder with opendraft and opendraft-mcp> <output folder>
+#   SMOKE_SCALES="1 2" scripts/linux_smoke_container.sh <folder with loricad and loricad-mcp> <output folder>
 #   SMOKE_SESSION=wayland scripts/linux_smoke_container.sh <folder> <output folder>
 #
-# Installs what a desktop of that distribution has and OpenDraft needs (a
+# Installs what a desktop of that distribution has and LoriCAD needs (a
 # software GL driver and the window-system libraries it opens at run time),
 # plus the test's own tools, then runs the smoke test: under a virtual X server
 # at each scale in SMOKE_SCALES (default "1"), or, with SMOKE_SESSION=wayland,
@@ -20,7 +20,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 . /etc/os-release
 echo "distribution: ${PRETTY_NAME:-$ID} (glibc $(ldd --version | head -1 | awk '{print $NF}')), session: $session"
 
-# A package mirror that fails now and then is not a failure of OpenDraft: try
+# A package mirror that fails now and then is not a failure of LoriCAD: try
 # an install up to three times before giving up.
 retry() {
   for attempt in 1 2 3; do

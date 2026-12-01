@@ -24,8 +24,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y appstream desktop-file-utils shared-mime-info
       - name: The desktop files and the AppStream file are valid
         run: |
-          desktop-file-validate installer/linux/share/opendraft.desktop
-          appstreamcli validate --no-net installer/linux/share/uk.openengineering.opendraft.metainfo.xml
+          desktop-file-validate installer/linux/share/loricad.desktop
+          appstreamcli validate --no-net installer/linux/share/uk.openengineering.loricad.metainfo.xml
       - name: The MIME file is valid and the packages agree
         run: python3 scripts/check_packaging.py
   arch:
@@ -41,24 +41,24 @@ jobs:
             git config --global --add safe.directory /src
             ver=$(sed -n "s/^pkgver=//p" /src/installer/linux/arch/PKGBUILD)
             mkdir -p /home/builder/pkg
-            git -C /src archive --prefix="OpenDraft-$ver/" -o "/home/builder/pkg/opendraft-$ver.tar.gz" HEAD
+            git -C /src archive --prefix="LoriCAD-$ver/" -o "/home/builder/pkg/loricad-$ver.tar.gz" HEAD
             cp /src/installer/linux/arch/PKGBUILD /home/builder/pkg/
             cd /home/builder/pkg
             # Build from this checkout instead of the release tag.
-            sed -i "s|^source=.*|source=(\"opendraft-\$pkgver.tar.gz\")|" PKGBUILD
+            sed -i "s|^source=.*|source=(\"loricad-\$pkgver.tar.gz\")|" PKGBUILD
             sed -i "s|^sha256sums=.*|sha256sums=(SKIP)|" PKGBUILD
             chown -R builder:builder /home/builder
             sudo -u builder makepkg -s --noconfirm
-            pacman -Qlp opendraft-*.pkg.tar.zst | tee /tmp/files.txt
-            for f in usr/bin/opendraft usr/bin/opendraft-mcp usr/share/applications/opendraft.desktop \
-                     usr/share/mime/packages/opendraft.xml usr/share/icons/hicolor/256x256/apps/opendraft.png \
-                     usr/share/licenses/opendraft/LICENSE; do
+            pacman -Qlp loricad-*.pkg.tar.zst | tee /tmp/files.txt
+            for f in usr/bin/loricad usr/bin/loricad-mcp usr/share/applications/loricad.desktop \
+                     usr/share/mime/packages/loricad.xml usr/share/icons/hicolor/256x256/apps/loricad.png \
+                     usr/share/licenses/loricad/LICENSE; do
               grep -q " /$f\$" /tmp/files.txt || { echo "missing from the package: $f"; exit 1; }
             done
-            namcap opendraft-*.pkg.tar.zst || true
-            pacman -U --noconfirm opendraft-*.pkg.tar.zst
-            ldd /usr/bin/opendraft | grep "not found" && exit 1
-            test -x /usr/bin/opendraft-mcp
+            namcap loricad-*.pkg.tar.zst || true
+            pacman -U --noconfirm loricad-*.pkg.tar.zst
+            ldd /usr/bin/loricad | grep "not found" && exit 1
+            test -x /usr/bin/loricad-mcp
             echo "the Arch package builds, installs and links"
           '
   flatpak:
@@ -81,40 +81,40 @@ jobs:
           path: installer/linux/flatpak/cargo-sources.json
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          bundle: opendraft.flatpak
-          manifest-path: installer/linux/flatpak/uk.openengineering.opendraft.yml
+          bundle: loricad.flatpak
+          manifest-path: installer/linux/flatpak/uk.openengineering.loricad.yml
           cache-key: flatpak-builder-${{ hashFiles('Cargo.lock') }}
       - name: The Flatpak has what it should
         run: |
           flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user --noninteractive -y --bundle opendraft.flatpak
-          flatpak run --command=sh uk.openengineering.opendraft -c '
+          flatpak install --user --noninteractive -y --bundle loricad.flatpak
+          flatpak run --command=sh uk.openengineering.loricad -c '
             set -e
-            test -x /app/bin/opendraft && test -x /app/libexec/opendraft && test -x /app/libexec/opendraft-mcp
-            test -f /app/share/applications/uk.openengineering.opendraft.desktop
-            grep -q "^Icon=uk.openengineering.opendraft$" /app/share/applications/uk.openengineering.opendraft.desktop
-            grep -q "^StartupWMClass=uk.openengineering.opendraft$" /app/share/applications/uk.openengineering.opendraft.desktop
-            test -f /app/share/metainfo/uk.openengineering.opendraft.metainfo.xml
-            test -f /app/share/icons/hicolor/256x256/apps/uk.openengineering.opendraft.png
-            test -f /app/share/mime/packages/uk.openengineering.opendraft.xml
-            if ldd /app/libexec/opendraft | grep "not found"; then exit 1; fi
+            test -x /app/bin/loricad && test -x /app/libexec/loricad && test -x /app/libexec/loricad-mcp
+            test -f /app/share/applications/uk.openengineering.loricad.desktop
+            grep -q "^Icon=uk.openengineering.loricad$" /app/share/applications/uk.openengineering.loricad.desktop
+            grep -q "^StartupWMClass=uk.openengineering.loricad$" /app/share/applications/uk.openengineering.loricad.desktop
+            test -f /app/share/metainfo/uk.openengineering.loricad.metainfo.xml
+            test -f /app/share/icons/hicolor/256x256/apps/uk.openengineering.loricad.png
+            test -f /app/share/mime/packages/uk.openengineering.loricad.xml
+            if ldd /app/libexec/loricad | grep "not found"; then exit 1; fi
             echo "the Flatpak holds the programs, desktop entry, icons, file types and metadata"
           '
       - name: Flathub's own linter, on the manifest (a reviewer's first check)
         run: |
           flatpak install --user --noninteractive -y flathub org.flatpak.Builder
-          flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest             installer/linux/flatpak/uk.openengineering.opendraft.yml
+          flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest             installer/linux/flatpak/uk.openengineering.loricad.yml
       - name: Flathub's linter on the AppStream file (information only)
         # Its one expected complaint, that the screenshot is not yet on Flathub's
         # mirror, goes away when Flathub builds the app; the rest is worth reading.
         run: |
-          flatpak run --command=flatpak-builder-lint org.flatpak.Builder appstream             installer/linux/share/uk.openengineering.opendraft.metainfo.xml || true
+          flatpak run --command=flatpak-builder-lint org.flatpak.Builder appstream             installer/linux/share/uk.openengineering.loricad.metainfo.xml || true
       - name: It starts and stays open in a virtual display
         run: |
           # The image has no package manager of the usual kind, but brings xvfb-run.
           command -v xvfb-run >/dev/null || { echo "xvfb-run is not in this image"; exit 1; }
           set +e
-          timeout 30 xvfb-run -a flatpak run --env=OPENDRAFT_PROFILE=ci-smoke --env=LIBGL_ALWAYS_SOFTWARE=1 uk.openengineering.opendraft
+          timeout 30 xvfb-run -a flatpak run --env=LORICAD_PROFILE=ci-smoke --env=LIBGL_ALWAYS_SOFTWARE=1 uk.openengineering.loricad
           code=$?
           if [ "$code" != 124 ]; then echo "the Flatpak exited with code $code instead of staying open for 30 s"; exit 1; fi
           echo "the Flatpak starts"
@@ -129,21 +129,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          bundle: opendraft-flathub.flatpak
-          manifest-path: installer/linux/flatpak/flathub/uk.openengineering.opendraft.yml
+          bundle: loricad-flathub.flatpak
+          manifest-path: installer/linux/flatpak/flathub/uk.openengineering.loricad.yml
           cache-key: flatpak-builder-flathub-${{ hashFiles('installer/linux/flatpak/flathub/**') }}
       - name: Flathub's linter on the submission manifest
         run: |
           flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --user --noninteractive -y flathub org.flatpak.Builder
-          flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest             installer/linux/flatpak/flathub/uk.openengineering.opendraft.yml
+          flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest             installer/linux/flatpak/flathub/uk.openengineering.loricad.yml
       - name: It starts and stays open in a virtual display
         run: |
           flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user --noninteractive -y --bundle opendraft-flathub.flatpak
+          flatpak install --user --noninteractive -y --bundle loricad-flathub.flatpak
           command -v xvfb-run >/dev/null || { echo "xvfb-run is not in this image"; exit 1; }
           set +e
-          timeout 30 xvfb-run -a flatpak run --env=OPENDRAFT_PROFILE=ci-smoke --env=LIBGL_ALWAYS_SOFTWARE=1 uk.openengineering.opendraft
+          timeout 30 xvfb-run -a flatpak run --env=LORICAD_PROFILE=ci-smoke --env=LIBGL_ALWAYS_SOFTWARE=1 uk.openengineering.loricad
           code=$?
           if [ "$code" != 124 ]; then echo "the Flatpak exited with code $code instead of staying open for 30 s"; exit 1; fi
           echo "the Flathub build starts"

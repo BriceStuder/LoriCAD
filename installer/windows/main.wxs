@@ -1,19 +1,19 @@
 <?if $(sys.BUILDARCH)="x64"?>
     <?define Win64 = "yes" ?>
 <?else?>
-    <?error OpenDraft is built for 64-bit Windows only; sys.BUILDARCH=$(sys.BUILDARCH)?>
+    <?error LoriCAD is built for 64-bit Windows only; sys.BUILDARCH=$(sys.BUILDARCH)?>
 <?endif?>
 
 <!--
-  OpenDraft's Windows installer, for cargo-packager's `wix` format (`template`
+  LoriCAD's Windows installer, for cargo-packager's `wix` format (`template`
   in Cargo.toml's [package.metadata.packager.wix]; the double-brace
   fields are its variables). It replaces the packager's own template because that one installs
   for the whole machine only, makes a Desktop shortcut, and its file association
   loop reads a field that does not exist, so it registers nothing.
 
   This installs for the current user (no administrator prompt) in
-  %LOCALAPPDATA%\Programs\OpenDraft: opendraft.exe, opendraft-mcp.exe, a Start
-  menu shortcut, and the .odraft file type (OpenDraft.Drawing). Every component's
+  %LOCALAPPDATA%\Programs\LoriCAD: loricad.exe, loricad-mcp.exe, a Start
+  menu shortcut, and the .lcad file type (LoriCAD.Drawing). Every component's
   key path is a per-user registry value, as Windows Installer requires for files
   in a user's profile (ICE38), and uninstalling removes all of it.
 -->
@@ -120,12 +120,12 @@
                 <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="Licences" Type="integer" Value="1" KeyPath="yes"/>
             </Component>
 
-            <!-- The .odraft file type. Non-advertised, so it is plain per-user registry entries
+            <!-- The .lcad file type. Non-advertised, so it is plain per-user registry entries
                  (Software\Classes) that uninstalling removes. -->
             <Component Id="CMP_FileAssociation" Guid="*">
                 <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="FileAssociation" Type="integer" Value="1" KeyPath="yes"/>
-                <ProgId Id="OpenDraft.Drawing" Description="OpenDraft drawing" Advertise="no" Icon="Path" IconIndex="0">
-                    <Extension Id="odraft" Advertise="no">
+                <ProgId Id="LoriCAD.Drawing" Description="LoriCAD drawing" Advertise="no" Icon="Path" IconIndex="0">
+                    <Extension Id="lcad" Advertise="no">
                         <Verb Id="open" Command="Open" TargetFile="Path" Argument="&quot;%1&quot;"/>
                     </Extension>
                 </ProgId>

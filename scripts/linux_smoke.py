@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""End-to-end smoke test of OpenDraft on a Linux desktop (X11 or Wayland).
+"""End-to-end smoke test of LoriCAD on a Linux desktop (X11 or Wayland).
 
 Run it inside a running display: scripts/linux_smoke.sh starts a virtual X
 server, scripts/linux_smoke_wayland.sh a headless Wayland compositor (sway). It
 starts the real program with a throwaway profile, home and runtime folder, and
 drives it the way a person would, then reads the result back through the
-automation socket (the same one the MCP server uses; OPENDRAFT_AUTOMATION=1 turns it
+automation socket (the same one the MCP server uses; LORICAD_AUTOMATION=1 turns it
 on without ticking the box in Settings):
 
   1. the program starts and the automation socket appears;
@@ -13,7 +13,7 @@ on without ticking the box in Settings):
   3. the window draws something (the screen is not blank);
   4. typing L, Enter, two clicks and Enter draws one more line, and Ctrl+Z
      takes it back (keyboard, mouse, command, undo, repaint);
-  5. `opendraft-mcp --check` reaches the running program.
+  5. `loricad-mcp --check` reaches the running program.
 
 A second scenario (--scenario home) starts the program with no drawing, as a
 person does from the menu, and checks it starts on the Home page with nothing
@@ -41,7 +41,7 @@ import zlib
 from collections import Counter
 
 PROFILE = "ci-smoke"
-WINDOW_TITLE = "OpenDraft ci-smoke"
+WINDOW_TITLE = "LoriCAD ci-smoke"
 HELLO_TIMEOUT = 20
 
 
@@ -66,8 +66,8 @@ class Report:
 # --------------------------------------------------------- automation client
 
 class Client:
-    """The framed JSON protocol of opendraft-api: a 4-byte big-endian length, then
-    the message. See crates/opendraft-api/src/frame.rs and handshake.rs."""
+    """The framed JSON protocol of loricad-api: a 4-byte big-endian length, then
+    the message. See crates/loricad-api/src/frame.rs and handshake.rs."""
 
     def __init__(self, descriptor):
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -311,7 +311,7 @@ class WaylandSession:
         while stack:
             node = stack.pop()
             stack.extend(node.get("nodes", []) + node.get("floating_nodes", []))
-            if node.get("name") == WINDOW_TITLE or node.get("app_id") == "opendraft-ci-smoke":
+            if node.get("name") == WINDOW_TITLE or node.get("app_id") == "loricad-ci-smoke":
                 rect = node["rect"]
                 return {"id": node.get("id"), "x": rect["x"], "y": rect["y"],
                         "width": rect["width"], "height": rect["height"]}
@@ -415,8 +415,8 @@ def finish(report, app, log, log_path, args, work):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--binary", required=True, help="path of the opendraft program")
-    parser.add_argument("--mcp", help="path of opendraft-mcp (default: next to the program)")
+    parser.add_argument("--binary", required=True, help="path of the loricad program")
+    parser.add_argument("--mcp", help="path of loricad-mcp (default: next to the program)")
     parser.add_argument("--sample", required=True, help="a drawing to open")
     parser.add_argument("--out", required=True, help="folder for screenshots, log and report")
     parser.add_argument("--session", choices=["x11", "wayland"], default="x11")
@@ -432,7 +432,7 @@ def main():
     display = X11Session(args) if args.session == "x11" else WaylandSession(args)
     os.makedirs(args.out, exist_ok=True)
     report = Report()
-    work = tempfile.mkdtemp(prefix="opendraft-smoke-")
+    work = tempfile.mkdtemp(prefix="loricad-smoke-")
     home = os.path.join(work, "home")
     data = os.path.join(work, "data")
     runtime = os.path.join(work, "run")
@@ -449,12 +449,12 @@ def main():
         "XDG_CONFIG_HOME": os.path.join(home, ".config"),
         "XDG_CACHE_HOME": os.path.join(home, ".cache"),
         "XDG_RUNTIME_DIR": runtime,
-        "OPENDRAFT_PROFILE": PROFILE,
+        "LORICAD_PROFILE": PROFILE,
         "LIBGL_ALWAYS_SOFTWARE": "1",
         "RUST_BACKTRACE": "1",
         "RUST_LOG": "info",
         # Turns the automation socket on without ticking the box in Settings.
-        "OPENDRAFT_AUTOMATION": "1",
+        "LORICAD_AUTOMATION": "1",
     })
     env.update(display.environment(args))
     # Without XDG_RUNTIME_DIR the program keeps its socket under the cache folder.
@@ -483,7 +483,7 @@ def main():
 
     try:
         # 1. The program starts and the automation socket appears.
-        folder = os.path.join(socket_root, "OpenDraft", "automation")
+        folder = os.path.join(socket_root, "LoriCAD", "automation")
         pattern = os.path.join(folder, "*.json")
         descriptor_file = wait_for(
             lambda: (glob.glob(pattern) or [None])[0] if app.poll() is None else "gone", 90)
@@ -592,15 +592,15 @@ def main():
                 report.check("Ctrl+Z takes it back", bool(undone), f"now {count()} objects")
 
         # 5. The MCP sidecar reaches the running program.
-        mcp = args.mcp or os.path.join(os.path.dirname(os.path.abspath(args.binary)), "opendraft-mcp")
+        mcp = args.mcp or os.path.join(os.path.dirname(os.path.abspath(args.binary)), "loricad-mcp")
         if os.path.exists(mcp):
             result = subprocess.run([mcp, "--check"], env=env, capture_output=True, text=True, timeout=60)
             with open(os.path.join(args.out, f"{args.label}-mcp-check.txt"), "w") as handle:
                 handle.write(result.stdout + "\n--- stderr ---\n" + result.stderr)
-            report.check("opendraft-mcp --check reaches the running program", result.returncode == 0,
+            report.check("loricad-mcp --check reaches the running program", result.returncode == 0,
                          (result.stdout.strip().splitlines() or ["(no output)"])[0][:160])
         else:
-            report.check("opendraft-mcp is next to the program", False, mcp)
+            report.check("loricad-mcp is next to the program", False, mcp)
 
         # 6. The end of the run.
         client.close()

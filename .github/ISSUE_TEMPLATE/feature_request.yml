@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement or new capability for OpenDraft
+description: Suggest an improvement or new capability for LoriCAD
 title: "[Feature]: "
 labels:
   - enhancement
@@ -9,7 +9,7 @@ body:
       value: |
         Thanks for suggesting an improvement. Please search the existing issues and review the roadmap in the README before filing a new request.
 
-        For larger changes, this issue is the place to agree on an approach before implementation begins. If you are not sure an idea is ready for a request, you can float it first in the [Ideas discussions](https://github.com/OpenEngineeringSoftware/OpenDraft/discussions/categories/ideas).
+        For larger changes, this issue is the place to agree on an approach before implementation begins. If you are not sure an idea is ready for a request, you can float it first in the [Ideas discussions](https://github.com/OpenEngineeringSoftware/LoriCAD/discussions/categories/ideas).
 
   - type: textarea
     id: problem
@@ -24,7 +24,7 @@ body:
     id: proposal
     attributes:
       label: Proposed solution
-      description: Explain how you would like OpenDraft to behave, including commands or UI interactions where relevant.
+      description: Explain how you would like LoriCAD to behave, including commands or UI interactions where relevant.
     validations:
       required: true
 
@@ -39,7 +39,7 @@ body:
         - Blocks and layouts
         - Canvas, selection, and snapping
         - User interface
-        - ODRAFT, DXF, or DWG files
+        - LCAD, DXF, or DWG files
         - Plotting or export
         - Automation and MCP
         - Installation and packaging
@@ -56,7 +56,7 @@ body:
       placeholder: |
         1. Run ...
         2. Select ...
-        3. OpenDraft ...
+        3. LoriCAD ...
 
   - type: textarea
     id: alternatives

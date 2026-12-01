@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run OpenDraft in a virtual X display and drive it (scripts/linux_smoke.py).
+# Run LoriCAD in a virtual X display and drive it (scripts/linux_smoke.py).
 #
-#   scripts/linux_smoke.sh <folder with opendraft and opendraft-mcp> <output folder> [scale] [label]
+#   scripts/linux_smoke.sh <folder with loricad and loricad-mcp> <output folder> [scale] [label]
 #
 # Two runs of the program: one that opens a drawing and draws on it, and (at the
-# normal scale) one that starts with nothing open and quits. Needs Xvfb, xdotool and python3 on the machine, and the libraries OpenDraft
+# normal scale) one that starts with nothing open and quits. Needs Xvfb, xdotool and python3 on the machine, and the libraries LoriCAD
 # opens at run time (see docs/linux.md). `scale` sets the display scale factor
 # (WINIT_X11_SCALE_FACTOR), to see the program at 1.5 or 2 times.
 set -euo pipefail
@@ -20,9 +20,9 @@ out=$(cd "$out" && pwd)
 
 # A library the program is linked against that this system lacks is the
 # commonest reason it will not start: say so plainly instead of failing later.
-if ldd "$bin/opendraft" | grep -q "not found"; then
-  echo "opendraft needs libraries this system does not have:"
-  ldd "$bin/opendraft" | grep "not found"
+if ldd "$bin/loricad" | grep -q "not found"; then
+  echo "loricad needs libraries this system does not have:"
+  ldd "$bin/loricad" | grep "not found"
   exit 1
 fi
 
@@ -47,8 +47,8 @@ if [ ! -s "$ready" ]; then
 fi
 export DISPLAY=":$(head -n 1 "$ready")"
 
-args=(--binary "$bin/opendraft" --mcp "$bin/opendraft-mcp"
-      --sample "$repo/crates/opendraft-files/tests/fixtures/ezdxf_sample.dxf"
+args=(--binary "$bin/loricad" --mcp "$bin/loricad-mcp"
+      --sample "$repo/crates/loricad-files/tests/fixtures/ezdxf_sample.dxf"
       --out "$out" --fbdir "$fb" --label "$label")
 [ -n "$scale" ] && args+=(--scale "$scale")
 
@@ -56,9 +56,9 @@ status=0
 python3 "$here/linux_smoke.py" "${args[@]}" --scenario drawing || status=1
 # Starting with no drawing and quitting needs no repeat at every scale.
 if [ -z "$scale" ]; then
-  sample="$repo/crates/opendraft-files/tests/fixtures/ezdxf_sample.dxf"
-  python3 "$here/linux_smoke.py" --binary "$bin/opendraft" --mcp "$bin/opendraft-mcp"     --sample "$sample" --out "$out" --fbdir "$fb" --label "$label-home" --scenario home || status=1
+  sample="$repo/crates/loricad-files/tests/fixtures/ezdxf_sample.dxf"
+  python3 "$here/linux_smoke.py" --binary "$bin/loricad" --mcp "$bin/loricad-mcp"     --sample "$sample" --out "$out" --fbdir "$fb" --label "$label-home" --scenario home || status=1
   # A session with no XDG_RUNTIME_DIR (a plain ssh or su login, some containers).
-  python3 "$here/linux_smoke.py" --binary "$bin/opendraft" --mcp "$bin/opendraft-mcp"     --sample "$sample" --out "$out" --fbdir "$fb" --label "$label-norun" --scenario home     --no-runtime-dir || status=1
+  python3 "$here/linux_smoke.py" --binary "$bin/loricad" --mcp "$bin/loricad-mcp"     --sample "$sample" --out "$out" --fbdir "$fb" --label "$label-norun" --scenario home     --no-runtime-dir || status=1
 fi
 exit $status

@@ -1,6 +1,6 @@
-# OpenDraft as a Flatpak
+# LoriCAD as a Flatpak
 
-`uk.openengineering.opendraft.yml` builds OpenDraft against the Freedesktop runtime
+`uk.openengineering.loricad.yml` builds LoriCAD against the Freedesktop runtime
 and installs it with its desktop entry, icons, file types and AppStream description
 (`../share/`). `.github/workflows/packages.yml` builds it on every change to
 `installer/linux/`.
@@ -22,8 +22,8 @@ python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py Cargo.lock \
     -o installer/linux/flatpak/cargo-sources.json
 
 flatpak-builder --user --install --force-clean build-dir \
-    installer/linux/flatpak/uk.openengineering.opendraft.yml
-flatpak run uk.openengineering.opendraft
+    installer/linux/flatpak/uk.openengineering.loricad.yml
+flatpak run uk.openengineering.loricad
 ```
 
 `cargo-sources.json` is generated, so it is not committed; make it again whenever
@@ -42,22 +42,22 @@ File dialogs go through the desktop portal, which a Flatpak always has.
 
 ## The assistant connection (MCP)
 
-The program starts with the automation socket in `$XDG_RUNTIME_DIR/app/uk.openengineering.opendraft/`,
+The program starts with the automation socket in `$XDG_RUNTIME_DIR/app/uk.openengineering.loricad/`,
 the one folder a sandbox shares with the host. Turn the connection on in Settings as
 usual, then point the assistant at either of:
 
 ```bash
-flatpak run --command=opendraft-mcp uk.openengineering.opendraft
+flatpak run --command=loricad-mcp uk.openengineering.loricad
 ```
 
-or, if the assistant runs outside the sandbox and you have `opendraft-mcp` installed
-on the host, run that with `OPENDRAFT_AUTOMATION_DIR=$XDG_RUNTIME_DIR/app/uk.openengineering.opendraft/automation`.
+or, if the assistant runs outside the sandbox and you have `loricad-mcp` installed
+on the host, run that with `LORICAD_AUTOMATION_DIR=$XDG_RUNTIME_DIR/app/uk.openengineering.loricad/automation`.
 
 The path on the Automation page is the path inside the sandbox; use the command above.
 
 ## Submitting to Flathub
 
-Flathub builds from its own repository, `flathub/uk.openengineering.opendraft`, so a
+Flathub builds from its own repository, `flathub/uk.openengineering.loricad`, so a
 release is a pull request there, not a change here. Make it from this manifest with
 two changes:
 
@@ -65,7 +65,7 @@ two changes:
 
    ```yaml
    - type: git
-     url: https://github.com/OpenEngineeringSoftware/OpenDraft.git
+     url: https://github.com/OpenEngineeringSoftware/LoriCAD.git
      tag: v0.1.4
      commit: <the commit the tag points at>
    ```
@@ -73,7 +73,7 @@ two changes:
 2. `cargo-sources.json` (made as above, for that tag's `Cargo.lock`) is committed beside
    the manifest.
 
-The application id is `uk.openengineering.opendraft`, which Flathub only lists as "verified" if the project proves it controls `openengineering.uk`. After the app is accepted, open it in the Flathub developer portal and follow its verification steps: it gives a token to publish as a plain file under `https://openengineering.uk/.well-known/` (the portal shows the exact file name and contents, which are the authority). Until then the app is installable but unverified. An id on a domain nobody can prove ownership of would have to be `io.github.JamesHodgkins.OpenDraft` instead, which is why the id was checked with the project's owner first.
+The application id is `uk.openengineering.loricad`, which Flathub only lists as "verified" if the project proves it controls `openengineering.uk`. After the app is accepted, open it in the Flathub developer portal and follow its verification steps: it gives a token to publish as a plain file under `https://openengineering.uk/.well-known/` (the portal shows the exact file name and contents, which are the authority). Until then the app is installable but unverified. An id on a domain nobody can prove ownership of would have to be `io.github.JamesHodgkins.LoriCAD` instead, which is why the id was checked with the project's owner first.
 
 The in-app update check is switched off inside a Flatpak (`FLATPAK_ID` is set), as Flathub asks, because Flathub updates the app.
 
