@@ -2238,7 +2238,7 @@ checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
 name = "loricad-agent"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "loricad-api",
  "serde",
@@ -2248,7 +2248,7 @@ dependencies = [
 
 [[package]]
 name = "loricad-api"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "loricad-core",
  "schemars",
@@ -2258,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "loricad-app"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "arboard",
  "base64 0.23.1",
@@ -2296,7 +2296,7 @@ dependencies = [
 
 [[package]]
 name = "loricad-canvas"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "egui",
  "loricad-core",
@@ -2306,14 +2306,14 @@ dependencies = [
 
 [[package]]
 name = "loricad-commands"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "loricad-core",
 ]
 
 [[package]]
 name = "loricad-content"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "loricad-core",
  "loricad-files",
@@ -2328,7 +2328,7 @@ dependencies = [
 
 [[package]]
 name = "loricad-core"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "rstar",
  "rustybuzz",
@@ -2336,11 +2336,11 @@ dependencies = [
 
 [[package]]
 name = "loricad-dwg"
-version = "0.4.2"
+version = "0.5.0"
 
 [[package]]
 name = "loricad-files"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "dxf",
  "loricad-core",
@@ -2356,7 +2356,7 @@ dependencies = [
 
 [[package]]
 name = "loricad-mcp"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "interprocess",
  "loricad-api",
@@ -2369,14 +2369,14 @@ dependencies = [
 
 [[package]]
 name = "loricad-raster"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "image",
 ]
 
 [[package]]
 name = "loricad-ui"
-version = "0.4.2"
+version = "0.5.0"
 dependencies = [
  "eframe",
  "egui",
