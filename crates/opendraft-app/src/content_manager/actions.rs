@@ -27,6 +27,8 @@ pub enum Action {
     Insert(BlockUuid),
     /// Insert a block of the open drawing, by name (INSERT).
     InsertDrawing(String),
+    /// Write a block to a file of its own (the app asks where).
+    Export(crate::block_export::Exported),
     /// Run LIBADD in the command line.
     AddObjects,
     ImportFile,
@@ -93,6 +95,7 @@ impl Window {
                 Action::Insert(id) => requests.push(Request::Insert(id)),
                 Action::InsertDrawing(name) => requests.push(Request::InsertDrawingBlock(name)),
                 Action::AddObjects => requests.push(Request::AddObjects),
+                Action::Export(which) => requests.push(Request::Export(which)),
                 Action::ImportFile => requests.push(Request::PickImport),
                 Action::RenameDrawingBlock(id, name) => {
                     requests.push(Request::RenameDrawingBlock(id, name))

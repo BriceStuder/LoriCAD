@@ -5,6 +5,7 @@ use opendraft_core::BlockId;
 
 use super::actions::{Action, Taken};
 use super::{Editing, Selected};
+use crate::block_export::Exported;
 use rust_i18n::t;
 
 /// The right-click menu of a block of the drawing.
@@ -19,6 +20,10 @@ pub(super) fn drawing_menu(ui: &mut egui::Ui, id: BlockId, name: &str, actions: 
     }
     if ui.button(t!("Rename")).clicked() {
         actions.extend(rename(id, name));
+        ui.close_menu();
+    }
+    if ui.button(t!("Export...")).clicked() {
+        actions.push(Action::Export(Exported::Drawing(name.to_owned())));
         ui.close_menu();
     }
 }

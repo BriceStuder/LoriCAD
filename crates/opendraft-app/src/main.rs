@@ -38,6 +38,7 @@ mod block_cmd;
 mod block_commands;
 mod block_dialog_cmd;
 mod block_editor;
+mod block_export;
 mod block_rename;
 mod blocks_palette;
 mod boundary_cmd;

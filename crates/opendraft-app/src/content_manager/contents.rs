@@ -7,6 +7,7 @@ use opendraft_content::library::BlockInfo;
 use opendraft_ui::{icons, Theme};
 
 use super::actions::Action;
+use super::block_menu::library_menu;
 use super::drawing::drawing_menu;
 use super::list::{empty_state, list_header, list_row, list_widths, shown_folder};
 use super::snapshot::Snapshot;
@@ -251,33 +252,7 @@ impl Window {
             response.dnd_set_drag_payload(block.id);
         }
         let (id, name, favourite) = (block.id, block.name.clone(), block.favourite);
-        response.context_menu(|ui| {
-            if ui.button(t!("Insert")).clicked() {
-                actions.push(Action::Insert(id));
-                ui.close_menu();
-            }
-            let star = if favourite {
-                t!("Remove from Favourites")
-            } else {
-                t!("Add to Favourites")
-            };
-            if ui.button(star).clicked() {
-                actions.push(Action::Favourite(id, !favourite));
-                ui.close_menu();
-            }
-            if ui.button(t!("Rename")).clicked() {
-                actions.push(Action::Select(Selected::Block(id)));
-                actions.push(Action::Edit(Some(Editing::RenameBlock {
-                    id,
-                    text: name.clone(),
-                })));
-                ui.close_menu();
-            }
-            if ui.button(t!("Delete")).clicked() {
-                actions.push(Action::Delete(id));
-                ui.close_menu();
-            }
-        });
+        response.context_menu(|ui| library_menu(ui, id, &name, favourite, actions));
     }
 
     fn drawing_items(

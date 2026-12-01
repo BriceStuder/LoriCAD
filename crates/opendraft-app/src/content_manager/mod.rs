@@ -17,6 +17,7 @@ use opendraft_ui::{icons, Theme};
 use crate::content_library::LibraryHandle;
 
 mod actions;
+mod block_menu;
 pub(crate) mod chrome;
 mod contents;
 mod details;
@@ -97,6 +98,8 @@ pub enum Request {
     /// Put a block of the open drawing in another unit (one undo step); the
     /// answer comes back through [`Window::drawing_block_changed`].
     SetDrawingBlockUnit(BlockId, opendraft_core::InsertUnits),
+    /// Ask where to write this block and write it, as WBLOCK does.
+    Export(crate::block_export::Exported),
 }
 
 /// What the window reads of the app.
