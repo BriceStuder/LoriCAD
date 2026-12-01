@@ -45,7 +45,11 @@ fn list(
                 .max_height(height)
                 .min_scrolled_height(height)
                 .show(ui, |ui| {
-                    ui.set_width(width);
+                    // What is left beside the scroll bar, not `width`: a
+                    // list that scrolls would otherwise be wider than its
+                    // frame and widen the dialog on every repaint (the
+                    // Date's preview repaints it every second).
+                    ui.set_width(ui.available_width());
                     for (i, (text, selected)) in rows.iter().enumerate() {
                         if ui.selectable_label(*selected, text).clicked() {
                             clicked = Some(i);
