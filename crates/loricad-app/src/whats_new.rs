@@ -20,6 +20,15 @@ pub struct Note {
 
 const NOTES: &[Note] = &[
     Note {
+        version: "0.5.0",
+        title: "OpenDraft is now LoriCAD",
+        changes: &[
+            "OpenDraft has a new name, LoriCAD, because other projects already use OpenDraft. Install it beside OpenDraft and uninstall the old one once you have moved over.",
+            "Drawings are now .lcad files (they were .odraft), and LoriCAD does not open .odraft files. In OpenDraft, save each old drawing as DXF, then open it here.",
+            "Your settings start fresh, and the assistant connection program is now loricad-mcp, so update its command in your assistant's configuration.",
+        ],
+    },
+    Note {
         version: "0.4.0",
         title: "Text in place, quicker trimming and a command line strip",
         changes: &[
@@ -30,9 +39,9 @@ const NOTES: &[Note] = &[
     },
     Note {
         version: "0.3.0",
-        title: "Drawings are now .lcad files",
+        title: "Drawings are now .odraft files",
         changes: &[
-            "LoriCAD drawings are saved as .lcad (they were .odx), and templates as .lcadt. To open an older drawing, rename it from .odx to .lcad; nothing inside the file changes.",
+            "OpenDraft drawings are saved as .odraft (they were .odx), and templates as .odraftt. To open an older drawing, rename it from .odx to .odraft; nothing inside the file changes.",
             "Running Perpendicular and Tangent snaps now wait until there is a previous point, instead of offering a snap that cannot apply.",
         ],
     },
@@ -40,7 +49,7 @@ const NOTES: &[Note] = &[
         version: "0.2.0",
         title: "Printing and plotting, text fields and block attributes",
         changes: &[
-            "Plot or print from one dialog (Ctrl+P): choose the paper, scale and area, see a preview, and send it to a PDF, an SVG or a printer. LoriCAD remembers your settings for next time. Printing is new, so tell us how it goes with your printer.",
+            "Plot or print from one dialog (Ctrl+P): choose the paper, scale and area, see a preview, and send it to a PDF, an SVG or a printer. OpenDraft remembers your settings for next time. Printing is new, so tell us how it goes with your printer.",
             "Single-line text, fields that fill in from your drawing's properties, and blocks with attributes you can edit.",
             "While you draw a polyline, you can now snap to the segments you have already drawn.",
         ],
@@ -49,7 +58,7 @@ const NOTES: &[Note] = &[
         version: "0.1.4",
         title: "Opens on more Linux systems, and safer edits",
         changes: &[
-            "LoriCAD now opens on Linux systems whose graphics setup has no smooth-edge mode, where it used to fail to start.",
+            "OpenDraft now opens on Linux systems whose graphics setup has no smooth-edge mode, where it used to fail to start.",
             "Up and Down on the command line bring back earlier commands.",
             "A command that fails part-way no longer leaves half its changes in your drawing.",
         ],
@@ -58,13 +67,13 @@ const NOTES: &[Note] = &[
         version: "0.1.3",
         title: "A cleaner Windows start, and crash records",
         changes: &[
-            "Windows no longer opens a console window beside LoriCAD.",
-            "Crashes are recorded in crash.log, in LoriCAD's data folder.",
+            "Windows no longer opens a console window beside OpenDraft.",
+            "Crashes are recorded in crash.log, in OpenDraft's data folder.",
         ],
     },
     Note {
         version: "0.1.2",
-        title: "LoriCAD for Linux, installed properly",
+        title: "OpenDraft for Linux, installed properly",
         changes: &[
             "Linux now has a .deb (Debian, Ubuntu, Mint) and an AppImage, with a menu entry.",
         ],
