@@ -1,8 +1,9 @@
 //! Pictures of blocks, drawn by the canvas's CPU rasteriser and kept as
-//! textures until the block, the library or what the pictures show changes.
-//! A picture of a drawing block is kept through changes of the drawing that
-//! leave its definition and the layers, linetypes and text styles alone (a
-//! block inserted, a line drawn). A picture of a library block is kept
+//! textures until the block or the library changes. A picture of a drawing
+//! block is kept through every change of the drawing that leaves its
+//! definition alone (a block inserted, a line drawn, a layer switched off or
+//! given another colour): a picture shows the block, not the drawing's
+//! current look. A picture of a library block is kept
 //! through changes of the library that leave its blocks alone (one noted as
 //! recent, a favourite, a block renamed or moved). A few are made each frame
 //! so opening a big library does not stall the window.
@@ -38,20 +39,6 @@ fn address(doc: &Document, name: &str) -> Option<usize> {
     doc.block_named(name).map(|b| Arc::as_ptr(b) as usize)
 }
 
-/// What every picture of the drawing's blocks takes from the drawing besides
-/// the block itself: the layers, linetypes and text styles.
-fn look_of(doc: &Document) -> u64 {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    format!(
-        "{:?}{:?}{:?}",
-        doc.layers(),
-        doc.linetypes(),
-        doc.text_styles()
-    )
-    .hash(&mut hasher);
-    hasher.finish()
-}
-
 /// What a library block's picture shows of its row: not its name, folder,
 /// description, tags or favourite mark.
 fn shape_of(info: &BlockInfo) -> u64 {
@@ -85,8 +72,6 @@ pub struct Thumbnails {
     /// The library's Trash when its pictures were last checked.
     trash: u64,
     drawing: HashMap<String, Made>,
-    /// `look_of` the drawing the pictures were made from.
-    look: u64,
     library_stamp: u64,
     drawing_revision: u64,
     made: usize,
@@ -119,14 +104,8 @@ impl Thumbnails {
                 }
             }
         } else {
-            let look = look_of(doc);
-            if look == self.look {
-                self.drawing
-                    .retain(|name, (made, _)| address(doc, name) == Some(*made));
-            } else {
-                self.drawing.clear();
-                self.look = look;
-            }
+            self.drawing
+                .retain(|name, (made, _)| address(doc, name) == Some(*made));
             self.drawing_revision = drawing_revision;
         }
         self.made = 0;
@@ -353,5 +332,51 @@ mod tests {
         thumbs.drawing_block_renamed("Crate", "Tile", (5, 7));
         thumbs.keep_current(&env_at(&handle, &doc, 7));
         assert!(thumbs.drawing.is_empty());
+    }
+
+    #[test]
+    fn changing_a_layer_keeps_the_pictures_and_a_changed_block_lets_its_own_go() {
+        let ctx = egui::Context::default();
+        let handle = crate::content_library::LibraryHandle::default();
+        let block = |id: u64, name: &str| {
+            Arc::new(opendraft_core::BlockDef {
+                id: BlockId(id),
+                name: name.to_owned(),
+                base: opendraft_core::Point::default(),
+                description: String::new(),
+                unit: Default::default(),
+                entities: Vec::new(),
+                dynamic: None,
+            })
+        };
+        let mut doc = Document::default();
+        doc.push_block(block(0, "Valve"));
+        doc.push_block(block(1, "Pump"));
+        let mut thumbs = Thumbnails::default();
+        thumbs.keep_current(&env_at(&handle, &doc, 1));
+        for name in ["Valve", "Pump"] {
+            let made = address(&doc, name).unwrap();
+            thumbs.drawing.insert(name.into(), (made, a_picture(&ctx)));
+        }
+
+        // Every layer switched off, frozen and given another colour.
+        for layer in doc.layers().to_vec() {
+            doc.replace_layer(opendraft_core::Layer {
+                on: false,
+                frozen: true,
+                color: opendraft_core::Color::Rgb(255, 0, 0),
+                ..layer
+            });
+        }
+        thumbs.keep_current(&env_at(&handle, &doc, 2));
+        assert_eq!(thumbs.drawing_pictures(), ["Pump", "Valve"]);
+
+        // Pump redefined: only its picture goes.
+        let pump = doc.blocks().iter().position(|b| b.name == "Pump").unwrap();
+        let mut blocks = doc.blocks().to_vec();
+        blocks[pump] = block(1, "Pump");
+        doc.set_blocks(blocks);
+        thumbs.keep_current(&env_at(&handle, &doc, 3));
+        assert_eq!(thumbs.drawing_pictures(), ["Valve"]);
     }
 }

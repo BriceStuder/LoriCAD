@@ -212,3 +212,29 @@ fn a_block_has_a_picture_and_an_unknown_one_does_not() {
     assert!(picture.is_some_and(|p| p.width > 0 && p.height > 0));
     assert!(block_picture(doc, opendraft_core::BlockId(9_999)).is_none());
 }
+
+#[test]
+fn a_block_picture_shows_parts_on_a_layer_switched_off_or_frozen() {
+    let mut state = AppState::new();
+    state.add_entity(line(0.0, 5.0));
+    state.select_all();
+    state.start_command("BLOCK", crate::block_cmd::define_block);
+    state.settle_command();
+    answer(&mut state, &["Tick", "0,0"]);
+    let doc = state.session().document();
+    let id = doc.blocks()[0].id;
+    let shown = block_picture(doc, id).map(|p| p.rgba);
+    for hide in [
+        |l: &mut opendraft_core::Layer| l.on = false,
+        |l: &mut opendraft_core::Layer| l.frozen = true,
+        |l: &mut opendraft_core::Layer| l.frozen_in_model = true,
+    ] {
+        let mut copy = doc.clone();
+        for layer in doc.layers() {
+            let mut hidden = layer.clone();
+            hide(&mut hidden);
+            copy.replace_layer(hidden);
+        }
+        assert_eq!(block_picture(&copy, id).map(|p| p.rgba), shown);
+    }
+}
