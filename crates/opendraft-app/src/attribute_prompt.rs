@@ -1,23 +1,37 @@
-//! Asking for the values of a block's attributes when it is inserted, in the
-//! order the definitions are in. `ATTREQ` off, a constant or a preset
-//! attribute uses the default without asking; a verify attribute is
-//! confirmed.
+//! Asking for the values of a block's attributes when it is inserted, once
+//! it is placed. `ATTREQ` off, a constant or a preset attribute uses the
+//! default without asking. With `ATTDIA` on, the values are typed in a dialog
+//! (Cancel keeps the defaults; a verify attribute is seen there, not asked
+//! again; each row can take a data field from the Field dialog); otherwise
+//! they are asked at the command line in the order the definitions are in,
+//! and a verify attribute is confirmed.
 
 use std::sync::Arc;
 
-use opendraft_commands::{Answer, Cancelled, Editor, Options};
+use opendraft_commands::{Answer, Cancelled, Editor, Options, ValuesButton};
+use opendraft_core::block::values_draft::ValuesDraft;
 use opendraft_core::block::{AttributeReference, FieldText};
 use opendraft_core::BlockDef;
 
 use crate::defaults::EditorDefaults;
 use opendraft_ui::key;
 
-/// The references for a new insert of `block`.
+/// The references for a new insert of `block`, placed at `scale` and
+/// `rotation` (which the dialog's preview shows).
 pub(crate) fn ask_values(
-    ed: &Editor,
+    ed: &mut Editor,
     block: &Arc<BlockDef>,
+    scale: (f64, f64),
+    rotation: f64,
 ) -> Result<Vec<AttributeReference>, Cancelled> {
-    let asks = ed.defaults().attribute.get().prompt_on_insert;
+    let memory = ed.defaults().attribute.get();
+    let asks = memory.prompt_on_insert;
+    if asks && memory.dialog_on_insert {
+        let draft = ValuesDraft::new(block.clone(), scale, rotation);
+        if draft.asks_anything() {
+            return in_dialog(ed, draft);
+        }
+    }
     let mut out = Vec::new();
     for (_, d) in block
         .attribute_definitions()
@@ -35,6 +49,31 @@ pub(crate) fn ask_values(
         out.push(d.reference(value));
     }
     Ok(out)
+}
+
+/// The values typed in the dialog: OK takes them, Cancel the defaults. A
+/// row's field button opens the Field dialog and comes back to the form
+/// with the field as that row's value (cancelling it changes nothing).
+fn in_dialog(
+    ed: &mut Editor,
+    mut draft: ValuesDraft,
+) -> Result<Vec<AttributeReference>, Cancelled> {
+    loop {
+        let (mut back, button) = ed.ask_attribute_values(draft)?;
+        match button {
+            ValuesButton::Ok => return Ok(back.references()),
+            ValuesButton::Cancel => return Ok(back.defaults()),
+            ValuesButton::Field(row) => {
+                if let Ok(field) = crate::field_dialog_cmd::choose_field(ed) {
+                    let context = crate::field_cmd::field_context(ed);
+                    let field = ed.read(move |doc| field.evaluated(doc, &context))?;
+                    back.set_field(row, field);
+                }
+                back.resume_at = Some(row);
+                draft = back;
+            }
+        }
+    }
 }
 
 fn ask_value(

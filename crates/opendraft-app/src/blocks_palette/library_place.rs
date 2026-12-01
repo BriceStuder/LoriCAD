@@ -42,7 +42,7 @@ pub fn place_from_library(
     let Some(placement) = ask_placement(ed, &def, &live, ratio)? else {
         return Ok(());
     };
-    let values = ask_values(ed, &def)?
+    let values = ask_values(ed, &def, placement.scale, placement.rotation)?
         .into_iter()
         .map(|r| r.value)
         .collect::<Vec<FieldText>>();

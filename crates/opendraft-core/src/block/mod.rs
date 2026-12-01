@@ -39,12 +39,14 @@ mod edit;
 mod editing;
 pub mod field;
 mod field_draft;
+pub mod field_edit;
 mod field_eval;
 pub mod field_kinds;
 mod materialize;
 mod picture;
 mod same;
 mod table;
+pub mod values_draft;
 
 use std::sync::Arc;
 

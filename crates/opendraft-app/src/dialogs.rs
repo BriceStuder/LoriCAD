@@ -24,6 +24,8 @@ pub struct CommandDialogs {
     pub print: PrintHandle,
     pub definition: Option<DefinitionDraft>,
     pub editor: Option<EditorDraft>,
+    /// The attribute values of a block being inserted (`ATTDIA` 1).
+    pub values: Option<crate::attribute_form::Form>,
     pub block: Option<BlockDraft>,
     pub field: Option<FieldDraft>,
     /// The Attach External Reference dialog, while it is open.
@@ -64,6 +66,7 @@ impl AppState {
             || self.overkill_draft.is_some()
             || self.command_dialogs.definition.is_some()
             || self.command_dialogs.editor.is_some()
+            || self.command_dialogs.values.is_some()
             || self.command_dialogs.block.is_some()
             || self.command_dialogs.field.is_some()
             || self.command_dialogs.xref_attach.is_some()

@@ -1,12 +1,14 @@
 //! Asking for dialogs: the Attribute Definition dialog, the Enhanced
-//! Attribute Editor and the Block Definition dialog.
+//! Attribute Editor, the attribute values of a block being inserted and the
+//! Block Definition dialog.
 
 use opendraft_core::block::attribute_draft::{DefinitionDraft, EditorDraft};
 use opendraft_core::block::block_draft::BlockDraft;
+use opendraft_core::block::values_draft::ValuesDraft;
 use opendraft_core::block::{DataField, FieldDraft};
 
 use super::{Cancelled, Editor, Options, Prompt, Reply, Wants};
-use crate::BlockDialogButton;
+use crate::{BlockDialogButton, ValuesButton};
 
 /// What the user did with the Attribute Editor.
 #[derive(Clone, Debug, PartialEq)]
@@ -62,6 +64,21 @@ impl Editor {
             Reply::AttributeEditor(draft, false) => Ok(AttributeEditorAnswer::Apply(*draft)),
             Reply::AttributeEditorSelect(draft) => Ok(AttributeEditorAnswer::SelectBlock(*draft)),
             Reply::AttributeEditorField(draft) => Ok(AttributeEditorAnswer::InsertField(*draft)),
+            _ => Err(Cancelled),
+        }
+    }
+
+    /// Open the attribute values form of a block being inserted on `draft`
+    /// and wait: the draft as it was closed, and the button that closed it.
+    pub fn ask_attribute_values(
+        &self,
+        draft: ValuesDraft,
+    ) -> Result<(ValuesDraft, ValuesButton), Cancelled> {
+        let options = Options::<()>::new("Edit Attributes");
+        let mut prompt = Prompt::new(Wants::AttributeValuesDialog, &options, None);
+        prompt.attribute_values = Some(Box::new(draft));
+        match self.ask(prompt)? {
+            Reply::AttributeValues(draft, button) => Ok((*draft, button)),
             _ => Err(Cancelled),
         }
     }

@@ -23,12 +23,15 @@ mod attribute_dialog_cmd;
 mod attribute_edit;
 #[cfg(test)]
 mod attribute_flow_tests;
+mod attribute_form;
 mod attribute_memory;
 mod attribute_prompt;
 mod attribute_rows;
 mod attribute_sync_cmd;
 #[cfg(test)]
 mod attribute_test_util;
+#[cfg(test)]
+mod attribute_values_tests;
 mod automation;
 mod autosave;
 mod block_cmd;
@@ -103,6 +106,7 @@ mod field_context;
 mod field_dialog_cmd;
 mod field_picker;
 mod field_refresh;
+mod field_text_edit;
 mod file_io;
 mod files;
 mod frame_readout;

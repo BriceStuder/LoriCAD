@@ -218,6 +218,16 @@ fn build() -> Vec<SysVar<AppState>> {
             },
         ),
         SysVar::int(
+            "ATTDIA",
+            "1 to ask for attribute values in a dialog when a block is inserted, 0 to ask at the command line",
+            (0, 1),
+            |st| Value::Int(i64::from(st.defaults().attribute.get().dialog_on_insert)),
+            |st, v| {
+                st.defaults().attribute.change(|m| m.dialog_on_insert = int(v) == 1);
+                Ok(())
+            },
+        ),
+        SysVar::int(
             "FIELDEVAL",
             "When fields are updated: 1 on open, 2 on save, 4 on plot",
             (0, i64::from(crate::settings::FIELD_EVAL_ALL)),

@@ -1,5 +1,6 @@
 //! Attributes from end to end through the commands: define, make a block,
-//! insert it and be asked for the values, explode it.
+//! insert it and be asked for the values at the command line (`ATTDIA` 0),
+//! explode it.
 
 use opendraft_core::Entity;
 
@@ -15,7 +16,7 @@ fn submit_all(state: &mut AppState, answers: &[&str]) {
     }
 }
 
-fn run(
+pub(crate) fn run(
     state: &mut AppState,
     name: &str,
     command: fn(&mut opendraft_commands::Editor) -> Result<(), opendraft_commands::Cancelled>,
@@ -26,9 +27,19 @@ fn run(
     submit_all(state, a);
 }
 
-/// A drawing whose only object is an insert of block "Tag", made from a line
-/// and the attribute NAME (default "n/a"), plus the same attribute again.
+/// As [`tag_block`], with the values asked at the command line.
 fn with_tag_block(modes: &[&str]) -> AppState {
+    let state = tag_block(modes);
+    state
+        .defaults()
+        .attribute
+        .change(|m| m.dialog_on_insert = false);
+    state
+}
+
+/// A drawing whose only object is an insert of block "Tag", made from a line
+/// and the attribute NAME (default "n/a") with the ATTDEF `modes` typed.
+pub(crate) fn tag_block(modes: &[&str]) -> AppState {
     let mut state = AppState::new();
     state.add_entity(Entity::Line {
         start: opendraft_core::Point::new(0.0, 0.0),
@@ -49,7 +60,7 @@ fn with_tag_block(modes: &[&str]) -> AppState {
     state
 }
 
-fn last_insert_values(state: &AppState) -> Vec<String> {
+pub(crate) fn last_insert_values(state: &AppState) -> Vec<String> {
     match state
         .session()
         .document()

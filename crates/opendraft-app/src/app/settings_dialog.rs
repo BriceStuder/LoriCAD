@@ -31,6 +31,7 @@ impl OpenDraftApp {
         self.overkill_window(ctx);
         self.attribute_definition_window(ctx);
         self.attribute_editor_window(ctx);
+        self.attribute_values_window(ctx);
         self.block_dialog_window(ctx);
         self.field_dialog_window(ctx);
         self.xref_attach_window(ctx);

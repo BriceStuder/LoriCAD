@@ -185,7 +185,7 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
     let from = def.unit;
     let units = ed.read(move |doc| InsertUnits::ratio(from, doc.units().insert))?;
     let (at, scale, rotation) = ask_placement(ed, &def, units)?;
-    let values = ask_values(ed, &def)?
+    let values = ask_values(ed, &def, (scale.0 * units, scale.1 * units), rotation)?
         .into_iter()
         .map(|r| r.value)
         .collect::<Vec<FieldText>>();

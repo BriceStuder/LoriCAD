@@ -2,6 +2,7 @@
 
 use opendraft_core::block::attribute_draft::{DefinitionDraft, EditorDraft};
 use opendraft_core::block::block_draft::BlockDraft;
+use opendraft_core::block::values_draft::ValuesDraft;
 use opendraft_core::block::{DataField, FieldDraft};
 use opendraft_core::{
     overkill, EntityId, ImageAdjustDraft, ImageAttachDraft, MText, Point, XrefAttachDraft, XrefPlan,
@@ -14,6 +15,18 @@ pub enum BlockDialogButton {
     Ok,
     PickPoint,
     SelectObjects,
+}
+
+/// What closed the attribute values form of a block being inserted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ValuesButton {
+    /// OK (or Enter in a field): insert with the values typed.
+    Ok,
+    /// Cancel: insert with the defaults.
+    Cancel,
+    /// The field button of this row: choose a data field for it, then come
+    /// back to the form.
+    Field(usize),
 }
 
 /// What the UI sends back.
@@ -35,6 +48,9 @@ pub enum Reply {
     AttributeEditorSelect(Box<EditorDraft>),
     /// The Attribute Editor, closed to choose a data field for a value.
     AttributeEditorField(Box<EditorDraft>),
+    /// The attribute values form of a block being inserted: what it holds,
+    /// and the button that closed it.
+    AttributeValues(Box<ValuesDraft>, ValuesButton),
     /// The Block Definition dialog, closed by a button.
     BlockDialog(Box<BlockDraft>, BlockDialogButton),
     /// The Field dialog, accepted: the field it made.
