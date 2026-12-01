@@ -51,11 +51,11 @@ impl LengthFormat {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Scientific => "Scientific",
-            Self::Decimal => "Decimal",
-            Self::Engineering => "Engineering",
-            Self::Architectural => "Architectural",
-            Self::Fractional => "Fractional",
+            Self::Scientific => key!("Scientific"),
+            Self::Decimal => key!("Decimal"),
+            Self::Engineering => key!("Engineering"),
+            Self::Architectural => key!("Architectural"),
+            Self::Fractional => key!("Fractional"),
         }
     }
 
@@ -98,11 +98,11 @@ impl AngleFormat {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::DecimalDegrees => "Decimal Degrees",
-            Self::DegreesMinutesSeconds => "Deg/Min/Sec",
-            Self::Gradians => "Grads",
-            Self::Radians => "Radians",
-            Self::Surveyor => "Surveyor's Units",
+            Self::DecimalDegrees => key!("Decimal Degrees"),
+            Self::DegreesMinutesSeconds => key!("Deg/Min/Sec"),
+            Self::Gradians => key!("Grads"),
+            Self::Radians => key!("Radians"),
+            Self::Surveyor => key!("Surveyor's Units"),
         }
     }
 }
@@ -114,27 +114,27 @@ impl AngleFormat {
 pub struct InsertUnits(u8);
 
 const INSERT_LABELS: [&str; 21] = [
-    "Unitless",
-    "Inches",
-    "Feet",
-    "Miles",
-    "Millimeters",
-    "Centimeters",
-    "Meters",
-    "Kilometers",
-    "Microinches",
-    "Mils",
-    "Yards",
-    "Angstroms",
-    "Nanometers",
-    "Microns",
-    "Decimeters",
-    "Decameters",
-    "Hectometers",
-    "Gigameters",
-    "Astronomical Units",
-    "Light Years",
-    "Parsecs",
+    key!("Unitless"),
+    key!("Inches"),
+    key!("Feet"),
+    key!("Miles"),
+    key!("Millimeters"),
+    key!("Centimeters"),
+    key!("Meters"),
+    key!("Kilometers"),
+    key!("Microinches"),
+    key!("Mils"),
+    key!("Yards"),
+    key!("Angstroms"),
+    key!("Nanometers"),
+    key!("Microns"),
+    key!("Decimeters"),
+    key!("Decameters"),
+    key!("Hectometers"),
+    key!("Gigameters"),
+    key!("Astronomical Units"),
+    key!("Light Years"),
+    key!("Parsecs"),
 ];
 
 /// Short forms of the labels above, as written after a value.

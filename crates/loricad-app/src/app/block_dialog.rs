@@ -7,19 +7,23 @@ use eframe::egui;
 use loricad_commands::{BlockDialogButton, Reply, Wants};
 use loricad_core::block::block_draft::{BlockDraft, ObjectsAction};
 use loricad_core::InsertUnits;
-use loricad_ui::widgets;
+use loricad_ui::i18n::{tr, tr_in};
+use loricad_ui::{key, widgets};
+use rust_i18n::t;
 
 use super::LoriCADApp;
-use crate::text::plural;
+use crate::text::{objects as counted, shown};
 
 const WIDTH: f32 = 690.0;
 const COLUMN: f32 = 206.0;
 
 /// A control AutoCAD has that LoriCAD cannot act on yet, shown switched off.
+/// A setting LoriCAD does not keep yet; `label` and `why` are English,
+/// marked with `key!`, and shown translated.
 fn unavailable(ui: &mut egui::Ui, checked: bool, label: &str, why: &str) {
     let mut value = checked;
-    ui.add_enabled(false, egui::Checkbox::new(&mut value, label))
-        .on_disabled_hover_text(why);
+    ui.add_enabled(false, egui::Checkbox::new(&mut value, tr(label)))
+        .on_disabled_hover_text(tr(why));
 }
 
 fn coordinate(ui: &mut egui::Ui, label: &str, value: &mut f64, enabled: bool) {
@@ -60,68 +64,75 @@ impl LoriCADApp {
         let (mut open, mut pressed) = (true, None);
         let mut cancel = false;
         let theme = &self.theme;
-        widgets::dialog(ctx, theme, "Block Definition", &mut open, WIDTH, |ui| {
-            name_row(ui, &mut draft, &names);
-            if in_use {
-                ui.colored_label(
-                    ui.visuals().warn_fg_color,
-                    "A block with this name exists: OK will ask before redefining it.",
-                );
-            }
-            ui.add_space(4.0);
-            ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(COLUMN);
-                    base_point(ui, theme, &mut draft, &mut pressed);
-                });
-                ui.vertical(|ui| {
-                    ui.set_width(COLUMN + 10.0);
-                    objects(ui, theme, &mut draft, &mut pressed);
-                });
-                ui.vertical(|ui| {
-                    ui.set_width(COLUMN - 6.0);
-                    behavior(ui, theme);
-                });
-            });
-            ui.add_space(4.0);
-            ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(COLUMN);
-                    settings(ui, theme, &mut draft);
-                });
-                ui.vertical(|ui| {
-                    ui.set_width(2.0 * COLUMN + 4.0);
-                    widgets::group_box(ui, theme, "Description", |ui| {
-                        ui.add(
-                            egui::TextEdit::multiline(&mut draft.description)
-                                .desired_rows(5)
-                                .desired_width(2.0 * COLUMN - 24.0),
-                        );
+        widgets::dialog(
+            ctx,
+            theme,
+            &t!("Block Definition"),
+            &mut open,
+            WIDTH,
+            |ui| {
+                name_row(ui, &mut draft, &names);
+                if in_use {
+                    ui.colored_label(
+                        ui.visuals().warn_fg_color,
+                        t!("A block with this name exists: OK will ask before redefining it."),
+                    );
+                }
+                ui.add_space(4.0);
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(COLUMN);
+                        base_point(ui, theme, &mut draft, &mut pressed);
+                    });
+                    ui.vertical(|ui| {
+                        ui.set_width(COLUMN + 10.0);
+                        objects(ui, theme, &mut draft, &mut pressed);
+                    });
+                    ui.vertical(|ui| {
+                        ui.set_width(COLUMN - 6.0);
+                        behavior(ui, theme);
                     });
                 });
-            });
-            ui.add_space(4.0);
-            if let Some(why) = problem
-                .as_ref()
-                .filter(|_| !draft.name.trim().is_empty() && why_is_shown(&draft))
-            {
-                ui.colored_label(ui.visuals().error_fg_color, why);
-            }
-            ui.horizontal(|ui| {
-                ui.checkbox(&mut draft.open_in_editor, "Open in block editor");
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add_enabled_ui(false, |ui| {
-                        widgets::secondary_button(ui, theme, "Help");
+                ui.add_space(4.0);
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(COLUMN);
+                        settings(ui, theme, &mut draft);
                     });
-                    cancel = widgets::secondary_button(ui, theme, "Cancel").clicked();
-                    ui.add_enabled_ui(problem.is_none(), |ui| {
-                        if widgets::primary_button(ui, theme, "OK").clicked() {
-                            pressed = Some(BlockDialogButton::Ok);
-                        }
+                    ui.vertical(|ui| {
+                        ui.set_width(2.0 * COLUMN + 4.0);
+                        widgets::group_box(ui, theme, &t!("Description"), |ui| {
+                            ui.add(
+                                egui::TextEdit::multiline(&mut draft.description)
+                                    .desired_rows(5)
+                                    .desired_width(2.0 * COLUMN - 24.0),
+                            );
+                        });
                     });
                 });
-            });
-        });
+                ui.add_space(4.0);
+                if let Some(why) = problem
+                    .as_ref()
+                    .filter(|_| !draft.name.trim().is_empty() && why_is_shown(&draft))
+                {
+                    ui.colored_label(ui.visuals().error_fg_color, tr(why));
+                }
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut draft.open_in_editor, t!("Open in block editor"));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.add_enabled_ui(false, |ui| {
+                            widgets::secondary_button(ui, theme, &t!("Help"));
+                        });
+                        cancel = widgets::secondary_button(ui, theme, &t!("Cancel")).clicked();
+                        ui.add_enabled_ui(problem.is_none(), |ui| {
+                            if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
+                                pressed = Some(BlockDialogButton::Ok);
+                            }
+                        });
+                    });
+                });
+            },
+        );
         match pressed {
             Some(button) => self
                 .state
@@ -140,7 +151,7 @@ fn why_is_shown(draft: &BlockDraft) -> bool {
 
 /// The name, with a list of the blocks there are.
 fn name_row(ui: &mut egui::Ui, draft: &mut BlockDraft, names: &[String]) {
-    ui.label("Name:");
+    ui.label(t!("Name:"));
     ui.horizontal(|ui| {
         // What is left of the row, less the list button and the gap before it.
         let room = (ui.available_width() - 46.0).max(120.0);
@@ -169,12 +180,12 @@ fn base_point(
     draft: &mut BlockDraft,
     pressed: &mut Option<BlockDialogButton>,
 ) {
-    widgets::group_box(ui, theme, "Base point", |ui| {
+    widgets::group_box(ui, theme, &t!("Base point"), |ui| {
         ui.set_width(COLUMN - 24.0);
-        ui.checkbox(&mut draft.base_on_screen, "Specify On-screen");
+        ui.checkbox(&mut draft.base_on_screen, t!("Specify On-screen"));
         let typed = !draft.base_on_screen;
         if ui
-            .add_enabled(typed, egui::Button::new("Pick point"))
+            .add_enabled(typed, egui::Button::new(t!("Pick point")))
             .clicked()
         {
             *pressed = Some(BlockDialogButton::PickPoint);
@@ -197,88 +208,88 @@ fn objects(
     draft: &mut BlockDraft,
     pressed: &mut Option<BlockDialogButton>,
 ) {
-    widgets::group_box(ui, theme, "Objects", |ui| {
+    widgets::group_box(ui, theme, &t!("Objects"), |ui| {
         ui.set_width(COLUMN - 14.0);
-        ui.checkbox(&mut draft.objects_on_screen, "Specify On-screen");
+        ui.checkbox(&mut draft.objects_on_screen, t!("Specify On-screen"));
         ui.horizontal(|ui| {
             let select = ui.add_enabled(
                 !draft.objects_on_screen,
-                egui::Button::new("Select objects"),
+                egui::Button::new(tr_in(key!("dialog: Select objects"))),
             );
             if select.clicked() {
                 *pressed = Some(BlockDialogButton::SelectObjects);
             }
             ui.add_enabled(false, egui::Button::new("\u{26A1}"))
-                .on_disabled_hover_text("Power Select is not offered here yet; use POWERSELECT.");
+                .on_disabled_hover_text(t!(
+                    "Power Select is not offered here yet; use POWERSELECT."
+                ));
         });
-        ui.radio_value(&mut draft.action, ObjectsAction::Retain, "Retain");
+        ui.radio_value(&mut draft.action, ObjectsAction::Retain, t!("Retain"));
         ui.radio_value(
             &mut draft.action,
             ObjectsAction::Convert,
-            "Convert to block",
+            t!("Convert to block"),
         );
-        ui.radio_value(&mut draft.action, ObjectsAction::Delete, "Delete");
+        ui.radio_value(&mut draft.action, ObjectsAction::Delete, t!("Delete"));
         if draft.objects_on_screen {
-            ui.label("Objects are chosen after OK");
+            ui.label(t!("Objects are chosen after OK"));
         } else if draft.objects.is_empty() {
             ui.horizontal(|ui| {
                 ui.colored_label(ui.visuals().warn_fg_color, "\u{26A0}");
-                ui.label("No objects selected");
+                ui.label(t!("No objects selected"));
             });
         } else {
-            ui.label(format!(
-                "{} selected",
-                plural(draft.objects.len(), "object")
-            ));
+            let count = shown(&counted(draft.objects.len()));
+            ui.label(t!("%{count} selected", count = count));
         }
     });
 }
 
 fn behavior(ui: &mut egui::Ui, theme: &loricad_ui::Theme) {
-    widgets::group_box(ui, theme, "Behavior", |ui| {
+    widgets::group_box(ui, theme, &t!("Behavior"), |ui| {
         ui.set_width(COLUMN - 28.0);
         unavailable(
             ui,
             false,
-            "Annotative",
-            "Annotative blocks are not built yet.",
+            key!("Annotative"),
+            key!("Annotative blocks are not built yet."),
         );
         ui.indent("block_orientation", |ui| {
             unavailable(
                 ui,
                 false,
-                "Match block orientation to layout",
-                "Annotative blocks are not built yet.",
+                key!("Match block orientation to layout"),
+                key!("Annotative blocks are not built yet."),
             );
         });
         unavailable(
             ui,
             false,
-            "Scale uniformly",
-            "LoriCAD does not keep this setting on a block yet.",
+            key!("Scale uniformly"),
+            key!("LoriCAD does not keep this setting on a block yet."),
         );
         unavailable(
             ui,
             true,
-            "Allow exploding",
-            "Every block can be exploded; the setting is not kept yet.",
+            key!("Allow exploding"),
+            key!("Every block can be exploded; the setting is not kept yet."),
         );
     });
 }
 
 fn settings(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut BlockDraft) {
-    widgets::group_box(ui, theme, "Settings", |ui| {
+    widgets::group_box(ui, theme, &tr_in(key!("block: Settings")), |ui| {
         ui.set_width(COLUMN - 24.0);
-        ui.label("Block unit:");
+        ui.label(t!("Block unit:"));
         egui::ComboBox::from_id_salt("block_unit")
             .width(COLUMN - 40.0)
-            .selected_text(draft.unit.label())
+            .selected_text(tr(draft.unit.label()))
             .show_ui(ui, |ui| {
                 for unit in InsertUnits::all() {
-                    ui.selectable_value(&mut draft.unit, unit, unit.label());
+                    ui.selectable_value(&mut draft.unit, unit, tr(unit.label()));
                 }
             });
-        ui.add_enabled(false, egui::Button::new("Hyperlink..."))
-            .on_disabled_hover_text("Hyperlinks are not built yet.");
+        ui.add_enabled(false, egui::Button::new(t!("Hyperlink...")))
+            .on_disabled_hover_text(t!("Hyperlinks are not built yet."));
     });
 }

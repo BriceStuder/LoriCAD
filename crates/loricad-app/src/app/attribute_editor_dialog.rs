@@ -8,7 +8,9 @@ use eframe::egui;
 use loricad_commands::{Reply, Wants};
 use loricad_core::block::attribute_draft::{EditorDraft, Justification};
 use loricad_core::{Document, TextStyleId};
-use loricad_ui::widgets;
+use loricad_ui::i18n::tr;
+use loricad_ui::{key, widgets};
+use rust_i18n::t;
 
 use super::attribute_editor_table as table;
 use super::LoriCADApp;
@@ -31,8 +33,8 @@ enum Pressed {
 
 fn unavailable(ui: &mut egui::Ui, label: &str, why: &str) {
     let mut off = false;
-    ui.add_enabled(false, egui::Checkbox::new(&mut off, label))
-        .on_disabled_hover_text(why);
+    ui.add_enabled(false, egui::Checkbox::new(&mut off, tr(label)))
+        .on_disabled_hover_text(tr(why));
 }
 
 fn number(ui: &mut egui::Ui, value: &mut f64, speed: f64) {
@@ -65,49 +67,56 @@ impl LoriCADApp {
         let problem = draft.problem();
         let theme = &self.theme;
         let document = self.state.session().document();
-        widgets::dialog(ctx, theme, "Attribute Editor", &mut open, WIDTH, |ui| {
-            header(ui, theme, &draft, &mut pressed);
-            ui.add_space(6.0);
-            widgets::tab_strip(
-                ui,
-                theme,
-                &mut draft.tab,
-                &["Attribute", "Text Options", "Properties"],
-            );
-            ui.add_space(6.0);
-            ui.vertical(|ui| {
-                ui.set_min_height(190.0);
-                match draft.tab {
-                    0 => attribute_tab(ui, theme, &mut draft, &mut pressed),
-                    1 => text_tab(ui, &mut draft, document),
-                    _ => properties_tab(ui, theme, &mut draft, document),
-                }
-            });
-            ui.add_space(12.0);
-            if let Some(why) = &problem {
-                ui.colored_label(ui.visuals().error_fg_color, why);
-            }
-            ui.horizontal(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add_enabled_ui(false, |ui| {
-                        widgets::secondary_button(ui, theme, "Help");
-                    });
-                    if widgets::secondary_button(ui, theme, "Cancel").clicked() {
-                        pressed = Pressed::Cancel;
+        widgets::dialog(
+            ctx,
+            theme,
+            &t!("Attribute Editor"),
+            &mut open,
+            WIDTH,
+            |ui| {
+                header(ui, theme, &draft, &mut pressed);
+                ui.add_space(6.0);
+                widgets::tab_strip(
+                    ui,
+                    theme,
+                    &mut draft.tab,
+                    &[key!("Attribute"), key!("Text Options"), key!("Properties")],
+                );
+                ui.add_space(6.0);
+                ui.vertical(|ui| {
+                    ui.set_min_height(190.0);
+                    match draft.tab {
+                        0 => attribute_tab(ui, theme, &mut draft, &mut pressed),
+                        1 => text_tab(ui, &mut draft, document),
+                        _ => properties_tab(ui, theme, &mut draft, document),
                     }
-                    ui.add_enabled_ui(problem.is_none(), |ui| {
-                        if widgets::primary_button(ui, theme, "OK").clicked() {
-                            pressed = Pressed::Ok;
+                });
+                ui.add_space(12.0);
+                if let Some(why) = &problem {
+                    ui.colored_label(ui.visuals().error_fg_color, why);
+                }
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.add_enabled_ui(false, |ui| {
+                            widgets::secondary_button(ui, theme, &t!("Help"));
+                        });
+                        if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
+                            pressed = Pressed::Cancel;
                         }
-                    });
-                    ui.add_enabled_ui(draft.is_changed() && problem.is_none(), |ui| {
-                        if widgets::secondary_button(ui, theme, "Apply").clicked() {
-                            pressed = Pressed::Apply;
-                        }
+                        ui.add_enabled_ui(problem.is_none(), |ui| {
+                            if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
+                                pressed = Pressed::Ok;
+                            }
+                        });
+                        ui.add_enabled_ui(draft.is_changed() && problem.is_none(), |ui| {
+                            if widgets::secondary_button(ui, theme, &t!("Apply")).clicked() {
+                                pressed = Pressed::Apply;
+                            }
+                        });
                     });
                 });
-            });
-        });
+            },
+        );
         match pressed {
             Pressed::Ok => self
                 .state
@@ -141,10 +150,10 @@ fn header(
             .num_columns(2)
             .spacing([12.0, 4.0])
             .show(ui, |ui| {
-                ui.label(weak("Block"));
+                ui.label(weak(&t!("Block")));
                 ui.label(&draft.block);
                 ui.end_row();
-                ui.label(weak("Tag"));
+                ui.label(weak(&t!("Tag")));
                 ui.label(
                     draft
                         .rows
@@ -154,7 +163,7 @@ fn header(
                 ui.end_row();
             });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-            if widgets::secondary_button(ui, theme, "Select block").clicked() {
+            if widgets::secondary_button(ui, theme, &t!("Select block")).clicked() {
                 *pressed = Pressed::SelectBlock;
             }
         });
@@ -172,17 +181,17 @@ fn attribute_tab(
     let selected = draft.selected;
     if let Some(row) = draft.rows.get_mut(selected) {
         ui.horizontal(|ui| {
-            ui.label("Value:");
+            ui.label(t!("Value:"));
             let edit = ui.add_enabled(
                 !row.is_field,
                 egui::TextEdit::singleline(&mut row.value).desired_width(WIDTH - 160.0),
             );
             if row.is_field {
-                edit.on_disabled_hover_text(
-                    "This value is a data field. Choose another with Field.",
-                );
+                edit.on_disabled_hover_text(t!(
+                    "This value is a data field. Choose another with Field."
+                ));
             }
-            if widgets::secondary_button(ui, theme, "Field...").clicked() {
+            if widgets::secondary_button(ui, theme, &t!("Field...")).clicked() {
                 *pressed = Pressed::Field;
             }
         });
@@ -204,7 +213,7 @@ fn text_tab(ui: &mut egui::Ui, draft: &mut EditorDraft, document: &Document) {
         .num_columns(4)
         .spacing([10.0, 8.0])
         .show(ui, |ui| {
-            ui.label("Text Style:");
+            ui.label(t!("Text Style:"));
             let shown = styles
                 .iter()
                 .find(|(id, _)| *id == t.style)
@@ -220,31 +229,35 @@ fn text_tab(ui: &mut egui::Ui, draft: &mut EditorDraft, document: &Document) {
             ui.label("");
             ui.label("");
             ui.end_row();
-            ui.label("Justification:");
+            ui.label(t!("Justification:"));
             egui::ComboBox::from_id_salt("eattedit_justification")
                 .width(140.0)
-                .selected_text(t.justification.label())
+                .selected_text(tr(t.justification.label()))
                 .show_ui(ui, |ui| {
                     for j in Justification::ALL {
-                        ui.selectable_value(&mut t.justification, j, j.label());
+                        ui.selectable_value(&mut t.justification, j, tr(j.label()));
                     }
                 });
-            ui.checkbox(&mut t.backwards, "Backwards");
-            ui.checkbox(&mut t.upside_down, "Upside down");
+            ui.checkbox(&mut t.backwards, t!("Backwards"));
+            ui.checkbox(&mut t.upside_down, t!("Upside down"));
             ui.end_row();
-            ui.label("Height:");
+            ui.label(t!("Height:"));
             number(ui, &mut t.height, 0.1);
-            ui.label("Width Factor:");
+            ui.label(t!("Width Factor:"));
             number(ui, &mut t.width_factor, 0.01);
             ui.end_row();
-            ui.label("Rotation:");
+            ui.label(t!("Rotation:"));
             number(ui, &mut t.rotation, 1.0);
-            ui.label("Oblique Angle:");
+            ui.label(t!("Oblique Angle:"));
             number(ui, &mut t.oblique, 1.0);
             ui.end_row();
             ui.label("");
-            unavailable(ui, "Annotative", "Annotative text is not built yet.");
-            ui.add_enabled(false, egui::Label::new("Boundary width:"));
+            unavailable(
+                ui,
+                key!("Annotative"),
+                key!("Annotative text is not built yet."),
+            );
+            ui.add_enabled(false, egui::Label::new(t!("Boundary width:")));
             let mut width = 0.0;
             ui.add_enabled(false, egui::DragValue::new(&mut width));
             ui.end_row();
@@ -267,7 +280,7 @@ fn properties_tab(
         .num_columns(4)
         .spacing([10.0, 10.0])
         .show(ui, |ui| {
-            ui.label("Layer:");
+            ui.label(t!("Layer:"));
             let layers = document.layers_by_name();
             let names: Vec<String> = layers.iter().map(|l| l.name.clone()).collect();
             let current = layers.iter().position(|l| l.id == row.look.layer);
@@ -287,7 +300,7 @@ fn properties_tab(
             ui.label("");
             ui.label("");
             ui.end_row();
-            ui.label("Linetype:");
+            ui.label(t!("Linetype:"));
             let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
             edit = attr_rows::linetype_value_field(
                 ui,
@@ -301,7 +314,7 @@ fn properties_tab(
             ui.label("");
             ui.label("");
             ui.end_row();
-            ui.label("Color:");
+            ui.label(t!("Color:"));
             let resolved = document.layer(row.look.layer).map(|l| l.color);
             let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
             edit = attr_rows::color_value_field(
@@ -316,7 +329,7 @@ fn properties_tab(
             ui.label("");
             ui.label("");
             ui.end_row();
-            ui.label("Lineweight:");
+            ui.label(t!("Lineweight:"));
             let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
             edit = attr_rows::lineweight_value_field(
                 ui,
@@ -329,9 +342,9 @@ fn properties_tab(
             ui.label("");
             ui.label("");
             ui.end_row();
-            ui.add_enabled(false, egui::Label::new("Plot style:"));
-            ui.add_enabled(false, egui::Button::new("ByLayer").min_size(size))
-                .on_disabled_hover_text("Plot styles are not built yet.");
+            ui.add_enabled(false, egui::Label::new(t!("Plot style:")));
+            ui.add_enabled(false, egui::Button::new(t!("ByLayer")).min_size(size))
+                .on_disabled_hover_text(t!("Plot styles are not built yet."));
             ui.end_row();
         });
     match edit {

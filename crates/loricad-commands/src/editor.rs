@@ -1,6 +1,6 @@
 use std::sync::mpsc::{channel, Receiver, Sender};
 
-use loricad_core::{overkill, Document, EntityId, MText, Point};
+use loricad_core::{key, overkill, Document, EntityId, MText, Point};
 
 use crate::prompt::{
     Answer, Cancelled, Hint, NumberOrPoint, Options, Picked, Prompt, Reply, Swept, Wants,
@@ -387,7 +387,7 @@ impl Editor {
         text: MText,
         single_line: bool,
     ) -> Result<Option<MText>, Cancelled> {
-        let options = Options::<()>::new("Edit text");
+        let options = Options::<()>::new(key!("Edit text"));
         let mut prompt = Prompt::new(Wants::MTextEditor, &options, None);
         prompt.mtext = Some(Box::new(text));
         prompt.mtext_of = of;
@@ -405,7 +405,7 @@ impl Editor {
         &self,
         settings: overkill::Settings,
     ) -> Result<overkill::Settings, Cancelled> {
-        let options = Options::<()>::new("Object Comparison Settings");
+        let options = Options::<()>::new(key!("Object Comparison Settings"));
         let mut prompt = Prompt::new(Wants::OverkillDialog, &options, None);
         prompt.overkill = Some(settings);
         match self.ask(prompt)? {

@@ -6,7 +6,9 @@
 use eframe::egui::{self, Sense};
 use loricad_core::text::{MAX_WEIGHT, MIN_WEIGHT};
 use loricad_core::{FontDescriptor, TextStyleId};
-use loricad_ui::{widgets, Theme};
+use loricad_ui::i18n::tr;
+use loricad_ui::{key, widgets, Theme};
+use rust_i18n::t;
 
 use super::text_style_preview::preview;
 use super::LoriCADApp;
@@ -32,10 +34,10 @@ const FONTS: [&str; 9] = [
     "romans.shx",
 ];
 const FACES: [(&str, bool, bool); 4] = [
-    ("Regular", false, false),
-    ("Bold", true, false),
-    ("Italic", false, true),
-    ("Bold Italic", true, true),
+    (key!("Regular"), false, false),
+    (key!("Bold"), true, false),
+    (key!("Italic"), false, true),
+    (key!("Bold Italic"), true, true),
 ];
 
 #[derive(Clone, Copy, PartialEq)]
@@ -81,7 +83,7 @@ impl LoriCADApp {
         let theme = &self.theme;
         let filter_id = egui::Id::new("text_style_filter");
         let mut filter = ctx.data(|d| d.get_temp(filter_id)).unwrap_or(Filter::All);
-        widgets::dialog(ctx, theme, "Text Style", &mut open, WIDTH, |ui| {
+        widgets::dialog(ctx, theme, &t!("Text Style"), &mut open, WIDTH, |ui| {
             ui.add_enabled_ui(!naming, |ui| {
                 ui.horizontal(|ui| {
                     let name = draft
@@ -89,7 +91,11 @@ impl LoriCADApp {
                         .iter()
                         .find(|s| s.id == draft.current)
                         .map_or("Standard", |s| s.name.as_str());
-                    widgets::field_label(ui, theme, &format!("Current text style:  {name}"));
+                    widgets::field_label(
+                        ui,
+                        theme,
+                        &t!("Current text style:  %{name}", name = name),
+                    );
                 });
                 ui.add_space(6.0);
                 ui.horizontal_top(|ui| {
@@ -97,7 +103,7 @@ impl LoriCADApp {
                     ui.spacing_mut().item_spacing.x = 0.0;
                     ui.vertical(|ui| {
                         ui.set_width(LIST_WIDTH);
-                        widgets::field_label(ui, theme, "Styles:");
+                        widgets::field_label(ui, theme, &t!("Styles:"));
                         ui.add_space(2.0);
                         list(ui, theme, &mut draft, filter, &in_use);
                         ui.add_space(6.0);
@@ -105,16 +111,16 @@ impl LoriCADApp {
                             ui,
                             theme,
                             "text_style_filter_box",
-                            if filter == Filter::All {
-                                "All styles"
+                            &if filter == Filter::All {
+                                t!("All styles")
                             } else {
-                                "Styles in use"
+                                t!("Styles in use")
                             },
                             LIST_WIDTH,
                             |ui| {
                                 for (label, value) in [
-                                    ("All styles", Filter::All),
-                                    ("Styles in use", Filter::InUse),
+                                    (t!("All styles"), Filter::All),
+                                    (t!("Styles in use"), Filter::InUse),
                                 ] {
                                     if ui.selectable_label(filter == value, label).clicked() {
                                         filter = value;
@@ -138,27 +144,28 @@ impl LoriCADApp {
                                 .inner
                                 .clicked()
                         };
-                        if enabled(ui, draft.selected != draft.current, "Set Current") {
+                        if enabled(ui, draft.selected != draft.current, &t!("Set Current")) {
                             choice = Some(Choice::SetCurrent);
                         }
                         ui.add_space(4.0);
-                        if enabled(ui, true, "New...") {
+                        if enabled(ui, true, &t!("New...")) {
                             choice = Some(Choice::New);
                         }
                         ui.add_space(4.0);
-                        if enabled(ui, deletable, "Delete") {
+                        if enabled(ui, deletable, &t!("Delete")) {
                             choice = Some(Choice::Delete(draft.selected));
                         }
                     });
                 });
                 ui.add_space(12.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                    if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                         choice = Some(Choice::Cancel);
                     }
                     ui.add_space(6.0);
-                    let apply = ui
-                        .add_enabled_ui(changed, |ui| widgets::primary_button(ui, theme, "Apply"));
+                    let apply = ui.add_enabled_ui(changed, |ui| {
+                        widgets::primary_button(ui, theme, &t!("Apply"))
+                    });
                     if apply.inner.clicked() {
                         choice = Some(Choice::Apply);
                     }
@@ -209,14 +216,14 @@ impl LoriCADApp {
         let (mut open, mut choice) = (true, None);
         let theme = &self.theme;
         let name = self.text_style_new.as_mut()?;
-        widgets::dialog(ctx, theme, "New Text Style", &mut open, 300.0, |ui| {
-            widgets::field_label(ui, theme, "Style name:");
+        widgets::dialog(ctx, theme, &t!("New Text Style"), &mut open, 300.0, |ui| {
+            widgets::field_label(ui, theme, &t!("Style name:"));
             ui.add_space(2.0);
             let typed = widgets::text_field(ui, theme, name, "");
             let problem = draft.name_problem(name);
             if let Some(problem) = &problem {
                 ui.add_space(4.0);
-                widgets::field_label(ui, theme, problem);
+                widgets::field_label(ui, theme, &tr(problem));
             }
             if typed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 choice = problem.is_none().then_some(Choice::NewOk);
@@ -224,12 +231,12 @@ impl LoriCADApp {
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 let ok = ui.add_enabled_ui(problem.is_none(), |ui| {
-                    widgets::primary_button(ui, theme, "OK")
+                    widgets::primary_button(ui, theme, &t!("OK"))
                 });
                 if ok.inner.clicked() {
                     choice = Some(Choice::NewOk);
                 }
-                if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                     choice = Some(Choice::NewCancel);
                 }
             });
@@ -277,7 +284,7 @@ fn list(
                             ui.painter().rect_filled(rect, 2.0, theme.colors.hover);
                         }
                         let label = if id == draft.current {
-                            format!("{name}  (current)")
+                            t!("%{name}  (current)", name = name).into_owned()
                         } else {
                             name
                         };
@@ -315,12 +322,12 @@ fn settings(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
     };
     let mut typed = typed;
 
-    widgets::group_box(ui, theme, "Font", |ui| {
-        widgets::field_label(ui, theme, "Font Name:");
+    widgets::group_box(ui, theme, &t!("Font"), |ui| {
+        widgets::field_label(ui, theme, &t!("Font Name:"));
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
             ui.allocate_ui(egui::vec2(SETTINGS_WIDTH - 90.0, 28.0), |ui| {
-                widgets::text_field(ui, theme, &mut typed, "Font name");
+                widgets::text_field(ui, theme, &mut typed, &t!("Font name"));
             });
             widgets::dropdown(ui, theme, "text_style_fonts", "", 40.0, |ui| {
                 egui::ScrollArea::vertical()
@@ -336,15 +343,15 @@ fn settings(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
             });
         });
         ui.add_space(6.0);
-        widgets::field_label(ui, theme, "Font Style:");
+        widgets::field_label(ui, theme, &t!("Font Style:"));
         let face = FACES
             .iter()
             .find(|f| f.1 == bold && f.2 == italic)
-            .map_or("Regular", |f| f.0);
+            .map_or(key!("Regular"), |f| f.0);
         ui.add_enabled_ui(!shx, |ui| {
-            widgets::dropdown(ui, theme, "text_style_face", face, 150.0, |ui| {
+            widgets::dropdown(ui, theme, "text_style_face", &tr(face), 150.0, |ui| {
                 for (label, b, i) in FACES {
-                    if ui.selectable_label(face == label, label).clicked() {
+                    if ui.selectable_label(face == label, tr(label)).clicked() {
                         (bold, italic) = (b, i);
                     }
                 }
@@ -353,16 +360,16 @@ fn settings(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
         ui.add_space(6.0);
         let mut big = style.big_font.is_some();
         ui.add_enabled_ui(shx, |ui| {
-            if ui.checkbox(&mut big, "Use Big Font").changed() {
+            if ui.checkbox(&mut big, t!("Use Big Font")).changed() {
                 style.big_font = big.then(|| "bigfont.shx".to_owned());
             }
             if let Some(name) = style.big_font.as_mut().filter(|_| shx) {
-                widgets::text_field(ui, theme, name, "Big font");
+                widgets::text_field(ui, theme, name, &t!("Big font"));
             }
         });
         if stroke {
             ui.add_space(6.0);
-            widgets::field_label(ui, theme, "Line Weight (% of text height):");
+            widgets::field_label(ui, theme, &t!("Line Weight (% of text height):"));
             let mut percent = style.stroke_weight * 100.0;
             widgets::number_field(ui, theme, &mut percent, "%", 0.5);
             let (low, high) = (MIN_WEIGHT * 100.0, MAX_WEIGHT * 100.0);
@@ -372,27 +379,30 @@ fn settings(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
         widgets::field_label(
             ui,
             theme,
-            "Only DejaVu Sans and LC Roman are installed; other fonts are kept in the style and drawn with DejaVu Sans.",
+            &t!("Only DejaVu Sans and LC Roman are installed; other fonts are kept in the style and drawn with DejaVu Sans."),
         );
     });
     ui.add_space(6.0);
-    widgets::group_box(ui, theme, "Size", |ui| {
-        widgets::field_label(ui, theme, "Height (0 asks each time):");
+    widgets::group_box(ui, theme, &t!("Size"), |ui| {
+        widgets::field_label(ui, theme, &t!("Height (0 asks each time):"));
         let mut height = style.fixed_height.unwrap_or(0.0);
         widgets::number_field(ui, theme, &mut height, "", 0.1);
         style.fixed_height = (height > 0.0).then_some(height);
     });
     ui.add_space(6.0);
-    widgets::group_box(ui, theme, "Effects", |ui| {
-        ui.checkbox(&mut style.upside_down, "Upside down");
-        ui.checkbox(&mut style.backward, "Backwards");
-        ui.add_enabled(shx, egui::Checkbox::new(&mut style.vertical, "Vertical"));
+    widgets::group_box(ui, theme, &t!("Effects"), |ui| {
+        ui.checkbox(&mut style.upside_down, t!("Upside down"));
+        ui.checkbox(&mut style.backward, t!("Backwards"));
+        ui.add_enabled(
+            shx,
+            egui::Checkbox::new(&mut style.vertical, t!("Vertical")),
+        );
         ui.add_space(4.0);
-        widgets::field_label(ui, theme, "Width Factor:");
+        widgets::field_label(ui, theme, &t!("Width Factor:"));
         widgets::number_field(ui, theme, &mut style.width_factor, "", 0.01);
         style.width_factor = style.width_factor.clamp(0.01, 100.0);
         ui.add_space(4.0);
-        widgets::field_label(ui, theme, "Oblique Angle:");
+        widgets::field_label(ui, theme, &t!("Oblique Angle:"));
         let mut degrees = style.oblique_radians.to_degrees();
         widgets::number_field(ui, theme, &mut degrees, "\u{b0}", 1.0);
         style.oblique_radians = degrees.clamp(-85.0, 85.0).to_radians();

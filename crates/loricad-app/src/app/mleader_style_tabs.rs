@@ -7,7 +7,10 @@ use loricad_core::mleader::{
     LeaderAttachment, MLeaderContentType, MLeaderLineType, MLeaderStyle, TextAngle, MAX_POINTS,
 };
 use loricad_core::{Arrow, Attr, Color, Document, LinetypeId, Lineweight};
-use loricad_ui::{widgets, Theme};
+use loricad_ui::i18n::tr;
+use loricad_ui::{key, widgets, Theme};
+use rust_i18n::t;
+use std::borrow::Cow;
 
 use super::mleader_style_dialog::Draft;
 use crate::colour_ui::{self, Pick};
@@ -17,17 +20,22 @@ const LABEL_WIDTH: f32 = 140.0;
 const FIELD_WIDTH: f32 = 190.0;
 const SMALL_WIDTH: f32 = 90.0;
 
-pub(super) const TABS: [&str; 3] = ["Leader Format", "Leader Structure", "Content"];
+pub(super) const TABS: [&str; 3] = [
+    key!("Leader Format"),
+    key!("Leader Structure"),
+    key!("Content"),
+];
 
 /// The angles a segment can be held to, in degrees.
 const ANGLES: [f64; 6] = [0.0, 15.0, 30.0, 45.0, 60.0, 90.0];
 
-/// A caption and a control on one row.
+/// A caption and a control on one row; `label` is English, marked with
+/// `key!`, and shown translated, as are the labels of [`choice`].
 fn row(ui: &mut egui::Ui, theme: &Theme, label: &str, add: impl FnOnce(&mut egui::Ui)) {
     ui.horizontal(|ui| {
         ui.add_sized(
             [LABEL_WIDTH, 24.0],
-            egui::Label::new(RichText::new(label).color(theme.colors.text)),
+            egui::Label::new(RichText::new(tr(label)).color(theme.colors.text)),
         );
         add(ui);
     });
@@ -36,7 +44,7 @@ fn row(ui: &mut egui::Ui, theme: &Theme, label: &str, add: impl FnOnce(&mut egui
 
 fn note(ui: &mut egui::Ui, theme: &Theme, text: &str) {
     ui.add(egui::Label::new(
-        RichText::new(text)
+        RichText::new(tr(text))
             .size(theme.font_size_small)
             .color(theme.colors.text_weak),
     ));
@@ -44,10 +52,12 @@ fn note(ui: &mut egui::Ui, theme: &Theme, text: &str) {
 
 /// A drop-down over `labels`, choosing an index.
 fn choice(ui: &mut egui::Ui, theme: &Theme, id: &str, labels: &[&str], value: &mut usize) {
-    let shown = labels.get(*value).copied().unwrap_or("");
-    widgets::dropdown(ui, theme, id, shown, FIELD_WIDTH, |ui| {
+    let shown = labels
+        .get(*value)
+        .map_or_else(String::new, |l| tr(l).into_owned());
+    widgets::dropdown(ui, theme, id, &shown, FIELD_WIDTH, |ui| {
         for (i, label) in labels.iter().enumerate() {
-            ui.selectable_value(value, i, *label);
+            ui.selectable_value(value, i, tr(label));
         }
     });
 }
@@ -67,8 +77,8 @@ fn weight_label(weight: Lineweight) -> String {
 fn colour_row(ui: &mut egui::Ui, theme: &Theme, id: &str, label: &str, value: &mut Attr<Color>) {
     row(ui, theme, label, |ui| {
         let (swatch, text) = match value {
-            Attr::ByLayer => (None, "ByLayer".to_owned()),
-            Attr::ByBlock => (None, "ByBlock".to_owned()),
+            Attr::ByLayer => (None, t!("ByLayer").into_owned()),
+            Attr::ByBlock => (None, t!("ByBlock").into_owned()),
             Attr::Set(color) => (Some(*color), colour_ui::name(*color)),
         };
         let at = egui::vec2(FIELD_WIDTH, 24.0);
@@ -83,10 +93,10 @@ fn colour_row(ui: &mut egui::Ui, theme: &Theme, id: &str, label: &str, value: &m
 }
 
 fn linetype_row(ui: &mut egui::Ui, theme: &Theme, value: &mut Attr<LinetypeId>, doc: &Document) {
-    row(ui, theme, "Linetype:", |ui| {
+    row(ui, theme, key!("Linetype:"), |ui| {
         let shown = match value {
-            Attr::ByLayer => "ByLayer".to_owned(),
-            Attr::ByBlock => "ByBlock".to_owned(),
+            Attr::ByLayer => t!("ByLayer").into_owned(),
+            Attr::ByBlock => t!("ByBlock").into_owned(),
             Attr::Set(id) => doc
                 .linetypes()
                 .get(*id)
@@ -94,13 +104,13 @@ fn linetype_row(ui: &mut egui::Ui, theme: &Theme, value: &mut Attr<LinetypeId>, 
         };
         widgets::dropdown(ui, theme, "ml_linetype", &shown, FIELD_WIDTH, |ui| {
             if ui
-                .selectable_label(matches!(value, Attr::ByLayer), "ByLayer")
+                .selectable_label(matches!(value, Attr::ByLayer), t!("ByLayer"))
                 .clicked()
             {
                 *value = Attr::ByLayer;
             }
             if ui
-                .selectable_label(matches!(value, Attr::ByBlock), "ByBlock")
+                .selectable_label(matches!(value, Attr::ByBlock), t!("ByBlock"))
                 .clicked()
             {
                 *value = Attr::ByBlock;
@@ -116,21 +126,21 @@ fn linetype_row(ui: &mut egui::Ui, theme: &Theme, value: &mut Attr<LinetypeId>, 
 }
 
 fn lineweight_row(ui: &mut egui::Ui, theme: &Theme, value: &mut Attr<Lineweight>) {
-    row(ui, theme, "Lineweight:", |ui| {
+    row(ui, theme, key!("Lineweight:"), |ui| {
         let shown = match value {
-            Attr::ByLayer => "ByLayer".to_owned(),
-            Attr::ByBlock => "ByBlock".to_owned(),
+            Attr::ByLayer => t!("ByLayer").into_owned(),
+            Attr::ByBlock => t!("ByBlock").into_owned(),
             Attr::Set(w) => weight_label(*w),
         };
         widgets::dropdown(ui, theme, "ml_lineweight", &shown, FIELD_WIDTH, |ui| {
             if ui
-                .selectable_label(matches!(value, Attr::ByLayer), "ByLayer")
+                .selectable_label(matches!(value, Attr::ByLayer), t!("ByLayer"))
                 .clicked()
             {
                 *value = Attr::ByLayer;
             }
             if ui
-                .selectable_label(matches!(value, Attr::ByBlock), "ByBlock")
+                .selectable_label(matches!(value, Attr::ByBlock), t!("ByBlock"))
                 .clicked()
             {
                 *value = Attr::ByBlock;
@@ -147,35 +157,41 @@ fn lineweight_row(ui: &mut egui::Ui, theme: &Theme, value: &mut Attr<Lineweight>
 
 pub(super) fn leader_format(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft, doc: &Document) {
     let s = &mut draft.style;
-    widgets::group_box(ui, theme, "General", |ui| {
+    widgets::group_box(ui, theme, &t!("General"), |ui| {
         let mut kind = MLeaderLineType::ALL
             .iter()
             .position(|t| *t == s.leader_type)
             .unwrap_or(0);
         let labels = MLeaderLineType::ALL.map(MLeaderLineType::label);
-        row(ui, theme, "Type:", |ui| {
+        row(ui, theme, key!("Type:"), |ui| {
             choice(ui, theme, "ml_leader_type", &labels, &mut kind)
         });
         s.leader_type = MLeaderLineType::ALL[kind];
-        colour_row(ui, theme, "ml_leader_color", "Color:", &mut s.leader_color);
+        colour_row(
+            ui,
+            theme,
+            "ml_leader_color",
+            key!("Color:"),
+            &mut s.leader_color,
+        );
         linetype_row(ui, theme, &mut s.leader_linetype, doc);
         lineweight_row(ui, theme, &mut s.leader_lineweight);
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Arrowhead", |ui| {
+    widgets::group_box(ui, theme, &t!("Arrowhead"), |ui| {
         let mut kind = Arrow::ALL.iter().position(|a| *a == s.arrow).unwrap_or(0);
         let labels = Arrow::ALL.map(Arrow::label);
-        row(ui, theme, "Symbol:", |ui| {
+        row(ui, theme, key!("Symbol:"), |ui| {
             choice(ui, theme, "ml_arrow", &labels, &mut kind)
         });
         s.arrow = Arrow::ALL[kind];
-        row(ui, theme, "Size:", |ui| {
+        row(ui, theme, key!("Size:"), |ui| {
             length(ui, theme, &mut s.arrow_size)
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Leader break", |ui| {
-        row(ui, theme, "Break size:", |ui| {
+    widgets::group_box(ui, theme, &t!("Leader break"), |ui| {
+        row(ui, theme, key!("Break size:"), |ui| {
             length(ui, theme, &mut s.break_gap)
         });
     });
@@ -183,7 +199,7 @@ pub(super) fn leader_format(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft,
     note(
         ui,
         theme,
-        "Custom arrowhead blocks are not kept by the style yet.",
+        key!("Custom arrowhead blocks are not kept by the style yet."),
     );
 }
 
@@ -201,7 +217,7 @@ fn angle_row(
             let mut on = value.is_some();
             ui.add_sized(
                 [LABEL_WIDTH + 10.0, 24.0],
-                egui::Checkbox::new(&mut on, label),
+                egui::Checkbox::new(&mut on, tr(label)),
             );
             match (on, *value) {
                 (true, None) => *value = Some(0.0),
@@ -229,12 +245,12 @@ fn angle_row(
 
 pub(super) fn leader_structure(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
     let s = &mut draft.style;
-    widgets::group_box(ui, theme, "Constraints", |ui| {
+    widgets::group_box(ui, theme, &t!("Constraints"), |ui| {
         ui.horizontal(|ui| {
             let mut limited = s.max_points.is_some();
             ui.add_sized(
                 [LABEL_WIDTH + 10.0, 24.0],
-                egui::Checkbox::new(&mut limited, "Maximum leader points"),
+                egui::Checkbox::new(&mut limited, t!("Maximum leader points")),
             );
             match (limited, s.max_points) {
                 (true, None) => s.max_points = Some(2),
@@ -252,7 +268,7 @@ pub(super) fn leader_structure(ui: &mut egui::Ui, theme: &Theme, draft: &mut Dra
             ui,
             theme,
             "ml_first",
-            "First segment angle",
+            key!("First segment angle"),
             &mut s.first_angle,
             true,
         );
@@ -260,24 +276,24 @@ pub(super) fn leader_structure(ui: &mut egui::Ui, theme: &Theme, draft: &mut Dra
             ui,
             theme,
             "ml_second",
-            "Second segment angle",
+            key!("Second segment angle"),
             &mut s.second_angle,
             true,
         );
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Landing settings", |ui| {
-        ui.checkbox(&mut s.dogleg, "Automatically include landing");
+    widgets::group_box(ui, theme, &t!("Landing settings"), |ui| {
+        ui.checkbox(&mut s.dogleg, t!("Automatically include landing"));
         ui.add_space(4.0);
         ui.add_enabled_ui(s.dogleg, |ui| {
-            row(ui, theme, "Landing distance:", |ui| {
+            row(ui, theme, key!("Landing distance:"), |ui| {
                 length(ui, theme, &mut s.dogleg_length)
             });
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Scale", |ui| {
-        row(ui, theme, "Scale:", |ui| {
+    widgets::group_box(ui, theme, &t!("Scale"), |ui| {
+        row(ui, theme, key!("Scale:"), |ui| {
             widgets::number_field_width(ui, theme, &mut s.overall_scale, "", 0.05, SMALL_WIDTH);
             if !s.overall_scale.is_finite() || s.overall_scale <= 0.0 {
                 s.overall_scale = 1.0;
@@ -288,14 +304,14 @@ pub(super) fn leader_structure(ui: &mut egui::Ui, theme: &Theme, draft: &mut Dra
     note(
         ui,
         theme,
-        "Annotative styles and scaling multileaders to the layout are not kept by the style yet.",
+        key!("Annotative styles and scaling multileaders to the layout are not kept by the style yet."),
     );
 }
 
 fn text_style_row(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft, doc: &Document) {
     let want = &mut draft.want_text_styles;
     let c = &mut draft.style.content;
-    row(ui, theme, "Text style:", |ui| {
+    row(ui, theme, key!("Text style:"), |ui| {
         let styles = doc.text_styles();
         let name = styles
             .iter()
@@ -338,7 +354,7 @@ pub(super) fn content(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft, doc: 
             .position(|k| *k == c.kind)
             .unwrap_or(0);
         let labels = MLeaderContentType::ALL.map(MLeaderContentType::label);
-        row(ui, theme, "Multileader type:", |ui| {
+        row(ui, theme, key!("Multileader type:"), |ui| {
             choice(ui, theme, "ml_content_type", &labels, &mut kind)
         });
         c.kind = MLeaderContentType::ALL[kind];
@@ -346,8 +362,8 @@ pub(super) fn content(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft, doc: 
     let has_text = draft.style.content.kind == MLeaderContentType::MText;
     ui.add_space(4.0);
     ui.add_enabled_ui(has_text, |ui| {
-        widgets::group_box(ui, theme, "Text options", |ui| {
-            row(ui, theme, "Default text:", |ui| {
+        widgets::group_box(ui, theme, &t!("Text options"), |ui| {
+            row(ui, theme, key!("Default text:"), |ui| {
                 widgets::text_field(ui, theme, &mut draft.style.content.default_text, "");
             });
             text_style_row(ui, theme, draft, doc);
@@ -357,58 +373,64 @@ pub(super) fn content(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft, doc: 
                 .position(|a| *a == c.text_angle)
                 .unwrap_or(0);
             let labels = TextAngle::ALL.map(TextAngle::label);
-            row(ui, theme, "Text angle:", |ui| {
+            row(ui, theme, key!("Text angle:"), |ui| {
                 choice(ui, theme, "ml_text_angle", &labels, &mut angle)
             });
             c.text_angle = TextAngle::ALL[angle];
-            colour_row(ui, theme, "ml_text_color", "Text color:", &mut c.text_color);
-            row(ui, theme, "Text height:", |ui| {
+            colour_row(
+                ui,
+                theme,
+                "ml_text_color",
+                key!("Text color:"),
+                &mut c.text_color,
+            );
+            row(ui, theme, key!("Text height:"), |ui| {
                 widgets::number_field_width(ui, theme, &mut c.text_height, "", 0.05, SMALL_WIDTH);
                 if !c.text_height.is_finite() || c.text_height <= 0.0 {
                     c.text_height = 1e-6;
                 }
             });
-            ui.checkbox(&mut c.always_left_justify, "Always left justify");
-            ui.checkbox(&mut c.frame, "Frame text");
+            ui.checkbox(&mut c.always_left_justify, t!("Always left justify"));
+            ui.checkbox(&mut c.frame, t!("Frame text"));
         });
     });
     ui.add_space(8.0);
     ui.add_enabled_ui(has_text, |ui| {
         let c = &mut draft.style.content;
-        widgets::group_box(ui, theme, "Leader connection", |ui| {
+        widgets::group_box(ui, theme, &t!("Leader connection"), |ui| {
             attachment_row(
                 ui,
                 theme,
                 "ml_left",
-                "Left attachment:",
+                key!("Left attachment:"),
                 &mut c.left_attachment,
             );
             attachment_row(
                 ui,
                 theme,
                 "ml_right",
-                "Right attachment:",
+                key!("Right attachment:"),
                 &mut c.right_attachment,
             );
-            row(ui, theme, "Landing gap:", |ui| {
+            row(ui, theme, key!("Landing gap:"), |ui| {
                 length(ui, theme, &mut c.landing_gap)
             });
-            ui.checkbox(&mut c.extend_to_text, "Extend leader to text");
+            ui.checkbox(&mut c.extend_to_text, t!("Extend leader to text"));
         });
     });
     ui.add_space(8.0);
     note(
         ui,
         theme,
-        "Block content and vertical attachment are not kept by the style yet.",
+        key!("Block content and vertical attachment are not kept by the style yet."),
     );
 }
 
 /// The text the preview shows: the style's own, or a stand-in.
-pub(super) fn preview_text(style: &MLeaderStyle) -> &str {
+pub(super) fn preview_text(style: &MLeaderStyle) -> Cow<'_, str> {
     if style.content.default_text.trim().is_empty() {
-        "Default Text"
+        t!("Default Text")
     } else {
-        &style.content.default_text
+        Cow::Borrowed(&style.content.default_text)
     }
 }

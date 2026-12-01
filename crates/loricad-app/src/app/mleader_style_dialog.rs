@@ -6,6 +6,7 @@
 use eframe::egui;
 use loricad_core::mleader::{self, MLeaderStyle};
 use loricad_ui::widgets;
+use rust_i18n::t;
 
 use super::{dim_preview, mleader_style_tabs as tabs, LoriCADApp};
 use crate::mleader_style_table::MLeaderEdit;
@@ -57,13 +58,13 @@ impl LoriCADApp {
         let (mut open, mut choice) = (true, None);
         let theme = &self.theme;
         let document = self.state.session().document();
-        let verb = if matches!(edit, MLeaderEdit::New(_)) {
-            "Create"
+        let name = &draft.style.name;
+        let title = if matches!(edit, MLeaderEdit::New(_)) {
+            t!("Create Multileader Style: %{name}", name = name)
         } else {
-            "Modify"
+            t!("Modify Multileader Style: %{name}", name = name)
         };
-        let title = format!("{verb} Multileader Style: {}", draft.style.name);
-        let entities = mleader::sample(&draft.style, tabs::preview_text(&draft.style));
+        let entities = mleader::sample(&draft.style, &tabs::preview_text(&draft.style));
         widgets::dialog(ctx, theme, &title, &mut open, WIDTH, |ui| {
             widgets::tab_strip(ui, theme, &mut draft.tab, &tabs::TABS);
             ui.add_space(8.0);
@@ -85,11 +86,11 @@ impl LoriCADApp {
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 ui.add_space(WIDTH - 2.0 * BUTTON_WIDTH - 24.0);
-                if widgets::primary_button(ui, theme, "OK").clicked() {
+                if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
                     choice = Some(Choice::Ok);
                 }
                 ui.add_space(6.0);
-                if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                     choice = Some(Choice::Cancel);
                 }
             });

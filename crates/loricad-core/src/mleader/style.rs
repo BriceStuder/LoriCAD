@@ -35,9 +35,9 @@ impl MLeaderLineType {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::None => "None",
-            Self::Straight => "Straight",
-            Self::Spline => "Spline",
+            Self::None => key!("None"),
+            Self::Straight => key!("Straight"),
+            Self::Spline => key!("Spline"),
         }
     }
 }
@@ -56,8 +56,8 @@ impl MLeaderContentType {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::None => "None",
-            Self::MText => "Mtext",
+            Self::None => key!("None"),
+            Self::MText => key!("Mtext"),
         }
     }
 }
@@ -79,9 +79,9 @@ impl TextAngle {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::KeepHorizontal => "Keep horizontal",
-            Self::RightReading => "Right-reading",
-            Self::AsInserted => "As inserted",
+            Self::KeepHorizontal => key!("Keep horizontal"),
+            Self::RightReading => key!("Right-reading"),
+            Self::AsInserted => key!("As inserted"),
         }
     }
 }
@@ -117,15 +117,15 @@ impl LeaderAttachment {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::TopOfTopLine => "Top of top line",
-            Self::MiddleOfTopLine => "Middle of top line",
-            Self::MiddleOfText => "Middle of text",
-            Self::MiddleOfBottomLine => "Middle of bottom line",
-            Self::BottomOfBottomLine => "Bottom of bottom line",
-            Self::BottomLine => "Bottom line",
-            Self::UnderlineBottomLine => "Underline bottom line",
-            Self::UnderlineTopLine => "Underline top line",
-            Self::UnderlineAllText => "Underline all text",
+            Self::TopOfTopLine => key!("Top of top line"),
+            Self::MiddleOfTopLine => key!("Middle of top line"),
+            Self::MiddleOfText => key!("Middle of text"),
+            Self::MiddleOfBottomLine => key!("Middle of bottom line"),
+            Self::BottomOfBottomLine => key!("Bottom of bottom line"),
+            Self::BottomLine => key!("Bottom line"),
+            Self::UnderlineBottomLine => key!("Underline bottom line"),
+            Self::UnderlineTopLine => key!("Underline top line"),
+            Self::UnderlineAllText => key!("Underline all text"),
         }
     }
 }

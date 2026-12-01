@@ -47,18 +47,18 @@ impl Justification {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Left => "Left",
-            Self::Center => "Center",
-            Self::Right => "Right",
-            Self::TopLeft => "Top Left",
-            Self::TopCenter => "Top Center",
-            Self::TopRight => "Top Right",
-            Self::MiddleLeft => "Middle Left",
-            Self::MiddleCenter => "Middle Center",
-            Self::MiddleRight => "Middle Right",
-            Self::BottomLeft => "Bottom Left",
-            Self::BottomCenter => "Bottom Center",
-            Self::BottomRight => "Bottom Right",
+            Self::Left => key!("Left"),
+            Self::Center => key!("Center"),
+            Self::Right => key!("Right"),
+            Self::TopLeft => key!("Top Left"),
+            Self::TopCenter => key!("Top Center"),
+            Self::TopRight => key!("Top Right"),
+            Self::MiddleLeft => key!("Middle Left"),
+            Self::MiddleCenter => key!("Middle Center"),
+            Self::MiddleRight => key!("Middle Right"),
+            Self::BottomLeft => key!("Bottom Left"),
+            Self::BottomCenter => key!("Bottom Center"),
+            Self::BottomRight => key!("Bottom Right"),
         }
     }
 

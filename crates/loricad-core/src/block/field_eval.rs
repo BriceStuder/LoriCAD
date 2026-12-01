@@ -61,13 +61,13 @@ impl ObjectProperty {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Length => "Length",
-            Self::Area => "Area",
-            Self::Radius => "Radius",
-            Self::Diameter => "Diameter",
-            Self::Circumference => "Circumference",
-            Self::Layer => "Layer",
-            Self::Name => "Name",
+            Self::Length => key!("Length"),
+            Self::Area => key!("Area"),
+            Self::Radius => key!("Radius"),
+            Self::Diameter => key!("Diameter"),
+            Self::Circumference => key!("Circumference"),
+            Self::Layer => key!("Layer"),
+            Self::Name => key!("Name"),
         }
     }
 

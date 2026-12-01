@@ -82,7 +82,7 @@ impl Filter {
                         .show_ui(ui, |ui| {
                             ui.selectable_value(&mut self.unit, None, t!("Any"));
                             for unit in units {
-                                ui.selectable_value(&mut self.unit, Some(*unit), unit.label());
+                                ui.selectable_value(&mut self.unit, Some(*unit), tr(unit.label()));
                             }
                         });
                     ui.end_row();

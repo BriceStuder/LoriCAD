@@ -8,6 +8,7 @@ use loricad_core::{Entity, EntityId, MLeaderStyle, MLeaderStyleId};
 use crate::state::AppState;
 use loricad_commands::Wording;
 use loricad_ui::key;
+use rust_i18n::t;
 
 /// Which style the Modify Multileader Style dialog is editing.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -48,7 +49,13 @@ pub fn name_problem(
         .iter()
         .any(|s| s.name.eq_ignore_ascii_case(name) && Some(s.id) != ignoring)
     {
-        Some(format!("A multileader style named {name} already exists."))
+        Some(
+            t!(
+                "A multileader style named %{name} already exists.",
+                name = name
+            )
+            .into_owned(),
+        )
     } else {
         None
     }

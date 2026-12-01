@@ -15,15 +15,17 @@ mod parts;
 
 use eframe::egui::{self, vec2, Rect, RichText};
 use loricad_core::text::{ParagraphAlignment, TabKind};
+use loricad_ui::i18n::{tr, tr_in};
 use loricad_ui::widgets::{dialog, dropdown, group_box, number_field_width, primary_button};
 use loricad_ui::widgets::{field_label, secondary_button};
-use loricad_ui::Theme;
+use loricad_ui::{key, Theme};
+use rust_i18n::t;
 
 use self::draft::Draft;
 use self::parts::{check_group, tab_glyph, NOT_YET};
 use super::state::MTextEditor;
 
-const TITLE: &str = "Paragraph";
+const TITLE: &str = key!("Paragraph");
 const WIDTH: f32 = 540.0;
 const LEFT_COLUMN: f32 = 290.0;
 const FIELD: f32 = 96.0;
@@ -48,9 +50,10 @@ pub fn show(
         .filter(|d| d.seed == view.style)
         .unwrap_or_else(|| Draft::of(&view.style));
     let (mut open, mut apply, mut cancel) = (true, false, false);
-    dialog(ctx, theme, TITLE, &mut open, WIDTH, |ui| {
+    let title = tr(TITLE);
+    dialog(ctx, theme, &title, &mut open, WIDTH, |ui| {
         if view.protected {
-            let note = "This paragraph's formatting cannot be edited yet.";
+            let note = t!("This paragraph's formatting cannot be edited yet.");
             ui.label(RichText::new(note).color(theme.colors.text_weak));
             ui.add_space(4.0);
         }
@@ -81,9 +84,9 @@ pub fn show(
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             ui.add_enabled_ui(!view.protected, |ui| {
-                apply = primary_button(ui, theme, "OK").clicked();
+                apply = primary_button(ui, theme, &t!("OK")).clicked();
             });
-            cancel = secondary_button(ui, theme, "Cancel").clicked();
+            cancel = secondary_button(ui, theme, &t!("Cancel")).clicked();
         });
     });
     if apply {
@@ -95,11 +98,11 @@ pub fn show(
     } else {
         ctx.data_mut(|d| d.insert_temp(id, draft));
     }
-    ctx.memory(|m| m.area_rect(egui::Id::new(TITLE)))
+    ctx.memory(|m| m.area_rect(egui::Id::new(title.as_ref())))
 }
 
 fn tab_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
-    group_box(ui, theme, "Tab", |ui| {
+    group_box(ui, theme, &t!("Tab"), |ui| {
         let colour = theme.colors.text;
         ui.horizontal(|ui| {
             let mut kind = TabKind::Left;
@@ -114,7 +117,7 @@ fn tab_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
                     tab_glyph(ui, this, colour);
                 })
                 .response
-                .on_disabled_hover_text(NOT_YET);
+                .on_disabled_hover_text(tr(NOT_YET));
                 ui.add_space(6.0);
             }
         });
@@ -129,13 +132,16 @@ fn tab_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 let size = vec2(theme.unit * 9.0, theme.control_height);
-                let add = ui.add_sized(size, egui::Button::new("Add")).clicked();
+                let add = ui.add_sized(size, egui::Button::new(t!("Add"))).clicked();
                 let selected = draft.selected_tab.is_some();
                 let modify = ui
-                    .add_enabled(selected, egui::Button::new("Modify").min_size(size))
+                    .add_enabled(
+                        selected,
+                        egui::Button::new(tr_in(key!("dialog: Modify"))).min_size(size),
+                    )
                     .clicked();
                 let remove = ui
-                    .add_enabled(selected, egui::Button::new("Remove").min_size(size))
+                    .add_enabled(selected, egui::Button::new(t!("Remove")).min_size(size))
                     .clicked();
                 if add {
                     draft.add_tab();
@@ -147,19 +153,19 @@ fn tab_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
             });
         });
         ui.add_space(6.0);
-        field_label(ui, theme, "Specify Decimal Style:");
+        field_label(ui, theme, &t!("Specify Decimal Style:"));
         ui.add_enabled_ui(false, |ui| {
             dropdown(
                 ui,
                 theme,
                 "mtext_decimal_style",
-                "'.' period",
+                &t!("'.' period"),
                 140.0,
                 |_| {},
             );
         })
         .response
-        .on_disabled_hover_text(NOT_YET);
+        .on_disabled_hover_text(tr(NOT_YET));
     });
 }
 
@@ -191,28 +197,28 @@ fn tab_list(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
 }
 
 fn indent_groups(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
-    group_box(ui, theme, "Left Indent", |ui| {
+    group_box(ui, theme, &t!("Left Indent"), |ui| {
         egui::Grid::new("mtext_left_indent")
             .num_columns(2)
             .spacing([8.0, 6.0])
             .show(ui, |ui| {
-                ui.label("First line:");
+                ui.label(t!("First line:"));
                 position(ui, theme, &mut draft.first_line);
                 ui.end_row();
-                ui.label("Hanging:");
+                ui.label(t!("Hanging:"));
                 position(ui, theme, &mut draft.hanging);
                 ui.end_row();
             });
     });
-    group_box(ui, theme, "Right Indent", |ui| {
+    group_box(ui, theme, &t!("Right Indent"), |ui| {
         ui.add_enabled_ui(false, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Right:");
+                ui.label(t!("Right:"));
                 number_field_width(ui, theme, &mut 0.0, "", 0.1, FIELD);
             });
         })
         .response
-        .on_disabled_hover_text(NOT_YET);
+        .on_disabled_hover_text(tr(NOT_YET));
     });
 }
 
@@ -225,21 +231,25 @@ fn position(ui: &mut egui::Ui, theme: &Theme, value: &mut f64) {
 
 fn alignment_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
     let mut on = draft.align_on;
-    check_group(ui, theme, "Paragraph Alignment", &mut on, true, |ui| {
+    check_group(ui, theme, &t!("Paragraph Alignment"), &mut on, true, |ui| {
         ui.horizontal(|ui| {
             let kinds = [
-                ("Left", ParagraphAlignment::Left, true),
-                ("Center", ParagraphAlignment::Center, true),
-                ("Right", ParagraphAlignment::Right, true),
-                ("Justified", ParagraphAlignment::Justified, true),
-                ("Distributed", ParagraphAlignment::Distributed, false),
+                (t!("Left"), ParagraphAlignment::Left, true),
+                (
+                    tr_in(key!("paragraph: Center")),
+                    ParagraphAlignment::Center,
+                    true,
+                ),
+                (t!("Right"), ParagraphAlignment::Right, true),
+                (t!("Justified"), ParagraphAlignment::Justified, true),
+                (t!("Distributed"), ParagraphAlignment::Distributed, false),
             ];
             for (label, kind, live) in kinds {
                 ui.add_enabled_ui(live, |ui| {
                     ui.radio_value(&mut draft.alignment, kind, label);
                 })
                 .response
-                .on_disabled_hover_text(NOT_YET);
+                .on_disabled_hover_text(tr(NOT_YET));
                 ui.add_space(8.0);
             }
         });
@@ -250,13 +260,13 @@ fn alignment_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
 fn spacing_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
     let mut on = draft.spacing_on;
     let (before, after) = (&mut draft.before, &mut draft.after);
-    check_group(ui, theme, "Paragraph Spacing", &mut on, true, |ui| {
+    check_group(ui, theme, &t!("Paragraph Spacing"), &mut on, true, |ui| {
         egui::Grid::new("mtext_spacing")
             .num_columns(2)
             .spacing([16.0, 4.0])
             .show(ui, |ui| {
-                field_label(ui, theme, "Before:");
-                field_label(ui, theme, "After:");
+                field_label(ui, theme, &t!("Before:"));
+                field_label(ui, theme, &t!("After:"));
                 ui.end_row();
                 position(ui, theme, before);
                 position(ui, theme, after);
@@ -269,28 +279,35 @@ fn spacing_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
 fn line_spacing_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
     let mut on = draft.line_on;
     let multiple = &mut draft.multiple;
-    check_group(ui, theme, "Paragraph Line Spacing", &mut on, true, |ui| {
-        egui::Grid::new("mtext_line_spacing")
-            .num_columns(2)
-            .spacing([16.0, 4.0])
-            .show(ui, |ui| {
-                field_label(ui, theme, "Line Spacing:");
-                field_label(ui, theme, "At:");
-                ui.end_row();
-                dropdown(
-                    ui,
-                    theme,
-                    "mtext_line_spacing_kind",
-                    "Multiple",
-                    80.0,
-                    |_| {},
-                );
-                if number_field_width(ui, theme, multiple, "x", 0.1, 60.0).changed() {
-                    *multiple = multiple.clamp(0.25, 4.0);
-                }
-                ui.end_row();
-            });
-    });
+    check_group(
+        ui,
+        theme,
+        &t!("Paragraph Line Spacing"),
+        &mut on,
+        true,
+        |ui| {
+            egui::Grid::new("mtext_line_spacing")
+                .num_columns(2)
+                .spacing([16.0, 4.0])
+                .show(ui, |ui| {
+                    field_label(ui, theme, &t!("Line Spacing:"));
+                    field_label(ui, theme, &t!("At:"));
+                    ui.end_row();
+                    dropdown(
+                        ui,
+                        theme,
+                        "mtext_line_spacing_kind",
+                        &t!("Multiple"),
+                        80.0,
+                        |_| {},
+                    );
+                    if number_field_width(ui, theme, multiple, "x", 0.1, 60.0).changed() {
+                        *multiple = multiple.clamp(0.25, 4.0);
+                    }
+                    ui.end_row();
+                });
+        },
+    );
     draft.line_on = on;
 }
 

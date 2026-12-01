@@ -11,7 +11,8 @@ impl MTextEditor {
     /// the contents and the field with the text's others. One undo step.
     pub fn insert_field(&mut self, field: DataField, now: f64) -> bool {
         if self.working.fields.len() >= MAX_FIELDS_PER_TEXT {
-            self.notice = Some("This text holds as many fields as it may.".into());
+            self.notice =
+                Some(loricad_ui::key!("This text holds as many fields as it may.").into());
             return false;
         }
         let marker = loricad_core::mtext::marker(self.working.fields.len());
