@@ -68,7 +68,7 @@ impl Window {
             .map(|c| (c, true))
             .collect();
         if candidates.is_empty() {
-            self.status = format!("{file} has no blocks to import.");
+            self.status = t!("%{file} has no blocks to import.", file = file).into_owned();
             return;
         }
         let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);

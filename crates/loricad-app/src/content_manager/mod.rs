@@ -157,7 +157,12 @@ impl Window {
                 self.selected = Selected::Drawing(name.to_owned());
                 if let Some(old) = renamed {
                     self.thumbs.drawing_block_renamed(&old, name, revisions);
-                    self.status = format!("Block \"{old}\" renamed to \"{name}\".");
+                    self.status = t!(
+                        "Block \"%{old}\" renamed to \"%{name}\".",
+                        old = old,
+                        name = name
+                    )
+                    .into_owned();
                 }
             }
             Err(why) => self.status = why,
@@ -401,7 +406,7 @@ impl Window {
     fn status_bar(&mut self, ui: &mut egui::Ui, snap: &Snapshot, actions: &mut Vec<Action>) {
         ui.horizontal(|ui| {
             if let Some(name) = self.taken.clone() {
-                ui.label(format!("The library already has \"{name}\":"));
+                ui.label(t!("The library already has \"%{name}\":", name = name));
                 if ui.button(t!("Keep both")).clicked() {
                     actions.push(Action::AddFromDrawing(
                         name.clone(),

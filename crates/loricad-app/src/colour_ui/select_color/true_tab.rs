@@ -115,7 +115,10 @@ fn hsl_page(ui: &mut Ui, theme: &Theme, state: &mut State) {
     }
     ui.add_space(8.0);
     let (r, g, b) = state.rgb();
-    ui.label(format!("True color stored as RGB: {r},{g},{b}"));
+    ui.label(t!(
+        "True color stored as RGB: %{rgb}",
+        rgb = format!("{r},{g},{b}")
+    ));
 }
 
 /// The hue field's colours, sampled finely enough that blending between

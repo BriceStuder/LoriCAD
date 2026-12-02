@@ -150,6 +150,18 @@ fn the_ribbon_texts_include_every_tab_panel_and_button() {
     assert!(!texts.contains(""));
 }
 
+/// Every ribbon text has a French translation: the ribbon has no `t!` for
+/// the other tests to find, so a new button would otherwise stay English.
+#[test]
+fn every_ribbon_text_is_translated_into_french() {
+    let backend = crate::_rust_i18n_backend();
+    let missing: Vec<_> = ribbon_texts()
+        .into_iter()
+        .filter(|text| backend.translate("fr", text).is_none())
+        .collect();
+    assert!(missing.is_empty(), "no French for {missing:?}");
+}
+
 /// Every text the ribbon draws, in each of its contexts: tab, panel and
 /// button labels (a button's tooltip is its label).
 fn ribbon_texts() -> BTreeSet<&'static str> {
