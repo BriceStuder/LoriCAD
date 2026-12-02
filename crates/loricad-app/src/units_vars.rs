@@ -3,6 +3,7 @@
 
 use loricad_commands::{SysVar, Value};
 use loricad_core::{AngleFormat, InsertUnits, LengthFormat, Units};
+use loricad_ui::key;
 
 use crate::state::AppState;
 
@@ -24,7 +25,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
     vec![
         SysVar::int(
             "LUNITS",
-            "Length format: 1 scientific, 2 decimal, 3 engineering, 4 architectural, 5 fractional",
+            key!("Length format: 1 scientific, 2 decimal, 3 engineering, 4 architectural, 5 fractional"),
             (1, 5),
             |s| Value::Int(s.units().length.code()),
             |s, v| {
@@ -34,14 +35,14 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "LUPREC",
-            "Length precision: decimal places, or 2 to the power of this as the fraction step",
+            key!("Length precision: decimal places, or 2 to the power of this as the fraction step"),
             (0, 8),
             |s| Value::Int(i64::from(s.units().length_precision)),
             |s, v| change(s, |u| u.length_precision = int(v) as u8),
         ),
         SysVar::int(
             "AUNITS",
-            "Angle format: 0 decimal degrees, 1 deg/min/sec, 2 grads, 3 radians, 4 surveyor's",
+            key!("Angle format: 0 decimal degrees, 1 deg/min/sec, 2 grads, 3 radians, 4 surveyor's"),
             (0, 4),
             |s| Value::Int(s.units().angle.code()),
             |s, v| {
@@ -51,21 +52,21 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "AUPREC",
-            "Angle precision: decimal places",
+            key!("Angle precision: decimal places"),
             (0, 8),
             |s| Value::Int(i64::from(s.units().angle_precision)),
             |s, v| change(s, |u| u.angle_precision = int(v) as u8),
         ),
         SysVar::int(
             "ANGDIR",
-            "Positive angles: 0 counter-clockwise, 1 clockwise",
+            key!("Positive angles: 0 counter-clockwise, 1 clockwise"),
             (0, 1),
             |s| Value::Int(i64::from(s.units().clockwise)),
             |s, v| change(s, |u| u.clockwise = int(v) == 1),
         ),
         SysVar::real(
             "ANGBASE",
-            "Direction of angle 0, in degrees counter-clockwise from east",
+            key!("Direction of angle 0, in degrees counter-clockwise from east"),
             (0.0, 360.0),
             |s| Value::Real(s.units().base_angle.to_degrees()),
             |s, v| {
@@ -77,7 +78,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "INSUNITS",
-            "Units of inserted content: 0 unitless, 1 inches, 2 feet, 4 millimeters, 6 meters...",
+            key!("Units of inserted content: 0 unitless, 1 inches, 2 feet, 4 millimeters, 6 meters..."),
             (0, 20),
             |s| Value::Int(s.units().insert.code()),
             |s, v| {

@@ -42,7 +42,7 @@ impl AppState {
 pub fn variables() -> Vec<SysVar<AppState>> {
     vec![SysVar::real(
         "LTSCALE",
-        "Global linetype scale: every pattern length is multiplied by it",
+        key!("Global linetype scale: every pattern length is multiplied by it"),
         (1e-6, 1e6),
         |s| Value::Real(s.linetype_scale()),
         |s, v| {

@@ -376,7 +376,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
             "ENDBLK" => block.clear(),
             "TABLE" => table = record.text(2).unwrap_or("").to_owned(),
             "ENDTAB" => table.clear(),
-            "LAYER" | "LTYPE" | "BLOCK_RECORD" | "UCS" => {
+            "LAYER" | "LTYPE" | "BLOCK_RECORD" | "UCS" | "VPORT" => {
                 importer.table_record(record, &section, &table);
             }
             "SPATIAL_FILTER" if section == "OBJECTS" => importer.clipped += 1,

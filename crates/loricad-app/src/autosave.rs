@@ -133,7 +133,7 @@ impl AppState {
                     let session = Session::recovered(loaded.document);
                     let doc = self.install_document(item.title.clone(), session);
                     doc.recovery_origin.clone_from(&item.original);
-                    doc.view.request_zoom_extents();
+                    doc.show_as_saved();
                     recovered += 1;
                 }
                 Err(error) => {

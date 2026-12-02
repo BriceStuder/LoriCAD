@@ -1,7 +1,7 @@
 //! LIBADD: copy a block of the drawing, or the selected objects made into one,
 //! into the user's block library (the Content Manager's local half).
 
-use loricad_commands::{Answer, Cancelled, Editor, Options};
+use loricad_commands::{Answer, Cancelled, Editor, Options, Wording};
 use loricad_content::library::{CaptureRequest, LibraryError, NameTaken};
 use loricad_core::{BlockDef, BlockId, Document, EntityId, Point};
 use loricad_ui::key;
@@ -51,7 +51,10 @@ pub(crate) fn choose_source(
         })?;
         match found {
             Some(source) => return Ok(Some(source)),
-            None => ed.say(format!("Block \"{name}\" not found.")),
+            None => ed.say(Wording::new(
+                key!("Block \"%{name}\" not found."),
+                &[("name", &name)],
+            )),
         }
     }
 }
@@ -60,7 +63,7 @@ pub(crate) fn choose_source(
 /// so the drawing itself is not touched.
 fn from_objects(ed: &mut Editor, chosen: Vec<EntityId>) -> Result<Option<Source>, Cancelled> {
     if chosen.is_empty() {
-        ed.say("No objects selected.");
+        ed.say(key!("No objects selected."));
         return Ok(None);
     }
     let name = ed.get_string(Options::new(key!("Enter block name")))?;
@@ -152,7 +155,10 @@ pub fn library_add(ed: &mut Editor) -> Result<(), Cancelled> {
         };
         match result {
             Ok(captured) => {
-                ed.say(format!("Block \"{}\" added to the library.", captured.name));
+                ed.say(Wording::new(
+                    key!("Block \"%{name}\" added to the library."),
+                    &[("name", &captured.name)],
+                ));
                 if captured.replaced {
                     ed.say(key!("The block it replaced is in the library's Trash."));
                 }

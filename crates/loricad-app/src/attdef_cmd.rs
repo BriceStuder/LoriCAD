@@ -85,12 +85,13 @@ fn ask_tag(ed: &Editor) -> Result<String, Cancelled> {
 
 /// A line of text where Enter is `default`.
 fn ask_line(ed: &Editor, message: &str, default: &str) -> Result<String, Cancelled> {
-    let shown = if default.is_empty() {
-        format!("{message} <none>")
+    let mut said = Wording::new(message, &[]);
+    if default.is_empty() {
+        said = said.part("default", Wording::in_context("attribute", key!("none")));
     } else {
-        format!("{message} <{default}>")
-    };
-    match ed.ask_string(Options::<String>::new(shown))? {
+        said.values.push(("default".to_owned(), default.to_owned()));
+    }
+    match ed.ask_string(Options::<String>::from_wording(said))? {
         Answer::Value(text) => Ok(text),
         Answer::Enter | Answer::Keyword(_) => Ok(default.to_owned()),
     }
@@ -121,12 +122,12 @@ pub fn define_attribute(ed: &mut Editor) -> Result<(), Cancelled> {
     let prompt = if flags.constant() {
         String::new()
     } else {
-        ask_line(ed, key!("Enter attribute prompt"), &tag)?
+        ask_line(ed, key!("Enter attribute prompt <%{default}>"), &tag)?
     };
     let value = if flags.constant() {
-        ask_line(ed, key!("Enter attribute value"), "")?
+        ask_line(ed, key!("Enter attribute value <%{default}>"), "")?
     } else {
-        ask_line(ed, key!("Enter default attribute value"), "")?
+        ask_line(ed, key!("Enter default attribute value <%{default}>"), "")?
     };
     let style = ed.read(|doc| doc.current_text_style())?;
     let height = ed.defaults().text.get().height;

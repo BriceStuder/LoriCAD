@@ -6,6 +6,7 @@
 //! they persist with no extra code. Variables saved in the drawing are not
 //! built yet (see "System variables" in docs/ARCHITECTURE.md).
 
+use loricad_ui::key;
 use std::sync::OnceLock;
 
 use loricad_commands::{Kind, SysVar, SysVarTable, Value};
@@ -40,7 +41,7 @@ fn build() -> Vec<SysVar<AppState>> {
     vec![
         SysVar::int(
             "GRIDMODE",
-            "Grid display: 0 off, 1 on",
+            key!("Grid display: 0 off, 1 on"),
             (0, 1),
             |s| flag(s.settings.show_grid),
             |s, v| {
@@ -50,7 +51,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "GRIDUNIT",
-            "Grid spacing in drawing units",
+            key!("Grid spacing in drawing units"),
             GRID_SPACING_RANGE,
             |s| Value::Real(s.settings.grid_spacing),
             |s, v| {
@@ -62,7 +63,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "LWDISPLAY",
-            "Lines drawn at their lineweight: 0 off, 1 on",
+            key!("Lines drawn at their lineweight: 0 off, 1 on"),
             (0, 1),
             |s| flag(s.settings.show_lineweights),
             |s, v| {
@@ -72,7 +73,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "ORTHOMODE",
-            "Ortho: 0 off, 1 on",
+            key!("Ortho: 0 off, 1 on"),
             (0, 1),
             |s| flag(s.settings.ortho.enabled),
             |s, v| {
@@ -82,7 +83,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "ORTHOLOCK",
-            "How firmly ortho holds: 0 an object snap wins, 1 an object snap is held to the axis",
+            key!("How firmly ortho holds: 0 an object snap wins, 1 an object snap is held to the axis"),
             (0, 1),
             |s| flag(s.settings.ortho.strict),
             |s, v| {
@@ -92,7 +93,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "SNAPMODE",
-            "Snap to the grid: 0 off, 1 on",
+            key!("Snap to the grid: 0 off, 1 on"),
             (0, 1),
             |s| flag(s.settings.snap.grid),
             |s, v| {
@@ -102,7 +103,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "CURSORSIZE",
-            "Length of the crosshair lines as a percent of the window",
+            key!("Length of the crosshair lines as a percent of the window"),
             range(CROSSHAIR_SIZE_RANGE),
             |s| Value::Int(i64::from(s.settings.crosshair_size)),
             |s, v| {
@@ -112,7 +113,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "PICKBOX",
-            "Radius in pixels within which a click picks an object",
+            key!("Radius in pixels within which a click picks an object"),
             range(PICK_SIZE_RANGE),
             |s| Value::Int(i64::from(s.settings.pick_size)),
             |s, v| {
@@ -122,7 +123,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "APERTURE",
-            "Radius in pixels within which the cursor snaps to geometry",
+            key!("Radius in pixels within which the cursor snaps to geometry"),
             range(SNAP_APERTURE_RANGE),
             |s| Value::Int(i64::from(s.settings.snap_aperture)),
             |s, v| {
@@ -132,7 +133,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "GRIPSIZE",
-            "Size in pixels of a grip square",
+            key!("Size in pixels of a grip square"),
             range(GRIP_SIZE_RANGE),
             |s| Value::Int(i64::from(s.settings.grip_size)),
             |s, v| {
@@ -142,7 +143,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "GRIPOBJLIMIT",
-            "Grips show for at most this many selected objects, 0 for any number",
+            key!("Grips show for at most this many selected objects, 0 for any number"),
             range(GRIP_LIMIT_RANGE),
             |s| Value::Int(i64::from(s.settings.grip_limit)),
             |s, v| {
@@ -152,7 +153,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "SAVETIME",
-            "Minutes between automatic saves, 0 for off",
+            key!("Minutes between automatic saves, 0 for off"),
             (0, 10),
             |s| Value::Int(i64::from(s.settings.autosave_minutes)),
             |s, v| {
@@ -167,7 +168,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "ARRAYASSOCIATIVITY",
-            "1 to make arrays that ARRAYEDIT can edit as a whole, 0 for plain copies",
+            key!("1 to make arrays that ARRAYEDIT can edit as a whole, 0 for plain copies"),
             (0, 1),
             |st| Value::Int(i64::from(!st.defaults().array_plain.get())),
             |st, v| {
@@ -178,7 +179,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "PEDITACCEPT",
-            "1 to turn lines and arcs into polylines in PEDIT without asking",
+            key!("1 to turn lines and arcs into polylines in PEDIT without asking"),
             (0, 1),
             |st| Value::Int(i64::from(st.defaults().pedit.get().accept)),
             |st, v| {
@@ -188,7 +189,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "PLINECONVERTMODE",
-            "How PEDIT turns a spline into a polyline: 0 straight pieces, 1 arcs",
+            key!("How PEDIT turns a spline into a polyline: 0 straight pieces, 1 arcs"),
             (0, 1),
             |st| Value::Int(i64::from(st.defaults().pedit.get().convert_arcs)),
             |st, v| {
@@ -198,7 +199,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "AFLAGS",
-            "Attribute modes new definitions start with: 1 invisible, 2 constant, 4 verify, 8 preset, 16 lock position",
+            key!("Attribute modes new definitions start with: 1 invisible, 2 constant, 4 verify, 8 preset, 16 lock position"),
             (0, i64::from(crate::attribute_memory::AFLAGS_MASK)),
             |st| Value::Int(i64::from(st.defaults().attribute.get().aflags())),
             |st, v| {
@@ -209,7 +210,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "ATTREQ",
-            "1 to ask for attribute values when a block is inserted, 0 to use the defaults",
+            key!("1 to ask for attribute values when a block is inserted, 0 to use the defaults"),
             (0, 1),
             |st| Value::Int(i64::from(st.defaults().attribute.get().prompt_on_insert)),
             |st, v| {
@@ -219,7 +220,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "ATTDIA",
-            "1 to ask for attribute values in a dialog when a block is inserted, 0 to ask at the command line",
+            key!("1 to ask for attribute values in a dialog when a block is inserted, 0 to ask at the command line"),
             (0, 1),
             |st| Value::Int(i64::from(st.defaults().attribute.get().dialog_on_insert)),
             |st, v| {
@@ -229,7 +230,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "FIELDEVAL",
-            "When fields are updated: 1 on open, 2 on save, 4 on plot",
+            key!("When fields are updated: 1 on open, 2 on save, 4 on plot"),
             (0, i64::from(crate::settings::FIELD_EVAL_ALL)),
             |s| Value::Int(i64::from(s.settings.field_eval)),
             |s, v| {
@@ -239,7 +240,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "TEXTSIZE",
-            "Height of new text",
+            key!("Height of new text"),
             (1.0e-6, 1.0e9),
             |st| Value::Real(st.defaults().text.get().height),
             |st, v| {
@@ -251,7 +252,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "POLYSIDES",
-            "Number of sides POLYGON offers first",
+            key!("Number of sides POLYGON offers first"),
             (3, 1024),
             |st| Value::Int(st.defaults().polygon.get().sides as i64),
             |st, v| {
@@ -262,7 +263,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "PLINEWID",
-            "Width of the next rectangles",
+            key!("Width of the next rectangles"),
             (0.0, 1.0e9),
             |st| Value::Real(st.defaults().rect.get().width),
             |st, v| {
@@ -274,7 +275,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "ELEVATION",
-            "Elevation of the next rectangles (kept, not drawn: 2D only)",
+            key!("Elevation of the next rectangles (kept, not drawn: 2D only)"),
             (-1.0e9, 1.0e9),
             |st| Value::Real(st.defaults().rect.get().elevation),
             |st, v| {
@@ -286,7 +287,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "THICKNESS",
-            "Thickness of the next rectangles (kept, not drawn: 2D only)",
+            key!("Thickness of the next rectangles (kept, not drawn: 2D only)"),
             (-1.0e9, 1.0e9),
             |st| Value::Real(st.defaults().rect.get().thickness),
             |st, v| {
@@ -298,16 +299,16 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::read_only(
             "CMDACTIVE",
-            "Whether a command is running: 0 no, 1 yes",
+            key!("Whether a command is running: 0 no, 1 yes"),
             Kind::Int { min: 0, max: 1 },
             |s| flag(s.command_running()),
         ),
-        SysVar::read_only("DWGNAME", "Name of the current drawing", Kind::Text, |s| {
+        SysVar::read_only("DWGNAME", key!("Name of the current drawing"), Kind::Text, |s| {
             Value::Text(s.docs[s.active].title.clone())
         }),
         SysVar::int(
             "VISRETAIN",
-            "Keep xref layer properties on reload: 0 no, 1 yes",
+            key!("Keep xref layer properties on reload: 0 no, 1 yes"),
             (0, 1),
             |s| flag(s.session().document().visretain()),
             |s, v| {
@@ -320,7 +321,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "XCLIPFRAME",
-            "Clip frames: 0 hidden, 1 drawn, 2 drawn and plotted",
+            key!("Clip frames: 0 hidden, 1 drawn, 2 drawn and plotted"),
             (0, 2),
             |s| Value::Int(i64::from(s.session().document().xclip_frame())),
             |s, v| {
@@ -334,7 +335,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "IMAGEFRAME",
-            "Picture frames: 0 hidden, 1 drawn and plotted, 2 drawn",
+            key!("Picture frames: 0 hidden, 1 drawn and plotted, 2 drawn"),
             (0, 2),
             |s| Value::Int(i64::from(s.session().document().raster_settings().frame.code())),
             |s, v| {
@@ -347,7 +348,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "IMAGEQUALITY",
-            "Picture quality on screen: 0 draft, 1 high",
+            key!("Picture quality on screen: 0 draft, 1 high"),
             (0, 1),
             |s| {
                 let quality = s.session().document().raster_settings().quality;
@@ -366,7 +367,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "XREFTYPE",
-            "Default reference type for a new external reference: 0 attach, 1 overlay",
+            key!("Default reference type for a new external reference: 0 attach, 1 overlay"),
             (0, 1),
             |s| flag(s.settings.xref_overlay),
             |s, v| {
@@ -376,7 +377,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "REFPATHTYPE",
-            "Default saved path for a new external reference: 0 no path, 1 relative, 2 full",
+            key!("Default saved path for a new external reference: 0 no path, 1 relative, 2 full"),
             (0, 2),
             |s| Value::Int(s.settings.ref_path_type.code()),
             |s, v| {
@@ -386,7 +387,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "BINDTYPE",
-            "How Bind names dependent symbols: 0 prefix with $0$, 1 bare and merge",
+            key!("How Bind names dependent symbols: 0 prefix with $0$, 1 bare and merge"),
             (0, 1),
             |s| flag(s.settings.bind_insert),
             |s, v| {
