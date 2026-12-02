@@ -3,7 +3,7 @@
 //! Distances are in the block's units and angles are typed in degrees and
 //! kept in radians.
 
-use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options};
+use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, Wording};
 use loricad_core::block::{DynamicBlock, DynamicValueSet};
 use loricad_ui::key;
 
@@ -16,12 +16,26 @@ pub(super) enum Quantity {
     Angle,
 }
 
+/// A word that fills a field of a prompt ("distance", "angle"), translated
+/// under its own context.
+pub(super) fn word(text: &str) -> Wording {
+    Wording::in_context("word", text)
+}
+
+/// `text`, a `key!` with a `%{field}` for each of `parts`, as a wording.
+pub(super) fn worded(text: &str, parts: &[(&str, Wording)]) -> Wording {
+    let wording = Wording::new(text, &[]);
+    parts
+        .iter()
+        .fold(wording, |w, (name, part)| w.part(name, part.clone()))
+}
+
 impl Quantity {
-    fn word(self) -> &'static str {
-        match self {
+    fn word(self) -> Wording {
+        word(match self {
             Quantity::Distance => "distance",
             Quantity::Angle => "angle",
-        }
+        })
     }
 
     /// A number as typed, in the block's unit.
@@ -41,14 +55,20 @@ pub(super) fn free_name(prefix: &str, taken: &[&str]) -> String {
         .unwrap_or_default()
 }
 
-/// A line where Enter takes `default`.
-pub(super) fn ask_line(ed: &Editor, message: &str, default: &str) -> Result<String, Cancelled> {
-    let shown = if default.is_empty() {
-        format!("{message} <none>")
+/// A line where Enter takes `default`. `message` is a `key!` ending in
+/// `<%{default}>`, which shows "<none>" for an empty default.
+pub(super) fn ask_line(
+    ed: &Editor,
+    message: impl Into<Wording>,
+    default: &str,
+) -> Result<String, Cancelled> {
+    let mut said = message.into();
+    if default.is_empty() {
+        said = said.part("default", Wording::plain(key!("none")));
     } else {
-        format!("{message} <{default}>")
-    };
-    match ed.ask_string(Options::<String>::new(shown))? {
+        said.values.push(("default".to_owned(), default.to_owned()));
+    }
+    match ed.ask_string(Options::<String>::from_wording(said))? {
         Answer::Value(text) => Ok(text.trim().to_owned()),
         Answer::Enter | Answer::Keyword(_) => Ok(default.to_owned()),
     }
@@ -57,16 +77,19 @@ pub(super) fn ask_line(ed: &Editor, message: &str, default: &str) -> Result<Stri
 /// A name nothing else in `taken` has, asked again until it is one.
 pub(super) fn ask_name(
     ed: &Editor,
-    message: &str,
+    message: impl Into<Wording> + Clone,
     default: &str,
     taken: &[&str],
 ) -> Result<String, Cancelled> {
     loop {
-        let name = ask_line(ed, message, default)?;
+        let name = ask_line(ed, message.clone(), default)?;
         if name.is_empty() || name.contains(char::is_whitespace) {
-            ed.say("A name cannot be empty or contain spaces.");
+            ed.say(key!("A name cannot be empty or contain spaces."));
         } else if taken.iter().any(|t| t.eq_ignore_ascii_case(&name)) {
-            ed.say(format!("The name \"{name}\" is already used."));
+            ed.say(Wording::new(
+                key!("The name \"%{name}\" is already used."),
+                &[("name", &name)],
+            ));
         } else {
             return Ok(name);
         }
@@ -85,18 +108,23 @@ pub(super) fn ask_yes_no(ed: &Editor, message: &str, default_yes: bool) -> Resul
 
 /// The numbers of a typed list, sorted and without repeats; why not, if any
 /// is not a finite number.
-pub(super) fn parse_list(text: &str) -> Result<Vec<f64>, String> {
+pub(super) fn parse_list(text: &str) -> Result<Vec<f64>, Wording> {
     let mut values = Vec::new();
     for part in text.split(',').map(str::trim).filter(|s| !s.is_empty()) {
         match part.parse::<f64>() {
             Ok(v) if v.is_finite() => values.push(v),
-            _ => return Err(format!("\"{part}\" is not a number.")),
+            _ => {
+                return Err(Wording::new(
+                    key!("\"%{part}\" is not a number."),
+                    &[("part", part)],
+                ))
+            }
         }
     }
     values.sort_by(f64::total_cmp);
     values.dedup();
     if values.is_empty() {
-        Err("Enter at least one value.".to_owned())
+        Err(Wording::plain(key!("Enter at least one value.")))
     } else {
         Ok(values)
     }
@@ -121,8 +149,9 @@ pub(super) fn ask_value_set(
         .default("None".to_owned());
     match ed.get_keyword(options)?.as_str() {
         "List" => loop {
-            let text = ed.get_string(Options::<String>::new(format!(
-                "Enter list of {word} values (separated by commas)"
+            let text = ed.get_string(Options::<String>::from_wording(worded(
+                key!("Enter list of %{word} values (separated by commas)"),
+                &[("word", word.clone())],
             )))?;
             match parse_list(&text) {
                 Ok(typed) => {
@@ -138,9 +167,13 @@ pub(super) fn ask_value_set(
             }
         },
         "Increment" => loop {
-            let min = ed.get_number(NumberOptions::new(format!("Enter minimum {word}")))?;
-            let max = ed.get_number(NumberOptions::new(format!("Enter maximum {word}")))?;
-            let step = ed.get_number(NumberOptions::new(format!("Enter {word} increment")))?;
+            let ask = |text: &str| {
+                let said = worded(text, &[("word", word.clone())]);
+                ed.get_number(NumberOptions::from_wording(said))
+            };
+            let min = ask(key!("Enter minimum value of %{word}"))?;
+            let max = ask(key!("Enter maximum value of %{word}"))?;
+            let step = ask(key!("Enter increment of %{word}"))?;
             if min.is_finite() && max.is_finite() && step.is_finite() && min <= max && step > 0.0 {
                 return Ok(DynamicValueSet::Range {
                     min: quantity.stored(min),
@@ -148,9 +181,9 @@ pub(super) fn ask_value_set(
                     increment: Some(quantity.stored(step)),
                 });
             }
-            ed.say(
-                "The minimum cannot be above the maximum, and the increment must be above zero.",
-            );
+            ed.say(key!(
+                "The minimum cannot be above the maximum, and the increment must be above zero."
+            ));
         },
         _ => Ok(DynamicValueSet::Any),
     }
@@ -165,7 +198,7 @@ pub(super) fn ask_grips(ed: &Editor) -> Result<u8, Cancelled> {
         if n == 0.0 || n == 1.0 {
             return Ok(n as u8);
         }
-        ed.say("Two grips are not available yet; use 0 or 1.");
+        ed.say(key!("Two grips are not available yet; use 0 or 1."));
     }
 }
 
@@ -187,12 +220,20 @@ pub(super) fn ask_naming(
     let names: Vec<&str> = schema.parameters.iter().map(|p| p.name.as_str()).collect();
     let name = ask_name(
         ed,
-        "Enter parameter name",
+        Wording::plain(key!("Enter parameter name <%{default}>")),
         &free_name(prefix, &names),
         &names,
     )?;
-    let label = ask_line(ed, &format!("Enter {label_word} label"), &name)?;
-    let description = ask_line(ed, "Enter parameter description", "")?;
+    let said = worded(
+        key!("Enter label of %{word} <%{default}>"),
+        &[("word", Wording::in_context("label word", label_word))],
+    );
+    let label = ask_line(ed, said, &name)?;
+    let description = ask_line(
+        ed,
+        Wording::plain(key!("Enter parameter description <%{default}>")),
+        "",
+    )?;
     let show = ask_yes_no(
         ed,
         key!("Show the parameter in the Properties palette?"),

@@ -154,7 +154,7 @@ pub fn library_add(ed: &mut Editor) -> Result<(), Cancelled> {
             Ok(captured) => {
                 ed.say(format!("Block \"{}\" added to the library.", captured.name));
                 if captured.replaced {
-                    ed.say("The block it replaced is in the library's Trash.");
+                    ed.say(key!("The block it replaced is in the library's Trash."));
                 }
                 for warning in captured.warnings {
                     ed.say(warning);

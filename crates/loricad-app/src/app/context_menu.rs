@@ -10,6 +10,9 @@ use rust_i18n::t;
 
 use super::LoriCADApp;
 
+#[path = "context_menu_names.rs"]
+mod names;
+
 const WIDTH: f32 = 200.0;
 const SUB_WIDTH: f32 = 170.0;
 const ROW_HEIGHT: f32 = 24.0;
@@ -81,11 +84,16 @@ impl LoriCADApp {
     /// something is selected.
     fn context_rows(&self) -> Vec<Row> {
         let selected = !self.state.selection().is_empty();
-        let label_of = |id: &str| self.registry.get(id).map(|c| c.label);
+        let locale = rust_i18n::locale();
+        let label_of = |id: &str| {
+            self.registry
+                .get(id)
+                .map(|c| names::shown(id, c.label, &locale))
+        };
         let repeat = match self.state.cmdline.last_command.and_then(label_of) {
             Some(label) => Row::new(
                 Some(icons::CONTEXT_REPEAT),
-                t!("Repeat %{command}", command = label.to_uppercase()),
+                names::repeat(&label, &locale),
                 Kind::Item(Action::Run(
                     self.state.cmdline.last_command.unwrap_or_default(),
                 )),

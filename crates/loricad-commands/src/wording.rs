@@ -15,6 +15,9 @@ pub struct Wording {
     pub text: String,
     pub values: Vec<(String, String)>,
     pub parts: Vec<(String, Wording)>,
+    /// A text that means something else elsewhere is translated under
+    /// `"context: text"`; in a language without it, the text is shown as is.
+    pub context: Option<&'static str>,
 }
 
 impl Wording {
@@ -26,6 +29,26 @@ impl Wording {
                 .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
                 .collect(),
             parts: Vec::new(),
+            context: None,
+        }
+    }
+
+    /// `items` one after another, `separator` between them; each is
+    /// translated by itself.
+    pub fn joined(separator: &str, items: Vec<Wording>) -> Self {
+        let text: Vec<String> = (0..items.len()).map(|i| format!("%{{item{i}}}")).collect();
+        let mut wording = Self::plain(text.join(separator));
+        for (i, item) in items.into_iter().enumerate() {
+            wording = wording.part(&format!("item{i}"), item);
+        }
+        wording
+    }
+
+    /// A text without values, translated under `context`.
+    pub fn in_context(context: &'static str, text: impl Into<String>) -> Self {
+        Self {
+            context: Some(context),
+            ..Self::plain(text)
         }
     }
 
@@ -58,14 +81,31 @@ impl Wording {
     /// The filled text, each text (this one and its parts) given by
     /// `translate`.
     pub fn shown(&self, translate: &dyn Fn(&str) -> Cow<'_, str>) -> String {
+        let text = self.translated(translate);
         if self.parts.is_empty() {
-            return self.fill(&translate(&self.text));
+            return self.fill(&text);
         }
         let mut all = self.clone();
         for (name, part) in &self.parts {
             all.values.push((name.clone(), part.shown(translate)));
         }
-        all.fill(&translate(&self.text))
+        all.fill(&text)
+    }
+
+    /// The text, translated under its context when it has one.
+    fn translated(&self, translate: &dyn Fn(&str) -> Cow<'_, str>) -> String {
+        match self.context {
+            None => translate(&self.text).into_owned(),
+            Some(context) => {
+                let key = format!("{context}: {}", self.text);
+                let shown = translate(&key).into_owned();
+                if shown == key {
+                    self.text.clone()
+                } else {
+                    shown
+                }
+            }
+        }
     }
 
     /// `text` (this wording or its translation) with each `%{name}` replaced
@@ -122,6 +162,14 @@ impl From<&String> for Wording {
 }
 
 impl<T> Options<T> {
+    /// A prompt worded by `wording`, parts and all: the message is its filled
+    /// English text.
+    pub fn from_wording(wording: Wording) -> Self {
+        let mut options = Self::new(wording.english());
+        options.wording = Some(wording);
+        options
+    }
+
     /// A prompt with values in it: `text` has a `%{name}` field for each of
     /// `values`. The message is the filled English text.
     pub fn worded(text: &str, values: &[(&str, &str)]) -> Self {

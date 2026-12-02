@@ -10,6 +10,7 @@ use loricad_canvas::nav_gizmo::{sector_of_twist, sector_twist, Gizmo, Part, RADI
 use loricad_canvas::{Space, View};
 use loricad_core::Document;
 use loricad_ui::{icon_set, icons, Theme};
+use rust_i18n::t;
 
 use crate::state::AppState;
 
@@ -153,7 +154,7 @@ pub fn show(
             if response.hovered() && over_home(&response, &gizmo, ui) {
                 response
                     .clone()
-                    .on_hover_text("Plan view of the current coordinate system");
+                    .on_hover_text(t!("Plan view of the current coordinate system"));
             }
             if response.hovered() && over_level(&response, &gizmo, ui) {
                 let tip = if busy {
