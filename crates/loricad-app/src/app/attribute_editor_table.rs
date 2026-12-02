@@ -7,6 +7,7 @@
 use eframe::egui;
 use loricad_core::block::attribute_draft::EditorDraft;
 use loricad_ui::Theme;
+use rust_i18n::t;
 
 const ROW: f32 = 24.0;
 const HEIGHT: f32 = 148.0;
@@ -28,7 +29,7 @@ pub(super) fn list(ui: &mut egui::Ui, theme: &Theme, draft: &mut EditorDraft) {
             let width = ui.available_width();
             let (head, _) = ui.allocate_exact_size(egui::vec2(width, ROW), egui::Sense::hover());
             let cells = columns(head, width);
-            for (cell, title) in cells.iter().zip(["Tag", "Prompt", "Value"]) {
+            for (cell, title) in cells.iter().zip([t!("Tag"), t!("Prompt"), t!("Value")]) {
                 ui.painter().text(
                     cell.left_center() + egui::vec2(PAD, 0.0),
                     egui::Align2::LEFT_CENTER,

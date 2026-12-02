@@ -174,9 +174,9 @@ impl FieldCategory {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::DateTime => "Date & Time",
-            Self::Document => "Document",
-            Self::Objects => "Objects",
+            Self::DateTime => key!("Date & Time"),
+            Self::Document => key!("Document"),
+            Self::Objects => key!("Objects"),
         }
     }
 }
@@ -191,31 +191,31 @@ pub struct FieldKind {
 /// The fields offered, in the order the dialog lists them.
 /// The field that shows a property of an object in the drawing; it is made
 /// from the object picked, not from a format.
-pub const OBJECT: &str = "Object";
+pub const OBJECT: &str = key!("Object");
 
 pub const KINDS: [FieldKind; 9] = [
     FieldKind {
-        name: "Author",
+        name: key!("Author"),
         category: FieldCategory::Document,
     },
     FieldKind {
-        name: "Comments",
+        name: key!("Comments"),
         category: FieldCategory::Document,
     },
     FieldKind {
-        name: "Date",
+        name: key!("Date"),
         category: FieldCategory::DateTime,
     },
     FieldKind {
-        name: "Filename",
+        name: key!("Filename"),
         category: FieldCategory::Document,
     },
     FieldKind {
-        name: "HyperlinkBase",
+        name: key!("HyperlinkBase"),
         category: FieldCategory::Document,
     },
     FieldKind {
-        name: "Keywords",
+        name: key!("Keywords"),
         category: FieldCategory::Document,
     },
     FieldKind {
@@ -223,11 +223,11 @@ pub const KINDS: [FieldKind; 9] = [
         category: FieldCategory::Objects,
     },
     FieldKind {
-        name: "Subject",
+        name: key!("Subject"),
         category: FieldCategory::Document,
     },
     FieldKind {
-        name: "Title",
+        name: key!("Title"),
         category: FieldCategory::Document,
     },
 ];
@@ -244,7 +244,7 @@ pub struct FormatChoice {
 /// The formats that suit the field `name`, `(none)` first.
 pub fn formats(name: &str, context: &FieldContext) -> Vec<FormatChoice> {
     let none = FormatChoice {
-        label: "(none)".into(),
+        label: key!("(none)").into(),
         code: String::new(),
     };
     let rest: Vec<FormatChoice> = match name {

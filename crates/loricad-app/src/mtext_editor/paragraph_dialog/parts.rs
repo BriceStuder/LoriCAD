@@ -5,10 +5,10 @@ use eframe::egui::{
     self, pos2, vec2, Color32, CornerRadius, FontId, Margin, Rect, Sense, Stroke, Ui, UiBuilder,
 };
 use loricad_core::text::TabKind;
-use loricad_ui::Theme;
+use loricad_ui::{key, Theme};
 
 /// What a greyed control says when pointed at.
-pub const NOT_YET: &str = "Not available yet: it needs an AutoCAD-made sample to match";
+pub const NOT_YET: &str = key!("Not available yet: it needs an AutoCAD-made sample to match");
 
 /// Like `loricad_ui::widgets::group_box`, but the title is a checkbox that turns
 /// the group's contents on and off. `available` false greys the whole group

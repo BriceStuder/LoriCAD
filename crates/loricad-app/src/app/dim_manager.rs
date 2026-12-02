@@ -5,7 +5,9 @@
 
 use eframe::egui::{self, Sense};
 use loricad_core::DimStyle;
-use loricad_ui::widgets;
+use loricad_ui::i18n::{tr, tr_in};
+use loricad_ui::{key, widgets};
+use rust_i18n::t;
 
 use super::{dim_preview, LoriCADApp};
 use crate::dim_style_draft::sample;
@@ -81,7 +83,7 @@ impl LoriCADApp {
         widgets::dialog(
             ctx,
             theme,
-            "Dimension Style Manager",
+            &t!("Dimension Style Manager"),
             &mut open,
             WIDTH,
             |ui| {
@@ -89,30 +91,30 @@ impl LoriCADApp {
                     widgets::field_label(
                         ui,
                         theme,
-                        &format!("Current dimension style:  {current}"),
+                        &t!("Current dimension style:  %{name}", name = current),
                     );
                     ui.add_space(6.0);
                     ui.horizontal_top(|ui| {
                         ui.vertical(|ui| {
                             ui.set_width(LIST_WIDTH);
-                            widgets::field_label(ui, theme, "Styles:");
+                            widgets::field_label(ui, theme, &t!("Styles:"));
                             ui.add_space(2.0);
                             list(ui, theme, &styles, &mut ui_state, &in_use);
                             ui.add_space(6.0);
                             let label = if ui_state.in_use_only {
-                                "Styles in use"
+                                t!("Styles in use")
                             } else {
-                                "All styles"
+                                t!("All styles")
                             };
                             widgets::dropdown(
                                 ui,
                                 theme,
                                 "dim_manager_filter",
-                                label,
+                                &label,
                                 LIST_WIDTH,
                                 |ui| {
                                     for (text, only) in
-                                        [("All styles", false), ("Styles in use", true)]
+                                        [(t!("All styles"), false), (t!("Styles in use"), true)]
                                     {
                                         if ui
                                             .selectable_label(ui_state.in_use_only == only, text)
@@ -129,13 +131,13 @@ impl LoriCADApp {
                             widgets::field_label(
                                 ui,
                                 theme,
-                                &format!("Preview of:  {}", shown.name),
+                                &t!("Preview of:  %{name}", name = shown.name),
                             );
                             ui.add_space(2.0);
                             dim_preview::show(ui, theme, PREVIEW, &entities, doc);
                             if let Some(problem) = &ui_state.problem {
                                 ui.add_space(6.0);
-                                widgets::field_label(ui, theme, problem);
+                                widgets::field_label(ui, theme, &tr(problem));
                             }
                         });
                         ui.add_space(14.0);
@@ -156,17 +158,17 @@ impl LoriCADApp {
                                         choice = Some(what);
                                     }
                                 };
-                            button(ui, !is_current, "Set Current", Choice::SetCurrent);
-                            button(ui, true, "New...", Choice::New);
-                            button(ui, true, "Modify...", Choice::Modify);
-                            button(ui, !standard, "Rename...", Choice::Rename);
-                            button(ui, can_delete, "Delete", Choice::Delete);
+                            button(ui, !is_current, &t!("Set Current"), Choice::SetCurrent);
+                            button(ui, true, &t!("New..."), Choice::New);
+                            button(ui, true, &t!("Modify..."), Choice::Modify);
+                            button(ui, !standard, &t!("Rename..."), Choice::Rename);
+                            button(ui, can_delete, &t!("Delete"), Choice::Delete);
                         });
                     });
                     ui.add_space(12.0);
                     ui.horizontal(|ui| {
                         ui.add_space(WIDTH - BUTTON_WIDTH - 40.0);
-                        if widgets::primary_button(ui, theme, "Close").clicked() {
+                        if widgets::primary_button(ui, theme, &t!("Close")).clicked() {
                             choice = Some(Choice::Close);
                         }
                     });
@@ -247,28 +249,28 @@ impl LoriCADApp {
         let (mut open, mut choice) = (true, None);
         let theme = &self.theme;
         let title = match ui_state.prompt {
-            Some(Prompt::Rename { .. }) => "Rename Dimension Style",
-            _ => "Create New Dimension Style",
+            Some(Prompt::Rename { .. }) => t!("Rename Dimension Style"),
+            _ => t!("Create New Dimension Style"),
         };
-        widgets::dialog(ctx, theme, title, &mut open, 320.0, |ui| {
+        widgets::dialog(ctx, theme, &title, &mut open, 320.0, |ui| {
             let (label, name, ignoring) = match ui_state.prompt.as_mut()? {
-                Prompt::New { name, .. } => ("New style name:", name, None),
-                Prompt::Rename { from, name } => ("New name:", name, Some(from.clone())),
+                Prompt::New { name, .. } => (t!("New style name:"), name, None),
+                Prompt::Rename { from, name } => (t!("New name:"), name, Some(from.clone())),
             };
-            widgets::field_label(ui, theme, label);
+            widgets::field_label(ui, theme, &label);
             ui.add_space(2.0);
             let typed = widgets::text_field(ui, theme, name, "");
             let problem = name_problem(styles, name, ignoring.as_deref());
             if let Some(problem) = &problem {
                 ui.add_space(4.0);
-                widgets::field_label(ui, theme, problem);
+                widgets::field_label(ui, theme, &tr(problem));
             }
             if typed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 choice = problem.is_none().then_some(Choice::PromptOk);
             }
             if let Some(Prompt::New { start, .. }) = ui_state.prompt.as_mut() {
                 ui.add_space(8.0);
-                widgets::field_label(ui, theme, "Start with:");
+                widgets::field_label(ui, theme, &t!("Start with:"));
                 ui.add_space(2.0);
                 widgets::dropdown(
                     ui,
@@ -286,13 +288,17 @@ impl LoriCADApp {
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 let ok = ui.add_enabled_ui(problem.is_none(), |ui| {
-                    let text = if ignoring.is_some() { "OK" } else { "Continue" };
-                    widgets::primary_button(ui, theme, text)
+                    let text = if ignoring.is_some() {
+                        t!("OK")
+                    } else {
+                        tr_in(key!("dialog: Continue"))
+                    };
+                    widgets::primary_button(ui, theme, &text)
                 });
                 if ok.inner.clicked() {
                     choice = Some(Choice::PromptOk);
                 }
-                if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                     choice = Some(Choice::PromptCancel);
                 }
             });

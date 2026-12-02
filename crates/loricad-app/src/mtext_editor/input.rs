@@ -96,7 +96,8 @@ pub fn handle_events(editor: &mut MTextEditor, events: &[Event], now: f64) -> Ha
                 if let Some(text) = take(&text) {
                     done.touched |= editor.paste(&text, now);
                 } else {
-                    editor.notice = Some("the pasted text is too long".to_owned());
+                    editor.notice =
+                        Some(loricad_ui::key!("the pasted text is too long").to_owned());
                 }
             }
             Event::Copy => done.copied = editor.copy_text().or(done.copied.take()),

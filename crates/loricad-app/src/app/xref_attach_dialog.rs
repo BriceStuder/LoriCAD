@@ -7,7 +7,9 @@
 use eframe::egui;
 use loricad_commands::{Reply, Wants};
 use loricad_core::{Point, XrefAttachDraft, XrefKind, XrefPathType};
+use loricad_ui::i18n::tr;
 use loricad_ui::widgets;
+use rust_i18n::t;
 
 use super::LoriCADApp;
 use crate::xref_source::{source_problem, stem_of, DRAWINGS};
@@ -34,7 +36,7 @@ impl LoriCADApp {
             // ends the command.
             if draft.source_path.trim().is_empty() {
                 match self.state.picker.open_file(
-                    "Attach External Reference",
+                    &t!("Attach External Reference"),
                     dir.as_deref(),
                     DRAWINGS,
                 ) {
@@ -60,7 +62,7 @@ impl LoriCADApp {
         widgets::dialog(
             ctx,
             theme,
-            "Attach External Reference",
+            &t!("Attach External Reference"),
             &mut open,
             WIDTH,
             |ui| {
@@ -69,44 +71,44 @@ impl LoriCADApp {
                 // Columns give each group its share of the width; boxes laid
                 // side by side in `horizontal_top` collapsed to a letter wide.
                 ui.columns(2, |columns| {
-                    widgets::group_box(&mut columns[0], theme, "Reference Type", |ui| {
-                        ui.radio_value(&mut draft.kind, XrefKind::Attach, "Attachment");
-                        ui.radio_value(&mut draft.kind, XrefKind::Overlay, "Overlay");
+                    widgets::group_box(&mut columns[0], theme, &t!("Reference Type"), |ui| {
+                        ui.radio_value(&mut draft.kind, XrefKind::Attach, t!("Attachment"));
+                        ui.radio_value(&mut draft.kind, XrefKind::Overlay, t!("Overlay"));
                     });
-                    widgets::group_box(&mut columns[1], theme, "Path Type", |ui| {
-                        ui.radio_value(&mut draft.path_type, XrefPathType::Full, "Full path");
+                    widgets::group_box(&mut columns[1], theme, &t!("Path Type"), |ui| {
+                        ui.radio_value(&mut draft.path_type, XrefPathType::Full, t!("Full path"));
                         ui.radio_value(
                             &mut draft.path_type,
                             XrefPathType::Relative,
-                            "Relative path",
+                            t!("Relative path"),
                         );
-                        ui.radio_value(&mut draft.path_type, XrefPathType::NoPath, "No path");
+                        ui.radio_value(&mut draft.path_type, XrefPathType::NoPath, t!("No path"));
                     });
                 });
                 ui.add_space(8.0);
                 ui.columns(3, |columns| {
-                    widgets::group_box(&mut columns[0], theme, "Insertion Point", |ui| {
+                    widgets::group_box(&mut columns[0], theme, &t!("Insertion Point"), |ui| {
                         insertion(ui, theme, &mut draft.insertion);
                     });
-                    widgets::group_box(&mut columns[1], theme, "Scale", |ui| {
+                    widgets::group_box(&mut columns[1], theme, &t!("Scale"), |ui| {
                         scale(ui, theme, &mut draft.scale);
                     });
-                    widgets::group_box(&mut columns[2], theme, "Rotation", |ui| {
+                    widgets::group_box(&mut columns[2], theme, &t!("Rotation"), |ui| {
                         rotation(ui, theme, &mut draft.rotation);
                     });
                 });
                 ui.add_space(6.0);
                 if let Some(why) = problem.as_ref() {
-                    ui.colored_label(ui.visuals().error_fg_color, why);
+                    ui.colored_label(ui.visuals().error_fg_color, tr(why));
                 }
                 ui.horizontal(|ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.add_enabled_ui(problem.is_none(), |ui| {
-                            if widgets::primary_button(ui, theme, "OK").clicked() {
+                            if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
                                 accepted = true;
                             }
                         });
-                        cancel = widgets::secondary_button(ui, theme, "Cancel").clicked();
+                        cancel = widgets::secondary_button(ui, theme, &t!("Cancel")).clicked();
                     });
                 });
             },
@@ -141,15 +143,16 @@ fn name_and_path(
         .num_columns(2)
         .spacing([8.0, 6.0])
         .show(ui, |ui| {
-            ui.label("Name:");
+            ui.label(t!("Name:"));
             ui.add(egui::TextEdit::singleline(&mut draft.name).desired_width(f32::INFINITY));
             ui.end_row();
-            ui.label("Path:");
+            ui.label(t!("Path:"));
             ui.horizontal(|ui| {
                 let room = (ui.available_width() - 88.0).max(120.0);
                 ui.add(egui::TextEdit::singleline(&mut draft.source_path).desired_width(room));
-                if widgets::secondary_button(ui, theme, "Browse...").clicked() {
-                    if let Some(path) = picker.open_file("Attach External Reference", dir, DRAWINGS)
+                if widgets::secondary_button(ui, theme, &t!("Browse...")).clicked() {
+                    if let Some(path) =
+                        picker.open_file(&t!("Attach External Reference"), dir, DRAWINGS)
                     {
                         choose(draft, &path);
                     }
@@ -216,7 +219,10 @@ fn specify_on_screen<T>(
     typed: impl FnOnce() -> Option<T>,
 ) {
     let mut on_screen = on_screen;
-    if ui.checkbox(&mut on_screen, "Specify On-screen").changed() {
+    if ui
+        .checkbox(&mut on_screen, t!("Specify On-screen"))
+        .changed()
+    {
         *value = if on_screen { None } else { typed() };
     }
 }

@@ -383,7 +383,7 @@ impl MTextEditor {
     /// tab and line breaks are dropped; text over the limit is refused.
     pub fn paste(&mut self, text: &str, now: f64) -> bool {
         if text.len() > MAX_PASTE_BYTES {
-            self.notice = Some("the pasted text is too long".to_owned());
+            self.notice = Some(loricad_ui::key!("the pasted text is too long").to_owned());
             return false;
         }
         let clean: String = text

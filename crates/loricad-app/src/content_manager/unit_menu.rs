@@ -11,9 +11,9 @@ use loricad_ui::key;
 /// What the unit shows as, beside a block's name.
 pub(super) fn unit_text(unit: InsertUnits) -> String {
     if unit == InsertUnits::UNITLESS {
-        "unitless".to_owned()
+        rust_i18n::t!("unitless").into_owned()
     } else {
-        unit.label().to_owned()
+        loricad_ui::i18n::tr(unit.label()).into_owned()
     }
 }
 

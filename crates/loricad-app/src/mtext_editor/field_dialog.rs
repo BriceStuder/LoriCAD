@@ -9,13 +9,13 @@ use eframe::egui::{self, Rect};
 use loricad_core::block::field_kinds::OBJECT;
 use loricad_core::block::{FieldDraft, FieldStatus, FieldValue};
 use loricad_core::Document;
-use loricad_ui::Theme;
+use loricad_ui::{key, Theme};
 
 use super::state::MTextEditor;
 use crate::field_context::current_time;
 use crate::field_picker::{show as show_picker, Chosen};
 
-const PICKING: &str = "Select an object for the field. Esc goes back to the dialog.";
+const PICKING: &str = key!("Select an object for the field. Esc goes back to the dialog.");
 
 /// Show the dialog when it is open. Returns its rectangle, so a click in it
 /// is not taken for a click on the drawing.

@@ -7,7 +7,9 @@ use eframe::egui;
 use loricad_commands::{Reply, Wants};
 use loricad_core::block::attribute_draft::{DefinitionDraft, Justification};
 use loricad_core::TextStyleId;
-use loricad_ui::widgets;
+use loricad_ui::i18n::tr;
+use loricad_ui::{key, widgets};
+use rust_i18n::t;
 
 use super::LoriCADApp;
 
@@ -16,11 +18,12 @@ const LEFT: f32 = 215.0;
 const RIGHT: f32 = 310.0;
 const FIELD: f32 = 150.0;
 
-/// A control AutoCAD has that LoriCAD cannot act on yet, shown switched off.
+/// A control AutoCAD has that LoriCAD cannot act on yet, shown switched
+/// off; `label` and `why` are English, marked with `key!`.
 fn unavailable(ui: &mut egui::Ui, label: &str, why: &str) {
     let mut off = false;
-    ui.add_enabled(false, egui::Checkbox::new(&mut off, label))
-        .on_disabled_hover_text(why);
+    ui.add_enabled(false, egui::Checkbox::new(&mut off, tr(label)))
+        .on_disabled_hover_text(tr(why));
 }
 
 fn number(ui: &mut egui::Ui, value: &mut f64, enabled: bool) {
@@ -61,43 +64,50 @@ impl LoriCADApp {
         let problem = draft.problem();
         let (mut open, mut ok, mut cancel) = (true, false, false);
         let theme = &self.theme;
-        widgets::dialog(ctx, theme, "Attribute Definition", &mut open, WIDTH, |ui| {
-            ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(LEFT);
-                    modes(ui, theme, &mut draft);
-                    ui.add_space(6.0);
-                    insertion(ui, theme, &mut draft);
+        widgets::dialog(
+            ctx,
+            theme,
+            &t!("Attribute Definition"),
+            &mut open,
+            WIDTH,
+            |ui| {
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(LEFT);
+                        modes(ui, theme, &mut draft);
+                        ui.add_space(6.0);
+                        insertion(ui, theme, &mut draft);
+                    });
+                    ui.add_space(8.0);
+                    ui.vertical(|ui| {
+                        ui.set_width(RIGHT);
+                        attribute(ui, theme, &mut draft);
+                        ui.add_space(6.0);
+                        text_settings(ui, theme, &mut draft, &styles);
+                    });
                 });
-                ui.add_space(8.0);
-                ui.vertical(|ui| {
-                    ui.set_width(RIGHT);
-                    attribute(ui, theme, &mut draft);
-                    ui.add_space(6.0);
-                    text_settings(ui, theme, &mut draft, &styles);
+                ui.add_space(4.0);
+                unavailable(
+                    ui,
+                    key!("Align below previous attribute definition"),
+                    key!("LoriCAD does not have this yet."),
+                );
+                ui.add_space(6.0);
+                // Nothing is said about a tag before one is typed.
+                if let Some(why) = problem.as_ref().filter(|_| !draft.tag.trim().is_empty()) {
+                    ui.colored_label(ui.visuals().error_fg_color, tr(why));
+                }
+                ui.horizontal(|ui| {
+                    ui.add_enabled_ui(problem.is_none(), |ui| {
+                        ok = widgets::primary_button(ui, theme, &t!("OK")).clicked();
+                    });
+                    cancel = widgets::secondary_button(ui, theme, &t!("Cancel")).clicked();
+                    ui.add_enabled_ui(false, |ui| {
+                        widgets::secondary_button(ui, theme, &t!("Help"));
+                    });
                 });
-            });
-            ui.add_space(4.0);
-            unavailable(
-                ui,
-                "Align below previous attribute definition",
-                "LoriCAD does not have this yet.",
-            );
-            ui.add_space(6.0);
-            // Nothing is said about a tag before one is typed.
-            if let Some(why) = problem.as_ref().filter(|_| !draft.tag.trim().is_empty()) {
-                ui.colored_label(ui.visuals().error_fg_color, why);
-            }
-            ui.horizontal(|ui| {
-                ui.add_enabled_ui(problem.is_none(), |ui| {
-                    ok = widgets::primary_button(ui, theme, "OK").clicked();
-                });
-                cancel = widgets::secondary_button(ui, theme, "Cancel").clicked();
-                ui.add_enabled_ui(false, |ui| {
-                    widgets::secondary_button(ui, theme, "Help");
-                });
-            });
-        });
+            },
+        );
         open &= !cancel;
         if ok {
             self.state
@@ -111,32 +121,32 @@ impl LoriCADApp {
 }
 
 fn modes(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut DefinitionDraft) {
-    widgets::group_box(ui, theme, "Mode", |ui| {
+    widgets::group_box(ui, theme, &t!("Mode"), |ui| {
         ui.set_width(LEFT - 24.0);
-        ui.checkbox(&mut draft.invisible, "Invisible");
-        ui.checkbox(&mut draft.constant, "Constant");
+        ui.checkbox(&mut draft.invisible, t!("Invisible"));
+        ui.checkbox(&mut draft.constant, t!("Constant"));
         // A constant attribute is never asked for, so it is not verified or preset.
         ui.add_enabled(
             !draft.constant,
-            egui::Checkbox::new(&mut draft.verify, "Verify"),
+            egui::Checkbox::new(&mut draft.verify, t!("Verify")),
         );
         ui.add_enabled(
             !draft.constant,
-            egui::Checkbox::new(&mut draft.preset, "Preset"),
+            egui::Checkbox::new(&mut draft.preset, t!("Preset")),
         );
-        ui.checkbox(&mut draft.lock_position, "Lock position");
+        ui.checkbox(&mut draft.lock_position, t!("Lock position"));
         unavailable(
             ui,
-            "Multiple lines",
-            "Multiline attributes are not built yet.",
+            key!("Multiple lines"),
+            key!("Multiline attributes are not built yet."),
         );
     });
 }
 
 fn insertion(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut DefinitionDraft) {
-    widgets::group_box(ui, theme, "Insertion Point", |ui| {
+    widgets::group_box(ui, theme, &t!("Insertion Point"), |ui| {
         ui.set_width(LEFT - 24.0);
-        ui.checkbox(&mut draft.on_screen, "Specify on-screen");
+        ui.checkbox(&mut draft.on_screen, t!("Specify on-screen"));
         let typed = !draft.on_screen;
         egui::Grid::new("attdef_point")
             .num_columns(2)
@@ -157,33 +167,33 @@ fn insertion(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut Definitio
 }
 
 fn attribute(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut DefinitionDraft) {
-    widgets::group_box(ui, theme, "Attribute", |ui| {
+    widgets::group_box(ui, theme, &t!("Attribute"), |ui| {
         ui.set_width(RIGHT - 24.0);
         egui::Grid::new("attdef_attribute")
             .num_columns(2)
             .spacing([8.0, 6.0])
             .show(ui, |ui| {
-                ui.label("Tag:");
+                ui.label(t!("Tag:"));
                 let tag =
                     ui.add(egui::TextEdit::singleline(&mut draft.tag).desired_width(FIELD + 60.0));
                 if !tag.has_focus() && draft.tag.is_empty() {
                     tag.request_focus();
                 }
                 ui.end_row();
-                ui.add_enabled(!draft.constant, egui::Label::new("Prompt:"));
+                ui.add_enabled(!draft.constant, egui::Label::new(t!("Prompt:")));
                 ui.add_enabled(
                     !draft.constant,
                     egui::TextEdit::singleline(&mut draft.prompt).desired_width(FIELD + 60.0),
                 );
                 ui.end_row();
-                ui.label("Default:");
+                ui.label(t!("Default:"));
                 ui.horizontal(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut draft.default_value)
                             .desired_width(FIELD + 28.0),
                     );
                     ui.add_enabled(false, egui::Button::new("\u{2630}"))
-                        .on_disabled_hover_text("Fields are not evaluated yet.");
+                        .on_disabled_hover_text(t!("Fields are not evaluated yet."));
                 });
                 ui.end_row();
             });
@@ -196,23 +206,23 @@ fn text_settings(
     draft: &mut DefinitionDraft,
     styles: &[(TextStyleId, String)],
 ) {
-    widgets::group_box(ui, theme, "Text Settings", |ui| {
+    widgets::group_box(ui, theme, &t!("Text Settings"), |ui| {
         ui.set_width(RIGHT - 24.0);
         egui::Grid::new("attdef_text")
             .num_columns(2)
             .spacing([8.0, 6.0])
             .show(ui, |ui| {
-                ui.label("Justification:");
+                ui.label(t!("Justification:"));
                 egui::ComboBox::from_id_salt("attdef_justification")
                     .width(FIELD)
-                    .selected_text(draft.justification.label())
+                    .selected_text(tr(draft.justification.label()))
                     .show_ui(ui, |ui| {
                         for j in Justification::ALL {
-                            ui.selectable_value(&mut draft.justification, j, j.label());
+                            ui.selectable_value(&mut draft.justification, j, tr(j.label()));
                         }
                     });
                 ui.end_row();
-                ui.label("Text style:");
+                ui.label(t!("Text style:"));
                 let shown = styles
                     .iter()
                     .find(|(id, _)| *id == draft.style)
@@ -227,21 +237,25 @@ fn text_settings(
                     });
                 ui.end_row();
                 ui.label("");
-                unavailable(ui, "Annotative", "Annotative text is not built yet.");
+                unavailable(
+                    ui,
+                    key!("Annotative"),
+                    key!("Annotative text is not built yet."),
+                );
                 ui.end_row();
-                ui.label("Text height:");
+                ui.label(t!("Text height:"));
                 ui.horizontal(|ui| {
                     number(ui, &mut draft.height, true);
                     pick_button(ui);
                 });
                 ui.end_row();
-                ui.label("Rotation:");
+                ui.label(t!("Rotation:"));
                 ui.horizontal(|ui| {
                     number(ui, &mut draft.rotation, true);
                     pick_button(ui);
                 });
                 ui.end_row();
-                ui.add_enabled(false, egui::Label::new("Boundary width:"));
+                ui.add_enabled(false, egui::Label::new(t!("Boundary width:")));
                 let mut width = 0.0;
                 ui.horizontal(|ui| {
                     number(ui, &mut width, false);
@@ -255,5 +269,7 @@ fn text_settings(
 /// The button that picks a size or angle on the screen.
 fn pick_button(ui: &mut egui::Ui) {
     ui.add_enabled(false, egui::Button::new("\u{271B}"))
-        .on_disabled_hover_text("Picking on the screen from this dialog is not built yet.");
+        .on_disabled_hover_text(t!(
+            "Picking on the screen from this dialog is not built yet."
+        ));
 }

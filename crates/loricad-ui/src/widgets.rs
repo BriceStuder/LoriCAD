@@ -77,7 +77,8 @@ pub fn secondary_button(ui: &mut Ui, theme: &Theme, text: &str) -> Response {
 pub use crate::icon_set::{icon_button, icon_text};
 
 /// Text tabs with an underline on the active one. Returns true if the
-/// selection changed.
+/// selection changed. The labels are English, marked with `key!`, and shown
+/// translated.
 pub fn tab_strip(ui: &mut Ui, theme: &Theme, selected: &mut usize, labels: &[&str]) -> bool {
     let c = &theme.colors;
     let mut changed = false;
@@ -87,7 +88,7 @@ pub fn tab_strip(ui: &mut Ui, theme: &Theme, selected: &mut usize, labels: &[&st
             let is_selected = *selected == i;
             let font = FontId::proportional(theme.font_size_tab);
             let galley = ui.painter().layout_no_wrap(
-                (*label).to_owned(),
+                crate::i18n::tr(label).into_owned(),
                 font,
                 if is_selected { c.text } else { c.text_weak },
             );

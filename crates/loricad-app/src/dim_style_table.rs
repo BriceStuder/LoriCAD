@@ -9,6 +9,7 @@ use loricad_core::DimStyle;
 use crate::state::AppState;
 use loricad_commands::Wording;
 use loricad_ui::key;
+use rust_i18n::t;
 
 /// Which style the Modify Dimension Style dialog is editing.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -33,7 +34,13 @@ pub fn name_problem(styles: &[DimStyle], name: &str, ignoring: Option<&str>) -> 
     } else if styles.iter().any(|s| {
         s.name.eq_ignore_ascii_case(name) && ignoring.is_none_or(|o| !o.eq_ignore_ascii_case(name))
     }) {
-        Some(format!("A dimension style named {name} already exists."))
+        Some(
+            t!(
+                "A dimension style named %{name} already exists.",
+                name = name
+            )
+            .into_owned(),
+        )
     } else {
         None
     }
@@ -152,7 +159,7 @@ impl AppState {
             .iter()
             .position(|s| s.name.eq_ignore_ascii_case(from))
         else {
-            return Err(format!("There is no dimension style named {from}."));
+            return Err(t!("There is no dimension style named %{name}.", name = from).into_owned());
         };
         let renamed = DimStyle {
             name: to.to_owned(),

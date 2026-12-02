@@ -5,6 +5,7 @@
 
 use eframe::egui;
 use loricad_ui::widgets;
+use rust_i18n::t;
 
 use super::{dim_preview, dim_style_tabs as tabs, LoriCADApp};
 use crate::dim_style_draft::{sample, Draft};
@@ -46,12 +47,12 @@ impl LoriCADApp {
         let (mut open, mut choice) = (true, None);
         let theme = &self.theme;
         let document = self.state.session().document();
-        let verb = if matches!(edit, DimEdit::New(_)) {
-            "New"
+        let name = &draft.style.name;
+        let title = if matches!(edit, DimEdit::New(_)) {
+            t!("New Dimension Style: %{name}", name = name)
         } else {
-            "Modify"
+            t!("Modify Dimension Style: %{name}", name = name)
         };
-        let title = format!("{verb} Dimension Style: {}", draft.style.name);
         let entities = sample(
             &draft.style,
             draft.original.text_height * draft.original.scale,
@@ -67,7 +68,7 @@ impl LoriCADApp {
                         0 => tabs::lines(ui, theme, &mut draft),
                         1 => tabs::symbols(ui, theme, &mut draft),
                         2 => tabs::text(ui, theme, &mut draft, document),
-                        3 => tabs::fit(ui, theme, &mut draft),
+                        3 => more::fit(ui, theme, &mut draft),
                         4 => tabs::primary(ui, theme, &mut draft),
                         5 => more::alternate(ui, theme, &mut draft),
                         _ => more::tolerances(ui, theme, &mut draft),
@@ -81,11 +82,11 @@ impl LoriCADApp {
             ui.add_space(10.0);
             ui.horizontal(|ui| {
                 ui.add_space(WIDTH - 2.0 * BUTTON_WIDTH - 24.0);
-                if widgets::primary_button(ui, theme, "OK").clicked() {
+                if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
                     choice = Some(Choice::Ok);
                 }
                 ui.add_space(6.0);
-                if widgets::secondary_button(ui, theme, "Cancel").clicked() {
+                if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                     choice = Some(Choice::Cancel);
                 }
             });
