@@ -155,3 +155,37 @@ fn the_block_editor_keeps_the_tick() {
     let saved = save.blocks.iter().find(|b| b.id == id).expect("the block");
     assert!(saved.attribute_definitions().all(|(_, d)| d.numbered));
 }
+
+#[test]
+fn repeat_placement_in_the_palette_places_the_next_one_from_the_ticked_block() {
+    use crate::blocks_palette::InsertOptions;
+    let mut state = tag_block(&[]);
+    let options = InsertOptions {
+        repeat: true,
+        ..InsertOptions::default()
+    };
+    state.insert_from_palette(
+        "Tag".into(),
+        std::sync::Arc::new(std::sync::Mutex::new(options)),
+    );
+    state.settle_command();
+    state.cmd_submit("30,10");
+    state.settle_command();
+    let mut draft = opened(&state);
+    draft.rows[0].set_text("P-01");
+    draft.set_numbered(0, true);
+    state.reply(Reply::AttributeValues(Box::new(draft), ValuesButton::Ok));
+    state.settle_command();
+    assert!(numbered(&state));
+    state.cmd_submit("40,10");
+    state.settle_command();
+    let draft = opened(&state);
+    assert_eq!(draft.rows[0].text(), "P-02");
+    state.reply(Reply::AttributeValues(Box::new(draft), ValuesButton::Ok));
+    state.settle_command();
+    assert_eq!(last_insert_values(&state), ["P-02"]);
+    assert_eq!(state.session().document().validate(), Ok(()));
+    state.answer_enter();
+    state.settle_command();
+    assert!(!state.command_running());
+}

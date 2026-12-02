@@ -116,7 +116,7 @@ impl Typed {
 /// until Enter; each block placed is noted as `recent`.
 pub fn place(
     ed: &mut Editor,
-    block: Arc<BlockDef>,
+    mut block: Arc<BlockDef>,
     live: LiveOptions,
     recent: RecentBlock,
 ) -> Result<(), Cancelled> {
@@ -142,6 +142,12 @@ pub fn place(
         note(ed, recent.clone());
         if !again(&live) {
             return Ok(());
+        }
+        // A "+1" tick redefines the block: the next one is placed from the
+        // record the drawing holds now, never the one this began with.
+        let id = block.id;
+        if let Some(current) = ed.read(move |doc| doc.block(id).cloned())? {
+            block = current;
         }
     }
 }
