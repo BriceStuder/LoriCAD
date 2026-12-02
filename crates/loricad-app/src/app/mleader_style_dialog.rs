@@ -10,7 +10,7 @@ use loricad_ui::widgets;
 use super::{dim_preview, mleader_style_tabs as tabs, LoriCADApp};
 use crate::mleader_style_table::MLeaderEdit;
 
-const WIDTH: f32 = 740.0;
+const WIDTH: f32 = 752.0;
 const TAB_WIDTH: f32 = 400.0;
 const TAB_HEIGHT: f32 = 500.0;
 const PREVIEW: egui::Vec2 = egui::vec2(290.0, 330.0);

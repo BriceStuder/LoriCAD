@@ -15,7 +15,7 @@ use super::LoriCADApp;
 use crate::attr_rows;
 use crate::layers::AttrEdit;
 
-const WIDTH: f32 = 460.0;
+const WIDTH: f32 = 480.0;
 const FIELD: f32 = 230.0;
 
 /// What the user pressed.
@@ -173,18 +173,27 @@ fn attribute_tab(
     if let Some(row) = draft.rows.get_mut(selected) {
         ui.horizontal(|ui| {
             ui.label("Value:");
-            let edit = ui.add_enabled(
-                !row.is_field,
-                egui::TextEdit::singleline(&mut row.value).desired_width(WIDTH - 160.0),
+            // The button first, from the right: the field takes what is left.
+            let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+            ui.allocate_ui_with_layout(
+                size,
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| {
+                    if widgets::secondary_button(ui, theme, "Field...").clicked() {
+                        *pressed = Pressed::Field;
+                    }
+                    let room = ui.available_width();
+                    let edit = ui.add_enabled(
+                        !row.is_field,
+                        egui::TextEdit::singleline(&mut row.value).desired_width(room),
+                    );
+                    if row.is_field {
+                        edit.on_disabled_hover_text(
+                            "This value is a data field. Choose another with Field.",
+                        );
+                    }
+                },
             );
-            if row.is_field {
-                edit.on_disabled_hover_text(
-                    "This value is a data field. Choose another with Field.",
-                );
-            }
-            if widgets::secondary_button(ui, theme, "Field...").clicked() {
-                *pressed = Pressed::Field;
-            }
         });
     }
 }
@@ -210,7 +219,7 @@ fn text_tab(ui: &mut egui::Ui, draft: &mut EditorDraft, document: &Document) {
                 .find(|(id, _)| *id == t.style)
                 .map_or("?", |(_, n)| n.as_str());
             egui::ComboBox::from_id_salt("eattedit_style")
-                .width(140.0)
+                .width(120.0)
                 .selected_text(shown)
                 .show_ui(ui, |ui| {
                     for (id, name) in &styles {
@@ -222,7 +231,7 @@ fn text_tab(ui: &mut egui::Ui, draft: &mut EditorDraft, document: &Document) {
             ui.end_row();
             ui.label("Justification:");
             egui::ComboBox::from_id_salt("eattedit_justification")
-                .width(140.0)
+                .width(120.0)
                 .selected_text(t.justification.label())
                 .show_ui(ui, |ui| {
                     for j in Justification::ALL {

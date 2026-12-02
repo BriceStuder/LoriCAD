@@ -246,3 +246,19 @@ fn paint_sample(
     );
     linetype_ui::paint_sample(ui.painter(), area, elements, theme.colors.text);
 }
+
+#[cfg(test)]
+impl LoriCADApp {
+    /// For the width tests: the manager with its Load window up.
+    pub(in crate::app) fn open_linetype_load(&mut self) {
+        let document = self.state.session().document();
+        let draft = Draft {
+            table: document.linetypes().clone(),
+            scale: document.linetype_scale(),
+            selected: None,
+            load: Some(LoadState::stock()),
+        };
+        self.state.show_linetypes = true;
+        self.linetype_draft = Some(draft);
+    }
+}

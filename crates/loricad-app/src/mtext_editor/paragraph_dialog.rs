@@ -335,4 +335,14 @@ mod tests {
         assert!(frame(&ctx, &mut e).is_some());
         assert_eq!(e.contents(), "\\pxsa2;hello", "opening changes nothing");
     }
+    #[test]
+    fn it_keeps_to_its_width() {
+        let ctx = egui::Context::default();
+        let mut e = open_editor("hello");
+        for _ in 0..6 {
+            frame(&ctx, &mut e);
+        }
+        let spill = loricad_ui::widgets::dialog_spill(&ctx, TITLE).expect("drawn");
+        assert!(spill < 0.5, "spilled {spill}");
+    }
 }

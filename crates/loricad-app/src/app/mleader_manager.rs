@@ -325,3 +325,28 @@ fn list(ui: &mut egui::Ui, theme: &loricad_ui::Theme, styles: &[MLeaderStyle], s
                 });
         });
 }
+
+#[cfg(test)]
+impl LoriCADApp {
+    /// For the width tests: the manager with its New or Rename window up.
+    pub(in crate::app) fn open_mleader_prompt(&mut self, rename: bool) {
+        let id = self.state.mleader_style().id;
+        let prompt = if rename {
+            Prompt::Rename {
+                id,
+                name: "Standard".into(),
+            }
+        } else {
+            Prompt::New {
+                name: "Copy".into(),
+                start: id,
+            }
+        };
+        self.state.mleader_dialogs.manager = true;
+        self.mleader_windows.manager = Some(Ui {
+            selected: id,
+            prompt: Some(prompt),
+            problem: None,
+        });
+    }
+}

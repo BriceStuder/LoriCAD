@@ -102,7 +102,8 @@ impl LoriCADApp {
                         });
                         ui.add_space(GAP);
                         ui.vertical(|ui| {
-                            let width = (WIDTH - LEFT - GAP - 36.0).max(300.0);
+                            // What the left column and the gap leave of the row.
+                            let width = ui.available_width().max(300.0);
                             ui.set_width(width);
                             let blocked = dialog.error.is_some() || controls.reason.is_some();
                             preview_box(

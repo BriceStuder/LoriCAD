@@ -43,10 +43,24 @@ impl LoriCADApp {
                     });
                 });
                 ui.add_space(6.0);
-                ui.columns(3, |columns| {
-                    left_column(&mut columns[0], theme, &mut draft, placed);
-                    right_column(&mut columns[1], theme, &mut draft);
-                    preview_column(&mut columns[2], theme, &draft);
+                // Three equal columns, each a whole number of points wide: a
+                // fraction of a point made a column's content round up past it,
+                // and the dialog with it.
+                ui.horizontal_top(|ui| {
+                    let gaps = 2.0 * ui.spacing().item_spacing.x;
+                    let column = ((ui.available_width() - gaps) / 3.0).floor();
+                    ui.vertical(|ui| {
+                        ui.set_width(column);
+                        left_column(ui, theme, &mut draft, placed);
+                    });
+                    ui.vertical(|ui| {
+                        ui.set_width(column);
+                        right_column(ui, theme, &mut draft);
+                    });
+                    ui.vertical(|ui| {
+                        ui.set_width(column);
+                        preview_column(ui, theme, &draft);
+                    });
                 });
                 if let Some(why) = &error {
                     ui.colored_label(theme.colors.accent, why);
