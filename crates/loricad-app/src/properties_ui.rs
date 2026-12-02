@@ -168,6 +168,7 @@ fn body(ui: &mut Ui, theme: &Theme, document: &Document, selected: &[&Object]) -
     let rows = properties::common_rows(&entities);
     if !rows.is_empty() {
         let geometry = section(ui, theme, &t!("Geometry"), |ui| {
+            crate::block_name_row::show(ui, theme, &entities);
             let mut edit = None;
             for row in &rows {
                 if let Some(value) = value_row(ui, theme, document.units(), &entities, row) {
