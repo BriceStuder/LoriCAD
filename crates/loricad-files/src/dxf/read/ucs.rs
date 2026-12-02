@@ -26,6 +26,20 @@ pub(super) fn axes(record: &Record, base: i32) -> Option<Option<Ccs>> {
 }
 
 impl Importer {
+    /// A record of the VPORT table: the active one (`*Active`) says how the
+    /// Model tab's view is turned (group 51, degrees counter-clockwise). The
+    /// first such record counts.
+    pub(super) fn vport_record(&mut self, record: &Record) {
+        let active = record
+            .text(2)
+            .is_some_and(|name| name.eq_ignore_ascii_case("*Active"));
+        if active && self.document.model_twist() == 0.0 {
+            if let Some(degrees) = record.number(51) {
+                self.document.set_model_twist(degrees.to_radians());
+            }
+        }
+    }
+
     /// A record of the UCS table: a system saved by name. A name that cannot
     /// name one, or one already read, is left out.
     pub(super) fn ucs_record(&mut self, record: &Record) {

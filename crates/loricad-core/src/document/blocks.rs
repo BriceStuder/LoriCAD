@@ -155,6 +155,7 @@ impl Document {
             hidden_objects: Vec::new(),
             active_viewport: None,
             view_twist: 0.0,
+            model_twist: 0.0,
             model_ccs: crate::ccs::Ccs::WORLD,
             ccs_previous: Vec::new(),
             ..self.clone_tables()
@@ -207,6 +208,7 @@ impl Document {
             hidden_objects: Vec::new(),
             active_viewport: None,
             view_twist: 0.0,
+            model_twist: 0.0,
             model_ccs: crate::ccs::Ccs::WORLD,
             ccs_previous: Vec::new(),
             ..self.clone_tables()
@@ -260,6 +262,7 @@ impl Document {
             hidden_objects: self.hidden_objects.clone(),
             active_viewport: self.active_viewport,
             view_twist: self.view_twist,
+            model_twist: self.model_twist,
             model_ccs: self.model_ccs,
             named_ccs: self.named_ccs.clone(),
             ccs_previous: self.ccs_previous.clone(),

@@ -28,6 +28,7 @@ impl Default for Document {
             hidden_objects: Vec::new(),
             active_viewport: None,
             view_twist: 0.0,
+            model_twist: 0.0,
             model_ccs: crate::ccs::Ccs::WORLD,
             named_ccs: Vec::new(),
             ccs_previous: Vec::new(),

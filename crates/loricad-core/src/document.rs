@@ -81,6 +81,10 @@ pub struct Document {
     /// (radians counter-clockwise), for commands that work along the screen.
     /// Not part of the drawing's history or file.
     view_twist: f64,
+    /// How far the Model tab's view is turned (radians counter-clockwise),
+    /// kept from the last time it was shown, so a file reopens as it was
+    /// left. Saved in the file; not part of the drawing's history.
+    model_twist: f64,
     /// The Model tab's custom coordinate system (each layout viewport keeps
     /// its own; see `loricad_core::ccs`).
     model_ccs: crate::ccs::Ccs,

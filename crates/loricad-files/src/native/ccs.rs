@@ -57,6 +57,9 @@ pub(super) struct TableDto {
     /// The Model tab's system.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     model_ccs: Option<CcsDto>,
+    /// How far the Model tab's view is turned, in radians counter-clockwise.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    model_twist: f64,
     #[serde(
         default,
         skip_serializing_if = "Vec::is_empty",
@@ -65,12 +68,17 @@ pub(super) struct TableDto {
     named_ccs: Vec<NamedCcsDto>,
 }
 
+fn is_zero(value: &f64) -> bool {
+    *value == 0.0
+}
+
 impl TableDto {
     pub(super) fn of(document: &Document) -> Self {
         Self {
             model_ccs: document
                 .ccs_of(CcsSpace::Model)
                 .and_then(CcsDto::unless_world),
+            model_twist: document.model_twist(),
             named_ccs: document
                 .named_ccs()
                 .iter()
@@ -86,6 +94,10 @@ impl TableDto {
         if let Some(model) = self.model_ccs {
             document.set_ccs_of(CcsSpace::Model, model.read()?);
         }
+        if !self.model_twist.is_finite() {
+            return invalid("the Model tab's view twist is not a number".to_string());
+        }
+        document.set_model_twist(self.model_twist);
         let mut names = HashSet::new();
         let mut named = Vec::new();
         for n in self.named_ccs {
@@ -134,6 +146,16 @@ mod tests {
         let loaded = roundtrip(&document);
         assert_eq!(loaded.ccs_of(CcsSpace::Model), Some(turned()));
         assert_eq!(loaded.named_ccs(), document.named_ccs());
+    }
+
+    #[test]
+    fn the_model_tabs_view_twist_round_trips() {
+        let mut document = Document::default();
+        let text = String::from_utf8(NativeFormat.write(&document).unwrap().bytes).unwrap();
+        assert!(!text.contains("model_twist"));
+        document.set_model_twist(0.6);
+        let loaded = roundtrip(&document);
+        assert_eq!(loaded.model_twist(), 0.6);
     }
 
     #[test]

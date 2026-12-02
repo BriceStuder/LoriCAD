@@ -65,6 +65,7 @@ impl Importer {
             ("LTYPE", "TABLES", "LTYPE") => self.linetype_record(record),
             ("BLOCK_RECORD", "TABLES", "BLOCK_RECORD") => self.blocks.table_record(record),
             ("UCS", "TABLES", "UCS") => self.ucs_record(record),
+            ("VPORT", "TABLES", "VPORT") => self.vport_record(record),
             _ => {}
         }
     }
