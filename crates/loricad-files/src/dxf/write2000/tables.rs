@@ -26,6 +26,8 @@ pub(super) fn write_tables(
 ) {
     out.section("TABLES");
 
+    // The Model tab's view twist, in degrees counter-clockwise.
+    let twist = format!("{}", document.model_twist().to_degrees());
     let owner = table(out, h, "VPORT", 1);
     record(out, "VPORT", owner, "AcDbViewportTableRecord", h.next());
     out.pair(2, "*Active");
@@ -50,7 +52,7 @@ pub(super) fn write_tables(
         (43, "0.0"),
         (44, "0.0"),
         (50, "0.0"),
-        (51, "0.0"),
+        (51, twist.as_str()),
         (71, "0"),
         (72, "1000"),
         (73, "1"),

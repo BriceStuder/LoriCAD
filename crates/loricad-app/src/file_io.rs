@@ -14,7 +14,7 @@ use loricad_core::plot::PlotSpace;
 
 use crate::files::{display_name, same_file};
 use crate::io::Done;
-use crate::state::AppState;
+use crate::state::{AppState, Doc};
 use loricad_commands::Wording;
 use loricad_ui::key;
 
@@ -215,7 +215,7 @@ impl AppState {
             let objects = loaded.document.len();
             let session = Session::recovered(loaded.document);
             let doc = self.install_document(title, session);
-            doc.view.request_zoom_extents();
+            doc.show_as_saved();
             self.commit_recent(path);
             let text = if loaded.warnings.is_empty() {
                 key!("Imported %{file}: %{objects}")
@@ -233,7 +233,7 @@ impl AppState {
         let session = Session::with_document(loaded.document);
         let doc = self.install_document(title.clone(), session);
         doc.path = Some(path.to_owned());
-        doc.view.request_zoom_extents();
+        doc.show_as_saved();
         self.commit_recent(path);
         self.set_message(Wording::new(key!("Opened %{name}"), &[("name", &title)]));
     }
@@ -422,6 +422,17 @@ impl AppState {
 
 /// These run the worker on its own thread, as the app does; the tests in
 /// `files.rs` run it inline.
+impl Doc {
+    /// Show a drawing just loaded: the extents, with the Model tab turned as
+    /// it was left (zero when the file says nothing).
+    pub(crate) fn show_as_saved(&mut self) {
+        match self.session.document().model_twist() {
+            0.0 => self.view.request_zoom_extents(),
+            twist => self.view.request_plan(twist),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;

@@ -32,6 +32,17 @@ impl Document {
         self.view_twist = if twist.is_finite() { twist } else { 0.0 };
     }
 
+    /// How far the Model tab's view was turned when last shown, in radians
+    /// counter-clockwise. Saved with the drawing.
+    pub fn model_twist(&self) -> f64 {
+        self.model_twist
+    }
+
+    /// Remember how the Model tab's view is turned. Not an edit.
+    pub fn set_model_twist(&mut self, twist: f64) {
+        self.model_twist = if twist.is_finite() { twist } else { 0.0 };
+    }
+
     /// The space whose coordinate system is in force: the viewport being
     /// worked through, or else the Model tab. A layout's sheet has none.
     pub fn active_ccs_space(&self) -> Option<CcsSpace> {

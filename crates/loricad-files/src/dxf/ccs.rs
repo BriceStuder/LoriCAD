@@ -256,6 +256,15 @@ mod tests {
     }
 
     #[test]
+    fn the_model_tabs_view_twist_round_trips() {
+        let mut document = Document::default();
+        document.set_model_twist(0.6);
+        let back = round_trip(&document);
+        assert!((back.model_twist() - 0.6).abs() < 1e-9);
+        assert_eq!(round_trip(&Document::default()).model_twist(), 0.0);
+    }
+
+    #[test]
     fn a_turned_viewport_keeps_its_twist_and_view() {
         let mut document = Document::default();
         let mut layout = document.new_layout("Sheet", 297.0, 210.0);

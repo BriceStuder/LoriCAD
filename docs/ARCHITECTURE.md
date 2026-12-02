@@ -743,7 +743,12 @@ only the camera turns.
   CCS View lines the system up with the turned view.
 - **Saved.** A viewport's twist is `Viewport::twist` in `.lcad` and DXF
   group 51 (degrees), with the view centre in the viewport's own axes. The
-  Model tab's twist is a view setting like its zoom: it is not saved.
+  Model tab's twist is `Document::model_twist` (kept up to date from the view
+  each frame, not an edit and not an undo step): `.lcad` `model_twist` (radians,
+  left out when 0) and DXF group 51 of the `*Active` VPORT record (degrees; a
+  turned Model tab makes the writer use R2000, as R12 writes no VPORT). A file
+  opens turned as it was left (`Doc::show_as_saved`, then the extents); the
+  Model tab's zoom and centre are still not saved.
 - **The navigation gizmo.** In the top right of the drawing (the View ribbon's Gizmo
   toggle, `NAVGIZMO` and Settings > Display > Navigation turn it off;
   `Settings::show_nav_gizmo`), shown in the Model tab and

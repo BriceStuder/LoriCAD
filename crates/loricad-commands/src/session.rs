@@ -121,11 +121,17 @@ impl Session {
         }
     }
 
-    /// Tell the document how the view being worked in is turned. Not an
-    /// edit; run every frame, so nothing is copied when it is unchanged.
+    /// Tell the document how the view being worked in is turned, and, when
+    /// that is the Model tab's, remember it to be saved with the drawing. Not
+    /// an edit; run every frame, so nothing is copied when it is unchanged.
+    /// Call after `set_active_space`, which says which view this is.
     pub fn set_view_twist(&mut self, twist: f64) {
         if self.document.view_twist().to_bits() != twist.to_bits() {
             self.document_mut().set_view_twist(twist);
+        }
+        let in_model = self.document.active_ccs_space() == Some(loricad_core::CcsSpace::Model);
+        if in_model && self.document.model_twist().to_bits() != twist.to_bits() {
+            self.document_mut().set_model_twist(twist);
         }
     }
 
