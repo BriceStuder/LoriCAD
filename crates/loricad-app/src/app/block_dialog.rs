@@ -152,13 +152,8 @@ fn why_is_shown(draft: &BlockDraft) -> bool {
 /// The name, with a list of the blocks there are.
 fn name_row(ui: &mut egui::Ui, draft: &mut BlockDraft, names: &[String]) {
     ui.label(t!("Name:"));
-    ui.horizontal(|ui| {
-        // What is left of the row, less the list button and the gap before it.
-        let room = (ui.available_width() - 46.0).max(120.0);
-        let field = ui.add(egui::TextEdit::singleline(&mut draft.name).desired_width(room));
-        if !field.has_focus() && draft.name.is_empty() {
-            field.request_focus();
-        }
+    let mut chosen = None;
+    let field = widgets::field_row(ui, &mut draft.name, |ui| {
         ui.add_enabled_ui(!names.is_empty(), |ui| {
             egui::ComboBox::from_id_salt("block_names")
                 .width(14.0)
@@ -166,12 +161,18 @@ fn name_row(ui: &mut egui::Ui, draft: &mut BlockDraft, names: &[String]) {
                 .show_ui(ui, |ui| {
                     for name in names {
                         if ui.selectable_label(false, name).clicked() {
-                            draft.name.clone_from(name);
+                            chosen = Some(name.clone());
                         }
                     }
                 });
         });
     });
+    if let Some(name) = chosen {
+        draft.name = name;
+    }
+    if !field.has_focus() && draft.name.is_empty() {
+        field.request_focus();
+    }
 }
 
 fn base_point(

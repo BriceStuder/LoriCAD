@@ -26,6 +26,10 @@ pub(crate) enum Chosen {
     Cancel,
 }
 
+/// What the border of `list` takes of its room: its margin and its stroke, both sides.
+const LIST_FRAME: f32 = 2.0 * (LIST_MARGIN + 1.0);
+const LIST_MARGIN: f32 = 2.0;
+
 /// A bordered, scrolling list of `rows` (text, selected); the row clicked.
 fn list(
     ui: &mut egui::Ui,
@@ -39,7 +43,7 @@ fn list(
     egui::Frame::new()
         .fill(theme.colors.input_bg)
         .stroke(egui::Stroke::new(1.0_f32, theme.colors.border))
-        .inner_margin(2.0)
+        .inner_margin(LIST_MARGIN)
         .show(ui, |ui| {
             ui.set_width(width);
             egui::ScrollArea::vertical()
@@ -140,7 +144,7 @@ fn value_column(
         .enumerate()
         .map(|(i, f)| (f.label.clone(), i == draft.format))
         .collect();
-    let width = ui.available_width() - 8.0;
+    let width = ui.available_width() - LIST_FRAME;
     if let Some(i) = list(ui, theme, "field_formats", width, height, &rows) {
         draft.format = i;
     }

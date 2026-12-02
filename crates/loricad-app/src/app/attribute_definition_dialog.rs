@@ -14,9 +14,11 @@ use rust_i18n::t;
 use super::LoriCADApp;
 
 const WIDTH: f32 = 560.0;
-const LEFT: f32 = 215.0;
-const RIGHT: f32 = 310.0;
-const FIELD: f32 = 150.0;
+/// How the two columns share the body: the left one takes this much of the room
+/// they have between them.
+const LEFT_SHARE: f32 = 0.4;
+/// The space between the two columns.
+const COLUMN_GAP: f32 = 8.0;
 
 /// A control AutoCAD has that LoriCAD cannot act on yet, shown switched
 /// off; `label` and `why` are English, marked with `key!`.
@@ -72,15 +74,19 @@ impl LoriCADApp {
             WIDTH,
             |ui| {
                 ui.horizontal_top(|ui| {
+                    // What the body has, less the gaps, shared between the columns.
+                    let room =
+                        ui.available_width() - COLUMN_GAP - 2.0 * ui.spacing().item_spacing.x;
+                    let left = (room * LEFT_SHARE).floor();
                     ui.vertical(|ui| {
-                        ui.set_width(LEFT);
+                        ui.set_width(left);
                         modes(ui, theme, &mut draft);
                         ui.add_space(6.0);
                         insertion(ui, theme, &mut draft);
                     });
-                    ui.add_space(8.0);
+                    ui.add_space(COLUMN_GAP);
                     ui.vertical(|ui| {
-                        ui.set_width(RIGHT);
+                        ui.set_width(room - left);
                         attribute(ui, theme, &mut draft);
                         ui.add_space(6.0);
                         text_settings(ui, theme, &mut draft, &styles);
@@ -122,7 +128,6 @@ impl LoriCADApp {
 
 fn modes(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut DefinitionDraft) {
     widgets::group_box(ui, theme, &t!("Mode"), |ui| {
-        ui.set_width(LEFT - 24.0);
         ui.checkbox(&mut draft.invisible, t!("Invisible"));
         ui.checkbox(&mut draft.constant, t!("Constant"));
         // A constant attribute is never asked for, so it is not verified or preset.
@@ -145,7 +150,6 @@ fn modes(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut DefinitionDra
 
 fn insertion(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut DefinitionDraft) {
     widgets::group_box(ui, theme, &t!("Insertion Point"), |ui| {
-        ui.set_width(LEFT - 24.0);
         ui.checkbox(&mut draft.on_screen, t!("Specify on-screen"));
         let typed = !draft.on_screen;
         egui::Grid::new("attdef_point")
@@ -168,14 +172,14 @@ fn insertion(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut Definitio
 
 fn attribute(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut DefinitionDraft) {
     widgets::group_box(ui, theme, &t!("Attribute"), |ui| {
-        ui.set_width(RIGHT - 24.0);
         egui::Grid::new("attdef_attribute")
             .num_columns(2)
             .spacing([8.0, 6.0])
             .show(ui, |ui| {
                 ui.label(t!("Tag:"));
-                let tag =
-                    ui.add(egui::TextEdit::singleline(&mut draft.tag).desired_width(FIELD + 60.0));
+                let tag = ui.add(
+                    egui::TextEdit::singleline(&mut draft.tag).desired_width(ui.available_width()),
+                );
                 if !tag.has_focus() && draft.tag.is_empty() {
                     tag.request_focus();
                 }
@@ -183,15 +187,12 @@ fn attribute(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut Definitio
                 ui.add_enabled(!draft.constant, egui::Label::new(t!("Prompt:")));
                 ui.add_enabled(
                     !draft.constant,
-                    egui::TextEdit::singleline(&mut draft.prompt).desired_width(FIELD + 60.0),
+                    egui::TextEdit::singleline(&mut draft.prompt)
+                        .desired_width(ui.available_width()),
                 );
                 ui.end_row();
                 ui.label(t!("Default:"));
-                ui.horizontal(|ui| {
-                    ui.add(
-                        egui::TextEdit::singleline(&mut draft.default_value)
-                            .desired_width(FIELD + 28.0),
-                    );
+                widgets::field_row(ui, &mut draft.default_value, |ui| {
                     ui.add_enabled(false, egui::Button::new("\u{2630}"))
                         .on_disabled_hover_text(t!("Fields are not evaluated yet."));
                 });
@@ -207,14 +208,13 @@ fn text_settings(
     styles: &[(TextStyleId, String)],
 ) {
     widgets::group_box(ui, theme, &t!("Text Settings"), |ui| {
-        ui.set_width(RIGHT - 24.0);
         egui::Grid::new("attdef_text")
             .num_columns(2)
             .spacing([8.0, 6.0])
             .show(ui, |ui| {
                 ui.label(t!("Justification:"));
                 egui::ComboBox::from_id_salt("attdef_justification")
-                    .width(FIELD)
+                    .width(ui.available_width())
                     .selected_text(tr(draft.justification.label()))
                     .show_ui(ui, |ui| {
                         for j in Justification::ALL {
@@ -228,7 +228,7 @@ fn text_settings(
                     .find(|(id, _)| *id == draft.style)
                     .map_or("?", |(_, name)| name.as_str());
                 egui::ComboBox::from_id_salt("attdef_style")
-                    .width(FIELD)
+                    .width(ui.available_width())
                     .selected_text(shown)
                     .show_ui(ui, |ui| {
                         for (id, name) in styles {
