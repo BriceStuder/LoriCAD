@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 
 use loricad_commands::{
     Cancelled, Editor, ModifyEntities, NumberOptions, Options, PointOptions, SetBlockEditorDynamic,
+    Wording,
 };
 use loricad_core::block::{
     ActionId, BlockObjectId, DynamicAction, DynamicActionKind, DynamicBlock, DynamicFamily,
@@ -27,7 +28,7 @@ use crate::dynamic_parameter_cmd::{
     xy_parameter,
 };
 use crate::dynamic_visibility_cmd::visibility_parameter;
-use crate::text::plural;
+use crate::message_language::because;
 
 /// The schema being drafted, or an empty one.
 pub(crate) fn draft(ed: &Editor) -> Result<DynamicBlock, Cancelled> {
@@ -52,7 +53,7 @@ pub(crate) fn commit(
 pub fn bparameter(ed: &mut Editor) -> Result<(), Cancelled> {
     let mut schema = draft(ed)?;
     if schema.parameters.len() >= DynamicBlock::MAX_PARAMETERS {
-        ed.say("The block has as many parameters as it can.");
+        ed.say(key!("The block has as many parameters as it can."));
         return Ok(());
     }
     let parameter = match ed
@@ -77,14 +78,16 @@ pub fn bparameter(ed: &mut Editor) -> Result<(), Cancelled> {
         "Point" => point_parameter(ed, &schema)?,
         "Lookup" => {
             if input_candidates(&schema).is_empty() {
-                ed.say("A lookup needs a linear, rotation or flip parameter to take values from.");
+                ed.say(key!(
+                    "A lookup needs a linear, rotation or flip parameter to take values from."
+                ));
                 return Ok(());
             }
             lookup_parameter(ed, &schema)?
         }
         "Visibility" => {
             if schema.visibility().is_some() {
-                ed.say("The block has a visibility parameter already.");
+                ed.say(key!("The block has a visibility parameter already."));
                 return Ok(());
             }
             visibility_parameter(ed, &schema)?
@@ -95,7 +98,10 @@ pub fn bparameter(ed: &mut Editor) -> Result<(), Cancelled> {
     schema.parameters.push(parameter);
     schema.next_parameter_id += 1;
     commit(ed, "Add parameter", schema)?;
-    ed.say(format!("Parameter \"{name}\" added."));
+    ed.say(Wording::new(
+        key!("Parameter \"%{name}\" added."),
+        &[("name", &name)],
+    ));
     Ok(())
 }
 
@@ -103,7 +109,7 @@ pub fn bparameter(ed: &mut Editor) -> Result<(), Cancelled> {
 /// selection, without attribute definitions. `None` after saying why when
 /// nothing is left.
 pub(crate) fn select_objects(ed: &mut Editor) -> Result<Option<Vec<BlockObjectId>>, Cancelled> {
-    let picked = ed.pickset_or_select("Select objects")?;
+    let picked = ed.pickset_or_select(key!("Select objects"))?;
     let (usable, skipped) = ed.read(move |doc| {
         let mut usable = BTreeSet::new();
         let mut skipped = 0usize;
@@ -119,25 +125,28 @@ pub(crate) fn select_objects(ed: &mut Editor) -> Result<Option<Vec<BlockObjectId
         (usable, skipped)
     })?;
     if skipped > 0 {
-        ed.say(format!(
-            "{} left out: an action cannot move an attribute definition.",
-            plural(skipped, "attribute definition")
+        ed.say(Wording::count(
+            skipped,
+            key!("%{count} attribute definition left out: an action cannot move an attribute definition."),
+            key!("%{count} attribute definitions left out: an action cannot move an attribute definition."),
         ));
     }
     if usable.is_empty() {
-        ed.say("No objects were selected.");
+        ed.say(key!("No objects were selected."));
         return Ok(None);
     }
     Ok(Some(usable.into_iter().collect()))
 }
 
-/// Which of `names` the user means.
+/// Which of `names` the user means; `message` is a `key!` ending in
+/// `<%{default}>`.
 pub(crate) fn ask_choice(ed: &Editor, message: &str, names: &[String]) -> Result<usize, Cancelled> {
     if names.len() == 1 {
         return Ok(0);
     }
     let mut options =
-        Options::<String>::new(format!("{message} <{}>", names[0])).default(names[0].clone());
+        Options::<String>::from_wording(Wording::new(message, &[("default", &names[0])]))
+            .default(names[0].clone());
     for name in names {
         options = options.keyword(name.clone(), name.clone());
     }
@@ -150,11 +159,11 @@ pub(crate) fn ask_choice(ed: &Editor, message: &str, names: &[String]) -> Result
 pub fn baction(ed: &mut Editor) -> Result<(), Cancelled> {
     let schema = draft(ed)?;
     if schema.parameters.is_empty() {
-        ed.say("Add a parameter with BPARAMETER first.");
+        ed.say(key!("Add a parameter with BPARAMETER first."));
         return Ok(());
     }
     if schema.actions.len() >= DynamicBlock::MAX_ACTIONS {
-        ed.say("The block has as many actions as it can.");
+        ed.say(key!("The block has as many actions as it can."));
         return Ok(());
     }
     let chosen = ed.get_keyword(
@@ -197,14 +206,15 @@ pub fn baction(ed: &mut Editor) -> Result<(), Cancelled> {
         .filter(|p| follows(p.kind.family()))
         .collect();
     if usable.is_empty() {
-        ed.say(format!(
-            "A {} action needs a {need} parameter.",
-            chosen.to_lowercase()
-        ));
+        ed.say(
+            Wording::new(key!("A %{type} action needs a %{need} parameter."), &[])
+                .part("type", Wording::in_context("word", chosen.to_lowercase()))
+                .part("need", Wording::in_context("parameter kind", need)),
+        );
         return Ok(());
     }
     let names: Vec<String> = usable.iter().map(|p| p.name.clone()).collect();
-    let parameter = usable[ask_choice(ed, "Select parameter", &names)?].id;
+    let parameter = usable[ask_choice(ed, key!("Select parameter <%{default}>"), &names)?].id;
     let Some(objects) = select_objects(ed)? else {
         return Ok(());
     };
@@ -227,26 +237,31 @@ pub fn baction(ed: &mut Editor) -> Result<(), Cancelled> {
         _ => {}
     }
     let frame = if stretch {
-        let first = ed.get_point(PointOptions::new("Specify first corner of stretch frame"))?;
+        let first = ed.get_point(PointOptions::new(key!(
+            "Specify first corner of stretch frame"
+        )))?;
         let second = loop {
-            let second = ed.get_corner(first, PointOptions::new("Specify opposite corner"))?;
+            let second =
+                ed.get_corner(first, PointOptions::new(key!("Specify opposite corner")))?;
             if (second.x - first.x).abs() > EPS && (second.y - first.y).abs() > EPS {
                 break second;
             }
-            ed.say("The stretch frame has no width or no height.");
+            ed.say(key!("The stretch frame has no width or no height."));
         };
         Some(Bounds::from_points(first, second))
     } else {
         None
     };
     let multiplier = loop {
-        let m = ed.get_number(NumberOptions::new("Specify distance multiplier").default(1.0))?;
+        let m =
+            ed.get_number(NumberOptions::new(key!("Specify distance multiplier")).default(1.0))?;
         if m.is_finite() && m > 0.0 {
             break m;
         }
-        ed.say("The multiplier must be above zero.");
+        ed.say(key!("The multiplier must be above zero."));
     };
-    let angle_offset = ed.get_angle(NumberOptions::new("Specify angle offset").default(0.0))?;
+    let angle_offset =
+        ed.get_angle(NumberOptions::new(key!("Specify angle offset")).default(0.0))?;
     let kind = match frame {
         Some(frame) => DynamicActionKind::Stretch {
             objects,
@@ -279,7 +294,12 @@ fn add_action(
     kind: impl FnOnce(&DynamicBlock) -> DynamicActionKind,
 ) -> Result<(), Cancelled> {
     let taken: Vec<&str> = schema.actions.iter().map(|a| a.name.as_str()).collect();
-    let name = ask_name(ed, "Enter action name", &free_name(prefix, &taken), &taken)?;
+    let name = ask_name(
+        ed,
+        Wording::plain(key!("Enter action name <%{default}>")),
+        &free_name(prefix, &taken),
+        &taken,
+    )?;
     let kind = kind(&schema);
     let id = ActionId(schema.next_action_id);
     schema.next_action_id += 1;
@@ -295,11 +315,14 @@ fn add_action(
         candidate.check(&ids)
     })?;
     if let Err(why) = ok {
-        ed.say(format!("The action cannot be added: {why}."));
+        ed.say(because(key!("The action cannot be added: %{why}."), why));
         return Ok(());
     }
     commit(ed, "Add action", schema)?;
-    ed.say(format!("Action \"{name}\" added."));
+    ed.say(Wording::new(
+        key!("Action \"%{name}\" added."),
+        &[("name", &name)],
+    ));
     Ok(())
 }
 
@@ -307,11 +330,11 @@ fn add_action(
 pub fn bactionset(ed: &mut Editor) -> Result<(), Cancelled> {
     let mut schema = draft(ed)?;
     if schema.actions.is_empty() {
-        ed.say("Add an action with BACTION first.");
+        ed.say(key!("Add an action with BACTION first."));
         return Ok(());
     }
     let names: Vec<String> = schema.actions.iter().map(|a| a.name.clone()).collect();
-    let at = ask_choice(ed, "Select action", &names)?;
+    let at = ask_choice(ed, key!("Select action <%{default}>"), &names)?;
     let Some(chosen) = select_objects(ed)? else {
         return Ok(());
     };
@@ -328,21 +351,24 @@ pub fn bactionset(ed: &mut Editor) -> Result<(), Cancelled> {
         candidate.check(&ids)
     })?;
     if let Err(why) = ok {
-        ed.say(format!("The selection cannot be used: {why}."));
+        ed.say(because(key!("The selection cannot be used: %{why}."), why));
         return Ok(());
     }
     let name = names[at].clone();
     commit(ed, "Change action objects", schema)?;
-    ed.say(format!(
-        "Action \"{name}\" now acts on {}.",
-        plural(count, "object")
-    ));
+    ed.say(
+        Wording::new(
+            key!("Action \"%{name}\" now acts on %{objects}."),
+            &[("name", &name)],
+        )
+        .part("objects", crate::text::objects(count)),
+    );
     Ok(())
 }
 
 /// RESETBLOCK: put dynamic block references back to the definition's values.
 pub fn resetblock(ed: &mut Editor) -> Result<(), Cancelled> {
-    let picked = ed.pickset_or_select("Select dynamic block references")?;
+    let picked = ed.pickset_or_select(key!("Select dynamic block references"))?;
     let (dynamic, changed): (usize, Vec<(EntityId, Entity)>) = ed.read(move |doc| {
         let mut dynamic = 0usize;
         let mut changed = Vec::new();
@@ -359,7 +385,7 @@ pub fn resetblock(ed: &mut Editor) -> Result<(), Cancelled> {
         (dynamic, changed)
     })?;
     if dynamic == 0 {
-        ed.say("No dynamic block references selected.");
+        ed.say(key!("No dynamic block references selected."));
         return Ok(());
     }
     let count = changed.len();
@@ -369,9 +395,10 @@ pub fn resetblock(ed: &mut Editor) -> Result<(), Cancelled> {
             Ok(())
         })?;
     }
-    ed.say(format!(
-        "Reset {}.",
-        plural(count, "dynamic block reference")
+    ed.say(Wording::count(
+        count,
+        key!("Reset %{count} dynamic block reference."),
+        key!("Reset %{count} dynamic block references."),
     ));
     Ok(())
 }

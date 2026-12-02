@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use loricad_commands::{DynamicDimensions, Prompt, Wants};
 use loricad_core::units::{format_angle, format_length, parse_angle, parse_length};
 use loricad_core::{AngleFormat, Point, Units};
+use loricad_ui::key;
 
 use crate::cmdline::parse_number;
 use crate::coordinates::{parse_point_with_mode, CoordinateMode, Reading};
@@ -203,8 +204,9 @@ impl DynamicInputState {
             return Ok(());
         }
         if !self.draft.trim().is_empty() {
-            let value = parse_field(current, &self.draft, reading)
-                .ok_or("Enter a finite numeric value before locking this field.")?;
+            let value = parse_field(current, &self.draft, reading).ok_or(key!(
+                "Enter a finite numeric value before locking this field."
+            ))?;
             // Half the length and the whole length say the same thing: the
             // one locked last counts.
             match current {
@@ -419,7 +421,7 @@ impl DynamicInputState {
         {
             let point = self
                 .constrained_point(ask, settings, reading)
-                .ok_or("Move the cursor to set a direction first.")?;
+                .ok_or(key!("Move the cursor to set a direction first."))?;
             return Ok(point_text(point));
         }
         Ok(self.draft.clone())

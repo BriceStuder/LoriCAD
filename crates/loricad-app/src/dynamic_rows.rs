@@ -8,10 +8,11 @@
 //! reads a typed one divided by it.
 
 use eframe::egui::{self, Ui};
-use loricad_commands::ModifyEntities;
+use loricad_commands::{ModifyEntities, Wording};
 use loricad_core::block::{DynamicParameterKind, DynamicValue, ParameterId};
 use loricad_core::{Entity, EntityKind, Insert, Units};
 use loricad_ui::i18n::tr;
+use loricad_ui::key;
 use loricad_ui::Theme;
 
 use crate::attr_rows::{cell_combo, VARIES};
@@ -257,9 +258,9 @@ impl AppState {
         if changes.is_empty() {
             return;
         }
-        self.message = format!("Changed {label}");
         doc.session
             .perform(ModifyEntities::new("Edit dynamic property", changes));
+        self.set_message(Wording::new(key!("Changed %{label}"), &[("label", &label)]));
     }
 }
 

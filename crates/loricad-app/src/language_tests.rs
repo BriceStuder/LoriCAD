@@ -56,7 +56,13 @@ fn every_translated_text_is_still_in_the_code() {
         for (key, _) in backend.messages_for_locale(&locale).unwrap_or_default() {
             // Options ("[Undo]") are checked in `option_language_tests.rs`,
             // command names ("$LINE") in `command_language_tests.rs`.
-            let elsewhere = key.starts_with('[') || key.starts_with('$');
+            // Contexts ("step: Move", "word: distance") are given to
+            // `Wording::in_context`, so they are not written whole.
+            let elsewhere = key.starts_with('[')
+                || key.starts_with('$')
+                || ["step: ", "word: ", "label word: ", "parameter kind: "]
+                    .iter()
+                    .any(|context| key.starts_with(context));
             if !elsewhere && !used.contains(key.as_ref()) {
                 stale.push(format!("{locale}: {key:?}"));
             }

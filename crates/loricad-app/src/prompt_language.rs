@@ -9,7 +9,7 @@ use loricad_ui::i18n::tr;
 /// a value in it is translated by its wording, then filled.
 pub fn shown(ask: &Prompt) -> String {
     match &ask.wording {
-        Some(wording) => wording.fill(&tr(&wording.text)),
+        Some(wording) => wording.shown(&|text| tr(text)),
         None => tr(&ask.message).into_owned(),
     }
 }

@@ -190,11 +190,15 @@ impl AppState {
         {
             Ok(save) => save,
             Err(why) => {
-                self.tell(why.to_owned());
+                self.tell(crate::why_language::wording(why));
                 return false;
             }
         };
-        let mut notes: Vec<Wording> = save.notes.iter().map(Wording::from).collect();
+        let mut notes: Vec<Wording> = save
+            .notes
+            .iter()
+            .map(|n| crate::why_language::wording(n))
+            .collect();
         for action in &save.removed_actions {
             notes.push(Wording::new(
                 key!("Action \"%{action}\" was removed: none of its objects is left."),
