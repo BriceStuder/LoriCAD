@@ -632,6 +632,9 @@ an angle is radians counter-clockwise from east. Units only decide the text.
   2D), architectural display of areas (areas stay decimal), and a unit-aware
   grid spacing and Settings suffix (both still say `mm`).
 
+## Inquiry commands (built)
+DIST and AREA (`measure_cmd.rs`), RADIUS and ANGLE (AutoCAD's `MEASUREGEOM` options, typed as `RADIUS` and `ANGLE`) and ID (`measure_geom_cmd.rs`, which also registers all five) only ask and say; none changes the drawing. The maths is `loricad_core::measure` (`separation`, `corners`, `angle_at`, `lines_angle`). An angle is a size, so it is written in the drawing's angle format counted from zero and counter-clockwise, whatever `ANGBASE` and `ANGDIR` are. ANGLE reads an arc's sweep, two points on a circle, two lines (the corner their picks are on) or a vertex and two points (Enter at the first prompt), and always says 0 to 180 degrees except for an arc. ID says the point in the coordinate system in force.
+
 ## Custom coordinate system (built: the system, input, drawing aids and the CCS command)
 
 AutoCAD's user coordinate system (UCS) under our own name: the **custom
