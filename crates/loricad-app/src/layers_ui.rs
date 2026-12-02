@@ -11,6 +11,7 @@ use crate::colour_ui::{self, Pick};
 use crate::layer_cells::{cell_text, fit_text, layers_in_use};
 use crate::layer_columns::{header, Columns, Layout, ROW_HEIGHT};
 use crate::layer_menu::{self, MenuPick};
+use crate::layer_naming;
 use crate::layer_selection::LayerSelection;
 use crate::layers::{LayerEdit, LayerFlag};
 use crate::linetype_ui;
@@ -26,10 +27,11 @@ pub fn show(
     target: Option<FreezeTarget>,
 ) -> Option<LayerEdit> {
     let in_use = layers_in_use(ui, document, token);
-    let base = ui.make_persistent_id("layers_panel");
+    let base = layer_naming::panel_id();
     let mut selection = LayerSelection::load(ui.ctx(), base.with("selection"), document);
     let order: Vec<LayerId> = document.layers_by_name().iter().map(|l| l.id).collect();
-    let mut edit = None;
+    // Enter just after a name was typed: the next layer.
+    let mut edit = layer_naming::take_enter(ui.ctx()).then_some(LayerEdit::New);
 
     ui.add_space(4.0);
     ui.horizontal(|ui| {
@@ -118,7 +120,11 @@ pub fn show(
         });
     match layer_menu::show(ui, theme, menu_key, &selection) {
         Some(MenuPick::Edit(action)) => edit = Some(action),
-        Some(MenuPick::Rename(id)) => start_rename(ui, base, id, document),
+        Some(MenuPick::Rename(id)) => {
+            if let Some(layer) = document.layer(id) {
+                layer_naming::start(ui.ctx(), id, &layer.name);
+            }
+        }
         Some(MenuPick::SelectAll) => selection.select_all(&order),
         Some(MenuPick::SelectAllButCurrent) => {
             selection.select_all_but(&order, document.current_layer())
@@ -129,18 +135,6 @@ pub fn show(
     }
     selection.store(ui.ctx(), base.with("selection"));
     edit
-}
-
-/// Put the name cell of layer `id` into editing, as a double-click does.
-fn start_rename(ui: &Ui, base: egui::Id, id: LayerId, document: &Document) {
-    let Some(layer) = document.layer(id) else {
-        return;
-    };
-    let editing_id = base.with(("layer", id)).with("renaming");
-    ui.data_mut(|d| {
-        d.insert_temp(editing_id, true);
-        d.insert_temp(editing_id.with("text"), layer.name.clone());
-    });
 }
 
 /// What a row reported.
@@ -230,29 +224,9 @@ fn row(
         result.edit = Some(LayerEdit::SetCurrent(layer.id));
     }
 
-    // Name: double-click to rename.
-    let editing_id = id.with("renaming");
-    let editing = ui.data(|d| d.get_temp::<bool>(editing_id)).unwrap_or(false);
-    if editing {
-        let mut text = ui
-            .data(|d| d.get_temp::<String>(editing_id.with("text")))
-            .unwrap_or_else(|| layer.name.clone());
-        let field = ui.put(
-            cols.name.shrink2(egui::vec2(2.0, 1.0)),
-            egui::TextEdit::singleline(&mut text).id(editing_id.with("edit")),
-        );
-        if !field.has_focus() && !field.lost_focus() {
-            field.request_focus();
-        }
-        let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
-        if field.lost_focus() {
-            if !escape {
-                result.edit = Some(LayerEdit::Rename(layer.id, text.clone()));
-            }
-            ui.data_mut(|d| d.insert_temp(editing_id, false));
-        } else {
-            ui.data_mut(|d| d.insert_temp(editing_id.with("text"), text));
-        }
+    // Name: double-click to rename (see `layer_naming`).
+    if layer_naming::is_naming(ui, layer.id) {
+        result.edit = layer_naming::field(ui, cols.name, layer);
     } else {
         let cut = fit_text(ui, theme, cols.name, &layer.name, name_color);
         let mut name = ui.interact(cols.name, id.with("name"), Sense::click());
@@ -263,10 +237,7 @@ fn row(
             result.select = true;
         }
         if name.double_clicked() && layer.id != LayerId::DEFAULT {
-            ui.data_mut(|d| {
-                d.insert_temp(editing_id, true);
-                d.insert_temp(editing_id.with("text"), layer.name.clone());
-            });
+            layer_naming::start(ui.ctx(), layer.id, &layer.name);
         }
     }
 
