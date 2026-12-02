@@ -116,7 +116,7 @@ impl Typed {
 /// until Enter; each block placed is noted as `recent`.
 pub fn place(
     ed: &mut Editor,
-    block: Arc<BlockDef>,
+    mut block: Arc<BlockDef>,
     live: LiveOptions,
     recent: RecentBlock,
 ) -> Result<(), Cancelled> {
@@ -125,21 +125,29 @@ pub fn place(
         let Some(placement) = ask_placement(ed, &block, &live, ratio)? else {
             return Ok(());
         };
-        let attributes = ask_values(ed, &block, placement.scale, placement.rotation)?;
+        let values = ask_values(ed, &block, placement.scale, placement.rotation)?;
         let entity = placed(
             &block,
             placement.at,
             placement.scale,
             placement.rotation,
-            attributes,
+            values.references,
         );
+        let name = block.name.clone();
         ed.transaction("Insert", move |tx| {
             tx.add(entity);
+            crate::attribute_prompt::save_numbering(tx, &name, &values.numbering);
             Ok(())
         })?;
         note(ed, recent.clone());
         if !again(&live) {
             return Ok(());
+        }
+        // A "+1" tick redefines the block: the next one is placed from the
+        // record the drawing holds now, never the one this began with.
+        let id = block.id;
+        if let Some(current) = ed.read(move |doc| doc.block(id).cloned())? {
+            block = current;
         }
     }
 }

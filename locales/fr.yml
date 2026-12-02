@@ -1409,6 +1409,9 @@
 "$RESETBLOCK": "REINITBLOC"
 "$DIST": "DIST, DI"
 "$AREA": "AIRE, AI, SURF"
+"$ID": "ID"
+"$MEASUREGEOM RADIUS": "MESURERGEOM RAYON, RAYON"
+"$MEASUREGEOM ANGLE": "MESURERGEOM ANGLE, ANGLE"
 "$UNITS": "UNITES, UI, DDUNITS"
 "$DWGPROPS": "PROPDESS"
 "$SETVAR": "MODIFVAR, MDV"
@@ -2750,6 +2753,7 @@
 "Invisible: not shown in the drawing": "Invisible : non affiché dans le dessin"
 "Constant: the same in every insert": "Constante : la même dans chaque insertion"
 "Insert a field": "Insérer un champ"
+"Number: each insert takes the next number": "Numéroter : chaque insertion prend le numéro suivant"
 
 # Dialogs, part 2 (step 7d): text, dimension and multileader styles, Block
 # Definition, attributes, Field, the text editor and its Paragraph dialog,

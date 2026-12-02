@@ -189,6 +189,7 @@ impl DefinitionDraft {
             flags: self.flags(),
             lock_position: self.lock_position,
             field_length: 0,
+            numbered: false,
             text,
         }
     }

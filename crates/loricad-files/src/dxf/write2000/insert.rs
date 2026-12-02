@@ -112,6 +112,7 @@ pub(super) fn attribute_definition(
         &d.text,
         d.lock_position,
     );
+    crate::dxf::attribute_numbering::write(out, d);
     Ok(())
 }
 

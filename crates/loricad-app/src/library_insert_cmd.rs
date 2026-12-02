@@ -190,7 +190,11 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
     let from = def.unit;
     let units = ed.read(move |doc| InsertUnits::ratio(from, doc.units().insert))?;
     let (at, scale, rotation) = ask_placement(ed, &def, units)?;
-    let values = ask_values(ed, &def, (scale.0 * units, scale.1 * units), rotation)?
+    let asked = ask_values(ed, &def, (scale.0 * units, scale.1 * units), rotation)?;
+    let numbering = asked.numbering;
+    let name = def.name.clone();
+    let values = asked
+        .references
         .into_iter()
         .map(|r| r.value)
         .collect::<Vec<FieldText>>();
@@ -209,7 +213,10 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
         tx.perform(action);
         let refused = guard.lock().map_or(None, |r| r.refused);
         match refused {
-            None => Ok(()),
+            None => {
+                crate::attribute_prompt::save_numbering(tx, &name, &numbering);
+                Ok(())
+            }
             Some(_) => Err(Cancelled),
         }
     });

@@ -25,6 +25,7 @@ pub(crate) fn definition(id: u64, tag: &str, flags: u16) -> BlockEntity {
             flags: AttributeFlags(flags),
             lock_position: false,
             field_length: 0,
+            numbered: false,
             text: AttributeText::new(Point::new(0.0, 5.0), 1.0, TextStyleId::STANDARD),
         })),
         attrs: Attributes::on_layer(LayerId::DEFAULT),

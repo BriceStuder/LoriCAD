@@ -50,6 +50,7 @@ mod tests {
             flags: AttributeFlags(0),
             lock_position: false,
             field_length: 0,
+            numbered: false,
             text: AttributeText::new(
                 Point::new(0.0, 1.0),
                 1.0,

@@ -122,6 +122,9 @@ pub(super) struct AttributeDefinitionDto {
     lock_position: bool,
     #[serde(default)]
     field_length: u16,
+    /// "+1" numbering; left out when off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    numbered: bool,
     text: AttributeTextDto,
 }
 
@@ -135,6 +138,7 @@ impl AttributeDefinitionDto {
             flags: d.flags.0,
             lock_position: d.lock_position,
             field_length: d.field_length,
+            numbered: d.numbered,
             text: AttributeTextDto::of(&d.text),
         }
     }
@@ -148,6 +152,7 @@ impl AttributeDefinitionDto {
             flags: AttributeFlags(self.flags),
             lock_position: self.lock_position,
             field_length: self.field_length,
+            numbered: self.numbered,
             text: self.text.text()?,
         };
         d.validate()
@@ -452,6 +457,7 @@ mod tests {
             flags: AttributeFlags(flags),
             lock_position: tag == "LOCKED",
             field_length: 7,
+            numbered: tag == "NAME",
             text: AttributeText {
                 horizontal: TextHorizontal::Center,
                 vertical: TextVertical::Middle,
@@ -561,6 +567,10 @@ mod tests {
         assert_eq!(insert["attributes"][1]["value"], "none");
         assert!(insert["attributes"][0]["value"].is_array());
         assert!(insert["attributes"][2].get("source").is_none());
+        // "+1" is written only where it is ticked.
+        let defs = &json["drawing"]["blocks"][0]["objects"];
+        assert_eq!(defs[0]["entity"]["numbered"], true);
+        assert!(defs[1]["entity"].get("numbered").is_none());
     }
 
     fn refused(edit: impl FnOnce(&mut serde_json::Value)) -> bool {

@@ -20,7 +20,7 @@ use loricad_core::{Entity, Point, TextStyleId};
 
 use loricad_core::text::percent_codes;
 
-use super::{decode, Importer, Record};
+use super::{decode, Group, Importer, Record};
 use crate::plural;
 
 /// An INSERT waiting for its attributes.
@@ -215,6 +215,7 @@ impl Importer {
             flags,
             lock_position,
             field_length,
+            numbered: numbered(&record.groups),
             text,
         };
         if definition.validate().is_err() {
@@ -307,6 +308,15 @@ impl Importer {
             self.damaged += 1;
         }
     }
+}
+
+/// Whether the `ATTDEF`'s XDATA asks for "+1" numbering.
+fn numbered(groups: &[Group]) -> bool {
+    use crate::dxf::attribute_numbering::{switch_on, AUTO_INCREMENT};
+    switch_on(
+        groups.iter().map(|g| (g.code, g.value.as_str())),
+        AUTO_INCREMENT,
+    )
 }
 
 #[cfg(test)]

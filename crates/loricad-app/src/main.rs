@@ -25,6 +25,8 @@ mod attribute_edit;
 mod attribute_flow_tests;
 mod attribute_form;
 mod attribute_memory;
+#[cfg(test)]
+mod attribute_numbering_tests;
 mod attribute_prompt;
 mod attribute_rows;
 mod attribute_sync_cmd;
@@ -159,6 +161,7 @@ mod linetype_vars;
 mod locations;
 mod match_props;
 mod measure_cmd;
+mod measure_geom_cmd;
 mod message_language;
 mod mleader_cmd;
 mod mleader_style_table;

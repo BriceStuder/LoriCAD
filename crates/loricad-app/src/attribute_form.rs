@@ -28,6 +28,8 @@ const FIELD_MIN: f32 = 200.0;
 const MARK_CELL: f32 = 18.0 + 2.0 * 6.0;
 /// The field button's cell and the gap before it.
 const FIELD_CELL: f32 = 22.0 + 6.0;
+/// The "+1" check box's cell (box, gap, label) and the gap before it.
+const NUMBER_CELL: f32 = 40.0 + 6.0;
 /// The preview is never taller than this.
 const PREVIEW_HEIGHT: f32 = 200.0;
 
@@ -70,7 +72,7 @@ impl Form {
     /// How wide the form would like to be: room for the longest prompt (up
     /// to a limit) and a value field. A dialog holding it takes at least this.
     pub fn width_wanted(&mut self, ctx: &egui::Context) -> f32 {
-        self.label_width(ctx) + MARK_CELL + FIELD_MIN + FIELD_CELL
+        self.label_width(ctx) + MARK_CELL + FIELD_MIN + FIELD_CELL + NUMBER_CELL
     }
 
     fn label_width(&mut self, ctx: &egui::Context) -> f32 {
@@ -131,7 +133,7 @@ impl Form {
     }
 
     /// The rows `which`, as a grid: prompt, invisible mark, value, field
-    /// button.
+    /// button, "+1" check box.
     fn rows(
         &mut self,
         ui: &mut egui::Ui,
@@ -141,7 +143,7 @@ impl Form {
         shown: &mut Shown,
     ) {
         egui::Grid::new(id)
-            .num_columns(4)
+            .num_columns(5)
             .spacing([6.0, 4.0])
             .show(ui, |ui| {
                 for &i in which {
@@ -172,7 +174,7 @@ impl Form {
             // grid).
             ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
         }
-        let width = (ui.available_width() - FIELD_CELL).max(120.0);
+        let width = (ui.available_width() - FIELD_CELL - NUMBER_CELL).max(120.0);
         let id = egui::Id::new(("attribute_value", i));
         let edited = ui
             .add_enabled_ui(!row.constant, |ui| {
@@ -202,6 +204,19 @@ impl Form {
             .clicked()
         {
             shown.field = Some(i);
+        }
+        let mut numbered = row.numbered;
+        let ticked = if row.constant {
+            // An empty cell: a constant never numbers.
+            ui.allocate_exact_size(egui::vec2(40.0, 18.0), egui::Sense::hover());
+            false
+        } else {
+            ui.checkbox(&mut numbered, "+1")
+                .on_hover_text(t!("Number: each insert takes the next number"))
+                .changed()
+        };
+        if ticked {
+            self.draft.set_numbered(i, numbered);
         }
         if self.focus_first && self.focus == Some(i) {
             response.request_focus();
@@ -351,6 +366,7 @@ mod tests {
             flags: AttributeFlags(0),
             lock_position: true,
             field_length: 0,
+            numbered: false,
             text: AttributeText::new(Point::default(), 2.5, TextStyleId::STANDARD),
         };
         let block = BlockDef {
@@ -377,11 +393,14 @@ mod tests {
         let short = form("Ref").width_wanted(&ctx);
         let long = form("Enter the number of the boiler in the plant room").width_wanted(&ctx);
         let huge = form(&"very long prompt ".repeat(20)).width_wanted(&ctx);
-        assert_eq!(short, LABEL_MIN + MARK_CELL + FIELD_MIN + FIELD_CELL);
+        assert_eq!(
+            short,
+            LABEL_MIN + MARK_CELL + FIELD_MIN + FIELD_CELL + NUMBER_CELL
+        );
         assert!(long > short, "{long} > {short}");
         assert_eq!(
             huge,
-            LABEL_MAX + MARK_CELL + FIELD_MIN + FIELD_CELL,
+            LABEL_MAX + MARK_CELL + FIELD_MIN + FIELD_CELL + NUMBER_CELL,
             "longer wraps"
         );
     }

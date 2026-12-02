@@ -42,7 +42,11 @@ pub fn place_from_library(
     let Some(placement) = ask_placement(ed, &def, &live, ratio)? else {
         return Ok(());
     };
-    let values = ask_values(ed, &def, placement.scale, placement.rotation)?
+    let asked = ask_values(ed, &def, placement.scale, placement.rotation)?;
+    let numbering = asked.numbering;
+    let name = def.name.clone();
+    let values = asked
+        .references
         .into_iter()
         .map(|r| r.value)
         .collect::<Vec<FieldText>>();
@@ -59,7 +63,10 @@ pub fn place_from_library(
     let done = ed.transaction("Insert from library", move |tx| {
         tx.perform(action);
         match guard.lock().map_or(None, |r| r.refused) {
-            None => Ok(()),
+            None => {
+                crate::attribute_prompt::save_numbering(tx, &name, &numbering);
+                Ok(())
+            }
             Some(_) => Err(Cancelled),
         }
     });

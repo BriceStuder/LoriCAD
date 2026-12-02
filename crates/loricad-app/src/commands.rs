@@ -23,7 +23,6 @@ use crate::layout_cmd::{layout_command, mview, vplayer, vpscale};
 use crate::leader_cmd::draw_leader;
 use crate::lengthen::lengthen_objects;
 use crate::match_props::match_properties;
-use crate::measure_cmd::{measure_area, measure_distance};
 use crate::mleader_cmd::draw_mleader;
 use crate::modify::{copy_objects, mirror_objects, move_objects};
 use crate::mtext::{draw_mtext, edit_mtext_object};
@@ -66,6 +65,7 @@ pub fn build_registry() -> Registry<AppState> {
         crate::ccs_cmd::commands(),
         crate::zoom_cmd::commands(),
         crate::view_twist_cmd::commands(),
+        crate::measure_geom_cmd::commands(),
         crate::xref_cmd::commands(),
         crate::image_cmd::commands(),
     ];
@@ -205,8 +205,6 @@ fn all() -> Vec<Command<AppState>> {
         editor_command!("modify.trim", "Trim", trim_objects),
         editor_command!("modify.extend", "Extend", extend_objects),
         editor_command!("modify.lengthen", "Lengthen", lengthen_objects),
-        editor_command!("inquiry.distance", "Distance", "DIST", measure_distance),
-        editor_command!("inquiry.area", "Area", "AREA", measure_area),
         editor_command!("modify.offset", "Offset", offset_objects),
         editor_command!("modify.join", "Join", join_objects),
         editor_command!("modify.overkill", "Overkill", overkill_objects),

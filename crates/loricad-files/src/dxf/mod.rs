@@ -3,6 +3,7 @@
 //! unsaved drawing) and saving one is an export; the notes and warnings
 //! returned say what did not carry over.
 
+mod attribute_numbering;
 pub(crate) mod block_file;
 mod blocks;
 mod ccs;

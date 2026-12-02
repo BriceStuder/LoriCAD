@@ -122,6 +122,7 @@ mod tests {
         "view_twist_cmd",
         "ccs_cmd",
         "measure_cmd",
+        "measure_geom_cmd",
         "attdef_cmd",
         "attribute_dialog_cmd",
         "attribute_edit",
