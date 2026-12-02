@@ -34,6 +34,7 @@ pub(super) fn definition(shape: &Shape, styles: &Styles) -> Option<Entity> {
         flags: AttributeFlags(u16::from(*flags)),
         lock_position: *lock_position,
         field_length: *field_length,
+        numbered: false,
         text,
     };
     definition.validate().ok()?;

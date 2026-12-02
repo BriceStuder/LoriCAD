@@ -31,6 +31,14 @@ pub struct ValueRow {
     /// Constant: every insert draws the definition's value; shown, never
     /// edited.
     pub constant: bool,
+    /// "+1" is ticked: the value offered is the next number of the series
+    /// (see [`super::numbering`]).
+    pub numbered: bool,
+    /// Whether "+1" was ticked when the form opened (the definition's).
+    pub was_numbered: bool,
+    /// The value "+1" offers; `None` when there is nothing to count (no
+    /// insert yet, or the last value holds no number).
+    pub offered: Option<String>,
 }
 
 impl ValueRow {
@@ -97,6 +105,9 @@ impl ValuesDraft {
                 invisible: d.flags.invisible(),
                 preset: d.flags.preset(),
                 constant: d.flags.constant(),
+                numbered: d.numbered && !d.flags.constant(),
+                was_numbered: d.numbered && !d.flags.constant(),
+                offered: None,
             })
             .collect();
         Self {
@@ -117,6 +128,56 @@ impl ValuesDraft {
             r.caret = None;
             self.resume_at = Some(row);
         }
+    }
+
+    /// Set what "+1" says for each row, by tag: whether it is ticked
+    /// (`numbered`) and the value it offers (`offer`). A ticked row starts
+    /// from its offer. A constant row never numbers.
+    pub fn number_with(
+        &mut self,
+        numbered: impl Fn(&str) -> bool,
+        offer: impl Fn(&str) -> Option<String>,
+    ) {
+        for r in self.rows.iter_mut().filter(|r| !r.constant) {
+            r.numbered = numbered(&r.tag);
+            r.was_numbered = r.numbered;
+            r.offered = offer(&r.tag);
+            if let Some(offered) = r.offered.clone().filter(|_| r.numbered) {
+                r.set_text(&offered);
+            }
+        }
+    }
+
+    /// Tick or untick "+1" on row `row`. Ticking puts the offer in when the
+    /// value is still the default; unticking puts the default back when the
+    /// value is still the offer (a value typed by hand always stays).
+    pub fn set_numbered(&mut self, row: usize, on: bool) {
+        let Some(r) = self.rows.get_mut(row).filter(|r| !r.constant) else {
+            return;
+        };
+        r.numbered = on;
+        let untouched_default = r.runs == field_edit::runs_of(&r.default);
+        let untouched_offer = r.offered.as_deref().is_some_and(|o| r.text() == o) && !r.has_field();
+        match (&r.offered, on) {
+            (Some(offered), true) if untouched_default => {
+                let offered = offered.clone();
+                r.set_text(&offered);
+            }
+            (_, false) if untouched_offer => r.runs = field_edit::runs_of(&r.default),
+            _ => {}
+        }
+        r.caret = None;
+        self.resume_at = Some(row);
+    }
+
+    /// The "+1" ticks changed in the form, by tag, to write into the
+    /// block's definition on OK.
+    pub fn numbering_changes(&self) -> Vec<(String, bool)> {
+        self.rows
+            .iter()
+            .filter(|r| !r.constant && r.numbered != r.was_numbered)
+            .map(|r| (r.tag.clone(), r.numbered))
+            .collect()
     }
 
     /// Whether there is anything to ask: a block whose attributes are all
@@ -149,12 +210,21 @@ impl ValuesDraft {
             .collect()
     }
 
-    /// The references every attribute's default gives (Cancel).
+    /// The references every attribute's default gives (Cancel); a row that
+    /// numbers itself gets the number offered, as it would at the command
+    /// line.
     pub fn defaults(&self) -> Vec<AttributeReference> {
         self.block
             .attribute_definitions()
             .filter(|(_, d)| !d.flags.constant())
-            .map(|(_, d)| d.reference(d.default_value.clone()))
+            .map(|(_, d)| {
+                let offered = self
+                    .rows
+                    .iter()
+                    .find(|r| r.definition == d.id && r.was_numbered)
+                    .and_then(|r| r.offered.clone());
+                d.reference(offered.map_or_else(|| d.default_value.clone(), FieldText::Literal))
+            })
             .collect()
     }
 }
@@ -175,6 +245,7 @@ mod tests {
             flags: AttributeFlags(flags),
             lock_position: true,
             field_length: 0,
+            numbered: false,
             text: AttributeText::new(Point::default(), 2.5, TextStyleId::STANDARD),
         };
         BlockEntity::new(
@@ -284,5 +355,71 @@ mod tests {
             _ => true,
         });
         assert!(!ValuesDraft::new(Arc::new(b), (1.0, 1.0), 0.0).asks_anything());
+    }
+
+    /// The draft of `block()` with "+1" ticked on REF (offering A-07) and
+    /// offered on MAKER (A-preset with no tick).
+    fn numbered_draft() -> ValuesDraft {
+        let mut draft = ValuesDraft::new(block(), (1.0, 1.0), 0.0);
+        draft.number_with(
+            |tag| tag == "REF" || tag == "KIND",
+            |tag| match tag {
+                "REF" => Some("A-07".into()),
+                "MAKER" | "KIND" => Some("X-2".into()),
+                _ => None,
+            },
+        );
+        draft
+    }
+
+    #[test]
+    fn a_ticked_row_starts_from_its_offer_and_a_constant_never_numbers() {
+        let draft = numbered_draft();
+        let shown: Vec<_> = draft.rows.iter().map(|r| (r.text(), r.numbered)).collect();
+        assert_eq!(
+            shown,
+            [
+                ("A-07".into(), true),
+                ("ACME".into(), false),
+                ("Valve".into(), false),
+                (String::new(), false),
+            ]
+        );
+        assert!(draft.numbering_changes().is_empty());
+        // Cancel gives the offer too, as the command line would.
+        assert_eq!(values(&draft.defaults())[0], ("REF".into(), "A-07".into()));
+    }
+
+    #[test]
+    fn ticking_fills_an_untouched_value_and_unticking_puts_the_default_back() {
+        let mut draft = numbered_draft();
+        draft.set_numbered(1, true);
+        assert_eq!(draft.rows[1].text(), "X-2");
+        draft.set_numbered(1, false);
+        assert_eq!(draft.rows[1].text(), "ACME");
+        draft.set_numbered(0, false);
+        assert_eq!(draft.rows[0].text(), "A-01");
+        assert_eq!(draft.numbering_changes(), [("REF".to_owned(), false)]);
+        // A row with nothing to count keeps its value when ticked.
+        draft.set_numbered(3, true);
+        assert_eq!(draft.rows[3].text(), "");
+        // The constant row cannot be ticked.
+        draft.set_numbered(2, true);
+        assert!(!draft.rows[2].numbered);
+    }
+
+    #[test]
+    fn a_value_typed_by_hand_stays_whatever_the_tick() {
+        let mut draft = numbered_draft();
+        draft.rows[0].set_text("B-01");
+        draft.set_numbered(0, false);
+        assert_eq!(draft.rows[0].text(), "B-01");
+        draft.rows[1].set_text("Mine");
+        draft.set_numbered(1, true);
+        assert_eq!(draft.rows[1].text(), "Mine");
+        assert_eq!(
+            draft.numbering_changes(),
+            [("REF".to_owned(), false), ("MAKER".to_owned(), true)]
+        );
     }
 }

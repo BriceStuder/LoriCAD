@@ -20,6 +20,7 @@ fn definition(id: u64, tag: &str, flags: u16, at: Point) -> AttributeDefinition 
         flags: AttributeFlags(flags),
         lock_position: false,
         field_length: 0,
+        numbered: false,
         text: AttributeText::new(at, 1.0, TextStyleId::STANDARD),
     }
 }

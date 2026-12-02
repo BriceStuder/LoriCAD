@@ -180,6 +180,11 @@ pub struct AttributeDefinition {
     pub lock_position: bool,
     /// DXF group 73, kept and not used.
     pub field_length: u16,
+    /// "+1": each new insert of the block is offered the next number of the
+    /// series its last insert holds (see [`super::numbering`]). Ticked in
+    /// the insert dialog and kept with the definition; LoriCAD's own,
+    /// written in DXF as XDATA.
+    pub numbered: bool,
     pub text: AttributeText,
 }
 
@@ -380,6 +385,7 @@ mod tests {
             flags: AttributeFlags(flags),
             lock_position: false,
             field_length: 0,
+            numbered: false,
             text: AttributeText::new(Point::new(1.0, 1.0), 2.0, TextStyleId::STANDARD),
         }
     }

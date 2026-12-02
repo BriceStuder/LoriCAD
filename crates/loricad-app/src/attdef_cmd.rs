@@ -107,6 +107,7 @@ fn draft(tag: &str, flags: AttributeFlags, text: &AttributeText, at: Point) -> V
         flags,
         lock_position: false,
         field_length: 0,
+        numbered: false,
         text: AttributeText {
             position: at,
             ..text.clone()
@@ -166,6 +167,7 @@ pub fn define_attribute(ed: &mut Editor) -> Result<(), Cancelled> {
             flags,
             lock_position,
             field_length: 0,
+            numbered: false,
             text,
         })));
         Ok(())

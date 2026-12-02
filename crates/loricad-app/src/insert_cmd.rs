@@ -183,10 +183,12 @@ fn place_block(ed: &mut Editor, block: Arc<BlockDef>) -> Result<(), Cancelled> {
         }
     };
     let scale = (scale.0 * units, scale.1 * units);
-    let attributes = ask_values(ed, &block, scale, rotation)?;
-    let entity = placed(&block, at, scale, rotation, attributes);
+    let values = ask_values(ed, &block, scale, rotation)?;
+    let entity = placed(&block, at, scale, rotation, values.references);
+    let name = block.name.clone();
     ed.transaction("Insert", move |tx| {
         tx.add(entity);
+        crate::attribute_prompt::save_numbering(tx, &name, &values.numbering);
         Ok(())
     })?;
     crate::blocks_palette::recent::note(ed, RecentBlock::Drawing(block.name.clone()));

@@ -137,6 +137,7 @@ mod tests {
                 flags: AttributeFlags(flags),
                 lock_position: false,
                 field_length: 0,
+                numbered: false,
                 text: AttributeText::new(Point::default(), 1.0, TextStyleId::STANDARD),
             })),
             attrs: Attributes::on_layer(LayerId::DEFAULT),
