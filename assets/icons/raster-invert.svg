@@ -1,16 +1,16 @@
-<!-- @license lucide-static v0.469.0 - ISC -->
-<svg
-  class="lucide lucide-contrast"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <circle cx="12" cy="12" r="10" />
-  <path d="M12 18a6 6 0 0 0 0-12v12z" />
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 64 64" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+    <g transform="matrix(1,0,0,1,-666,-1258)">
+        <rect id="raster-invert" x="666" y="1258" width="64" height="64" style="fill:none;"/>
+        <g id="raster-invert1" affinity:id="raster-invert">
+            <path d="M675.3,1271.383L675.3,1271.378L717.627,1313.71L700.559,1296.642L695.069,1302.167L704.532,1311.903C705.012,1312.397 705.266,1313.048 705.266,1313.71L702.674,1313.71L686.788,1297.367L675.3,1308.104L675.3,1304.556L685.018,1295.473C686.05,1294.509 687.663,1294.548 688.647,1295.56L693.224,1300.27L698.688,1294.771L693.912,1289.995C692.493,1290.715 690.887,1291.12 689.188,1291.12C683.411,1291.12 678.72,1286.43 678.72,1280.652C678.72,1278.953 679.126,1277.348 679.845,1275.928L675.3,1271.383ZM691.906,1287.989L681.852,1277.935C681.538,1278.781 681.366,1279.697 681.366,1280.652C681.366,1284.969 684.871,1288.474 689.188,1288.474C690.144,1288.474 691.059,1288.303 691.906,1287.989Z" style="fill:white;"/>
+            <g transform="matrix(0.88574,0,0,0.88574,670.859011,146.303051)">
+                <path d="M9.664,1265L58.01,1265L58.01,1307.476L41.254,1290.946C40.083,1289.79 38.197,1289.8 37.037,1290.967L36.336,1291.672L31.046,1286.382C31.981,1284.691 32.513,1282.746 32.513,1280.679C32.513,1274.156 27.217,1268.86 20.694,1268.86C18.626,1268.86 16.682,1269.392 14.991,1270.327L9.664,1265Z" style="fill:rgb(223,223,223);"/>
+            </g>
+            <g transform="matrix(0.321857,-0.321857,0.71717,0.71717,-458.756334,590.536695)">
+                <rect x="708.655" y="1262" width="4.376" height="66" style="fill:rgb(0,199,154);"/>
+            </g>
+        </g>
+    </g>
 </svg>
