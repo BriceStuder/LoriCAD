@@ -46,6 +46,8 @@ enum Place {
     },
     /// Alone in a floating window.
     Window { at: [f32; 2], size: [f32; 2] },
+    /// In a window of its own (see `detached.rs`), where it was when hidden.
+    Detached { at: [f32; 2], size: [f32; 2] },
 }
 
 /// The last known place of every panel, open or hidden.
@@ -83,6 +85,17 @@ pub(super) fn window_rect(ctx: &egui::Context, surface: SurfaceIndex) -> Option<
     let inside = outside.size() - frame.total_margin().sum();
     (outside.is_finite() && inside.min_elem() > 0.0)
         .then(|| egui::Rect::from_min_size(outside.min, inside))
+}
+
+/// Show `panel` in a window floating over the drawing, at `at` (in points)
+/// and `size` (in points).
+pub fn float_at(dock: &mut DockState<PanelTab>, panel: PanelTab, at: [f32; 2], size: [f32; 2]) {
+    let surface = dock.add_window(vec![panel]);
+    if let Some(window) = dock.get_window_state_mut(surface) {
+        window
+            .set_position(egui::pos2(at[0], at[1]))
+            .set_size(egui::vec2(size[0], size[1]));
+    }
 }
 
 fn place_of(
@@ -176,17 +189,28 @@ impl Places {
                 let share = share.clamp(0.02, 0.98);
                 dock.split((surface, node), side.split(), share, Node::leaf(panel));
             }
-            Some(Place::Window { at, size }) => {
-                let surface = dock.add_window(vec![panel]);
-                if let Some(window) = dock.get_window_state_mut(surface) {
-                    window
-                        .set_position(egui::pos2(at[0], at[1]))
-                        .set_size(egui::vec2(size[0], size[1]));
-                }
-            }
-            None => return false,
+            Some(Place::Window { at, size }) => float_at(dock, panel, *at, *size),
+            // The app puts these back, in their own window or floating (see
+            // `float_at`), before the dock is asked.
+            Some(Place::Detached { .. }) | None => return false,
         }
         true
+    }
+
+    /// Remember where a panel in its own window was when it was hidden.
+    /// `at` is `None` for a window that never had a position: nothing kept.
+    pub fn note_detached(&mut self, panel: PanelTab, at: Option<[f32; 2]>, size: [f32; 2]) {
+        if let Some(at) = at {
+            self.0.insert(panel, Place::Detached { at, size });
+        }
+    }
+
+    /// Where a hidden panel was in its own window, if it was.
+    pub fn detached_place(&self, panel: PanelTab) -> Option<([f32; 2], [f32; 2])> {
+        match self.0.get(&panel) {
+            Some(Place::Detached { at, size }) => Some((*at, *size)),
+            _ => None,
+        }
     }
 
     pub fn load(storage: Option<&dyn eframe::Storage>) -> Self {
@@ -381,5 +405,28 @@ mod tests {
         let back: Places = ron::from_str(&text).unwrap();
         assert_eq!(back, places);
         assert_eq!(Places::load(None), Places::default());
+    }
+
+    #[test]
+    fn a_window_of_its_own_keeps_its_place_across_a_restart() {
+        let mut places = Places::default();
+        places.note_detached(PanelTab::Layers, Some([420.0, 180.0]), [300.0, 380.0]);
+        assert_eq!(
+            places.detached_place(PanelTab::Layers),
+            Some(([420.0, 180.0], [300.0, 380.0]))
+        );
+        let text = ron::to_string(&places).unwrap();
+        let back: Places = ron::from_str(&text).unwrap();
+        assert_eq!(
+            back.detached_place(PanelTab::Layers),
+            places.detached_place(PanelTab::Layers)
+        );
+    }
+
+    #[test]
+    fn a_window_without_a_position_leaves_no_place() {
+        let mut places = Places::default();
+        places.note_detached(PanelTab::Layers, None, [300.0, 380.0]);
+        assert_eq!(places.detached_place(PanelTab::Layers), None);
     }
 }

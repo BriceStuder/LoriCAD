@@ -54,6 +54,47 @@ fn a_floating_panel_reopens_where_it_floated_at_its_size() {
 }
 
 #[test]
+fn a_window_closed_on_its_own_reopens_where_it_was() {
+    let (mut app, ctx, _time) = (app(), egui::Context::default(), 0.0);
+    app.state.settings.popout_windows = true;
+    // Layers is docked by default: close it there, then show it in a window.
+    toggle(&mut app, PanelTab::Layers);
+    let (at, size) = ([420.0, 180.0], [300.0, 380.0]);
+    app.detached.add(PanelTab::Layers, Some(at), size);
+    // The window's own close button, which the app handles after its frame.
+    super::super::detached_windows::hide(&mut app.detached, &mut app.places, PanelTab::Layers);
+    assert!(!app.panel_open(PanelTab::Layers));
+
+    app.state.layout_request = Some(LayoutRequest::Toggle(PanelTab::Layers));
+    app.apply_layout_request(&ctx);
+    let window = app
+        .detached
+        .windows()
+        .iter()
+        .find(|w| w.panel == PanelTab::Layers);
+    let window = window.expect("the panel is in a window of its own again");
+    assert_eq!(window.at, Some(at));
+    assert_eq!(window.size, size);
+    assert!(!dock::is_open(&app.dock, PanelTab::Layers));
+}
+
+#[test]
+fn a_window_closed_with_the_setting_off_comes_back_floating_over_the_drawing() {
+    let (mut app, ctx, _time) = (app(), egui::Context::default(), 0.0);
+    app.state.settings.popout_windows = false;
+    // Remembered while the setting was on, shown while it is off.
+    toggle(&mut app, PanelTab::Layers);
+    app.places
+        .note_detached(PanelTab::Layers, Some([420.0, 180.0]), [300.0, 380.0]);
+
+    app.state.layout_request = Some(LayoutRequest::Show(PanelTab::Layers));
+    app.apply_layout_request(&ctx);
+    assert!(!app.detached.contains(PanelTab::Layers));
+    let (surface, ..) = app.dock.find_tab(&PanelTab::Layers).unwrap();
+    assert_ne!(surface, egui_dock::SurfaceIndex::main());
+}
+
+#[test]
 fn a_panel_closed_by_its_tab_is_remembered_too() {
     // Nothing tells the app that the dock closed a tab, so the places are
     // noted on every frame the panel is shown.
