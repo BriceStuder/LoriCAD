@@ -90,7 +90,8 @@ impl AppState {
                 editor.notice = None;
             }
             _ => {
-                editor.notice = Some("That object has no property a field can show.".into());
+                editor.notice =
+                    Some(loricad_ui::key!("That object has no property a field can show.").into());
             }
         }
     }

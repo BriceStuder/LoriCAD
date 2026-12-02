@@ -2,12 +2,14 @@
 
 use loricad_core::{ImageAdjustDraft, ImageAttachDraft};
 
+use loricad_core::key;
+
 use super::{Cancelled, Editor, Options, Prompt, Reply, Wants};
 
 impl Editor {
     /// Open the Attach Image dialog on `draft`; the answer is what OK held.
     pub fn ask_image_attach(&self, draft: ImageAttachDraft) -> Result<ImageAttachDraft, Cancelled> {
-        let options = Options::<()>::new("Attach Image");
+        let options = Options::<()>::new(key!("Attach Image"));
         let mut prompt = Prompt::new(Wants::ImageAttachDialog, &options, None);
         prompt.image_attach = Some(Box::new(draft));
         match self.ask(prompt)? {
@@ -18,7 +20,7 @@ impl Editor {
 
     /// Open the Image Adjust dialog on `draft`; the answer is what OK held.
     pub fn ask_image_adjust(&self, draft: ImageAdjustDraft) -> Result<ImageAdjustDraft, Cancelled> {
-        let options = Options::<()>::new("Image Adjust");
+        let options = Options::<()>::new(key!("Image Adjust"));
         let mut prompt = Prompt::new(Wants::ImageAdjustDialog, &options, None);
         prompt.image_adjust = Some(Box::new(draft));
         match self.ask(prompt)? {

@@ -5,7 +5,9 @@
 use eframe::egui::{self, RichText};
 use loricad_core::units::MAX_PRECISION;
 use loricad_core::{AngleFormat, Arrow, Document, LengthFormat, Units};
-use loricad_ui::{widgets, Theme};
+use loricad_ui::i18n::{tr, tr_in};
+use loricad_ui::{key, widgets, Theme};
+use rust_i18n::t;
 
 use crate::dim_style_draft::{alignment, Draft};
 
@@ -17,49 +19,42 @@ pub(super) const FIELD_WIDTH: f32 = 170.0;
 
 /// AutoCAD's tab names, in its order.
 pub(super) const TABS: [&str; 7] = [
-    "Lines",
-    "Symbols and Arrows",
-    "Text",
-    "Fit",
-    "Primary Units",
-    "Alternate Units",
-    "Tolerances",
+    key!("Lines"),
+    key!("Symbols and Arrows"),
+    key!("Text"),
+    key!("Fit"),
+    key!("Primary Units"),
+    key!("Alternate Units"),
+    key!("Tolerances"),
 ];
 
-const VERTICAL: [&str; 5] = ["Centered", "Above", "Outside", "JIS", "Below"];
+const VERTICAL: [&str; 5] = [
+    key!("Centered"),
+    key!("Above"),
+    key!("Outside"),
+    "JIS",
+    key!("Below"),
+];
 const HORIZONTAL: [&str; 5] = [
-    "Centered",
-    "At Ext Line 1",
-    "At Ext Line 2",
-    "Over Ext Line 1",
-    "Over Ext Line 2",
+    key!("Centered"),
+    key!("At Ext Line 1"),
+    key!("At Ext Line 2"),
+    key!("Over Ext Line 1"),
+    key!("Over Ext Line 2"),
 ];
 const SEPARATORS: [(char, &str); 3] = [
-    ('.', "'.' (Period)"),
-    (',', "',' (Comma)"),
-    (' ', "' ' (Space)"),
+    ('.', key!("'.' (Period)")),
+    (',', key!("',' (Comma)")),
+    (' ', key!("' ' (Space)")),
 ];
-/// `DIMATFIT` values in the order AutoCAD lists the choices.
-const FIT_ORDER: [u8; 4] = [3, 1, 2, 0];
-const FIT_CHOICES: [&str; 5] = [
-    "Either text or arrows (best fit)",
-    "Arrows",
-    "Text",
-    "Both text and arrows",
-    "Always keep text between ext lines",
-];
-const MOVED_TEXT: [&str; 3] = [
-    "Beside the dimension line",
-    "Over dimension line, with leader",
-    "Over dimension line, without leader",
-];
-
-/// A caption and a control on one row.
+/// A caption and a control on one row; `label` is English, marked with
+/// `key!`, and shown translated, as are the labels of [`choice`] and
+/// [`radios`].
 pub(super) fn row(ui: &mut egui::Ui, theme: &Theme, label: &str, add: impl FnOnce(&mut egui::Ui)) {
     ui.horizontal(|ui| {
         ui.add_sized(
             [LABEL_WIDTH, 24.0],
-            egui::Label::new(RichText::new(label).color(theme.colors.text)),
+            egui::Label::new(RichText::new(tr(label)).color(theme.colors.text)),
         );
         add(ui);
     });
@@ -74,10 +69,12 @@ pub(super) fn choice(
     labels: &[&str],
     value: &mut usize,
 ) {
-    let shown = labels.get(*value).copied().unwrap_or("");
-    widgets::dropdown(ui, theme, id, shown, FIELD_WIDTH, |ui| {
+    let shown = labels
+        .get(*value)
+        .map_or_else(String::new, |l| tr_in(l).into_owned());
+    widgets::dropdown(ui, theme, id, &shown, FIELD_WIDTH, |ui| {
         for (i, label) in labels.iter().enumerate() {
-            ui.selectable_value(value, i, *label);
+            ui.selectable_value(value, i, tr_in(label));
         }
     });
 }
@@ -90,9 +87,9 @@ pub(super) fn length(ui: &mut egui::Ui, theme: &Theme, value: &mut f64) {
     }
 }
 
-fn radios(ui: &mut egui::Ui, labels: &[&str], value: &mut usize) {
+pub(super) fn radios(ui: &mut egui::Ui, labels: &[&str], value: &mut usize) {
     for (i, label) in labels.iter().enumerate() {
-        if ui.radio(*value == i, *label).clicked() {
+        if ui.radio(*value == i, tr_in(label)).clicked() {
             *value = i;
         }
         ui.add_space(2.0);
@@ -101,34 +98,36 @@ fn radios(ui: &mut egui::Ui, labels: &[&str], value: &mut usize) {
 
 pub(super) fn lines(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
     let s = &mut draft.style;
-    widgets::group_box(ui, theme, "Dimension lines", |ui| {
+    widgets::group_box(ui, theme, &t!("Dimension lines"), |ui| {
         ui.horizontal(|ui| {
-            ui.label("Suppress:");
-            ui.checkbox(&mut s.suppress_line[0], "Dim line 1");
-            ui.checkbox(&mut s.suppress_line[1], "Dim line 2");
+            ui.label(t!("Suppress:"));
+            ui.checkbox(&mut s.suppress_line[0], t!("Dim line 1"));
+            ui.checkbox(&mut s.suppress_line[1], t!("Dim line 2"));
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Extension lines", |ui| {
-        row(ui, theme, "Extend beyond dim lines:", |ui| {
+    widgets::group_box(ui, theme, &t!("Extension lines"), |ui| {
+        row(ui, theme, key!("Extend beyond dim lines:"), |ui| {
             length(ui, theme, &mut s.ext_extend)
         });
-        row(ui, theme, "Offset from origin:", |ui| {
+        row(ui, theme, key!("Offset from origin:"), |ui| {
             length(ui, theme, &mut s.ext_offset)
         });
         ui.horizontal(|ui| {
-            ui.label("Suppress:");
-            ui.checkbox(&mut s.suppress_ext[0], "Ext line 1");
-            ui.checkbox(&mut s.suppress_ext[1], "Ext line 2");
+            ui.label(t!("Suppress:"));
+            ui.checkbox(&mut s.suppress_ext[0], t!("Ext line 1"));
+            ui.checkbox(&mut s.suppress_ext[1], t!("Ext line 2"));
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Fixed length extension lines", |ui| {
+    widgets::group_box(ui, theme, &t!("Fixed length extension lines"), |ui| {
         let mut on = s.ext_fixed.is_some();
-        ui.checkbox(&mut on, "Fixed length extension lines");
+        ui.checkbox(&mut on, t!("Fixed length extension lines"));
         let mut fixed = s.ext_fixed.unwrap_or(1.0);
         ui.add_enabled_ui(on, |ui| {
-            row(ui, theme, "Length:", |ui| length(ui, theme, &mut fixed));
+            row(ui, theme, key!("Length:"), |ui| {
+                length(ui, theme, &mut fixed)
+            });
         });
         s.ext_fixed = on.then_some(fixed.max(1e-6));
     });
@@ -136,16 +135,16 @@ pub(super) fn lines(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
     note(
         ui,
         theme,
-        "Colour, linetype and lineweight are not kept by the style yet.",
+        key!("Colour, linetype and lineweight are not kept by the style yet."),
     );
 }
 
 pub(super) fn symbols(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
     let s = &mut draft.style;
-    widgets::group_box(ui, theme, "Arrowheads", |ui| {
+    widgets::group_box(ui, theme, &t!("Arrowheads"), |ui| {
         let mut kind = Arrow::ALL.iter().position(|a| *a == s.arrow).unwrap_or(0);
         let labels = Arrow::ALL.map(Arrow::label);
-        row(ui, theme, "Arrowheads:", |ui| {
+        row(ui, theme, key!("Arrowheads:"), |ui| {
             choice(ui, theme, "dim_arrow", &labels, &mut kind)
         });
         s.arrow = Arrow::ALL.get(kind).copied().unwrap_or(Arrow::Closed);
@@ -153,27 +152,27 @@ pub(super) fn symbols(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
             .arrow2
             .and_then(|a| Arrow::ALL.iter().position(|b| *b == a))
             .map_or(0, |i| i + 1);
-        let mut names = vec!["Same as first"];
+        let mut names = vec![key!("Same as first")];
         names.extend(labels);
-        row(ui, theme, "Second:", |ui| {
+        row(ui, theme, key!("Second:"), |ui| {
             choice(ui, theme, "dim_arrow2", &names, &mut second)
         });
         s.arrow2 = second
             .checked_sub(1)
             .and_then(|i| Arrow::ALL.get(i).copied());
-        row(ui, theme, "Arrow size:", |ui| {
+        row(ui, theme, key!("Arrow size:"), |ui| {
             length(ui, theme, &mut s.arrow_size)
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Center marks", |ui| {
+    widgets::group_box(ui, theme, &t!("Center marks"), |ui| {
         let mut mark = match s.centre_mark {
             m if m > 0.0 => 1,
             m if m < 0.0 => 2,
             _ => 0,
         };
         let before = mark;
-        radios(ui, &["None", "Mark", "Line"], &mut mark);
+        radios(ui, &[key!("None"), key!("Mark"), key!("Line")], &mut mark);
         let size = s.centre_mark.abs();
         match (mark, before) {
             (0, _) => s.centre_mark = 0.0,
@@ -184,7 +183,7 @@ pub(super) fn symbols(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
             _ => {}
         }
         ui.add_enabled_ui(mark != 0, |ui| {
-            row(ui, theme, "Size:", |ui| {
+            row(ui, theme, key!("Size:"), |ui| {
                 let mut shown = s.centre_mark.abs();
                 length(ui, theme, &mut shown);
                 s.centre_mark = if mark == 2 { -shown } else { shown };
@@ -192,24 +191,32 @@ pub(super) fn symbols(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Arc length symbol", |ui| {
+    widgets::group_box(ui, theme, &t!("Arc length symbol"), |ui| {
         let mut at = usize::from(s.arc_symbol.min(2));
         radios(
             ui,
-            &["Preceding dimension text", "Above dimension text", "None"],
+            &[
+                key!("Preceding dimension text"),
+                key!("Above dimension text"),
+                key!("None"),
+            ],
             &mut at,
         );
         s.arc_symbol = at as u8;
     });
     ui.add_space(8.0);
-    note(ui, theme, "Leader arrowheads, custom arrowhead blocks and dimension breaks are not kept by the style yet.");
+    note(
+        ui,
+        theme,
+        key!("Leader arrowheads, custom arrowhead blocks and dimension breaks are not kept by the style yet."),
+    );
 }
 
 pub(super) fn text(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft, document: &Document) {
     let want = &mut draft.want_text_styles;
     let s = &mut draft.style;
-    widgets::group_box(ui, theme, "Text appearance", |ui| {
-        row(ui, theme, "Text style:", |ui| {
+    widgets::group_box(ui, theme, &t!("Text appearance"), |ui| {
+        row(ui, theme, key!("Text style:"), |ui| {
             let styles = document.text_styles();
             let name = styles
                 .iter()
@@ -231,25 +238,25 @@ pub(super) fn text(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft, document
                 *want = true;
             }
         });
-        row(ui, theme, "Text height:", |ui| {
+        row(ui, theme, key!("Text height:"), |ui| {
             widgets::number_field(ui, theme, &mut s.text_height, "", 0.05);
             s.text_height = s.text_height.max(1e-6);
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Text background", |ui| {
-        ui.checkbox(&mut s.text_fill, "Fill with the window colour");
-        ui.checkbox(&mut s.text_frame, "Draw frame around text");
+    widgets::group_box(ui, theme, &t!("Text background"), |ui| {
+        ui.checkbox(&mut s.text_fill, t!("Fill with the window colour"));
+        ui.checkbox(&mut s.text_frame, t!("Draw frame around text"));
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Text placement", |ui| {
+    widgets::group_box(ui, theme, &t!("Text placement"), |ui| {
         let mut vertical = usize::from(s.text_above.min(4));
-        row(ui, theme, "Vertical:", |ui| {
+        row(ui, theme, key!("Vertical:"), |ui| {
             choice(ui, theme, "dim_text_vertical", &VERTICAL, &mut vertical)
         });
         s.text_above = vertical as u8;
         let mut horizontal = usize::from(s.text_just.min(4));
-        row(ui, theme, "Horizontal:", |ui| {
+        row(ui, theme, key!("Horizontal:"), |ui| {
             choice(
                 ui,
                 theme,
@@ -259,16 +266,20 @@ pub(super) fn text(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft, document
             )
         });
         s.text_just = horizontal as u8;
-        row(ui, theme, "Offset from dim line:", |ui| {
+        row(ui, theme, key!("Offset from dim line:"), |ui| {
             length(ui, theme, &mut s.text_gap)
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Text alignment", |ui| {
+    widgets::group_box(ui, theme, &t!("Text alignment"), |ui| {
         let mut how = alignment::of(s);
         radios(
             ui,
-            &["Horizontal", "Aligned with dimension line", "ISO standard"],
+            &[
+                key!("Horizontal"),
+                key!("Aligned with dimension line"),
+                key!("ISO standard"),
+            ],
             &mut how,
         );
         alignment::set(s, how);
@@ -277,55 +288,8 @@ pub(super) fn text(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft, document
     note(
         ui,
         theme,
-        "Text colour, fill colour and view direction are not kept by the style yet.",
+        key!("Text colour, fill colour and view direction are not kept by the style yet."),
     );
-}
-
-pub(super) fn fit(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
-    let s = &mut draft.style;
-    widgets::group_box(ui, theme, "Fit options", |ui| {
-        widgets::field_label(
-            ui,
-            theme,
-            "If there isn't enough room to place both text and arrows inside extension lines, the first thing to move outside is:",
-        );
-        ui.add_space(4.0);
-        let mut at = if s.text_inside {
-            4
-        } else {
-            FIT_ORDER.iter().position(|c| *c == s.fit).unwrap_or(0)
-        };
-        radios(ui, &FIT_CHOICES, &mut at);
-        if at == 4 {
-            s.text_inside = true;
-        } else {
-            s.text_inside = false;
-            s.fit = FIT_ORDER.get(at).copied().unwrap_or(3);
-        }
-    });
-    ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Text placement", |ui| {
-        widgets::field_label(
-            ui,
-            theme,
-            "When text is not in the default position, place it:",
-        );
-        ui.add_space(4.0);
-        let mut at = usize::from(s.text_move.min(2));
-        radios(ui, &MOVED_TEXT, &mut at);
-        s.text_move = at as u8;
-    });
-    ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Scale for dimension features", |ui| {
-        row(ui, theme, "Use overall scale of:", |ui| {
-            widgets::number_field(ui, theme, &mut s.scale, "", 0.1);
-            s.scale = s.scale.max(1e-6);
-        });
-    });
-    ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Fine tuning", |ui| {
-        ui.checkbox(&mut s.force_line, "Draw dim line between ext lines");
-    });
 }
 
 pub(super) fn primary(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
@@ -336,17 +300,17 @@ pub(super) fn primary(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
         ..
     } = draft;
     let mut post_changed = false;
-    widgets::group_box(ui, theme, "Linear dimensions", |ui| {
+    widgets::group_box(ui, theme, &t!("Linear dimensions"), |ui| {
         let mut format = LengthFormat::ALL
             .iter()
             .position(|f| *f == s.length_format)
             .unwrap_or(1);
         let names = LengthFormat::ALL.map(LengthFormat::label);
-        row(ui, theme, "Unit format:", |ui| {
+        row(ui, theme, key!("Unit format:"), |ui| {
             choice(ui, theme, "dim_unit_format", &names, &mut format)
         });
         s.length_format = LengthFormat::ALL.get(format).copied().unwrap_or_default();
-        row(ui, theme, "Precision:", |ui| {
+        row(ui, theme, key!("Precision:"), |ui| {
             let now = Units::length_precision_label(s.length_format, s.precision);
             widgets::dropdown(ui, theme, "dim_precision", &now, FIELD_WIDTH, |ui| {
                 for p in 0..=MAX_PRECISION {
@@ -357,31 +321,31 @@ pub(super) fn primary(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
         });
         let decimal = s.length_format == LengthFormat::Decimal;
         ui.add_enabled_ui(decimal, |ui| {
-            row(ui, theme, "Decimal separator:", |ui| {
+            row(ui, theme, key!("Decimal separator:"), |ui| {
                 let shown = SEPARATORS
                     .iter()
                     .find(|(c, _)| *c == s.decimal_separator)
-                    .map_or("'.' (Period)", |(_, label)| *label);
-                widgets::dropdown(ui, theme, "dim_separator", shown, FIELD_WIDTH, |ui| {
+                    .map_or(key!("'.' (Period)"), |(_, label)| *label);
+                widgets::dropdown(ui, theme, "dim_separator", &tr(shown), FIELD_WIDTH, |ui| {
                     for (c, label) in SEPARATORS {
-                        ui.selectable_value(&mut s.decimal_separator, c, label);
+                        ui.selectable_value(&mut s.decimal_separator, c, tr(label));
                     }
                 });
             });
         });
-        row(ui, theme, "Round off:", |ui| {
+        row(ui, theme, key!("Round off:"), |ui| {
             length(ui, theme, &mut s.round_to)
         });
-        row(ui, theme, "Prefix:", |ui| {
+        row(ui, theme, key!("Prefix:"), |ui| {
             post_changed |= widgets::text_field(ui, theme, prefix, "").changed();
         });
-        row(ui, theme, "Suffix:", |ui| {
+        row(ui, theme, key!("Suffix:"), |ui| {
             post_changed |= widgets::text_field(ui, theme, suffix, "").changed();
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Measurement scale", |ui| {
-        row(ui, theme, "Scale factor:", |ui| {
+    widgets::group_box(ui, theme, &t!("Measurement scale"), |ui| {
+        row(ui, theme, key!("Scale factor:"), |ui| {
             widgets::number_field(ui, theme, &mut s.linear_factor, "", 0.05);
             if !s.linear_factor.is_finite() || s.linear_factor == 0.0 {
                 s.linear_factor = 1.0;
@@ -389,17 +353,17 @@ pub(super) fn primary(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Angular dimensions", |ui| {
+    widgets::group_box(ui, theme, &t!("Angular dimensions"), |ui| {
         let mut format = AngleFormat::ALL
             .iter()
             .position(|f| *f == s.angle_format)
             .unwrap_or(0);
         let names = AngleFormat::ALL.map(AngleFormat::label);
-        row(ui, theme, "Units format:", |ui| {
+        row(ui, theme, key!("Units format:"), |ui| {
             choice(ui, theme, "dim_angle_format", &names, &mut format)
         });
         s.angle_format = AngleFormat::ALL.get(format).copied().unwrap_or_default();
-        row(ui, theme, "Precision:", |ui| {
+        row(ui, theme, key!("Precision:"), |ui| {
             let now = Units::angle_precision_label(s.angle_format, s.angle_precision);
             widgets::dropdown(ui, theme, "dim_angle_precision", &now, FIELD_WIDTH, |ui| {
                 for p in 0..=MAX_PRECISION {
@@ -410,9 +374,9 @@ pub(super) fn primary(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
         });
     });
     ui.add_space(8.0);
-    widgets::group_box(ui, theme, "Zero suppression", |ui| {
+    widgets::group_box(ui, theme, &t!("Zero suppression"), |ui| {
         ui.add_enabled_ui(s.length_format == LengthFormat::Decimal, |ui| {
-            ui.checkbox(&mut s.trim_zeros, "Trailing");
+            ui.checkbox(&mut s.trim_zeros, t!("Trailing"));
         });
     });
     if post_changed {
@@ -422,7 +386,7 @@ pub(super) fn primary(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft) {
 
 fn note(ui: &mut egui::Ui, theme: &Theme, text: &str) {
     ui.add(egui::Label::new(
-        RichText::new(text)
+        RichText::new(tr(text))
             .size(theme.font_size_small)
             .color(theme.colors.text_weak),
     ));

@@ -7,6 +7,8 @@ use loricad_core::block::block_draft::BlockDraft;
 use loricad_core::block::values_draft::ValuesDraft;
 use loricad_core::block::{DataField, FieldDraft};
 
+use loricad_core::key;
+
 use super::{Cancelled, Editor, Options, Prompt, Reply, Wants};
 use crate::{BlockDialogButton, ValuesButton};
 
@@ -41,7 +43,7 @@ impl Editor {
         &self,
         draft: DefinitionDraft,
     ) -> Result<DefinitionDraft, Cancelled> {
-        let options = Options::<()>::new("Attribute Definition");
+        let options = Options::<()>::new(key!("Attribute Definition"));
         let mut prompt = Prompt::new(Wants::AttributeDefinitionDialog, &options, None);
         prompt.attribute_definition = Some(Box::new(draft));
         match self.ask(prompt)? {
@@ -56,7 +58,7 @@ impl Editor {
         &self,
         draft: EditorDraft,
     ) -> Result<AttributeEditorAnswer, Cancelled> {
-        let options = Options::<()>::new("Attribute Editor");
+        let options = Options::<()>::new(key!("Attribute Editor"));
         let mut prompt = Prompt::new(Wants::AttributeEditorDialog, &options, None);
         prompt.attribute_editor = Some(Box::new(draft));
         match self.ask(prompt)? {
@@ -86,7 +88,7 @@ impl Editor {
     /// Open the Field dialog on `draft` and wait for what the user does with
     /// it. Cancel is `Err(Cancelled)`.
     pub fn ask_field_dialog(&self, draft: FieldDraft) -> Result<FieldAnswer, Cancelled> {
-        let options = Options::<()>::new("Field");
+        let options = Options::<()>::new(key!("Field"));
         let mut prompt = Prompt::new(Wants::FieldDialog, &options, None);
         prompt.field_dialog = Some(Box::new(draft));
         match self.ask(prompt)? {
@@ -102,7 +104,7 @@ impl Editor {
         &self,
         draft: BlockDraft,
     ) -> Result<(BlockDialogButton, BlockDraft), Cancelled> {
-        let options = Options::<()>::new("Block Definition");
+        let options = Options::<()>::new(key!("Block Definition"));
         let mut prompt = Prompt::new(Wants::BlockDialog, &options, None);
         prompt.block_dialog = Some(Box::new(draft));
         match self.ask(prompt)? {

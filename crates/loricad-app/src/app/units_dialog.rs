@@ -14,6 +14,7 @@ use loricad_ui::{widgets, Theme};
 
 use super::LoriCADApp;
 use crate::point_vars::Draft;
+use loricad_ui::i18n::tr;
 use loricad_ui::key;
 use rust_i18n::t;
 
@@ -121,10 +122,7 @@ impl LoriCADApp {
                 widgets::group_box(ui, theme, &t!("Angle 0 direction"), |ui| {
                     let mut degrees = draft.base_angle.to_degrees().rem_euclid(360.0);
                     for (label, at) in COMPASS {
-                        if ui
-                            .radio((degrees - at).abs() < 1e-9, loricad_ui::i18n::tr(label))
-                            .clicked()
-                        {
+                        if ui.radio((degrees - at).abs() < 1e-9, tr(label)).clicked() {
                             degrees = at;
                         }
                     }
@@ -158,11 +156,11 @@ fn length_box(ui: &mut egui::Ui, theme: &Theme, draft: &mut Units) {
             ui,
             theme,
             "length_type",
-            draft.length.label(),
+            &tr(draft.length.label()),
             width,
             |ui| {
                 for format in LengthFormat::ALL {
-                    ui.selectable_value(&mut draft.length, format, format.label());
+                    ui.selectable_value(&mut draft.length, format, tr(format.label()));
                 }
             },
         );
@@ -181,11 +179,18 @@ fn angle_box(ui: &mut egui::Ui, theme: &Theme, draft: &mut Units) {
     widgets::group_box(ui, theme, &t!("Angle"), |ui| {
         let width = ui.available_width();
         widgets::field_label(ui, theme, &t!("Type:"));
-        widgets::dropdown(ui, theme, "angle_type", draft.angle.label(), width, |ui| {
-            for format in AngleFormat::ALL {
-                ui.selectable_value(&mut draft.angle, format, format.label());
-            }
-        });
+        widgets::dropdown(
+            ui,
+            theme,
+            "angle_type",
+            &tr(draft.angle.label()),
+            width,
+            |ui| {
+                for format in AngleFormat::ALL {
+                    ui.selectable_value(&mut draft.angle, format, tr(format.label()));
+                }
+            },
+        );
         widgets::field_label(ui, theme, &t!("Precision:"));
         let current = Units::angle_precision_label(draft.angle, draft.angle_precision);
         widgets::dropdown(ui, theme, "angle_precision", &current, width, |ui| {
@@ -206,11 +211,11 @@ fn insertion_box(ui: &mut egui::Ui, theme: &Theme, draft: &mut Units) {
             ui,
             theme,
             "insert_units",
-            draft.insert.label(),
+            &tr(draft.insert.label()),
             width,
             |ui| {
                 for unit in InsertUnits::all() {
-                    ui.selectable_value(&mut draft.insert, unit, unit.label());
+                    ui.selectable_value(&mut draft.insert, unit, tr(unit.label()));
                 }
             },
         );

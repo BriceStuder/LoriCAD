@@ -37,14 +37,14 @@ pub enum EditRefusal {
 impl fmt::Display for EditRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::BadRange => "that part of the text cannot be edited",
-            Self::Protected => "the selection holds formatting that cannot be edited yet",
-            Self::SplitsGroup => "the selection splits a formatting group",
-            Self::TooLarge => "the text would be too long",
-            Self::BadValue => "that is not a usable value",
-            Self::TooDeep => "the formatting is nested too deeply",
-            Self::NoDivider => "select text such as 1/2, 1^2 or 1#2 to stack",
-            Self::CannotStack => "that text cannot be stacked",
+            Self::BadRange => key!("that part of the text cannot be edited"),
+            Self::Protected => key!("the selection holds formatting that cannot be edited yet"),
+            Self::SplitsGroup => key!("the selection splits a formatting group"),
+            Self::TooLarge => key!("the text would be too long"),
+            Self::BadValue => key!("that is not a usable value"),
+            Self::TooDeep => key!("the formatting is nested too deeply"),
+            Self::NoDivider => key!("select text such as 1/2, 1^2 or 1#2 to stack"),
+            Self::CannotStack => key!("that text cannot be stacked"),
         })
     }
 }

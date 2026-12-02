@@ -7,10 +7,12 @@
 use eframe::egui::{self, vec2, Rect, RichText};
 use loricad_core::block::{DataField, FieldCategory, FieldContext, FieldDraft};
 use loricad_core::Document;
+use loricad_ui::i18n::{tr, tr_in};
 use loricad_ui::widgets::{dialog, dropdown, field_label, primary_button, secondary_button};
-use loricad_ui::Theme;
+use loricad_ui::{key, Theme};
+use rust_i18n::t;
 
-const TITLE: &str = "Field";
+const TITLE: &str = key!("Field");
 const WIDTH: f32 = 560.0;
 const LEFT: f32 = 210.0;
 const LIST_HEIGHT: f32 = 230.0;
@@ -51,7 +53,7 @@ fn list(
                     // Date's preview repaints it every second).
                     ui.set_width(ui.available_width());
                     for (i, (text, selected)) in rows.iter().enumerate() {
-                        if ui.selectable_label(*selected, text).clicked() {
+                        if ui.selectable_label(*selected, tr(text)).clicked() {
                             clicked = Some(i);
                         }
                     }
@@ -63,18 +65,18 @@ fn list(
 /// The left column: the category and the names it lists.
 fn names_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut FieldDraft) {
     ui.set_width(LEFT);
-    field_label(ui, theme, "Field category:");
-    let shown = draft.category.map_or("All", FieldCategory::label);
-    dropdown(ui, theme, "field_category", shown, LEFT, |ui| {
+    field_label(ui, theme, &t!("Field category:"));
+    let shown = tr(draft.category.map_or(key!("All"), FieldCategory::label));
+    dropdown(ui, theme, "field_category", &shown, LEFT, |ui| {
         if ui
-            .selectable_label(draft.category.is_none(), "All")
+            .selectable_label(draft.category.is_none(), t!("All"))
             .clicked()
         {
             draft.select_category(None);
         }
         for c in draft.categories() {
             if ui
-                .selectable_label(draft.category == Some(c), c.label())
+                .selectable_label(draft.category == Some(c), tr(c.label()))
                 .clicked()
             {
                 draft.select_category(Some(c));
@@ -82,7 +84,7 @@ fn names_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut FieldDraft) {
         }
     });
     ui.add_space(6.0);
-    field_label(ui, theme, "Field names:");
+    field_label(ui, theme, &t!("Field names:"));
     let listed = draft.listed();
     let rows: Vec<_> = listed
         .iter()
@@ -103,7 +105,7 @@ fn value_column(
     preview: &str,
 ) -> bool {
     let mut pick = false;
-    field_label(ui, theme, &format!("{}:", draft.kind));
+    field_label(ui, theme, &t!("%{name}:", name = tr(draft.kind)));
     let mut shown = preview.to_owned();
     ui.add_enabled(
         false,
@@ -114,24 +116,24 @@ fn value_column(
     if draft.is_object() {
         ui.horizontal(|ui| {
             pick = ui
-                .add(egui::Button::new("Select object"))
-                .on_hover_text("Close the dialog and click an object in the drawing")
+                .add(egui::Button::new(tr_in(key!("dialog: Select object"))))
+                .on_hover_text(t!("Close the dialog and click an object in the drawing"))
                 .clicked();
             let named = draft
                 .object
                 .as_ref()
-                .map_or("No object selected", |o| &o.label);
-            ui.label(RichText::new(named).color(theme.colors.text_weak));
+                .map_or(key!("No object selected"), |o| &o.label);
+            ui.label(RichText::new(tr(named)).color(theme.colors.text_weak));
         });
         ui.add_space(4.0);
         height -= 30.0;
     }
     let title = if draft.is_object() {
-        "Property:"
+        t!("Property:")
     } else {
-        "Format:"
+        t!("Format:")
     };
-    field_label(ui, theme, title);
+    field_label(ui, theme, &title);
     let rows: Vec<_> = draft
         .formats(context)
         .iter()
@@ -161,14 +163,15 @@ pub(crate) fn show(
         (Some(f), false) => f.evaluated(&Document::default(), context).display(),
         (None, false) => String::new(),
     };
-    dialog(ctx, theme, TITLE, &mut open, WIDTH, |ui| {
+    let title = tr(TITLE);
+    dialog(ctx, theme, &title, &mut open, WIDTH, |ui| {
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| names_column(ui, theme, draft));
             ui.add_space(8.0);
             ui.vertical(|ui| pick = value_column(ui, theme, draft, context, &preview));
         });
         ui.add_space(8.0);
-        field_label(ui, theme, "Field expression:");
+        field_label(ui, theme, &t!("Field expression:"));
         let mut expression = field
             .as_ref()
             .map_or_else(String::new, DataField::expression);
@@ -182,16 +185,16 @@ pub(crate) fn show(
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             ui.add_enabled_ui(field.is_some(), |ui| {
-                ok = primary_button(ui, theme, "OK").clicked();
+                ok = primary_button(ui, theme, &t!("OK")).clicked();
             });
-            cancel = secondary_button(ui, theme, "Cancel").clicked();
+            cancel = secondary_button(ui, theme, &t!("Cancel")).clicked();
             ui.add_enabled(
                 false,
-                egui::Button::new(RichText::new("Help")).min_size(vec2(theme.unit * 9.0, 0.0)),
+                egui::Button::new(RichText::new(t!("Help"))).min_size(vec2(theme.unit * 9.0, 0.0)),
             );
         });
     });
-    let rect = ctx.memory(|m| m.area_rect(egui::Id::new(TITLE)));
+    let rect = ctx.memory(|m| m.area_rect(egui::Id::new(title.as_ref())));
     let chosen = match field {
         Some(f) if ok => Chosen::Insert(Box::new(f)),
         _ if pick => Chosen::PickObject,

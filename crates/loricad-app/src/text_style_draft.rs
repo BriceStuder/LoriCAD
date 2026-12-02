@@ -8,6 +8,7 @@ use loricad_core::{Document, TextStyle, TextStyleId};
 
 use crate::state::AppState;
 use loricad_ui::key;
+use rust_i18n::t;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
@@ -58,7 +59,7 @@ impl Draft {
             .iter()
             .any(|s| s.name.eq_ignore_ascii_case(name))
         {
-            Some(format!("A text style named {name} already exists."))
+            Some(t!("A text style named %{name} already exists.", name = name).into_owned())
         } else {
             None
         }

@@ -4,6 +4,8 @@
 
 use loricad_core::{XrefAttachDraft, XrefLoadRequest, XrefPlan};
 
+use loricad_core::key;
+
 use super::{Cancelled, Editor, Options, Prompt, Reply, Wants};
 
 impl Editor {
@@ -13,7 +15,7 @@ impl Editor {
         &self,
         request: XrefLoadRequest,
     ) -> Result<Result<XrefPlan, String>, Cancelled> {
-        let options = Options::<()>::new("Reading the external reference");
+        let options = Options::<()>::new(key!("Reading the external reference"));
         let mut prompt = Prompt::new(Wants::XrefLoad, &options, None);
         prompt.xref_load = Some(Box::new(request));
         match self.ask(prompt)? {
@@ -25,7 +27,7 @@ impl Editor {
 
     /// Open the Attach External Reference dialog on `draft`.
     pub fn ask_xref_attach(&self, draft: XrefAttachDraft) -> Result<XrefAttachDraft, Cancelled> {
-        let options = Options::<()>::new("Attach External Reference");
+        let options = Options::<()>::new(key!("Attach External Reference"));
         let mut prompt = Prompt::new(Wants::XrefAttachDialog, &options, None);
         prompt.xref_attach = Some(Box::new(draft));
         match self.ask(prompt)? {

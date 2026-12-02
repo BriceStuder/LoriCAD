@@ -290,7 +290,9 @@ pub fn show(
             egui::Id::new("mtext_ruler_protected"),
             egui::Sense::hover(),
         )
-        .on_hover_text("This paragraph's formatting cannot be edited yet");
+        .on_hover_text(rust_i18n::t!(
+            "This paragraph's formatting cannot be edited yet."
+        ));
         return area;
     }
     let colour = theme.colors.accent;
