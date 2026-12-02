@@ -250,6 +250,8 @@ impl LoriCADApp {
             || self.state.mtext_editing()
             || self.state.modal_open()
             || ctx.wants_keyboard_input()
+            // Enter just after a layer was named: the Layers panel takes it.
+            || crate::layer_naming::enter_makes_next(ctx)
         {
             return;
         }

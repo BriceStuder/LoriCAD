@@ -156,7 +156,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 - Screen-reader support: eframe's `accesskit` feature is off (root `Cargo.toml`) because its Windows adapter panicked when the dock rearranged panels (accesskit 0.26 with egui 0.31). Try again after an egui upgrade.
 - Crosshair in the Block and text editors' own surfaces.
 - Navigation gizmo, level button (issue #214): working while another command runs (a transparent `'ROTATEVIEW`, which nests two point prompts) and offering to align the CCS too (it only turns the view).
-- Navigation gizmo: Esc during an arrow drag putting the view back (Ctrl+middle-drag has it), a gizmo in the Block Editor and the text editors' surfaces, its size following the interface scale, and keyboard access.
+- Navigation gizmo: a gizmo in the text editors' own surfaces, and keyboard access. Checks still owed: Esc during an arrow drag and the gizmo in the Block Editor and at a 150% interface scale, seen by hand (tests cover Esc only through `View`; the Block Editor and scale follow from the code, not from a screenshot).
 - Settings > Files: search paths for fonts, hatch patterns and linetypes, a plot output folder.
 - Units: Direction Control's Pick button, areas in non-decimal units, a unit-aware grid spacing.
 - Icons: reloading while the app runs, recolouring for a light theme; the Layout tab's six icons (`assets/icons/layout-*.svg`) are Lucide's outlines, not yet redrawn in the Home tab's style.
@@ -315,7 +315,7 @@ Pull request 1 (the system) is built. Left out of it:
 
 Pull request 2 (view rotation: the camera turns, Ctrl+middle-drag, `ROTATEVIEW`, `PLAN`, viewport twist in files) is built; see `docs/ARCHITECTURE.md`, "View rotation". Left out of it:
 
-- No ribbon item or icon for `ROTATEVIEW` and `PLAN` (ZOOM has none either); no `UCSICON`-style or status-bar control; the mouse pivot is always the canvas centre.
+- No `UCSICON`-style or status-bar control; the mouse pivot is always the canvas centre.
 - The Model tab's twist is saved in `.lcad` and DXF (2-12-2026), but not in DWG import (it reads none) and its zoom and centre are not saved.
 - The MTEXT editor window and its ruler are laid out on the screen's axes, so editing text in a turned view is awkward; PDSIZE point shapes (cross, X) turn with the view.
 - The API/MCP view and the plot preview have no twist.

@@ -208,7 +208,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](inquiry-radius.svg) | `inquiry-radius.svg` | radius | Radius |
 | ![](inquiry-volume.svg) | `inquiry-volume.svg` | box | Volume |
 | ![](insert-export.svg) | `insert-export.svg` | upload | Export File |
-| ![](insert-field.svg) | `insert-field.svg` | text-cursor-input | Field |
+| ![](insert-field.svg) | `insert-field.svg` | text-cursor-input | Field, attribute_form.rs |
 | ![](insert-import.svg) | `insert-import.svg` | download | Import File, blocks_palette/mod.rs |
 | ![](insert-updatefield.svg) | `insert-updatefield.svg` | refresh-ccw-dot | Update Fields |
 | ![](layer-freeze.svg) | `layer-freeze.svg` | snowflake | Freeze |
@@ -315,7 +315,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](status-grid-display.svg) | `status-grid-display.svg` | grid-3x3 | app/status_toggles.rs |
 | ![](status-grid-snap.svg) | `status-grid-snap.svg` | magnet | app/status_toggles.rs |
 | ![](status-iso.svg) | `status-iso.svg` | grid-3x3 | (not used) |
-| ![](status-lineweight.svg) | `status-lineweight.svg` | align-justify | (not used) |
+| ![](status-lineweight.svg) | `status-lineweight.svg` | align-justify | app/status_toggles.rs |
 | ![](status-ortho.svg) | `status-ortho.svg` | grid-3x3 | app/status_toggles.rs |
 | ![](status-osnap.svg) | `status-osnap.svg` | magnet | app/status_toggles.rs |
 | ![](status-otrack.svg) | `status-otrack.svg` | grid-3x3 | app/status_toggles.rs |
@@ -337,7 +337,9 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](view-grid.svg) | `view-grid.svg` | grid-3x3 | Grid |
 | ![](view-layout-paper.svg) | `view-layout-paper.svg` | sun | Light Paper (Light Paper, on the Layout tab.) |
 | ![](view-pan.svg) | `view-pan.svg` | hand | Pan |
+| ![](view-plan.svg) | `view-plan.svg` | focus | Plan (The PLAN command: the drawing seen straight on.) |
 | ![](view-panel-properties.svg) | `view-panel-properties.svg` | rectangle-vertical | Properties |
+| ![](view-rotate.svg) | `view-rotate.svg` | rotate-ccw | Rotate View (The ROTATEVIEW command.) |
 | ![](view-reset-layout.svg) | `view-reset-layout.svg` | undo-2 | Reset Layout |
 | ![](view-bring-windows-back.svg) | `view-bring-windows-back.svg` | app-window | Bring Windows Back |
 | ![](view-nav-gizmo.svg) | `view-nav-gizmo.svg` | compass | Gizmo |

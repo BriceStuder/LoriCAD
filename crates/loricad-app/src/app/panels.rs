@@ -430,7 +430,7 @@ impl PanelViewer<'_> {
         let (document, token) = (doc.session.document(), doc.session.draw_token());
         let target = self.state.freeze_target();
         if let Some(edit) = crate::layers_ui::show(ui, self.theme, document, token, target) {
-            self.state.apply_layer_edit(edit);
+            crate::layer_naming::apply(self.state, ui.ctx(), edit);
         }
     }
 

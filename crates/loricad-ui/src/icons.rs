@@ -367,7 +367,11 @@ icons! {
     /// Light Paper, on the Layout tab.
     VIEW_LAYOUT_PAPER = '\u{e17b}';
     VIEW_PAN = '\u{e1d6}';
+    /// The PLAN command: the drawing seen straight on.
+    VIEW_PLAN = '\u{e29d}';
     VIEW_PANEL_PROPERTIES = '\u{e37a}';
+    /// The ROTATEVIEW command.
+    VIEW_ROTATE = '\u{e14b}';
     VIEW_RESET_LAYOUT = '\u{e2a0}';
     VIEW_BRING_WINDOWS_BACK = '\u{e42a}';
     VIEW_NAV_GIZMO = '\u{e09f}';

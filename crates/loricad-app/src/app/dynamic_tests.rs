@@ -18,6 +18,7 @@ mod grips_at_select_objects;
 mod home_keyboard;
 mod home_layout;
 mod idle_at_prompt;
+mod layer_naming;
 mod line_middle;
 mod linetypes;
 mod mleader_styles;

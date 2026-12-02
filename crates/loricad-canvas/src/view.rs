@@ -93,8 +93,8 @@ pub struct View {
     lineweights: bool,
     /// The coordinate system in force this frame.
     ccs: loricad_core::Ccs,
-    /// A Ctrl+middle-drag turning the view, while one is under way.
-    twist_drag: Option<twist::TwistDrag>,
+    /// A Ctrl+middle-drag or a drag of the gizmo's arrow turning the view.
+    twist_drags: twist::Drags,
     /// Wheel zoom speed as a multiple of the base rate; none means 1.
     zoom_speed: Option<f32>,
     constraint: Option<Arc<dyn Fn(Point) -> Point + Send + Sync>>,

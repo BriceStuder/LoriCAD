@@ -9,6 +9,15 @@ use super::LoriCADApp;
 use crate::detached::{Detached, DEFAULT_SIZE, LEAST, OPENS_AT_LEAST};
 use crate::dock::{self, LayoutRequest, PanelTab};
 
+/// Close the window of `panel`, remembering where it was so that showing the
+/// panel again puts its window back there, also after a restart.
+pub(super) fn hide(detached: &mut Detached, places: &mut dock::Places, panel: PanelTab) {
+    if let Some(w) = detached.windows().iter().find(|w| w.panel == panel) {
+        places.note_detached(panel, w.at, w.size);
+    }
+    detached.remove(panel);
+}
+
 /// What the windows asked for this frame.
 #[derive(Default)]
 struct Asked {
@@ -40,7 +49,7 @@ impl LoriCADApp {
                 false
             }
             LayoutRequest::Toggle(panel) if self.detached.contains(panel) => {
-                self.detached.remove(panel);
+                hide(&mut self.detached, &mut self.places, panel);
                 true
             }
             LayoutRequest::BringBack => {
@@ -51,6 +60,24 @@ impl LoriCADApp {
             LayoutRequest::Show(panel) if self.detached.contains(panel) => {
                 let id = egui::ViewportId::from_hash_of(("panel_window", panel));
                 ctx.send_viewport_cmd_to(id, egui::ViewportCommand::Focus);
+                true
+            }
+            // Hidden with its window last time: it comes back where that window
+            // was, in a window of its own, or floating over the drawing when
+            // the setting is off (the dock would put it back in its old place).
+            LayoutRequest::Toggle(panel) | LayoutRequest::Show(panel)
+                if !dock::is_open(&self.dock, panel)
+                    && self.places.detached_place(panel).is_some() =>
+            {
+                if let Some((at, size)) = self.places.detached_place(panel) {
+                    if self.state.settings.popout_windows {
+                        self.detached.add(panel, Some(at), size);
+                    } else {
+                        let ppp = ctx.pixels_per_point();
+                        let at = [at[0] / ppp, at[1] / ppp];
+                        dock::float_at(&mut self.dock, panel, at, size);
+                    }
+                }
                 true
             }
             LayoutRequest::Toggle(_) | LayoutRequest::Show(_) | LayoutRequest::Float(_) => false,
@@ -253,7 +280,7 @@ pub(super) fn run(
         ctx.request_repaint();
     }
     for panel in asked.close {
-        detached.remove(panel);
+        hide(detached, places, panel);
     }
     for panel in asked.dock {
         detached.remove(panel);
