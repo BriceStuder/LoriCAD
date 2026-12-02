@@ -1,4 +1,5 @@
 //! Persisted Dynamic Input controls, with AutoCAD's system-variable values.
+use loricad_ui::key;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -54,7 +55,7 @@ pub fn variables() -> Vec<loricad_commands::SysVar<crate::state::AppState>> {
     vec![
         SysVar::int(
             "DYNMODE",
-            "Dynamic input: 1 pointer, 2 dimensions, 3 both; negative suppresses",
+            key!("Dynamic input: 1 pointer, 2 dimensions, 3 both; negative suppresses"),
             (-3, 3),
             |s: &crate::state::AppState| Value::Int(s.settings.dynamic_input.dynmode.into()),
             |s, v| {
@@ -67,7 +68,7 @@ pub fn variables() -> Vec<loricad_commands::SysVar<crate::state::AppState>> {
         ),
         SysVar::int(
             "DYNPROMPT",
-            "Command prompts at the cursor",
+            key!("Command prompts at the cursor"),
             (0, 1),
             |s| Value::Int(i64::from(s.settings.dynamic_input.dynamic_prompts)),
             |s, v| {
@@ -77,7 +78,7 @@ pub fn variables() -> Vec<loricad_commands::SysVar<crate::state::AppState>> {
         ),
         SysVar::int(
             "DYNPICOORDS",
-            "Pointer coordinates: 0 relative, 1 absolute",
+            key!("Pointer coordinates: 0 relative, 1 absolute"),
             (0, 1),
             |s| Value::Int(i64::from(s.settings.dynamic_input.pointer_absolute)),
             |s, v| {
@@ -87,7 +88,7 @@ pub fn variables() -> Vec<loricad_commands::SysVar<crate::state::AppState>> {
         ),
         SysVar::int(
             "DYNPIFORMAT",
-            "Pointer format: 0 polar, 1 Cartesian",
+            key!("Pointer format: 0 polar, 1 Cartesian"),
             (0, 1),
             |s| Value::Int(i64::from(s.settings.dynamic_input.pointer_cartesian)),
             |s, v| {
@@ -97,7 +98,7 @@ pub fn variables() -> Vec<loricad_commands::SysVar<crate::state::AppState>> {
         ),
         SysVar::int(
             "DYNPIVIS",
-            "Pointer visibility: 0 after typing, 1 at prompts, 2 always",
+            key!("Pointer visibility: 0 after typing, 1 at prompts, 2 always"),
             (0, 2),
             |s| Value::Int(s.settings.dynamic_input.pointer_visibility.into()),
             |s, v| {

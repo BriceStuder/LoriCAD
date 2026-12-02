@@ -3,6 +3,7 @@
 
 use loricad_commands::{SysVar, Value};
 use loricad_core::DimStyle;
+use loricad_ui::key;
 
 use crate::dim_vars::{change, flag, int, real, text};
 use crate::state::AppState;
@@ -34,56 +35,56 @@ pub fn variables() -> Vec<SysVar<AppState>> {
     vec![
         SysVar::int(
             "DIMTOL",
-            "Append tolerances to the dimension text: 0 off, 1 on",
+            key!("Append tolerances to the dimension text: 0 off, 1 on"),
             (0, 1),
             |s| flag(matches!(s.dim_style().tol_mode, 1 | 2)),
             |s, v| change(s, |d| set_tolerance(d, int(v) == 1)),
         ),
         SysVar::int(
             "DIMLIM",
-            "Show the limits (value plus and minus the tolerance) as the text: 0 off, 1 on",
+            key!("Show the limits (value plus and minus the tolerance) as the text: 0 off, 1 on"),
             (0, 1),
             |s| flag(s.dim_style().tol_mode == 3),
             |s, v| change(s, |d| set_limits(d, int(v) == 1)),
         ),
         SysVar::real(
             "DIMTP",
-            "Plus tolerance",
+            key!("Plus tolerance"),
             (-1.0e9, 1.0e9),
             |s| Value::Real(s.dim_style().tol_plus),
             |s, v| change(s, |d| d.tol_plus = real(v)),
         ),
         SysVar::real(
             "DIMTM",
-            "Minus tolerance",
+            key!("Minus tolerance"),
             (-1.0e9, 1.0e9),
             |s| Value::Real(s.dim_style().tol_minus),
             |s, v| change(s, |d| d.tol_minus = real(v)),
         ),
         SysVar::int(
             "DIMTDEC",
-            "Decimal places of the tolerance",
+            key!("Decimal places of the tolerance"),
             (0, 8),
             |s| Value::Int(i64::from(s.dim_style().tol_precision)),
             |s, v| change(s, |d| d.tol_precision = int(v) as u8),
         ),
         SysVar::real(
             "DIMTFAC",
-            "Height of the tolerance text as a fraction of the dimension text's",
+            key!("Height of the tolerance text as a fraction of the dimension text's"),
             (1.0e-6, 1.0e3),
             |s| Value::Real(s.dim_style().tol_scale),
             |s, v| change(s, |d| d.tol_scale = real(v)),
         ),
         SysVar::int(
             "DIMALT",
-            "Show the measurement in alternate units too: 0 off, 1 on",
+            key!("Show the measurement in alternate units too: 0 off, 1 on"),
             (0, 1),
             |s| flag(s.dim_style().alt_on),
             |s, v| change(s, |d| d.alt_on = int(v) == 1),
         ),
         SysVar::real(
             "DIMALTF",
-            "Multiplier from the measurement to the alternate units (not zero)",
+            key!("Multiplier from the measurement to the alternate units (not zero)"),
             (-1.0e6, 1.0e6),
             |s| Value::Real(s.dim_style().alt_factor),
             |s, v| {
@@ -96,7 +97,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "DIMALTD",
-            "Decimal places of the alternate value",
+            key!("Decimal places of the alternate value"),
             (0, 8),
             |s| Value::Int(i64::from(s.dim_style().alt_precision)),
             |s, v| change(s, |d| d.alt_precision = int(v) as u8),
@@ -116,7 +117,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         },
         SysVar::int(
             "DIMFXLON",
-            "Extension lines of one length from the dimension line: 0 off, 1 on",
+            key!("Extension lines of one length from the dimension line: 0 off, 1 on"),
             (0, 1),
             |s| flag(s.dim_style().ext_fixed.is_some()),
             |s, v| {
@@ -132,14 +133,14 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "DIMFXL",
-            "Length of fixed extension lines",
+            key!("Length of fixed extension lines"),
             (1.0e-6, 1.0e9),
             |s| Value::Real(s.dim_style().ext_fixed.unwrap_or(1.0)),
             |s, v| change(s, |d| d.ext_fixed = d.ext_fixed.map(|_| real(v))),
         ),
         SysVar::int(
             "DIMTFILL",
-            "Background of the dimension text: 0 none, 1 the window's",
+            key!("Background of the dimension text: 0 none, 1 the window's"),
             (0, 1),
             |s| flag(s.dim_style().text_fill),
             |s, v| change(s, |d| d.text_fill = int(v) == 1),

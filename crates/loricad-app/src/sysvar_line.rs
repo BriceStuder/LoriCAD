@@ -123,19 +123,26 @@ impl AppState {
                 ));
             }
             for var in found {
-                let note = if var.read_only { " (read-only)" } else { "" };
-                let line = format!(
-                    "{} = {}{note}  {}",
-                    var.name,
-                    (var.get)(self),
-                    var.description
-                );
+                let value = (var.get)(self);
+                let shape = if var.read_only {
+                    "%{name} = %{value} %{note}  %{description}"
+                } else {
+                    "%{name} = %{value}  %{description}"
+                };
+                let line =
+                    Wording::new(shape, &[("name", var.name), ("value", &value.to_string())])
+                        .part("note", Wording::plain(key!("(read-only)")))
+                        .part("description", Wording::plain(var.description));
                 self.cmdline.say(line);
             }
             self.cmdline.sysvar = None;
         } else if let Some(var) = table.find(text) {
             if var.read_only {
-                let line = format!("{} = {} (read-only)", var.name, (var.get)(self));
+                let line = Wording::new(
+                    "%{name} = %{value} %{note}",
+                    &[("name", var.name), ("value", &(var.get)(self).to_string())],
+                )
+                .part("note", Wording::plain(key!("(read-only)")));
                 self.cmdline.say(line);
                 self.cmdline.sysvar = None;
             } else {

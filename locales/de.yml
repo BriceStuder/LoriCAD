@@ -825,9 +825,9 @@
 # Attributes, fields
 "Enter an option to change <done>": "Eine zu ändernde Option eingeben <fertig>"
 "Enter attribute tag": "Attributkennung eingeben"
-"Enter attribute prompt": "Attributabfrage eingeben"
-"Enter attribute value": "Attributwert eingeben"
-"Enter default attribute value": "Standardattributwert eingeben"
+"Enter attribute prompt <%{default}>": "Attributabfrage eingeben <%{default}>"
+"Enter attribute value <%{default}>": "Attributwert eingeben <%{default}>"
+"Enter default attribute value <%{default}>": "Standardattributwert eingeben <%{default}>"
 "Enter attribute value %{name}": "Attributwert %{name} eingeben"
 "Enter attribute value %{name} <%{value}>": "Attributwert %{name} eingeben <%{value}>"
 "Verify attribute value \"%{value}\": is it correct?": "Attributwert „%{value}“ prüfen: ist er richtig?"

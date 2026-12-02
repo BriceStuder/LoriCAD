@@ -408,7 +408,7 @@ impl AppState {
                 mode,
                 self.reading(),
             )
-            .unwrap_or(Err("Invalid input for the current prompt."))
+            .unwrap_or(Err(key!("Invalid input for the current prompt.")))
         };
         // The prompt as shown, then what was typed: nothing to translate.
         let prompt = self.cmd_prompt().plain();

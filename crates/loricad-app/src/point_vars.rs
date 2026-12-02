@@ -77,7 +77,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
     vec![
         SysVar::int(
             "PDMODE",
-            "Point look: 0 dot, 1 none, 2 plus, 3 X, 4 tick; add 32 for a circle, 64 for a square",
+            key!("Point look: 0 dot, 1 none, 2 plus, 3 X, 4 tick; add 32 for a circle, 64 for a square"),
             (0, 100),
             |s| Value::Int(i64::from(s.point_style().mode)),
             |s, v| {
@@ -95,7 +95,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "PDSIZE",
-            "Point size: above 0 in drawing units, 0 is 5% of the screen height, below 0 a percentage of it",
+            key!("Point size: above 0 in drawing units, 0 is 5% of the screen height, below 0 a percentage of it"),
             (-1e6, 1e6),
             |s| Value::Real(s.point_style().size),
             |s, v| {

@@ -191,6 +191,10 @@ mod tests {
         "dynamic_lookup_cmd",
         "dynamic_parameter_cmd",
         "dynamic_visibility_cmd",
+        "library_add_cmd",
+        "library_insert_cmd",
+        "wblock_cmd",
+        "linetype_line",
     ];
 
     fn french(wording: &Wording) -> String {

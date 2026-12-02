@@ -5,6 +5,7 @@
 
 use loricad_commands::{SysVar, Value};
 use loricad_core::ModifySettings;
+use loricad_ui::key;
 
 use crate::state::AppState;
 
@@ -27,7 +28,7 @@ fn flag(on: bool) -> Value {
 
 /// A real variable that is one field of the settings.
 macro_rules! real_var {
-    ($name:literal, $help:literal, $field:ident) => {
+    ($name:literal, $help:expr, $field:ident) => {
         SysVar::real(
             $name,
             $help,
@@ -45,17 +46,17 @@ macro_rules! real_var {
 
 pub fn variables() -> Vec<SysVar<AppState>> {
     vec![
-        real_var!("FILLETRAD", "Fillet radius", fillet_radius),
-        real_var!("CHAMFERA", "First chamfer distance", chamfer_first),
-        real_var!("CHAMFERB", "Second chamfer distance", chamfer_second),
+        real_var!("FILLETRAD", key!("Fillet radius"), fillet_radius),
+        real_var!("CHAMFERA", key!("First chamfer distance"), chamfer_first),
+        real_var!("CHAMFERB", key!("Second chamfer distance"), chamfer_second),
         real_var!(
             "CHAMFERC",
-            "Chamfer length when measured by length and angle",
+            key!("Chamfer length when measured by length and angle"),
             chamfer_length
         ),
         SysVar::real(
             "CHAMFERD",
-            "Chamfer angle in degrees when measured by length and angle",
+            key!("Chamfer angle in degrees when measured by length and angle"),
             (0.0, 180.0),
             |st| Value::Real(st.modify_settings().chamfer_angle),
             |st, v| {
@@ -67,7 +68,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "CHAMMODE",
-            "Chamfer measured by: 0 two distances, 1 length and angle",
+            key!("Chamfer measured by: 0 two distances, 1 length and angle"),
             (0, 1),
             |st| flag(st.modify_settings().chamfer_by_angle),
             |st, v| {
@@ -77,7 +78,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "TRIMMODE",
-            "Fillet and chamfer trim the lines: 0 no, 1 yes",
+            key!("Fillet and chamfer trim the lines: 0 no, 1 yes"),
             (0, 1),
             |st| flag(st.modify_settings().trim),
             |st, v| {
@@ -87,7 +88,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "OFFSETDIST",
-            "OFFSET's default distance; negative for Through",
+            key!("OFFSET's default distance; negative for Through"),
             (-1.0e9, 1.0e9),
             |st| Value::Real(st.modify_settings().offset_distance),
             |st, v| match v {
