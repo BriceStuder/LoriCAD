@@ -216,22 +216,21 @@ fn name_and_path(
             ui.add(egui::TextEdit::singleline(&mut dialog.draft.name).desired_width(f32::INFINITY));
             ui.end_row();
             ui.label(t!("Path:"));
-            ui.horizontal(|ui| {
-                let room = (ui.available_width() - 88.0).max(120.0);
-                let typed =
-                    egui::TextEdit::singleline(&mut dialog.draft.source_path).desired_width(room);
-                if ui.add(typed).changed() {
-                    let name = stem(&dialog.draft.source_path);
-                    if !name.is_empty() && dialog.draft.name.trim().is_empty() {
-                        dialog.draft.name = name;
-                    }
-                }
-                if widgets::secondary_button(ui, theme, &t!("Browse...")).clicked() {
-                    if let Some(path) = picker.open_file(&t!("Select Image File"), dir, PICTURES) {
-                        dialog.choose(&path);
-                    }
-                }
+            let mut browse = false;
+            let typed = widgets::field_row(ui, &mut dialog.draft.source_path, |ui| {
+                browse = widgets::secondary_button(ui, theme, &t!("Browse...")).clicked();
             });
+            if typed.changed() {
+                let name = stem(&dialog.draft.source_path);
+                if !name.is_empty() && dialog.draft.name.trim().is_empty() {
+                    dialog.draft.name = name;
+                }
+            }
+            if browse {
+                if let Some(path) = picker.open_file(&t!("Select Image File"), dir, PICTURES) {
+                    dialog.choose(&path);
+                }
+            }
             ui.end_row();
         });
 }

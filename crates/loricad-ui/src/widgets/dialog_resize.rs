@@ -44,6 +44,25 @@ pub(super) fn right_edge(ui: &Ui, title: &str, window: Rect) {
     }
 }
 
+fn spill_id(title: &str) -> egui::Id {
+    egui::Id::new(("dialog_spill", title))
+}
+
+/// Keep how much wider than its width the content of dialog `title` was laid
+/// out, for `spill`.
+pub(super) fn note_spill(ctx: &egui::Context, title: &str, spill: f32) {
+    ctx.data_mut(|d| d.insert_temp(spill_id(title), spill.max(0.0)));
+}
+
+/// How far the content of dialog `title` (as drawn inside the main window)
+/// reached past the width it was given, the last time it was drawn: none
+/// for a dialog whose rows keep to their room. Content that spills makes the
+/// dialog wider than declared, and a dialog in its own window wider still.
+/// For tests.
+pub fn spill(ctx: &egui::Context, title: &str) -> Option<f32> {
+    ctx.data(|d| d.get_temp::<f32>(spill_id(title)))
+}
+
 #[cfg(test)]
 mod tests {
     use egui::{Event, PointerButton, Pos2, Rect};

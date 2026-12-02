@@ -121,6 +121,7 @@ pub(super) fn dialog_window<R>(
     let mut add = Some(add_contents);
     let mut result = None;
     let mut used = None;
+    let spill_id = egui::Id::new(("dialog_vp_spill", title));
     ctx.show_viewport_immediate(id, builder, |ctx, _class| {
         keep_above_main(ctx, egui::Id::new(("dialog_vp_top", title)));
         // Put where it is meant to be, by commands from in here, where the
@@ -133,11 +134,11 @@ pub(super) fn dialog_window<R>(
             let at = (outer.min.to_vec2() * ctx.pixels_per_point()).to_pos2();
             ctx.data_mut(|d| d.insert_temp(last_pos_id, (at, epoch_now)));
         }
-        // The body is as wide as the window the user may have widened.
         let inside = ctx
             .input(|i| i.viewport().inner_rect)
             .map_or(width, |r| r.width() - 2.0 * margin);
-        let body = width.max(inside);
+        let spill = ctx.data(|d| d.get_temp::<f32>(spill_id)).unwrap_or(0.0);
+        let body = body_width(width, inside, spill);
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
@@ -153,6 +154,8 @@ pub(super) fn dialog_window<R>(
                     add.take().map(|f| f(ui))
                 });
                 result = content.inner;
+                let spill = (content.response.rect.width() - body).max(0.0);
+                ctx.data_mut(|d| d.insert_temp(spill_id, spill));
                 used = Some(content.response.rect.size() + egui::vec2(2.0 * margin, 2.0 * margin));
             });
         if ctx.input(|i| i.viewport().close_requested()) {
@@ -175,4 +178,44 @@ pub(super) fn dialog_window<R>(
         }
     }
     result
+}
+
+/// The width the dialog's body is laid out to: as wide as the window the
+/// user may have widened, less what the content took beyond the body last
+/// time (`spill`). The window is made wide enough for all of the content,
+/// so a body that followed the window would widen with any spill, and the
+/// window with it, on every frame: the dialog crept to the right.
+fn body_width(width: f32, inside: f32, spill: f32) -> f32 {
+    width.max(inside - spill)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::body_width;
+
+    /// Frames of a window that is made as wide as its content, whose content
+    /// is `over` wider than the body it is given; the window's last width.
+    fn settle(width: f32, over: f32, frames: usize) -> f32 {
+        let (mut inside, mut spill) = (width, 0.0);
+        for _ in 0..frames {
+            let body = body_width(width, inside, spill);
+            let content = body + over;
+            spill = content - body;
+            inside = content;
+        }
+        inside
+    }
+
+    #[test]
+    fn content_wider_than_its_body_does_not_widen_the_window_frame_after_frame() {
+        assert_eq!(settle(500.0, 12.0, 3), settle(500.0, 12.0, 300));
+        assert_eq!(settle(500.0, 12.0, 300), 512.0);
+    }
+
+    #[test]
+    fn the_body_follows_a_window_the_user_widened_and_never_gets_narrower_than_declared() {
+        assert_eq!(body_width(500.0, 640.0, 0.0), 640.0);
+        assert_eq!(body_width(500.0, 652.0, 12.0), 640.0);
+        assert_eq!(body_width(500.0, 400.0, 0.0), 500.0);
+    }
 }

@@ -90,6 +90,7 @@ pub fn dialog<R>(
                 .inner;
 
             let full = ui.min_rect().width().max(width);
+            dialog_resize::note_spill(ui.ctx(), title, ui.min_rect().width() - width);
             header_rect = Rect::from_min_size(top_left, egui::vec2(full, header_height));
             ui.painter().set(
                 backdrop,
