@@ -5,6 +5,7 @@
 
 use loricad_canvas::{SnapKind, SnapModes};
 use loricad_commands::{SysVar, Value};
+use loricad_ui::key;
 
 use crate::settings::Settings;
 use crate::state::AppState;
@@ -117,14 +118,14 @@ pub fn variables() -> Vec<SysVar<AppState>> {
     vec![
         SysVar::int(
             "OSMODE",
-            "Object snaps: 1 endpoint, 2 midpoint, 4 centre, 8 node, 16 quadrant, 32 intersection, 64 insertion, 128 perpendicular, 256 tangent, 512 nearest, 1024 geometric center, 2048 apparent intersection, 4096 extension, 8192 parallel, 16384 off",
+            key!("Object snaps: 1 endpoint, 2 midpoint, 4 centre, 8 node, 16 quadrant, 32 intersection, 64 insertion, 128 perpendicular, 256 tangent, 512 nearest, 1024 geometric center, 2048 apparent intersection, 4096 extension, 8192 parallel, 16384 off"),
             (0, 32767),
             |s| Value::Int(osmode_of(s.settings.snap)),
             |s, v| apply_osmode(&mut s.settings.snap, int(v)),
         ),
         SysVar::int(
             "AUTOSNAP",
-            "AutoSnap and AutoTrack: 1 marker, 2 tooltip, 4 magnet, 8 polar tracking, 16 object snap tracking, 32 tracking tooltips",
+            key!("AutoSnap and AutoTrack: 1 marker, 2 tooltip, 4 magnet, 8 polar tracking, 16 object snap tracking, 32 tracking tooltips"),
             (0, 63),
             |s| Value::Int(autosnap_of(&s.settings)),
             |s, v| {
@@ -140,7 +141,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "POLARANG",
-            "Polar tracking increment angle in degrees",
+            key!("Polar tracking increment angle in degrees"),
             (0.01, 180.0),
             |s| Value::Real(s.settings.tracking.increment),
             |s, v| {
@@ -174,7 +175,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         },
         SysVar::int(
             "POLARMODE",
-            "Polar tracking: 2 track along polar angles, 4 additional angles, 8 keep points with Shift",
+            key!("Polar tracking: 2 track along polar angles, 4 additional angles, 8 keep points with Shift"),
             (0, 15),
             |s| {
                 let t = &s.settings.tracking;
@@ -199,7 +200,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "TRACKPATH",
-            "Tracking path display: 0 all full-screen, 1 polar full-screen, 2 object snap only full-screen, 3 object snap to the cursor",
+            key!("Tracking path display: 0 all full-screen, 1 polar full-screen, 2 object snap only full-screen, 3 object snap to the cursor"),
             (0, 3),
             |s| Value::Int(i64::from(s.settings.tracking.path_display)),
             |s, v| {
@@ -209,7 +210,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "APBOX",
-            "Aperture box at the cursor while a point is asked for: 0 off, 1 on",
+            key!("Aperture box at the cursor while a point is asked for: 0 off, 1 on"),
             (0, 1),
             |s| Value::Int(i64::from(s.settings.snap.aperture_box)),
             |s, v| {

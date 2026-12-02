@@ -8,6 +8,7 @@ use loricad_core::hatch::{
     builtin, HatchEntity, HatchFill, HatchLoop, HatchPattern, HatchStyle, PatternType,
 };
 use loricad_core::{Ccs, Point};
+use loricad_ui::key;
 
 use crate::state::AppState;
 
@@ -199,7 +200,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         },
         SysVar::real(
             "HPANG",
-            "Default hatch pattern angle, in degrees",
+            key!("Default hatch pattern angle, in degrees"),
             (-360.0, 360.0),
             |st| Value::Real(st.defaults().hatch.get().angle.to_degrees()),
             |st, v| {
@@ -211,7 +212,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "HPSCALE",
-            "Default hatch pattern scale",
+            key!("Default hatch pattern scale"),
             (1e-9, 1e9),
             |st| Value::Real(st.defaults().hatch.get().scale),
             |st, v| {
@@ -221,7 +222,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::real(
             "HPSPACE",
-            "Default spacing of a user-defined hatch pattern",
+            key!("Default spacing of a user-defined hatch pattern"),
             (1e-9, 1e9),
             |st| Value::Real(st.defaults().hatch.get().spacing),
             |st, v| {
@@ -231,7 +232,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "HPDOUBLE",
-            "Whether a user-defined hatch pattern is doubled: 0 single, 1 double",
+            key!("Whether a user-defined hatch pattern is doubled: 0 single, 1 double"),
             (0, 1),
             |st| Value::Int(i64::from(st.defaults().hatch.get().double)),
             |st, v| {
@@ -241,7 +242,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "HPASSOCIATIVE",
-            "Whether a new hatch follows its boundary objects: 0 no, 1 yes",
+            key!("Whether a new hatch follows its boundary objects: 0 no, 1 yes"),
             (0, 1),
             |st| Value::Int(i64::from(st.defaults().hatch.get().associative)),
             |st, v| {
@@ -253,7 +254,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "HPISLANDDETECTION",
-            "How hatch treats islands: 0 normal, 1 outer, 2 ignore",
+            key!("How hatch treats islands: 0 normal, 1 outer, 2 ignore"),
             (0, 2),
             |st| Value::Int(st.defaults().hatch.get().style.code()),
             |st, v| {

@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use loricad_commands::{Answer, Cancelled, Editor, Options};
+use loricad_commands::{Answer, Cancelled, Editor, Options, Wording};
 use loricad_content::lcblock::BlockFile;
 use loricad_ui::key;
 
@@ -77,7 +77,10 @@ pub fn wblock(ed: &mut Editor, folder: Option<PathBuf>) -> Result<(), Cancelled>
     let (file, warnings) = match BlockFile::from_block(&source, block, &[]) {
         Ok(made) => made,
         Err(why) => {
-            ed.say(format!("Block \"{name}\" cannot be written: {why}"));
+            ed.say(Wording::new(
+                key!("Block \"%{name}\" cannot be written: %{why}"),
+                &[("name", &name), ("why", &why.to_string())],
+            ));
             return Ok(());
         }
     };
@@ -88,12 +91,14 @@ pub fn wblock(ed: &mut Editor, folder: Option<PathBuf>) -> Result<(), Cancelled>
         file.save(&path).map_err(|e| e.to_string())
     };
     match written {
-        Ok(()) => ed.say(format!(
-            "Block \"{}\" written to {}.",
-            file.name(),
-            path.display()
+        Ok(()) => ed.say(Wording::new(
+            key!("Block \"%{name}\" written to %{path}."),
+            &[("name", file.name()), ("path", &path.display().to_string())],
         )),
-        Err(why) => ed.say(format!("Could not write {}: {why}", path.display())),
+        Err(why) => ed.say(Wording::new(
+            key!("Could not write %{path}: %{why}"),
+            &[("path", &path.display().to_string()), ("why", &why)],
+        )),
     }
     for note in notes {
         ed.say(note);

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use loricad_commands::{
     Answer, Cancelled, Editor, InsertFromLibrary, LibraryInsertSink, NumberOptions, Options,
-    PointOptions,
+    PointOptions, Wording,
 };
 use loricad_content::library::BlockInfo;
 use loricad_core::block::FieldText;
@@ -48,7 +48,7 @@ fn choose(
                     } else {
                         format!(" ({})", b.folder)
                     };
-                    ed.say(format!("  \"{}\"{folder}", b.name));
+                    ed.say(Wording::plain(format!("  \"{}\"{folder}", b.name)));
                 }
                 continue;
             }
@@ -56,7 +56,10 @@ fn choose(
         };
         match blocks.iter().find(|b| b.name.eq_ignore_ascii_case(&name)) {
             Some(found) => return Ok(Some(found.clone())),
-            None => ed.say(format!("Block \"{name}\" is not in the library.")),
+            None => ed.say(Wording::new(
+                key!("Block \"%{name}\" is not in the library."),
+                &[("name", &name)],
+            )),
         }
     }
 }
@@ -175,7 +178,7 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
         Some((doc.clone(), block, doc.block(block)?.clone()))
     });
     let Ok(Some((source, root, def))) = found else {
-        ed.say("That block is no longer in the library.");
+        ed.say(key!("That block is no longer in the library."));
         return Ok(());
     };
     let clashes = {
@@ -212,21 +215,31 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
     });
     let report = sink.lock().map(|r| r.clone()).unwrap_or_default();
     if let Some(why) = report.refused {
-        ed.say(format!("Nothing was inserted: {why}"));
+        ed.say(Wording::new(
+            key!("Nothing was inserted: %{why}"),
+            &[("why", &why.to_string())],
+        ));
         return Ok(());
     }
     done?;
     if report.block_name != chosen.name {
-        ed.say(format!(
-            "Block added to this drawing as \"{}\".",
-            report.block_name
+        ed.say(Wording::new(
+            key!("Block added to this drawing as \"%{name}\"."),
+            &[("name", &report.block_name)],
         ));
     }
     if report.rebound > 0 {
-        ed.say(format!(
-            "The block's definition was replaced; {} followed it.",
-            crate::text::plural(report.rebound, "reference")
-        ));
+        let references = Wording::count(
+            report.rebound,
+            key!("%{count} reference"),
+            key!("%{count} references"),
+        );
+        ed.say(
+            Wording::plain(key!(
+                "The block's definition was replaced; %{references} followed it."
+            ))
+            .part("references", references),
+        );
     }
     for warning in &report.warnings {
         ed.say(warning.to_string());

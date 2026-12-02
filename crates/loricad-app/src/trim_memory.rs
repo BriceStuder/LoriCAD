@@ -4,6 +4,7 @@
 //! the drawing.
 
 use loricad_commands::{SysVar, Value};
+use loricad_ui::key;
 
 use crate::state::AppState;
 
@@ -62,7 +63,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
     vec![
         SysVar::int(
             "TRIMEXTENDMODE",
-            "TRIM and EXTEND mode: 0 Standard (choose the edges), 1 Quick (every object is an edge)",
+            key!("TRIM and EXTEND mode: 0 Standard (choose the edges), 1 Quick (every object is an edge)"),
             (0, 1),
             |st| Value::Int(i64::from(st.defaults().trim.get().quick)),
             |st, v| {
@@ -73,7 +74,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "EDGEMODE",
-            "Cutting and boundary edges for TRIM and EXTEND: 0 as they are, 1 extended along their paths",
+            key!("Cutting and boundary edges for TRIM and EXTEND: 0 as they are, 1 extended along their paths"),
             (0, 1),
             |st| Value::Int(i64::from(st.defaults().trim.get().edge_extend)),
             |st, v| {
@@ -84,7 +85,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "PROJMODE",
-            "Projection for TRIM and EXTEND: 0 None, 1 Ucs, 2 View",
+            key!("Projection for TRIM and EXTEND: 0 None, 1 Ucs, 2 View"),
             (0, 2),
             |st| Value::Int(i64::from(st.defaults().trim.get().project)),
             |st, v| {

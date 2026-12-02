@@ -3,6 +3,7 @@
 
 use loricad_commands::{SysVar, Value};
 use loricad_core::KnotParameterization;
+use loricad_ui::key;
 
 use crate::state::AppState;
 
@@ -101,7 +102,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
     vec![
         SysVar::int(
             "SPLMETHOD",
-            "How SPLINE makes a spline: 0 through fit points, 1 from control vertices",
+            key!("How SPLINE makes a spline: 0 through fit points, 1 from control vertices"),
             (0, 1),
             |st| Value::Int(i64::from(st.defaults().spline.get().method == Method::Cv)),
             |st, v| {
@@ -112,7 +113,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "SPLKNOTS",
-            "How SPLINE spaces the knots of a fit spline: 0 chord, 1 square root of chord, 2 uniform",
+            key!("How SPLINE spaces the knots of a fit spline: 0 chord, 1 square root of chord, 2 uniform"),
             (0, 2),
             |st| Value::Int(knots_code(st.defaults().spline.get().knots)),
             |st, v| {
@@ -124,7 +125,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "SPLDEGREE",
-            "Degree of splines SPLINE makes from control vertices",
+            key!("Degree of splines SPLINE makes from control vertices"),
             (i64::from(DEGREE_RANGE.0), i64::from(DEGREE_RANGE.1)),
             |st| Value::Int(i64::from(st.defaults().spline.get().degree)),
             |st, v| {

@@ -4,13 +4,12 @@
 //! if the answer is Yes. `?` lists what a `.lin` file holds. `Create` and
 //! `Set` are not built.
 
-use loricad_commands::{Answer, Cancelled, Command, Editor, Options, SetLinetypes};
+use loricad_commands::{Answer, Cancelled, Command, Editor, Options, SetLinetypes, Wording};
 use loricad_core::linetype::lin::{self, LinEntry};
 use loricad_ui::key;
 
 use crate::power_select::wildcard_match;
 use crate::state::AppState;
-use crate::text::plural;
 
 /// The entries whose names match one of the comma-separated `patterns`, in
 /// file order and each once, and the patterns that matched nothing.
@@ -59,18 +58,29 @@ fn read_file(ed: &Editor) -> Result<Option<lin::LinFile>, Cancelled> {
     let bytes = match std::fs::read(&name) {
         Ok(bytes) => bytes,
         Err(error) => {
-            ed.say(format!("Cannot read \"{name}\": {error}"));
+            ed.say(Wording::new(
+                key!("Cannot read \"%{name}\": %{error}"),
+                &[("name", &name), ("error", &error.to_string())],
+            ));
             return Ok(None);
         }
     };
     let file = lin::parse_bytes(&bytes);
     for note in file.notes.iter().filter(|n| n.skipped) {
+        let line = note.line.to_string();
         ed.say(match &note.name {
-            Some(entry) => format!(
-                "{entry} (line {}) was not read: {}.",
-                note.line, note.message
+            Some(entry) => Wording::new(
+                key!("%{entry} (line %{line}) was not read: %{message}."),
+                &[
+                    ("entry", entry),
+                    ("line", &line),
+                    ("message", &note.message),
+                ],
             ),
-            None => format!("Line {}: {}.", note.line, note.message),
+            None => Wording::new(
+                key!("Line %{line}: %{message}."),
+                &[("line", &line), ("message", &note.message)],
+            ),
         });
     }
     Ok(Some(file))
@@ -98,7 +108,10 @@ fn linetype_prompt(ed: &mut Editor) -> Result<(), Cancelled> {
         Some("Load") => load(ed),
         Some("?") => list(ed),
         Some(other) => {
-            ed.say(format!("-LINETYPE {other} is not built yet."));
+            ed.say(Wording::new(
+                key!("-LINETYPE %{option} is not built yet."),
+                &[("option", other)],
+            ));
             Ok(())
         }
         None => Ok(()),
@@ -115,13 +128,29 @@ fn list(ed: &Editor) -> Result<(), Cancelled> {
     };
     let (chosen, unmatched) = select(&file.entries, &patterns);
     for entry in &chosen {
-        ed.say(format!("{:<20} {}", entry.name, entry.description));
+        ed.say(Wording::plain(format!(
+            "{:<20} {}",
+            entry.name, entry.description
+        )));
     }
     for pattern in unmatched {
-        ed.say(format!("No linetypes match \"{pattern}\"."));
+        no_match(ed, &pattern);
     }
-    ed.say(plural(chosen.len(), "linetype") + " listed.");
+    let count = Wording::count(
+        chosen.len(),
+        key!("%{count} linetype listed."),
+        key!("%{count} linetypes listed."),
+    );
+    ed.say(count);
     Ok(())
+}
+
+/// Says that nothing in the file matches `pattern`.
+fn no_match(ed: &Editor, pattern: &str) {
+    ed.say(Wording::new(
+        key!("No linetypes match \"%{pattern}\"."),
+        &[("pattern", pattern)],
+    ));
 }
 
 /// Load: the matches of the names asked for, as one undo step.
@@ -134,14 +163,17 @@ fn load(ed: &Editor) -> Result<(), Cancelled> {
     };
     let (chosen, unmatched) = select(&file.entries, &patterns);
     for pattern in unmatched {
-        ed.say(format!("No linetypes match \"{pattern}\"."));
+        no_match(ed, &pattern);
     }
     let (mut table, scale) = ed.read(|doc| (doc.linetypes().clone(), doc.linetype_scale()))?;
     let (mut added, mut replaced) = (0, 0);
     for entry in chosen {
         if let Some(have) = table.named(&entry.name) {
             if have.elements == entry.elements && have.description == entry.description {
-                ed.say(format!("Linetype \"{}\" is already loaded.", have.name));
+                ed.say(Wording::new(
+                    key!("Linetype \"%{name}\" is already loaded."),
+                    &[("name", &have.name)],
+                ));
                 continue;
             }
             let question = Options::worded(
@@ -159,7 +191,7 @@ fn load(ed: &Editor) -> Result<(), Cancelled> {
             Ok(loricad_core::linetype::Loaded::Added(_)) => added += 1,
             Ok(loricad_core::linetype::Loaded::Replaced(_)) => replaced += 1,
             Ok(loricad_core::linetype::Loaded::Unchanged(_)) => {}
-            Err(error) => ed.say(format!("{}: {error}.", entry.name)),
+            Err(error) => ed.say(Wording::plain(format!("{}: {error}.", entry.name))),
         }
     }
     if added + replaced > 0 {
@@ -168,11 +200,19 @@ fn load(ed: &Editor) -> Result<(), Cancelled> {
             Ok(())
         })?;
     }
-    let mut line = format!("{} loaded", plural(added, "linetype"));
+    let mut line = Wording::count(
+        added,
+        key!("%{count} linetype loaded"),
+        key!("%{count} linetypes loaded"),
+    );
     if replaced > 0 {
-        line.push_str(&format!(", {replaced} reloaded"));
+        line = Wording::plain(key!("%{loaded}, %{count} reloaded."))
+            .part("loaded", line)
+            .part("count", Wording::plain(replaced.to_string()));
+    } else {
+        line = Wording::plain(key!("%{loaded}.")).part("loaded", line);
     }
-    ed.say(line + ".");
+    ed.say(line);
     Ok(())
 }
 

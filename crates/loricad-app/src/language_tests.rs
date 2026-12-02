@@ -60,9 +60,15 @@ fn every_translated_text_is_still_in_the_code() {
             // `Wording::in_context`, so they are not written whole.
             let elsewhere = key.starts_with('[')
                 || key.starts_with('$')
-                || ["step: ", "word: ", "label word: ", "parameter kind: "]
-                    .iter()
-                    .any(|context| key.starts_with(context));
+                || [
+                    "step: ",
+                    "word: ",
+                    "attribute: ",
+                    "label word: ",
+                    "parameter kind: ",
+                ]
+                .iter()
+                .any(|context| key.starts_with(context));
             if !elsewhere && !used.contains(key.as_ref()) {
                 stale.push(format!("{locale}: {key:?}"));
             }
