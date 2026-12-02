@@ -40,7 +40,7 @@ pub(super) fn raster() -> Tab {
                 title: "Correct",
                 columns: vec![
                     Column::Large(Item::new("modify.align", "Align", icons::RASTER_ALIGN)),
-                    Column::Large(Item::new("modify.scale", "Scale", icons::MODIFY_SCALE)),
+                    Column::Large(Item::new("modify.scale", "Scale", icons::RASTER_SCALE)),
                 ],
                 ..Default::default()
             },

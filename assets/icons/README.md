@@ -78,6 +78,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](raster-threshold.svg) | `raster-threshold.svg` | scan-line | Threshold |
 | ![](raster-trace.svg) | `raster-trace.svg` | route | Trace |
 | ![](raster-frame.svg) | `raster-frame.svg` | frame | Frame |
+| ![](raster-scale.svg) | `raster-scale.svg` | scaling | Scale |
 | ![](raster-manager.svg) | `raster-manager.svg` | images | Image Manager |
 | ![](raster-quality.svg) | `raster-quality.svg` | gauge | Quality |
 | ![](raster-transparency.svg) | `raster-transparency.svg` | blend | Transparency |

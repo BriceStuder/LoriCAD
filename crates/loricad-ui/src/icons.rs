@@ -96,6 +96,7 @@ icons! {
     RASTER_FRAME = '\u{e290}';
     RASTER_MANAGER = '\u{e5c8}';
     RASTER_QUALITY = '\u{e1be}';
+    RASTER_SCALE = '\u{e115}';
     RASTER_TRANSPARENCY = '\u{e5a0}';
     BLOCK_SAVE = '\u{e150}';
     COMBO_ARROW = '\u{e071}';
