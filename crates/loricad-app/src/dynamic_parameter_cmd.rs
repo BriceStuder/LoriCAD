@@ -3,6 +3,7 @@
 
 use loricad_commands::{Cancelled, Editor, NumberOptions, PointOptions};
 use loricad_core::block::{DynamicBlock, DynamicParameter, DynamicParameterKind, ParameterId};
+use loricad_ui::key;
 
 use crate::dynamic_block_prompts::{ask_grips, ask_line, ask_naming, ask_value_set, Quantity, EPS};
 
@@ -10,13 +11,13 @@ pub(super) fn linear_parameter(
     ed: &Editor,
     schema: &DynamicBlock,
 ) -> Result<DynamicParameter, Cancelled> {
-    let start = ed.get_point(PointOptions::new("Specify start point"))?;
+    let start = ed.get_point(PointOptions::new(key!("Specify start point")))?;
     let end = loop {
-        let end = ed.get_point(PointOptions::new("Specify endpoint").base(start))?;
+        let end = ed.get_point(PointOptions::new(key!("Specify endpoint")).base(start))?;
         if (end.x - start.x).hypot(end.y - start.y) > EPS {
             break end;
         }
-        ed.say("The parameter has no length.");
+        ed.say(key!("The parameter has no length."));
     };
     let length = (end.x - start.x).hypot(end.y - start.y);
     let named = ask_naming(ed, schema, "Distance", "distance")?;
@@ -41,13 +42,13 @@ pub(super) fn rotation_parameter(
     ed: &Editor,
     schema: &DynamicBlock,
 ) -> Result<DynamicParameter, Cancelled> {
-    let base = ed.get_point(PointOptions::new("Specify base point"))?;
+    let base = ed.get_point(PointOptions::new(key!("Specify base point")))?;
     let radius = loop {
-        let radius = ed.get_number(NumberOptions::new("Specify radius of parameter"))?;
+        let radius = ed.get_number(NumberOptions::new(key!("Specify radius of parameter")))?;
         if radius.is_finite() && radius > EPS {
             break radius;
         }
-        ed.say("The radius must be above zero.");
+        ed.say(key!("The radius must be above zero."));
     };
     let named = ask_naming(ed, schema, "Angle", "angle")?;
     let grips = ask_grips(ed)?;
@@ -71,16 +72,20 @@ pub(super) fn polar_parameter(
     ed: &Editor,
     schema: &DynamicBlock,
 ) -> Result<DynamicParameter, Cancelled> {
-    let base = ed.get_point(PointOptions::new("Specify base point"))?;
+    let base = ed.get_point(PointOptions::new(key!("Specify base point")))?;
     let end = loop {
-        let end = ed.get_point(PointOptions::new("Specify endpoint").base(base))?;
+        let end = ed.get_point(PointOptions::new(key!("Specify endpoint")).base(base))?;
         if (end.x - base.x).hypot(end.y - base.y) > EPS {
             break end;
         }
-        ed.say("The parameter has no length.");
+        ed.say(key!("The parameter has no length."));
     };
     let named = ask_naming(ed, schema, "Distance", "distance")?;
-    let angle_label = ask_line(ed, "Enter angle label", &free_angle(schema))?;
+    let angle_label = ask_line(
+        ed,
+        key!("Enter angle label <%{default}>"),
+        &free_angle(schema),
+    )?;
     let grips = ask_grips(ed)?;
     let length = (end.x - base.x).hypot(end.y - base.y);
     let distance_set = ask_value_set(ed, Quantity::Distance, length)?;
@@ -113,14 +118,16 @@ pub(super) fn flip_parameter(
     ed: &Editor,
     schema: &DynamicBlock,
 ) -> Result<DynamicParameter, Cancelled> {
-    let base = ed.get_point(PointOptions::new("Specify base point of reflection line"))?;
+    let base = ed.get_point(PointOptions::new(key!(
+        "Specify base point of reflection line"
+    )))?;
     let end = loop {
-        let end =
-            ed.get_point(PointOptions::new("Specify endpoint of reflection line").base(base))?;
+        let end = ed
+            .get_point(PointOptions::new(key!("Specify endpoint of reflection line")).base(base))?;
         if (end.x - base.x).hypot(end.y - base.y) > EPS {
             break end;
         }
-        ed.say("The reflection line has no length.");
+        ed.say(key!("The reflection line has no length."));
     };
     let named = ask_naming(ed, schema, "Flip", "flip")?;
     let grips = ask_grips(ed)?;
@@ -139,13 +146,13 @@ pub(super) fn xy_parameter(
     ed: &Editor,
     schema: &DynamicBlock,
 ) -> Result<DynamicParameter, Cancelled> {
-    let base = ed.get_point(PointOptions::new("Specify base point"))?;
-    let end = ed.get_point(PointOptions::new("Specify opposite corner").base(base))?;
+    let base = ed.get_point(PointOptions::new(key!("Specify base point")))?;
+    let end = ed.get_point(PointOptions::new(key!("Specify opposite corner")).base(base))?;
     let named = ask_naming(ed, schema, "Distance", "horizontal distance")?;
     let polar_like = schema.parameters.iter().filter(|p| p.is_xy()).count() + 1;
     let y_label = ask_line(
         ed,
-        "Enter vertical distance label",
+        key!("Enter vertical distance label <%{default}>"),
         &format!("Y Distance{polar_like}"),
     )?;
     let grips = ask_grips(ed)?;
@@ -172,7 +179,7 @@ pub(super) fn point_parameter(
     ed: &Editor,
     schema: &DynamicBlock,
 ) -> Result<DynamicParameter, Cancelled> {
-    let position = ed.get_point(PointOptions::new("Specify parameter location"))?;
+    let position = ed.get_point(PointOptions::new(key!("Specify parameter location")))?;
     let named = ask_naming(ed, schema, "Position", "position")?;
     let grips = ask_grips(ed)?;
     Ok(DynamicParameter {

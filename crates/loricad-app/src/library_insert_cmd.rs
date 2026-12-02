@@ -152,7 +152,9 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
         }
     };
     if blocks.is_empty() {
-        ed.say("The library has no blocks. Add one with LIBADD first.");
+        ed.say(key!(
+            "The library has no blocks. Add one with LIBADD first."
+        ));
         return Ok(());
     }
     // The Content Manager names the block when it starts the command.

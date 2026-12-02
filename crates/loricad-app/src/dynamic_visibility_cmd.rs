@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 
-use loricad_commands::{Cancelled, Editor, Options, PointOptions};
+use loricad_commands::{Cancelled, Editor, Options, PointOptions, Wording};
 use loricad_core::block::{
     BlockObjectId, DynamicBlock, DynamicParameter, DynamicParameterKind, ParameterId,
     VisibilityState,
@@ -16,8 +16,9 @@ use loricad_core::block::{
 use loricad_ui::key;
 
 use crate::dynamic_block_cmd::{ask_choice, commit, draft, select_objects};
-use crate::dynamic_block_prompts::{ask_line, ask_naming};
-use crate::text::plural;
+use crate::dynamic_block_prompts::{ask_line, ask_naming, word};
+use crate::message_language::because;
+use crate::text::objects;
 
 /// A new visibility parameter: where it is and one state, `VisibilityState0`,
 /// that hides nothing.
@@ -25,7 +26,7 @@ pub(crate) fn visibility_parameter(
     ed: &Editor,
     schema: &DynamicBlock,
 ) -> Result<DynamicParameter, Cancelled> {
-    let position = ed.get_point(PointOptions::new("Specify parameter location"))?;
+    let position = ed.get_point(PointOptions::new(key!("Specify parameter location")))?;
     let named = ask_naming(ed, schema, "Visibility", "visibility")?;
     Ok(DynamicParameter {
         id: ParameterId(schema.next_parameter_id),
@@ -58,7 +59,7 @@ fn states_of<'a>(
             _ => None,
         });
     if found.is_none() {
-        ed.say("Add a visibility parameter with BPARAMETER first.");
+        ed.say(key!("Add a visibility parameter with BPARAMETER first."));
     }
     found
 }
@@ -73,9 +74,12 @@ fn ask_state_name(ed: &Editor, message: &str, taken: &[String]) -> Result<String
     loop {
         let name = ask_line(ed, message, "")?;
         if name.is_empty() {
-            ed.say("A state needs a name.");
+            ed.say(key!("A state needs a name."));
         } else if taken.iter().any(|t| t.eq_ignore_ascii_case(&name)) {
-            ed.say(format!("The name \"{name}\" is already used."));
+            ed.say(Wording::new(
+                key!("The name \"%{name}\" is already used."),
+                &[("name", &name)],
+            ));
         } else {
             return Ok(name);
         }
@@ -100,7 +104,7 @@ pub(crate) fn save(
         candidate.check(&ids)
     })?;
     if let Err(why) = ok {
-        ed.say(format!("That cannot be used: {why}."));
+        ed.say(because(key!("That cannot be used: %{why}."), why));
         return Ok(false);
     }
     commit(ed, name, schema)?;
@@ -124,7 +128,11 @@ pub fn bvstate(ed: &mut Editor) -> Result<(), Cancelled> {
     )?;
     match chosen.as_str() {
         "New" => {
-            let name = ask_state_name(ed, "Enter new state name", &names_of(states))?;
+            let name = ask_state_name(
+                ed,
+                key!("Enter new state name <%{default}>"),
+                &names_of(states),
+            )?;
             let hide_all = ed.get_keyword(
                 Options::<String>::new(key!("Visibility of the objects in the new state"))
                     .keyword("Show all", "S")
@@ -144,50 +152,60 @@ pub fn bvstate(ed: &mut Editor) -> Result<(), Cancelled> {
                 hidden,
             });
             if save(ed, "Add visibility state", schema)? {
-                ed.say(format!("State \"{name}\" added."));
+                ed.say(Wording::new(
+                    key!("State \"%{name}\" added."),
+                    &[("name", &name)],
+                ));
             }
         }
         "Rename" => {
             let names = names_of(states);
-            let at = ask_choice(ed, "Select state to rename", &names)?;
-            let name = ask_state_name(ed, "Enter new name", &names)?;
+            let at = ask_choice(ed, key!("Select state to rename <%{default}>"), &names)?;
+            let name = ask_state_name(ed, key!("Enter new name <%{default}>"), &names)?;
             let Some(states) = states_of(ed, &mut schema) else {
                 return Ok(());
             };
             states[at].name = name.clone();
             if save(ed, "Rename visibility state", schema)? {
-                ed.say(format!("State renamed to \"{name}\"."));
+                ed.say(Wording::new(
+                    key!("State renamed to \"%{name}\"."),
+                    &[("name", &name)],
+                ));
             }
         }
         "Delete" => {
             if states.len() == 1 {
-                ed.say("A visibility parameter needs at least one state.");
+                ed.say(key!("A visibility parameter needs at least one state."));
                 return Ok(());
             }
             let names = names_of(states);
-            let at = ask_choice(ed, "Select state to delete", &names)?;
+            let at = ask_choice(ed, key!("Select state to delete <%{default}>"), &names)?;
             let Some(states) = states_of(ed, &mut schema) else {
                 return Ok(());
             };
             let gone = states.remove(at).name;
             if save(ed, "Delete visibility state", schema)? {
-                ed.say(format!("State \"{gone}\" deleted."));
+                ed.say(Wording::new(
+                    key!("State \"%{name}\" deleted."),
+                    &[("name", &gone)],
+                ));
             }
         }
         _ => {
-            let lines: Vec<String> = states
+            let lines: Vec<Wording> = states
                 .iter()
                 .enumerate()
                 .map(|(i, s)| {
-                    let first = if i == 0 { " (default)" } else { "" };
-                    format!(
-                        "{}{first}: hides {}",
-                        s.name,
-                        plural(s.hidden.len(), "object")
-                    )
+                    let text = if i == 0 {
+                        key!("%{name} (default): hides %{objects}")
+                    } else {
+                        key!("%{name}: hides %{objects}")
+                    };
+                    Wording::new(text, &[("name", &s.name)])
+                        .part("objects", objects(s.hidden.len()))
                 })
                 .collect();
-            ed.say(lines.join("; "));
+            ed.say(Wording::joined("; ", lines));
         }
     }
     Ok(())
@@ -204,12 +222,12 @@ fn set_visible(ed: &mut Editor, show: bool) -> Result<(), Cancelled> {
     if names.len() > 1 {
         names.push("All".to_owned());
     }
-    let word = if show { "show" } else { "hide" };
-    let at = ask_choice(
-        ed,
-        &format!("Select state in which to {word} the objects"),
-        &names,
-    )?;
+    let asked = if show {
+        key!("Select state in which to show the objects <%{default}>")
+    } else {
+        key!("Select state in which to hide the objects <%{default}>")
+    };
+    let at = ask_choice(ed, asked, &names)?;
     let Some(chosen) = select_objects(ed)? else {
         return Ok(());
     };
@@ -232,10 +250,10 @@ fn set_visible(ed: &mut Editor, show: bool) -> Result<(), Cancelled> {
             state.hidden.sort();
         }
     }
-    let label = if every {
-        "all states".to_owned()
+    let place = if every {
+        word("all states")
     } else {
-        names[at].clone()
+        Wording::plain(names[at].clone())
     };
     let undo = if show {
         "Show in visibility state"
@@ -243,11 +261,16 @@ fn set_visible(ed: &mut Editor, show: bool) -> Result<(), Cancelled> {
         "Hide in visibility state"
     };
     if save(ed, undo, schema)? {
-        ed.say(format!(
-            "{} {} in {label}.",
-            plural(count, "object"),
-            if show { "shown" } else { "hidden" }
-        ));
+        let said = if show {
+            key!("%{objects} shown in %{place}.")
+        } else {
+            key!("%{objects} hidden in %{place}.")
+        };
+        ed.say(
+            Wording::new(said, &[])
+                .part("objects", objects(count))
+                .part("place", place),
+        );
     }
     Ok(())
 }

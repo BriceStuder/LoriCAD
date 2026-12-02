@@ -6,7 +6,7 @@
 //! edits the table in a dialog; this is the command-line version of it.
 //! Distances are in the block's units, angles in degrees, a flip as 0 or 1.
 
-use loricad_commands::{Cancelled, Editor, NumberOptions, Options, PointOptions};
+use loricad_commands::{Cancelled, Editor, NumberOptions, Options, PointOptions, Wording};
 use loricad_core::block::{
     DynamicBlock, DynamicParameter, DynamicParameterKind, LookupRow, ParameterId, CUSTOM,
 };
@@ -15,7 +15,6 @@ use loricad_ui::key;
 use crate::dynamic_block_cmd::{ask_choice, draft};
 use crate::dynamic_block_prompts::{ask_line, ask_naming};
 use crate::dynamic_visibility_cmd::save;
-use crate::text::plural;
 
 /// The parameters a lookup can take values from.
 pub(crate) fn input_candidates(schema: &DynamicBlock) -> Vec<&DynamicParameter> {
@@ -46,9 +45,9 @@ fn ask_inputs(ed: &Editor, schema: &DynamicBlock) -> Result<Vec<ParameterId>, Ca
             return Ok(chosen);
         }
         let mut options = Options::<String>::new(if chosen.is_empty() {
-            "Select input parameter".to_owned()
+            key!("Select input parameter").to_owned()
         } else {
-            "Select another input parameter [Done] <Done>".to_owned()
+            key!("Select another input parameter [Done] <Done>").to_owned()
         });
         for p in &left {
             options = options.keyword(p.name.clone(), p.name.clone());
@@ -72,13 +71,16 @@ fn ask_row(
     taken: &[String],
 ) -> Result<LookupRow, Cancelled> {
     let label = loop {
-        let label = ask_line(ed, "Enter row name", "")?;
+        let label = ask_line(ed, key!("Enter row name <%{default}>"), "")?;
         if label.is_empty() {
-            ed.say("A row needs a name.");
+            ed.say(key!("A row needs a name."));
         } else if label.eq_ignore_ascii_case(CUSTOM)
             || taken.iter().any(|t| t.eq_ignore_ascii_case(&label))
         {
-            ed.say(format!("The name \"{label}\" is already used."));
+            ed.say(Wording::new(
+                key!("The name \"%{name}\" is already used."),
+                &[("name", &label)],
+            ));
         } else {
             break label;
         }
@@ -88,21 +90,18 @@ fn ask_row(
         let Some(q) = schema.parameters.iter().find(|q| q.id == *id) else {
             continue;
         };
-        let (unit, angle) = (
+        let (asked, angle) = (
             if q.is_angle() {
-                " (degrees)"
+                key!("Enter value for %{name} (degrees)")
             } else if q.is_flag() {
-                " (0 or 1)"
+                key!("Enter value for %{name} (0 or 1)")
             } else {
-                ""
+                key!("Enter value for %{name}")
             },
             q.is_angle(),
         );
         let value = loop {
-            let typed = ed.get_number(NumberOptions::new(format!(
-                "Enter value for {}{unit}",
-                q.name
-            )))?;
+            let typed = ed.get_number(NumberOptions::worded(asked, &[("name", &q.name)]))?;
             let stored = if angle { typed.to_radians() } else { typed };
             let held = q
                 .normalize(stored)
@@ -110,7 +109,10 @@ fn ask_row(
             if held {
                 break stored;
             }
-            ed.say(format!("{} does not allow that value.", q.name));
+            ed.say(Wording::new(
+                key!("%{name} does not allow that value."),
+                &[("name", &q.name)],
+            ));
         };
         values.push(value);
     }
@@ -122,7 +124,7 @@ pub(crate) fn lookup_parameter(
     ed: &Editor,
     schema: &DynamicBlock,
 ) -> Result<DynamicParameter, Cancelled> {
-    let position = ed.get_point(PointOptions::new("Specify parameter location"))?;
+    let position = ed.get_point(PointOptions::new(key!("Specify parameter location")))?;
     let named = ask_naming(ed, schema, "Lookup", "lookup")?;
     let inputs = ask_inputs(ed, schema)?;
     let row = ask_row(ed, schema, &inputs, &[])?;
@@ -148,14 +150,14 @@ pub fn blookuptable(ed: &mut Editor) -> Result<(), Cancelled> {
         .filter(|i| schema.parameters[*i].lookup().is_some())
         .collect();
     if lookups.is_empty() {
-        ed.say("Add a lookup parameter with BPARAMETER first.");
+        ed.say(key!("Add a lookup parameter with BPARAMETER first."));
         return Ok(());
     }
     let names: Vec<String> = lookups
         .iter()
         .map(|i| schema.parameters[*i].name.clone())
         .collect();
-    let at = lookups[ask_choice(ed, "Select lookup parameter", &names)?];
+    let at = lookups[ask_choice(ed, key!("Select lookup parameter <%{default}>"), &names)?];
     let chosen = ed.get_keyword(
         Options::<String>::new(key!("Enter an option"))
             .keyword("Add", "A")
@@ -174,19 +176,25 @@ pub fn blookuptable(ed: &mut Editor) -> Result<(), Cancelled> {
             let label = row.label.clone();
             rows.push(row);
             if save(ed, "Add lookup row", schema)? {
-                ed.say(format!("Row \"{label}\" added."));
+                ed.say(Wording::new(
+                    key!("Row \"%{label}\" added."),
+                    &[("label", &label)],
+                ));
             }
         }
         "Delete" => {
             if rows.len() == 1 {
-                ed.say("A lookup table needs at least one row.");
+                ed.say(key!("A lookup table needs at least one row."));
                 return Ok(());
             }
             let labels: Vec<String> = rows.iter().map(|r| r.label.clone()).collect();
-            let gone = ask_choice(ed, "Select row to delete", &labels)?;
+            let gone = ask_choice(ed, key!("Select row to delete <%{default}>"), &labels)?;
             let label = rows.remove(gone).label;
             if save(ed, "Delete lookup row", schema)? {
-                ed.say(format!("Row \"{label}\" deleted."));
+                ed.say(Wording::new(
+                    key!("Row \"%{label}\" deleted."),
+                    &[("label", &label)],
+                ));
             }
         }
         _ => {
@@ -211,11 +219,13 @@ pub fn blookuptable(ed: &mut Editor) -> Result<(), Cancelled> {
                     format!("{}: {}", r.label, cells.join(", "))
                 })
                 .collect();
-            ed.say(format!(
-                "{}: {}",
-                plural(rows.len(), "row"),
-                lines.join("; ")
-            ));
+            let mut said = Wording::count(
+                rows.len(),
+                key!("%{count} row: %{lines}"),
+                key!("%{count} rows: %{lines}"),
+            );
+            said.values.push(("lines".to_owned(), lines.join("; ")));
+            ed.say(said);
         }
     }
     Ok(())
