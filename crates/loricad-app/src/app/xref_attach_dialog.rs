@@ -147,17 +147,17 @@ fn name_and_path(
             ui.add(egui::TextEdit::singleline(&mut draft.name).desired_width(f32::INFINITY));
             ui.end_row();
             ui.label(t!("Path:"));
-            ui.horizontal(|ui| {
-                let room = (ui.available_width() - 88.0).max(120.0);
-                ui.add(egui::TextEdit::singleline(&mut draft.source_path).desired_width(room));
-                if widgets::secondary_button(ui, theme, &t!("Browse...")).clicked() {
-                    if let Some(path) =
-                        picker.open_file(&t!("Attach External Reference"), dir, DRAWINGS)
-                    {
-                        choose(draft, &path);
-                    }
-                }
+            let mut browse = false;
+            widgets::field_row(ui, &mut draft.source_path, |ui| {
+                browse = widgets::secondary_button(ui, theme, &t!("Browse...")).clicked();
             });
+            if browse {
+                if let Some(path) =
+                    picker.open_file(&t!("Attach External Reference"), dir, DRAWINGS)
+                {
+                    choose(draft, &path);
+                }
+            }
             ui.end_row();
         });
 }

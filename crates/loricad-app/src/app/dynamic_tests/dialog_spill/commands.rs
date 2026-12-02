@@ -1,0 +1,104 @@
+//! The dialogs the commands open.
+
+use super::*;
+
+#[test]
+fn units_and_its_direction_window_keep_to_their_width() {
+    let mut app = app();
+    run_command(&mut app, "UNITS");
+    keeps_to_its_width(&mut app, "Drawing Units");
+    app.units_direction = Some(0.0);
+    keeps_to_its_width(&mut app, "Direction Control");
+}
+
+#[test]
+fn point_style_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "DDPTYPE");
+    keeps_to_its_width(&mut app, "Point Style");
+}
+
+#[test]
+fn drawing_properties_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "DWGPROPS");
+    keeps_to_its_width(&mut app, "Drawing Properties");
+}
+
+#[test]
+fn power_select_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "POWERSELECT");
+    keeps_to_its_width(&mut app, "Power Select");
+}
+
+#[test]
+fn overkill_keeps_to_its_width() {
+    let mut app = app();
+    app.state.add_entity(loricad_core::Entity::Line {
+        start: loricad_core::Point::new(0.0, 0.0),
+        end: loricad_core::Point::new(10.0, 0.0),
+    });
+    app.state.select_all();
+    run_command(&mut app, "OVERKILL");
+    keeps_to_its_width(&mut app, "Delete Duplicate Objects");
+}
+
+#[test]
+fn purge_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "PURGE");
+    keeps_to_its_width(&mut app, "Purge");
+}
+
+#[test]
+fn page_setup_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "PAGESETUP");
+    keeps_to_its_width(&mut app, "Page Setup");
+}
+
+#[test]
+fn plot_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "PLOT");
+    keeps_to_its_width(&mut app, "Plot");
+}
+
+#[test]
+fn field_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "FIELD");
+    keeps_to_its_width(&mut app, "Field");
+}
+
+#[test]
+fn attach_image_keeps_to_its_width() {
+    let script = Script::default();
+    script.will_open_file(Some(std::path::PathBuf::from("C:/pictures/Site.png")));
+    let mut app = app();
+    app.state.picker = Box::new(ScriptedPicker(script));
+    run_command(&mut app, "IMAGEATTACH");
+    keeps_to_its_width(&mut app, "Attach Image");
+}
+
+#[test]
+fn image_manager_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "IMAGE");
+    keeps_to_its_width(&mut app, "Image Manager");
+}
+
+#[test]
+fn attribute_definition_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "ATTDEF");
+    keeps_to_its_width(&mut app, "Attribute Definition");
+}
+
+#[test]
+fn image_manager_path_row_keeps_to_its_width() {
+    let mut app = app();
+    app.open_image_path_row();
+    keeps_to_its_width(&mut app, "Image Manager");
+}

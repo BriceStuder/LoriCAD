@@ -10,11 +10,14 @@ mod cards;
 mod containers;
 mod dialog_resize;
 mod dialog_window;
+mod field_row;
 mod placement;
 
 pub use cards::{preset_card, template_card};
 pub use containers::{dialog, group_box, tabbed_page};
+pub use dialog_resize::spill as dialog_spill;
 pub use dialog_window::{bring_dialogs_back, keep_above_main, set_dialogs_in_windows};
+pub use field_row::field_row;
 pub use placement::{forget as forget_placement, settle as settle_placement};
 
 /// Draw the shared, high-contrast keyboard-focus indicator around a custom

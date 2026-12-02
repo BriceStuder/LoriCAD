@@ -170,31 +170,38 @@ fn rgb_page(ui: &mut Ui, theme: &Theme, state: &mut State) {
     {
         ui.horizontal(|ui| {
             ui.add_sized(egui::vec2(48.0, 20.0), egui::Label::new(name));
-            let width = ui.available_width() - 64.0;
-            let size = egui::vec2(width, 18.0);
-            let (rect, bar) = ui.allocate_exact_size(size, Sense::click_and_drag());
-            let with = |v: u8| {
-                let mut c = rgb;
-                c[k] = v;
-                Color32::from_rgb(c[0], c[1], c[2])
-            };
-            let row = vec![with(0), with(255)];
-            shading::ramp(ui.painter(), rect, &[row.clone(), row]);
-            ui.painter().rect_stroke(
-                rect,
-                0.0,
-                Stroke::new(1.0_f32, theme.colors.border),
-                egui::StrokeKind::Outside,
+            // The number is laid out first, from the right: the bar takes what is left.
+            let size = egui::vec2(ui.available_width(), 20.0);
+            ui.allocate_ui_with_layout(
+                size,
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| {
+                    changed |= ui
+                        .add(egui::DragValue::new(&mut rgb[k]).range(0..=255))
+                        .changed();
+                    ui.add_space(8.0);
+                    let size = egui::vec2(ui.available_width(), 18.0);
+                    let (rect, bar) = ui.allocate_exact_size(size, Sense::click_and_drag());
+                    let with = |v: u8| {
+                        let mut c = rgb;
+                        c[k] = v;
+                        Color32::from_rgb(c[0], c[1], c[2])
+                    };
+                    let row = vec![with(0), with(255)];
+                    shading::ramp(ui.painter(), rect, &[row.clone(), row]);
+                    ui.painter().rect_stroke(
+                        rect,
+                        0.0,
+                        Stroke::new(1.0_f32, theme.colors.border),
+                        egui::StrokeKind::Outside,
+                    );
+                    if let Some(at) = shading::pressed_at(&bar) {
+                        rgb[k] = (at.x * 255.0).round() as u8;
+                        changed = true;
+                    }
+                    shading::notch(ui.painter(), rect, f32::from(rgb[k]) / 255.0, false);
+                },
             );
-            if let Some(at) = shading::pressed_at(&bar) {
-                rgb[k] = (at.x * 255.0).round() as u8;
-                changed = true;
-            }
-            shading::notch(ui.painter(), rect, f32::from(rgb[k]) / 255.0, false);
-            ui.add_space(8.0);
-            changed |= ui
-                .add(egui::DragValue::new(&mut rgb[k]).range(0..=255))
-                .changed();
         });
         ui.add_space(10.0);
     }

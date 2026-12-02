@@ -15,6 +15,8 @@ mod command_runs;
 #[cfg(test)]
 mod command_tests;
 mod connection;
+#[cfg(test)]
+pub(crate) mod consent_support;
 mod construct;
 #[cfg(test)]
 mod construct_compose_tests;

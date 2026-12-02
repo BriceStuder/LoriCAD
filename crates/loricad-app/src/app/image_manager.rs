@@ -92,11 +92,18 @@ impl LoriCADApp {
             if let Some(path) = manager.path.as_mut() {
                 ui.horizontal(|ui| {
                     ui.label(t!("Path:"));
-                    ui.add(
-                        egui::TextEdit::singleline(path)
-                            .desired_width(ui.available_width() - 190.0),
-                    );
-                    if widgets::secondary_button(ui, theme, &t!("Browse...")).clicked() {
+                    // The buttons are laid out first, the field takes what is left.
+                    let mut browse = false;
+                    widgets::field_row(ui, path, |ui| {
+                        if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
+                            choice = Some(Choice::PathCancel);
+                        }
+                        if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
+                            choice = Some(Choice::PathOk);
+                        }
+                        browse = widgets::secondary_button(ui, theme, &t!("Browse...")).clicked();
+                    });
+                    if browse {
                         let dir = selected
                             .and_then(|l| PathBuf::from(&l.path).parent().map(PathBuf::from));
                         if let Some(found) = self.state.picker.open_file(
@@ -106,12 +113,6 @@ impl LoriCADApp {
                         ) {
                             *path = found.to_string_lossy().into_owned();
                         }
-                    }
-                    if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
-                        choice = Some(Choice::PathOk);
-                    }
-                    if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
-                        choice = Some(Choice::PathCancel);
                     }
                 });
             }
@@ -253,4 +254,17 @@ fn table(ui: &mut egui::Ui, theme: &loricad_ui::Theme, lines: &[Line], manager: 
                 ui.end_row();
             }
         });
+}
+
+#[cfg(test)]
+impl LoriCADApp {
+    /// For the width tests: the manager with its row for typing a path up.
+    pub(in crate::app) fn open_image_path_row(&mut self) {
+        let manager = Manager {
+            selected: None,
+            path: Some("C:/pictures/Site plan.png".into()),
+            problem: None,
+        };
+        self.state.command_dialogs.image_manager = Some(manager);
+    }
 }

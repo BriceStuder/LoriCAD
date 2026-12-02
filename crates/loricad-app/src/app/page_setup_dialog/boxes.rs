@@ -39,9 +39,6 @@ fn controls_of(draft: &PageDraft) -> crate::plot_controls::PlotControlState {
     )
 }
 
-/// The width of the caption column of a form row.
-const LABEL_WIDTH: f32 = 46.0;
-
 /// Page Setup's left column: the device, the paper and what is plotted.
 pub(in crate::app) fn left_column(
     ui: &mut egui::Ui,
@@ -264,22 +261,27 @@ pub(in crate::app) fn plot_box(
 ) {
     widgets::group_box(ui, theme, &t!("Plot"), |ui| {
         let controls = controls_of(draft);
-        let wide = (ui.available_width() - LABEL_WIDTH - 8.0).max(120.0);
         egui::Grid::new("plot_form")
             .num_columns(2)
             .spacing([8.0, 6.0])
             .show(ui, |ui| {
                 widgets::field_label(ui, theme, &tr_in(key!("plot: Area")));
                 let window = matches!(draft.plot.area, PlotArea::Window { .. });
-                ui.horizontal(|ui| {
-                    let room = if pick.is_some() && window { 70.0 } else { 0.0 };
-                    area_dropdown(ui, theme, draft, wide - room);
-                    if let (Some(pick), true) = (pick, window) {
-                        if widgets::secondary_button(ui, theme, &t!("Pick")).clicked() {
-                            *pick = true;
+                // The button first, from the right: the dropdown takes the rest.
+                let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+                ui.allocate_ui_with_layout(
+                    size,
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| {
+                        if let (Some(pick), true) = (pick, window) {
+                            if widgets::secondary_button(ui, theme, &t!("Pick")).clicked() {
+                                *pick = true;
+                            }
                         }
-                    }
-                });
+                        let room = ui.available_width();
+                        area_dropdown(ui, theme, draft, room);
+                    },
+                );
                 ui.end_row();
                 if let PlotArea::Window { first, second } = &mut draft.plot.area {
                     for (caption, point) in

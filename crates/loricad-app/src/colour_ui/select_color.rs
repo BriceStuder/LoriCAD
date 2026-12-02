@@ -280,4 +280,38 @@ mod tests {
         assert_eq!(state.hsl.hue, 0.0);
         assert_eq!(state.hsl.saturation, 1.0);
     }
+    /// How far the dialog reached past its width, drawn on `current`'s tab.
+    fn spill_with(current: Option<Pick>) -> f32 {
+        let (ctx, theme) = (egui::Context::default(), Theme::default());
+        theme.apply(&ctx);
+        let id = Id::new("spill_test");
+        ctx.data_mut(|d| d.insert_temp(id, State::new(current)));
+        for frame in 0..6 {
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1200.0, 900.0),
+                )),
+                time: Some(f64::from(frame) * 0.02),
+                ..Default::default()
+            };
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    show(ui, &theme, id, true);
+                });
+            });
+        }
+        loricad_ui::widgets::dialog_spill(&ctx, "Select Color").expect("the dialog was drawn")
+    }
+
+    #[test]
+    fn both_tabs_keep_to_the_width_of_the_dialog() {
+        let index = spill_with(None);
+        assert!(index < 0.5, "the Index Color tab spilled {index}");
+        let true_colour = spill_with(Some(Pick::Color(Color::Rgb(10, 20, 30))));
+        assert!(
+            true_colour < 0.5,
+            "the True Color tab spilled {true_colour}"
+        );
+    }
 }

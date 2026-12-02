@@ -353,3 +353,29 @@ fn list(
                 });
         });
 }
+
+#[cfg(test)]
+impl LoriCADApp {
+    /// For the width tests: the manager with its New or Rename window up.
+    pub(in crate::app) fn open_dim_prompt(&mut self, rename: bool) {
+        let name = self.state.dim_style().name;
+        let prompt = if rename {
+            Prompt::Rename {
+                from: name.clone(),
+                name: name.clone(),
+            }
+        } else {
+            Prompt::New {
+                name: "Copy".into(),
+                start: name.clone(),
+            }
+        };
+        self.state.show_dim_manager = true;
+        self.dim_manager = Some(Ui {
+            selected: name,
+            in_use_only: false,
+            prompt: Some(prompt),
+            problem: None,
+        });
+    }
+}
