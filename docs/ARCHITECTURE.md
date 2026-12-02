@@ -763,8 +763,13 @@ only the camera turns.
   sector click turns the view so that up lies on that side (top is twist 0, right
   is a quarter turn clockwise); the sector the view is exactly at is shaded.
   Dragging the arrow turns the view freely about the pointer's angle round the
-  gizmo (Shift holds it to 15 degrees); the drag is `View::request_twist_live`, so
-  ZOOM Previous sees it as one step. Like the other turns it only moves the view, so
+  gizmo (Shift holds it to 15 degrees); the drag is `View::begin_gizmo_drag`,
+  `gizmo_drag_to` and `end_gizmo_drag`, so ZOOM Previous sees it as one step, and
+  Esc during it puts the view back (taken with Ctrl+middle-drag's Esc in
+  `take_twist_keys`, so it does not cancel a running command). The gizmo is drawn in
+  points, so it follows the interface scale (egui's zoom factor), and it shows in
+  the in-place Block Editor, which swaps the drawing's session and view under the
+  same canvas. Like the other turns it only moves the view, so
   a running command carries on. The geometry (what a point is over, the sectors,
   the arrow) is pure and tested in `loricad-canvas/src/nav_gizmo.rs`; painting and
   the pointer are in `loricad-app/src/nav_gizmo.rs`, an egui `Area`, so the

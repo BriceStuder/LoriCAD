@@ -115,9 +115,8 @@ pub fn show(
             if response.drag_started() {
                 let pressed = ui.input(|i| i.pointer.press_origin());
                 grabbed = pressed.and_then(|p| gizmo.part_at(p, twist)) == Some(Part::Arrow);
-                // The first frame of a drag is a step of its own for ZOOM Previous.
                 if grabbed {
-                    view.request_twist(twist);
+                    view.begin_gizmo_drag();
                 }
             }
             if grabbed && response.dragged() {
@@ -126,11 +125,12 @@ pub fn show(
                     if ui.input(|i| i.modifiers.shift) {
                         turn = held_to(turn, SHIFT_STEP);
                     }
-                    view.request_twist_live(turn);
+                    view.gizmo_drag_to(turn);
                 }
             }
             if response.drag_stopped() {
                 grabbed = false;
+                view.end_gizmo_drag();
             }
             ui.data_mut(|d| d.insert_temp(id, grabbed));
             if response.clicked() {
