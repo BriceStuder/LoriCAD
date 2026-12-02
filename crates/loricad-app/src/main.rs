@@ -138,6 +138,7 @@ mod layer_cmd;
 mod layer_column_resize;
 mod layer_columns;
 mod layer_menu;
+mod layer_naming;
 mod layer_selection;
 mod layer_switch;
 mod layers;
