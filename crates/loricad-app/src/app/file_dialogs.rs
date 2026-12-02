@@ -33,7 +33,7 @@ impl LoriCADApp {
             &mut open,
             420.0,
             |ui| {
-                ui.label(format!("Save changes to block \"{name}\"?"));
+                ui.label(t!("Save changes to block \"%{name}\"?", name = name));
                 ui.add_space(4.0);
                 ui.label(
                     egui::RichText::new(t!(
@@ -81,7 +81,11 @@ impl LoriCADApp {
             &mut open,
             420.0,
             |ui| {
-                ui.label(format!("\"{name}\" is {size}. Open it anyway?"));
+                ui.label(t!(
+                    "\"%{name}\" is %{size}. Open it anyway?",
+                    name = name,
+                    size = size
+                ));
                 ui.add_space(4.0);
                 ui.label(
                     egui::RichText::new(
@@ -131,10 +135,6 @@ impl LoriCADApp {
             self.state.answer_confirm(Choice::Discard);
             return;
         };
-        let leaving = match after {
-            After::Close => "closing",
-            After::Exit => "quitting",
-        };
         let saving = self
             .state
             .confirm
@@ -149,7 +149,10 @@ impl LoriCADApp {
             &mut open,
             420.0,
             |ui| {
-                ui.label(format!("Save changes to \"{name}\" before {leaving}?"));
+                ui.label(match after {
+                    After::Close => t!("Save changes to \"%{name}\" before closing?", name = name),
+                    After::Exit => t!("Save changes to \"%{name}\" before quitting?", name = name),
+                });
                 ui.add_space(4.0);
                 ui.label(
                     egui::RichText::new(t!("Your changes will be lost if you do not save them."))

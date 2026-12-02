@@ -4,6 +4,8 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use rust_i18n::t;
+
 use crate::cmdline::CommandLine;
 use crate::defaults::CommandDefaults;
 use crate::dock::LayoutRequest;
@@ -92,7 +94,11 @@ impl Doc {
     pub fn tab_title(&self) -> String {
         let star = if self.is_modified() { "*" } else { "" };
         match &self.block_edit {
-            Some(edit) => format!("{}{star} - Block Editor: {}", self.title, edit.name),
+            Some(edit) => format!(
+                "{}{star} - {}",
+                self.title,
+                t!("Block Editor: %{name}", name = edit.name)
+            ),
             None => format!("{}{star}", self.title),
         }
     }
