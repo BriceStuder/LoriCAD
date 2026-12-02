@@ -15,7 +15,7 @@ pub fn shown(wording: &Wording) -> String {
 /// `text` with its field `%{why}` filled by `why`, a reason that is
 /// translated with it when it is a translated text itself.
 pub fn because(text: &str, why: impl std::fmt::Display) -> Wording {
-    Wording::new(text, &[]).part("why", Wording::plain(why.to_string()))
+    Wording::new(text, &[]).part("why", crate::why_language::wording(&why.to_string()))
 }
 
 /// A line said in English, in the language of the interface: by its
@@ -43,7 +43,8 @@ impl AppState {
     /// Shows "Undo: Circle" (`text` with the step's `name`) in the status
     /// bar; the name is translated when it is a text translated elsewhere.
     pub fn say_step(&mut self, text: &str, name: impl Into<String>) {
-        let step = Wording::plain(name.into());
+        let name: String = name.into();
+        let step = crate::step_language::step(&name);
         self.set_message(Wording::new(text, &[]).part("name", step));
     }
 
@@ -184,6 +185,11 @@ mod tests {
         "text_style_draft",
         "units_state",
         "view_freeze",
+        "dynamic_block_cmd",
+        "dynamic_block_prompts",
+        "dynamic_lookup_cmd",
+        "dynamic_parameter_cmd",
+        "dynamic_visibility_cmd",
     ];
 
     fn french(wording: &Wording) -> String {
