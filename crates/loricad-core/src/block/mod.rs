@@ -43,6 +43,7 @@ pub mod field_edit;
 mod field_eval;
 pub mod field_kinds;
 mod materialize;
+pub mod numbering;
 mod picture;
 mod same;
 mod table;

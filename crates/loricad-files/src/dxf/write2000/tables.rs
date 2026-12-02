@@ -147,7 +147,8 @@ pub(super) fn write_tables(
     }
     out.pair(0, "ENDTAB");
 
-    let ours = model_freeze::any(document.layers());
+    let ours =
+        model_freeze::any(document.layers()) || crate::dxf::attribute_numbering::any(document);
     let owner = table(out, h, "APPID", 1 + usize::from(ours));
     record(out, "APPID", owner, "AcDbRegAppTableRecord", h.next());
     out.pair(2, "ACAD");

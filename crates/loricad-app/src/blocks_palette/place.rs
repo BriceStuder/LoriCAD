@@ -125,16 +125,18 @@ pub fn place(
         let Some(placement) = ask_placement(ed, &block, &live, ratio)? else {
             return Ok(());
         };
-        let attributes = ask_values(ed, &block, placement.scale, placement.rotation)?;
+        let values = ask_values(ed, &block, placement.scale, placement.rotation)?;
         let entity = placed(
             &block,
             placement.at,
             placement.scale,
             placement.rotation,
-            attributes,
+            values.references,
         );
+        let name = block.name.clone();
         ed.transaction("Insert", move |tx| {
             tx.add(entity);
+            crate::attribute_prompt::save_numbering(tx, &name, &values.numbering);
             Ok(())
         })?;
         note(ed, recent.clone());

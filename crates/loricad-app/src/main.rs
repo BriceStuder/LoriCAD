@@ -25,6 +25,8 @@ mod attribute_edit;
 mod attribute_flow_tests;
 mod attribute_form;
 mod attribute_memory;
+#[cfg(test)]
+mod attribute_numbering_tests;
 mod attribute_prompt;
 mod attribute_rows;
 mod attribute_sync_cmd;
