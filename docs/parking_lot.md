@@ -315,7 +315,7 @@ Pull request 1 (the system) is built. Left out of it:
 
 Pull request 2 (view rotation: the camera turns, Ctrl+middle-drag, `ROTATEVIEW`, `PLAN`, viewport twist in files) is built; see `docs/ARCHITECTURE.md`, "View rotation". Left out of it:
 
-- No ribbon item or icon for `ROTATEVIEW` and `PLAN` (ZOOM has none either); no `UCSICON`-style or status-bar control; the mouse pivot is always the canvas centre.
+- No `UCSICON`-style or status-bar control; the mouse pivot is always the canvas centre.
 - The Model tab's twist is saved in `.lcad` and DXF (2-12-2026), but not in DWG import (it reads none) and its zoom and centre are not saved.
 - The MTEXT editor window and its ruler are laid out on the screen's axes, so editing text in a turned view is awkward; PDSIZE point shapes (cross, X) turn with the view.
 - The API/MCP view and the plot preview have no twist.

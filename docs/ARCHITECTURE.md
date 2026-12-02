@@ -735,7 +735,9 @@ only the camera turns.
   and goes no further, so it does not cancel a running command); `ROTATEVIEW`
   (alias `RV`: an angle, Points for a line to read level, Reset) and `PLAN`
   (Current, Named or World: turns the view so that system's X axis reads
-  level, then shows the extents), both in `loricad-app/src/view_twist_cmd.rs`.
+  level, then shows the extents), both in `loricad-app/src/view_twist_cmd.rs` and
+  both on the View tab's Navigate panel (`ribbon_def/view.rs`, ids `view.rotate`
+  and `view.plan`, icons `VIEW_ROTATE` and `VIEW_PLAN`).
   Like ZOOM they only ask: the answer goes to the drawing's `zoom_to` slot and
   the UI thread applies it (`View::request_twist`, `request_plan`). A layout's
   sheet never turns, and a locked viewport refuses with a message.
