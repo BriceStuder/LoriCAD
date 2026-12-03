@@ -21,6 +21,7 @@ mod clean;
 mod curve;
 mod decode;
 mod error;
+mod gaps;
 mod limits;
 mod mask;
 mod metadata;
@@ -34,6 +35,7 @@ pub use clean::{despeckle, erase, grey, ground, invert, smooth, threshold};
 pub use curve::{curves, Curve};
 pub use decode::decode;
 pub use error::RasterError;
+pub use gaps::bridge_gaps;
 pub use limits::{
     RasterLimits, DRAFT_DOWNSAMPLE_SIDE, HIGH_DOWNSAMPLE_SIDE, MAX_DECODE_BYTES, MAX_DECODE_PIXELS,
     MAX_DECODE_SIDE, MAX_FILE_BYTES, MAX_METADATA_SIDE,
