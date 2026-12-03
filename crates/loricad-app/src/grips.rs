@@ -23,6 +23,9 @@ use loricad_ui::key;
 
 use crate::state::AppState;
 
+mod dimensions;
+use dimensions::{has_dimension, point_dimensions};
+
 /// Scale factors at or below this are refused.
 const MIN_FACTOR: f64 = 1e-9;
 
@@ -286,8 +289,12 @@ fn ask(
         _ => {
             let dimensions = point_dimensions(mode, base, hot);
             let mut options = PointOptions::new(message).dimensions(dimensions);
-            // A circle's dimensions run from its centre: no line from the grip.
-            options.rubber_band = !matches!(dimensions, DynamicDimensions::Radial { .. });
+            // A circle's dimensions run from its centre, a lengthened line's
+            // from its other end: no line from the grip.
+            options.rubber_band = !matches!(
+                dimensions,
+                DynamicDimensions::Radial { .. } | DynamicDimensions::Along { .. }
+            );
             match ed.ask_point(options!(options))? {
                 Answer::Value(at) => Reply::Given(Given::At(at)),
                 Answer::Keyword(k) => Reply::Keyword(k),
@@ -295,27 +302,6 @@ fn ask(
             }
         }
     })
-}
-
-/// The fields a point is given in: a radius and how far the edge moves for a
-/// circle stretched from a grip on it, as AutoCAD does; else a distance and
-/// an angle from the base point.
-fn point_dimensions(mode: Mode, base: Point, hot: &[Hot]) -> DynamicDimensions {
-    if let ([h], Mode::Stretch) = (hot, mode) {
-        if let (Entity::Circle { center, .. }, [index]) = (&h.entity, h.grips.as_slice()) {
-            let on_grip = h.entity.grips().get(*index).is_some_and(|g| g.at == base);
-            if *index > 0 && on_grip {
-                return DynamicDimensions::Radial { centre: *center };
-            }
-        }
-    }
-    DynamicDimensions::Polar
-}
-
-/// A dimension among the objects: their grips are edited with dynamic input
-/// off, its fields measuring from the grip having no meaning for them.
-fn has_dimension(hot: &[Hot]) -> bool {
-    hot.iter().any(|h| matches!(h.entity, Entity::Dimension(_)))
 }
 
 /// Read the objects the hot grips belong to, one entry per object.
@@ -600,6 +586,106 @@ mod tests {
         let ask = state.waiting().unwrap();
         assert_eq!(ask.dynamic_dimensions, DynamicDimensions::Polar);
         assert!(ask.rubber_band);
+    }
+
+    /// The end a grip edit of the line (0,0)-(10,0) from its end grip ends
+    /// at when `typed` goes into `field`, the pointer at `cursor` and the
+    /// fields in `locks` locked; `lengthen` switches to Lengthen first.
+    fn line_end_typed(
+        lengthen: bool,
+        cursor: Point,
+        locks: &[(crate::dynamic_input::Field, f64)],
+        field: crate::dynamic_input::Field,
+        typed: &str,
+    ) -> (Vec<crate::dynamic_input::Field>, Point) {
+        let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
+        if lengthen {
+            submit(&mut state, "L");
+        }
+        let ask = state.waiting().unwrap().clone();
+        let settings = state.settings.dynamic_input.clone();
+        let input = &mut state.docs[0].dynamic_input;
+        input.cursor = Some(cursor);
+        input.locks.extend(locks.iter().copied());
+        input.begin(field);
+        input.draft = typed.into();
+        let fields = input.fields(&ask, &settings);
+        let text = input
+            .submission(&ask, &settings, &loricad_core::Units::default())
+            .unwrap();
+        state.answer_dynamic(&text).unwrap();
+        state.settle_command();
+        let Entity::Line { start, end } = entity(&state) else {
+            panic!("still a line")
+        };
+        assert_eq!(start, p(0.0, 0.0), "the other end stays");
+        (fields, end)
+    }
+
+    fn near(a: Point, b: Point) -> bool {
+        (a.x - b.x).hypot(a.y - b.y) < 1e-9
+    }
+
+    #[test]
+    fn a_stretched_line_end_also_takes_the_line_s_new_length() {
+        use crate::dynamic_input::Field::{Angle, Distance, Total};
+        let state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
+        let ask = state.waiting().unwrap().clone();
+        let settings = state.settings.dynamic_input.clone();
+        let mut input = state.docs[0].dynamic_input.clone();
+        input.cursor = Some(p(30.0, 40.0));
+        let units = loricad_core::Units::default();
+        let read = |input: &crate::dynamic_input::DynamicInputState, f| {
+            input.value(f, &ask, &settings, &units).unwrap()
+        };
+        // The new length counts from the other end, the rest from the grip.
+        assert_eq!(read(&input, Total), 50.0);
+        assert!((read(&input, Distance) - 20f64.hypot(40.0)).abs() < 1e-9);
+        assert!(ask.rubber_band);
+        // Typed, it lies toward the pointer from the other end, and the
+        // grip's fields follow the end it gives.
+        input.begin(Total);
+        input.draft = "10".into();
+        assert!((read(&input, Distance) - 8f64.hypot(4.0)).abs() < 1e-9);
+        let (fields, end) = line_end_typed(false, p(30.0, 40.0), &[], Total, "10");
+        assert_eq!(fields, [Distance, Angle, Total]);
+        assert!(near(end, p(6.0, 8.0)), "{end:?}");
+        // With an angle locked from the grip, it lies on that direction.
+        let (_, end) = line_end_typed(false, p(30.0, 40.0), &[(Angle, 90.0)], Total, "20");
+        assert!(near(end, p(10.0, 300f64.sqrt())), "{end:?}");
+        // A distance from the grip still works as before, and wins.
+        let (_, end) = line_end_typed(false, p(10.0, 5.0), &[(Total, 99.0)], Distance, "3");
+        assert!(near(end, p(10.0, 3.0)), "{end:?}");
+    }
+
+    #[test]
+    fn a_lengthened_line_end_shows_no_angle() {
+        use crate::dynamic_input::Field::{Distance, Stretch};
+        let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
+        submit(&mut state, "L");
+        let ask = state.waiting().unwrap().clone();
+        assert!(!ask.rubber_band, "no line from the grip");
+        let settings = state.settings.dynamic_input.clone();
+        let mut input = state.docs[0].dynamic_input.clone();
+        // Off the line, the pointer counts by how far along it it lies.
+        input.cursor = Some(p(14.0, 6.0));
+        let units = loricad_core::Units::default();
+        assert_eq!(input.value(Distance, &ask, &settings, &units), Some(14.0));
+        assert_eq!(input.value(Stretch, &ask, &settings, &units), Some(4.0));
+        // Either field keeps the line's direction, wherever the pointer is.
+        for (field, typed, x) in [
+            (Stretch, "5", 15.0),
+            (Stretch, "-4", 6.0),
+            (Distance, "12", 12.0),
+        ] {
+            let (fields, end) = line_end_typed(true, p(14.0, 6.0), &[], field, typed);
+            assert_eq!(fields, [Stretch, Distance]);
+            assert!(near(end, p(x, 0.0)), "{field:?} {typed}: {end:?}");
+        }
+        // The middle grip still moves the line by a distance and an angle.
+        let state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 2)]);
+        let ask = state.waiting().unwrap();
+        assert_eq!(ask.dynamic_dimensions, DynamicDimensions::Polar);
     }
 
     #[test]

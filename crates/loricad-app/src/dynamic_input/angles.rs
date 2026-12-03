@@ -15,6 +15,17 @@ pub(super) fn angle_field(direction: f64, turn: bool, reading: Reading) -> f64 {
     units.to_display_angle(local + from).to_degrees()
 }
 
+/// [`angle_field`] as the field shows it: half a turn either way, so 270
+/// reads as -90.
+pub(super) fn shown_angle(direction: f64, turn: bool, reading: Reading) -> f64 {
+    let degrees = angle_field(direction, turn, reading).rem_euclid(360.0);
+    if degrees > 180.0 {
+        degrees - 360.0
+    } else {
+        degrees
+    }
+}
+
 /// The world direction of an angle field holding `degrees` (see
 /// [`angle_field`]).
 pub(super) fn field_direction(degrees: f64, turn: bool, reading: Reading) -> f64 {
