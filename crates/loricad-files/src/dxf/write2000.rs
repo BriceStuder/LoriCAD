@@ -374,6 +374,8 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     out.pair(70, 1);
     out.pair(9, "$INSUNITS");
     out.pair(70, document.units().insert.code());
+    out.pair(9, "$MEASUREMENT");
+    out.pair(70, i32::from(document.units().metric));
     for (name, code, value) in units_header(document.units()) {
         out.pair(9, name);
         out.pair(code, value);

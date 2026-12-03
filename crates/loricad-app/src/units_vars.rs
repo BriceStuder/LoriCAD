@@ -86,6 +86,13 @@ pub fn variables() -> Vec<SysVar<AppState>> {
                 change(s, |u| u.insert = insert)
             },
         ),
+        SysVar::int(
+            "MEASUREMENT",
+            key!("Hatch patterns and linetypes: 0 imperial sizes, 1 metric (ISO) sizes"),
+            (0, 1),
+            |s| Value::Int(i64::from(s.units().metric)),
+            |s, v| change(s, |u| u.metric = int(v) == 1),
+        ),
     ]
 }
 
@@ -108,6 +115,8 @@ mod tests {
         table.set("ANGDIR", "1", &mut state).unwrap();
         table.set("ANGBASE", "90", &mut state).unwrap();
         table.set("INSUNITS", "1", &mut state).unwrap();
+        assert_eq!(table.get("MEASUREMENT", &state), Ok(Value::Int(0)));
+        table.set("MEASUREMENT", "1", &mut state).unwrap();
         let units = state.units();
         assert_eq!(units.length, LengthFormat::Architectural);
         assert_eq!((units.length_precision, units.angle_precision), (3, 2));
@@ -116,6 +125,7 @@ mod tests {
         assert!((units.base_angle - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
         assert_eq!(table.get("ANGBASE", &state), Ok(Value::Real(90.0)));
         assert_eq!(units.insert.code(), 1);
+        assert!(units.metric);
         assert!(
             state.session().is_modified(),
             "they are saved in the drawing"
@@ -125,6 +135,7 @@ mod tests {
             ("LUPREC", "9"),
             ("ANGDIR", "2"),
             ("INSUNITS", "21"),
+            ("MEASUREMENT", "2"),
         ] {
             assert!(table.set(bad.0, bad.1, &mut state).is_err(), "{bad:?}");
         }

@@ -13,7 +13,9 @@ fn the_starters_set_up_their_units() {
     assert_eq!(all.len(), 3);
     let mm = Starter::Millimetres.document();
     assert_eq!(mm.units().insert.label(), "Millimeters");
+    assert!(mm.units().metric, "MEASUREMENT 1, like acadiso.dwt");
     let feet = Starter::FeetAndInches.document();
+    assert!(!feet.units().metric);
     assert_eq!(feet.units().length, LengthFormat::Architectural);
     for template in &all {
         let summary = template.summary.as_ref().unwrap();

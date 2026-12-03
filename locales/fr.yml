@@ -3607,6 +3607,7 @@
 "Angle precision: decimal places": "Précision des angles : décimales"
 "Positive angles: 0 counter-clockwise, 1 clockwise": "Angles positifs : 0 sens trigonométrique, 1 sens horaire"
 "Direction of angle 0, in degrees counter-clockwise from east": "Direction de l'angle 0, en degrés dans le sens trigonométrique à partir de l'est"
+"Hatch patterns and linetypes: 0 imperial sizes, 1 metric (ISO) sizes": "Motifs de hachures et types de ligne : 0 tailles impériales, 1 tailles métriques (ISO)"
 "Units of inserted content: 0 unitless, 1 inches, 2 feet, 4 millimeters, 6 meters...": "Unités du contenu inséré : 0 sans unité, 1 pouces, 2 pieds, 4 millimètres, 6 mètres…"
 "Fillet radius": "Rayon de raccord"
 "First chamfer distance": "Première distance de chanfrein"
