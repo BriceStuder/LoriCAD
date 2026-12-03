@@ -47,7 +47,7 @@ Written 2026-10-31. Update it when something is done or the plan changes: tick t
 
 *Why: "opens your drawings" has to be provable. All audiences.*
 
-- [ ] **Fuzz the readers (M).** `cargo-fuzz` targets for the DWG, DXF and `.lcad` readers; a short run in CI and a longer run on a schedule. Fix what it finds.
+- [ ] **Fuzz the readers (M).** Built 03-12-2026: `fuzz/` has targets for the DWG, DXF and `.lcad` readers, with a short run in CI and a longer weekly one (`.github/workflows/fuzz.yml`). Left: fix what the scheduled runs find, a hand-made DWG seed so CI reaches past the header, and targets for the raster decoders and `loricad-api` input.
 - [ ] **Golden-image tests (M).** `loricad-canvas::preview` renders a document to pixels without egui. Snapshot drawings that cover hatches, dimensions, dashed linetypes, text and blocks, so rendering regressions are caught by a test and not by eye.
 - [ ] **Interoperability checks (M).** Open LoriCAD's DXF in LibreCAD, QCAD and FreeCAD, and in an independent DXF validator; open it in AutoCAD if it can be had (the dimension DXF has never been opened there). Keep the results and any sample files in the repo; fix what breaks.
 - [ ] **Sample drawings pack (S).** Original or CC0 drawings for tests and for new users. (The AutoCAD sample drawings in `private_material/` must never be committed.)
