@@ -59,7 +59,7 @@ pub(super) fn add_parameter(state: &mut AppState) {
     submit_all(state, &["", "0,0", "4,0", "", "", "", "", "", ""]);
 }
 
-fn add_stretch(state: &mut AppState) {
+pub(super) fn add_stretch(state: &mut AppState) {
     state.select_all();
     state.start_command("BACTION", baction);
     state.settle_command();

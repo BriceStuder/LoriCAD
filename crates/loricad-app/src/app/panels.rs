@@ -173,6 +173,7 @@ impl LoriCADApp {
             self.run(id);
         }
         if let Some(click) = click {
+            self.state.click_schema(click.item);
             self.state.click_select(click.entity, click.remove);
         }
         if let Some(id) = double_click {

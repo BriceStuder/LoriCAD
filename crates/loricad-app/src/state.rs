@@ -403,7 +403,7 @@ impl AppState {
         } else if self.clear_warm_grips() {
             // Grips picked with Shift: the first Esc only drops those.
         } else {
-            self.docs[self.active].selection.clear();
+            self.clear_selection_and_pick();
         }
     }
 

@@ -407,3 +407,31 @@ fn the_pieces_a_drawing_paints_and_plots_follow_the_values() {
         .fold(f64::MIN, f64::max);
     assert!((reach - 6.0).abs() < 1e-9, "the post moved to x = 6, not 4");
 }
+
+#[test]
+fn the_editor_marks_the_end_an_untouched_insert_gets_its_grip_on() {
+    let mut linear = parameter(DynamicValueSet::Any);
+    // The line runs 0 to 4: the grip is at the far end, not the start.
+    assert!(near(linear.grip_point(None).expect("a grip"), p(4.0, 0.0)));
+    let mut state = DynamicInstanceState::default();
+    state.set(ParameterId(1), DynamicValue::Distance(2.5));
+    assert!(near(
+        linear.grip_point(Some(&state)).expect("a grip"),
+        p(2.5, 0.0)
+    ));
+    // A parameter that asks for no grip shows none.
+    linear.grips = 0;
+    assert!(linear.grip_point(None).is_none());
+}
+
+#[test]
+fn an_insert_grip_is_where_the_parameter_says_it_is() {
+    let block = bar(stretch(1.0, 0.0), DynamicValueSet::Any);
+    let insert = with_distance(&block, 3.0);
+    let schema = block.dynamic.as_ref().expect("a schema");
+    let by_parameter = schema.parameters[0]
+        .grip_point(insert.dynamic.as_deref())
+        .expect("a grip");
+    // The identity insert: block and drawing coordinates agree.
+    assert!(near(insert.dynamic_grips()[0].1, by_parameter));
+}

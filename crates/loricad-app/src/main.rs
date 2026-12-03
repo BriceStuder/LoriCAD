@@ -227,6 +227,7 @@ mod reveal;
 mod ribbon_def;
 mod ribbon_slots;
 mod scale_rotate;
+mod schema_pick;
 mod selected_objects;
 mod selection;
 mod settings;

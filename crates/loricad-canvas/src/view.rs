@@ -22,9 +22,11 @@ mod acquire;
 mod backdrop;
 mod background;
 mod builder;
+mod constants;
 mod crosshair;
 mod dash_paint;
 mod dynamic_overlay;
+use constants::{BOX_MIN_PX, GRID_MAJOR_EVERY, GRID_MIN_PX, HIGHLIGHT_WIDTH, WHEEL_ZOOM_RATE};
 mod entity_paint;
 mod hatch_paint;
 mod image_paint;
@@ -69,17 +71,6 @@ pub use types::{
     PointerSizes, RegionSelect,
 };
 
-/// Minimum on-screen distance between grid lines.
-const GRID_MIN_PX: f64 = 16.0;
-/// A heavier grid line every this many lines.
-const GRID_MAJOR_EVERY: i64 = 5;
-/// Zoom per mouse wheel point (exponential, so it feels even at any scale).
-const WHEEL_ZOOM_RATE: f32 = 0.003;
-/// Width of the translucent highlight under selected/hovered entities.
-const HIGHLIGHT_WIDTH: f32 = 6.0;
-/// A drag shorter than this (screen points) is not a selection box.
-const BOX_MIN_PX: f32 = 4.0;
-
 /// Per-drawing view state.
 #[derive(Default)]
 pub struct View {
@@ -109,6 +100,8 @@ pub struct View {
     drag: Option<(Pos2, Pos2)>,
     /// What a click on nothing and a drag do (see `select_gesture.rs`).
     selection_style: SelectionStyle,
+    /// The parameter or action picked in the Block Editor, drawn brighter.
+    schema_pick: Option<loricad_core::block::DynamicItem>,
     /// An implied window or lasso under way (window and lasso selection style).
     pending: Option<select_gesture::Pending>,
     /// Screen path of a press in empty space at a sweep prompt, while the

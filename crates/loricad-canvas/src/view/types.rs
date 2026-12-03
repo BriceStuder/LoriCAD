@@ -98,6 +98,9 @@ pub struct Click {
     pub entity: Option<EntityId>,
     /// Shift was held: remove from the selection instead of adding.
     pub remove: bool,
+    /// The parameter or action of a dynamic block's schema that was hit, in
+    /// the Block Editor, when no object was.
+    pub item: Option<loricad_core::block::DynamicItem>,
 }
 
 /// A finished region selection (box drag, polygon or fence).

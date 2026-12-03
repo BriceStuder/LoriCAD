@@ -48,6 +48,8 @@ pub enum Edit {
     },
     /// A parameter of the selected dynamic block references, as a length in
     /// drawing units.
+    /// A field of the parameter or action picked in the Block Editor.
+    Schema(crate::schema_pick::SchemaEdit),
     Dynamic {
         parameter: loricad_core::block::ParameterId,
         /// Which of the parameter's values (a polar parameter has two).
@@ -70,6 +72,7 @@ impl AppState {
             Edit::Attr { edit, kind } => self.set_attrs(&edit, kind),
             Edit::Style(edit) => self.set_object_style(&edit),
             Edit::Attribute { tag, value, kind } => self.set_attribute_value(&tag, &value, kind),
+            Edit::Schema(edit) => self.apply_schema_edit(edit),
             Edit::Dynamic {
                 parameter,
                 part,
@@ -93,7 +96,10 @@ pub fn show(ui: &mut Ui, theme: &Theme, state: &AppState) -> Option<Edit> {
                     let doc = &state.docs[state.active];
                     let document = &doc.session.document();
                     let selected: Vec<&Object> = crate::selected_objects::of(ui.ctx(), doc);
-                    edit = body(ui, theme, document, &selected);
+                    edit = match state.schema_pick() {
+                        Some(item) => crate::schema_pick::body(ui, theme, document, item),
+                        None => body(ui, theme, document, &selected),
+                    };
                 });
         });
     edit
@@ -238,7 +244,7 @@ fn body(ui: &mut Ui, theme: &Theme, document: &Document, selected: &[&Object]) -
 
 /// The selection summary at the top, drawn like AutoCAD's object selector.
 /// With `options` it opens a menu; returns the entry picked.
-fn type_bar(
+pub(crate) fn type_bar(
     ui: &mut Ui,
     theme: &Theme,
     title: &str,
@@ -255,7 +261,7 @@ fn type_bar(
 }
 
 /// A collapsible group: a full-width header bar, then its rows.
-fn section<R>(
+pub(crate) fn section<R>(
     ui: &mut Ui,
     theme: &Theme,
     title: &str,
