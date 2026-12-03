@@ -162,6 +162,8 @@ struct Importer {
     /// What multileader styles the file named.
     mleaders: mleader::Styles,
     text_styles: text::Styles,
+    /// Round-trip MTEXT contents by the entity's extension dictionary handle.
+    mtext_round_trip: HashMap<String, String>,
     leaders: leader::Leaders,
     dim_styles: dimension::Styles,
     /// Coordinate systems left out as 3D or mirrored.
@@ -348,6 +350,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
     }
     let mut importer = Importer::new();
     importer.clips = clips::scan(&records);
+    importer.scan_mtext_round_trip(&records);
     let mut spaces = layouts::Spaces::scan(&records, &mut importer.document);
     importer.scan_styles(&records);
     importer.scan_dynamic(&records);

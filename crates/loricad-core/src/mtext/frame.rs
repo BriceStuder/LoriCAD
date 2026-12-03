@@ -87,9 +87,9 @@ impl MText {
     /// whatever is drawn in it.
     pub fn text_frame(&self) -> [Point; 4] {
         let layout = self.layout(&TextStyle::standard());
-        let (width, height) = (layout.actual_width, layout.actual_height);
         let (left, top) = self.offsets(layout.frame_width, layout.frame_height);
-        let (right, bottom) = (left + width, top - height);
+        let (start, end) = layout.text_span;
+        let (left, right, bottom) = (left + start, left + end, top - layout.actual_height);
         [
             self.at(left, top),
             self.at(right, top),

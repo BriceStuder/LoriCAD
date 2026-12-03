@@ -151,6 +151,8 @@ pub struct TextLayout {
     /// bottom of the last.
     pub actual_width: f64,
     pub actual_height: f64,
+    /// The horizontal range of the lines after paragraph alignment.
+    pub(crate) text_span: (f64, f64),
     /// The box the text sits in: the reference width when wrapping, else the
     /// text's own width; as tall as the text.
     pub frame_width: f64,
@@ -221,7 +223,7 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
             issue: LayoutIssue::FontSubstituted,
         });
     }
-    if text.flow != MTextFlow::LeftToRight || style.vertical {
+    if text.flow == MTextFlow::TopToBottom || style.vertical {
         layout.diagnostics.push(LayoutDiagnostic {
             range: 0..0,
             issue: LayoutIssue::FlowNotSupported,
@@ -270,6 +272,7 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
         &built.states,
         &cx,
         text.contents.len(),
+        text.attachment,
         &mut layout,
     );
     layout.frame_width = match cx.params.wrap {

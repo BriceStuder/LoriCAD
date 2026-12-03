@@ -58,7 +58,7 @@ fn font_of(record: &Record) -> FontDescriptor {
 pub(super) fn value_of(record: &str, code: i32, raw: &str) -> String {
     match (record, code) {
         // A dimension's one space means "no text".
-        ("MTEXT", 1 | 3) | ("MULTILEADER", 304) | ("DIMENSION", 1) => {
+        ("MTEXT", 1 | 3) | ("MULTILEADER", 304) | ("DIMENSION" | "XRECORD", 1) => {
             raw.trim_end_matches(['\r', '\n']).to_owned()
         }
         _ => raw.trim().to_owned(),
@@ -66,6 +66,37 @@ pub(super) fn value_of(record: &str, code: i32, raw: &str) -> String {
 }
 
 impl Importer {
+    /// AutoCAD puts some paragraph controls in an extension dictionary's
+    /// ACAD_MTEXT_2008_RT record rather than in the entity's own text groups.
+    pub(super) fn scan_mtext_round_trip(&mut self, records: &[Record]) {
+        let dictionaries: HashMap<_, _> = self
+            .clips
+            .entries_named("ACAD_MTEXT_2008_RT")
+            .map(|(dictionary, target)| (target, dictionary))
+            .collect();
+        if dictionaries.is_empty() {
+            return;
+        }
+        for record in records.iter().filter(|record| record.name == "XRECORD") {
+            let Some(handle) = record.text(5) else {
+                continue;
+            };
+            let Some(&dictionary) = dictionaries.get(handle.to_ascii_uppercase().as_str()) else {
+                continue;
+            };
+            let contents: String = record
+                .groups
+                .iter()
+                .filter(|g| g.code == 1)
+                .map(|g| g.value.as_str())
+                .collect();
+            if !contents.is_empty() {
+                self.mtext_round_trip
+                    .insert(dictionary.to_owned(), contents);
+            }
+        }
+    }
+
     /// Read the STYLE table before any text refers to a style.
     pub(super) fn scan_text_styles(&mut self, records: &[Record]) {
         for record in records.iter().filter(|r| r.name == "STYLE") {
@@ -221,7 +252,12 @@ impl Importer {
             .and_then(|n| self.text_styles.by_name.get(&decode(n).to_lowercase()))
             .copied()
             .unwrap_or(TextStyleId::STANDARD);
-        let mut text = MText::new(at, height, percent_codes(&decode(&contents), true), style);
+        let restored = super::clips::extension_dictionary(record)
+            .and_then(|handle| self.mtext_round_trip.get(&handle))
+            .map(|contents| percent_codes(&decode(contents), true))
+            .filter(|contents| loricad_core::text::parse(contents).is_ok());
+        let contents = restored.unwrap_or_else(|| percent_codes(&decode(&contents), true));
+        let mut text = MText::new(at, height, contents, style);
         text.reference_width = record.number(41).filter(|w| *w > 0.0).unwrap_or(0.0);
         text.attachment = record
             .int(71)
@@ -390,6 +426,27 @@ mod tests {
             panic!("not text")
         };
         assert_eq!(found.contents, words);
+    }
+
+    #[test]
+    fn mtext_uses_its_round_trip_record_for_paragraph_formatting() {
+        let bytes = file(concat!(
+            "5\nA\n102\n{ACAD_XDICTIONARY\n360\nB\n102\n}\n",
+            "10\n0\n20\n0\n40\n2\n41\n20\n71\n9\n1\nA\\PB\n",
+        ));
+        let text = String::from_utf8(bytes).unwrap();
+        let entities = text.strip_suffix("0\nEOF\n").unwrap();
+        let objects = concat!(
+            "0\nSECTION\n2\nOBJECTS\n",
+            "0\nDICTIONARY\n5\nB\n330\nA\n3\nACAD_MTEXT_2008_RT\n360\nC\n",
+            "0\nXRECORD\n5\nC\n330\nB\n100\nAcDbXrecord\n40\n2109.0\n",
+            "1\n\\pxqc;A\\P\n1\nB\n",
+            "0\nENDSEC\n0\nEOF\n",
+        );
+        let restored = texts(format!("{entities}{objects}").as_bytes());
+        assert_eq!(restored[0].contents, r"\pxqc;A\PB");
+        assert_eq!(restored[0].attachment, MTextAttachment::BottomRight);
+        assert_eq!(texts(text.as_bytes())[0].contents, r"A\PB");
     }
 
     #[test]
