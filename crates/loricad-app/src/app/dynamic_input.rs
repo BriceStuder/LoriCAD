@@ -18,6 +18,7 @@ pub(super) fn owns_focus(ctx: &egui::Context, state: &AppState) -> bool {
         Field::Coordinate,
         Field::Distance,
         Field::Length,
+        Field::Stretch,
         Field::Angle,
         Field::Number,
         Field::Text,
@@ -39,7 +40,9 @@ impl AppState {
         let input = &self.docs[self.active].dynamic_input;
         let along = (ask.wants == Wants::Point
             && matches!(input.active, Some(Field::Distance | Field::X))
-            && input.locks.is_empty())
+            && input.locks.is_empty()
+            // A circle's radius is measured from its centre, not along a path.
+            && !matches!(ask.dynamic_dimensions, DynamicDimensions::Radial { .. }))
         .then(|| parse_field(Field::Distance, &input.draft, reading))
         .flatten()
         .and_then(|n| self.track_point_at(n))

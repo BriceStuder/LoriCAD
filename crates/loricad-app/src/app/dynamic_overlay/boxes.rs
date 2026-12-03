@@ -98,7 +98,7 @@ pub(super) fn field_box(
     let locked = input.locks.contains_key(&field);
     let live = input.live_text(field, ask, settings, *units);
     let slot = match field {
-        Field::Y | Field::Angle => 1,
+        Field::Y | Field::Angle | Field::Stretch => 1,
         Field::Length => 2,
         _ => 0,
     };
