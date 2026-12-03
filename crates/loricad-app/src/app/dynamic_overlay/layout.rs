@@ -125,6 +125,20 @@ fn ghost_dimensions(
             }
             _ => None,
         },
+        [Field::Stretch, Field::Distance] => match cx.ask.dynamic_dimensions {
+            DynamicDimensions::Along { anchor } => dimensions::along(to_screen(anchor), base, end),
+            _ => None,
+        },
+        [Field::Distance, Field::Angle, Field::Total] => match cx.ask.dynamic_dimensions {
+            DynamicDimensions::Anchored { anchor } => dimensions::anchored(
+                to_screen(anchor),
+                base,
+                end,
+                -((cx.units.units.base_angle + cx.units.ccs.angle + cx.twist) as f32),
+                if cx.units.units.clockwise { 1.0 } else { -1.0 },
+            ),
+            _ => None,
+        },
         [Field::Distance] => dimensions::linear(base, end),
         // A box centred on the base is measured from its opposite corner.
         [Field::X, Field::Y] if relative => match cx.ask.dynamic_dimensions {

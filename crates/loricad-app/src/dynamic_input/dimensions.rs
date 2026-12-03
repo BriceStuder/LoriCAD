@@ -176,6 +176,43 @@ pub fn radial(centre: Pos2, grip: Pos2, cursor: Pos2) -> Option<Layout> {
     Some(layout)
 }
 
+/// A line's end stretched from its grip at `base`: [`polar`] from the grip,
+/// and the line's new length, from `anchor` (its other end) to the pointer,
+/// on the side away from the distance from the grip.
+pub fn anchored(anchor: Pos2, base: Pos2, cursor: Pos2, zero: f32, step: f32) -> Option<Layout> {
+    let mut layout = polar(base, cursor, zero, step)?;
+    let grip_side = outward((cursor - base).normalized());
+    let d = cursor - anchor;
+    let short = d.length() < MIN_LENGTH;
+    let mut out = if short {
+        -grip_side
+    } else {
+        outward(d.normalized())
+    };
+    if out.dot(grip_side) > 0.0 {
+        out = -out;
+    }
+    let offset = if short {
+        (reach(out) + MARGIN).max(MIN_OFFSET)
+    } else {
+        layout.dimension(anchor, cursor, out)
+    };
+    layout
+        .boxes
+        .push((Field::Total, anchor + d * 0.5 + out * offset));
+    Some(layout)
+}
+
+/// A line lengthened from the grip at `grip`, its other end at `anchor`: as
+/// [`radial`], the pointer brought onto the line. `None` past the other end.
+pub fn along(anchor: Pos2, grip: Pos2, cursor: Pos2) -> Option<Layout> {
+    let u = (grip - anchor).normalized();
+    let t = (cursor - anchor).dot(u);
+    (t > 0.0)
+        .then(|| radial(anchor, grip, anchor + u * t))
+        .flatten()
+}
+
 /// The two sides of the box with corners `base` and `cursor`: the width under
 /// (or over) the bottom edge, the height beside the edge the cursor is on.
 pub fn cartesian(base: Pos2, cursor: Pos2) -> Option<Layout> {
@@ -282,6 +319,34 @@ mod tests {
         let still = radial(Pos2::ZERO, Pos2::new(100.0, 0.0), Pos2::new(0.0, -100.0)).unwrap();
         assert_eq!(still.boxes.len(), 2);
         assert_eq!(still.lines.len(), 3);
+    }
+
+    #[test]
+    fn a_stretched_line_end_shows_its_new_length_away_from_the_grip_s() {
+        // The other end at the origin, the grip 100 to the right, the pointer
+        // further on and up.
+        let (anchor, grip, cursor) = (Pos2::ZERO, Pos2::new(100.0, 0.0), Pos2::new(200.0, -60.0));
+        let layout = anchored(anchor, grip, cursor, 0.0, -1.0).unwrap();
+        let total = centre(&layout, Field::Total).to_vec2();
+        let distance = centre(&layout, Field::Distance);
+        let along = cursor.to_vec2().normalized();
+        let normal = Vec2::new(-along.y, along.x);
+        assert!((total.dot(along) - cursor.to_vec2().length() / 2.0).abs() < 1e-3);
+        // Opposite sides of the line, so the two boxes never meet.
+        let side = (distance - Pos2::new(150.0, -30.0)).dot(normal);
+        assert_eq!(total.dot(normal).signum(), -side.signum());
+        assert!(layout.boxes.iter().any(|b| b.0 == Field::Angle));
+    }
+
+    #[test]
+    fn a_lengthened_line_measures_along_itself() {
+        let (anchor, grip) = (Pos2::ZERO, Pos2::new(100.0, 0.0));
+        let layout = along(anchor, grip, Pos2::new(160.0, -80.0)).unwrap();
+        // The pointer is brought onto the line: both boxes sit along it.
+        assert!((centre(&layout, Field::Distance).x - 80.0).abs() < 1e-3);
+        assert!((centre(&layout, Field::Stretch).x - 130.0).abs() < 1e-3);
+        assert!(layout.boxes.iter().all(|b| b.0 != Field::Angle));
+        assert!(along(anchor, grip, Pos2::new(-50.0, 10.0)).is_none());
     }
 
     #[test]

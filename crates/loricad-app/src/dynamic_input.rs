@@ -11,11 +11,13 @@ use crate::cmdline::parse_number;
 use crate::coordinates::{parse_point_with_mode, CoordinateMode, Reading};
 use crate::dynamic_settings::DynamicInputSettings;
 
+mod anchored;
 mod angles;
+mod by_dimensions;
 pub mod dimensions;
 mod placement;
 mod radial;
-use angles::{angle_field, field_direction};
+use angles::{field_direction, shown_angle};
 pub use placement::{avoid, cursor_clearance, Placement};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -27,8 +29,12 @@ pub enum Field {
     /// The whole length of a line given by its middle (where `Distance` is
     /// half of it).
     Length,
-    /// How far a circle's edge moves, its new radius being `Distance`.
+    /// How far a circle's edge moves, its new radius being `Distance`; or
+    /// how far a lengthened line's end moves, its new length being `Distance`.
     Stretch,
+    /// The new length of a line whose end is stretched from its grip,
+    /// measured from its other end (`Distance` and `Angle` count from the grip).
+    Total,
     Angle,
     Number,
     Text,
@@ -119,35 +125,16 @@ impl DynamicInputState {
 
     pub fn fields(&self, ask: &Prompt, settings: &DynamicInputSettings) -> Vec<Field> {
         use Field::*;
+        let coordinate = self.draft.contains([',', '<'])
+            || self.draft.starts_with(['#', '@'])
+            || self.locked_coordinate.is_some();
+        if ask.wants == Wants::Point && !coordinate && ask.base.is_some() && settings.dimensions() {
+            if let Some(fields) = by_dimensions::fields(ask.dynamic_dimensions) {
+                return fields;
+            }
+        }
         match ask.wants {
-            Wants::Point
-                if self.draft.contains([',', '<'])
-                    || self.draft.starts_with(['#', '@'])
-                    || self.locked_coordinate.is_some() =>
-            {
-                vec![Coordinate]
-            }
-            Wants::Point
-                if ask.base.is_some()
-                    && settings.dimensions()
-                    && ask.dynamic_dimensions == DynamicDimensions::Polar =>
-            {
-                vec![Distance, Angle]
-            }
-            Wants::Point
-                if ask.base.is_some()
-                    && settings.dimensions()
-                    && ask.dynamic_dimensions == DynamicDimensions::Mirrored =>
-            {
-                vec![Distance, Length, Angle]
-            }
-            Wants::Point
-                if ask.base.is_some()
-                    && settings.dimensions()
-                    && matches!(ask.dynamic_dimensions, DynamicDimensions::Radial { .. }) =>
-            {
-                vec![Distance, Stretch]
-            }
+            Wants::Point if coordinate => vec![Coordinate],
             Wants::Point if settings.pointer() || (settings.dimensions() && boxed(ask)) => {
                 if ask.base.is_some() && !settings.pointer_cartesian && !boxed(ask) {
                     vec![Distance, Angle]
@@ -194,9 +181,10 @@ impl DynamicInputState {
             // Half the length and the whole length say the same thing: the
             // one locked last counts.
             // So do a radius and how far the edge moves.
+            // So do a line's new length and the distance from its grip.
             let others: &[Field] = match current {
-                Field::Distance => &[Field::Length, Field::Stretch],
-                Field::Length | Field::Stretch => &[Field::Distance],
+                Field::Distance => &[Field::Length, Field::Stretch, Field::Total],
+                Field::Length | Field::Stretch | Field::Total => &[Field::Distance],
                 _ => &[],
             };
             for other in others {
@@ -223,13 +211,8 @@ impl DynamicInputState {
         reading: impl Into<Reading>,
     ) -> Option<f64> {
         let reading = reading.into();
-        if let (
-            DynamicDimensions::Radial { centre },
-            Some(grip),
-            Field::Distance | Field::Stretch,
-        ) = (ask.dynamic_dimensions, ask.base, field)
-        {
-            return radial::value(self, field, centre, grip, reading);
+        if let Some(value) = by_dimensions::value(self, field, ask, settings, reading) {
+            return value;
         }
         if self.active == Some(field) && !self.draft.is_empty() {
             if let Some(value) = parse_field(field, &self.draft, reading) {
@@ -276,16 +259,11 @@ impl DynamicInputState {
             Field::Y => Some(shown.y),
             Field::Distance => Some((cursor.x - base.x).hypot(cursor.y - base.y)),
             Field::Length => Some(2.0 * (cursor.x - base.x).hypot(cursor.y - base.y)),
-            Field::Angle => {
-                // Half a turn either way, so 270 reads as -90.
-                let direction = (cursor.y - base.y).atan2(cursor.x - base.x);
-                let degrees = angle_field(direction, ask.turn, reading).rem_euclid(360.0);
-                Some(if degrees > 180.0 {
-                    degrees - 360.0
-                } else {
-                    degrees
-                })
-            }
+            Field::Angle => Some(shown_angle(
+                (cursor.y - base.y).atan2(cursor.x - base.x),
+                ask.turn,
+                reading,
+            )),
             _ => None,
         }
     }
@@ -337,10 +315,8 @@ impl DynamicInputState {
         if !self.draft.is_empty() && parse_field(active, &self.draft, reading).is_none() {
             return None;
         }
-        if let (DynamicDimensions::Radial { centre }, Field::Distance | Field::Stretch) =
-            (ask.dynamic_dimensions, active)
-        {
-            return radial::point(self, centre, ask.base?, reading);
+        if let Some(point) = by_dimensions::point(self, ask, active, reading) {
+            return point;
         }
         let point = match active {
             Field::X | Field::Y => {
@@ -357,7 +333,7 @@ impl DynamicInputState {
                     reading.ccs.to_world(shown)
                 }
             }
-            Field::Distance | Field::Length | Field::Angle => {
+            Field::Distance | Field::Length | Field::Angle | Field::Total => {
                 let base = ask.base?;
                 let distance = self.value(Field::Distance, ask, settings, reading)?;
                 let degrees = self.value(Field::Angle, ask, settings, reading)?;
@@ -417,6 +393,7 @@ impl DynamicInputState {
                         | Field::Distance
                         | Field::Length
                         | Field::Stretch
+                        | Field::Total
                         | Field::Angle
                 )
             })

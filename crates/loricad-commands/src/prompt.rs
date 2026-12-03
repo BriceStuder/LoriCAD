@@ -92,6 +92,26 @@ pub enum DynamicDimensions {
     Radial {
         centre: Point,
     },
+    /// A line's end stretched from its grip (the base point): a length and
+    /// an angle from the grip, as for `Polar`, and the line's new length from
+    /// `anchor`, its other end.
+    Anchored {
+        anchor: Point,
+    },
+    /// A line lengthened from the grip on one end (the base point): how far
+    /// the end moves and the line's new length from `anchor`, its other end,
+    /// both measured along the line. No angle: the line keeps its direction.
+    Along {
+        anchor: Point,
+    },
+}
+
+impl DynamicDimensions {
+    /// Whether the length fields count from a fixed point (a circle's centre,
+    /// a lengthened line's other end) rather than along a path from the base.
+    pub fn from_fixed_point(self) -> bool {
+        matches!(self, Self::Radial { .. } | Self::Along { .. })
+    }
 }
 
 /// How a prompt is worded and what it accepts. Build with

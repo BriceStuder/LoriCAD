@@ -1,19 +1,22 @@
 //! The fields of a circle resized from a grip on its edge, as AutoCAD shows
 //! them: the new radius, and how far the edge moves (the new radius less the
-//! old one), both along the line from the centre to the pointer.
+//! old one), both along the line from the centre to the pointer. A line
+//! lengthened from the grip on one end reads the same way, its other end
+//! standing for the centre, but along the line itself (`fixed`).
 use loricad_core::Point;
 
 use super::{parse_field, DynamicInputState, Field};
 use crate::coordinates::Reading;
 
 /// The number `field` holds when the circle centred on `centre` is resized
-/// from the grip at `grip`: typed, locked, worked out from the other field,
-/// or read from the pointer.
+/// from the grip at `grip` (or the line is lengthened, when `fixed`): typed,
+/// locked, worked out from the other field, or read from the pointer.
 pub(super) fn value(
     input: &DynamicInputState,
     field: Field,
     centre: Point,
     grip: Point,
+    fixed: bool,
     reading: Reading,
 ) -> Option<f64> {
     let old = distance(centre, grip);
@@ -42,21 +45,28 @@ pub(super) fn value(
             return Some(as_field(as_radius(of, *value)));
         }
     }
-    Some(as_field(distance(centre, input.cursor?)))
+    let cursor = input.cursor?;
+    Some(as_field(if fixed {
+        along(centre, grip, cursor)
+    } else {
+        distance(centre, cursor)
+    }))
 }
 
 /// The point the fields give: on the line from the centre to the pointer (or
-/// to the grip while the pointer is on the centre), at the radius.
+/// to the grip while the pointer is on the centre, or always when `fixed`),
+/// at the radius.
 pub(super) fn point(
     input: &DynamicInputState,
     centre: Point,
     grip: Point,
+    fixed: bool,
     reading: Reading,
 ) -> Option<Point> {
-    let radius = value(input, Field::Distance, centre, grip, reading)?;
+    let radius = value(input, Field::Distance, centre, grip, fixed, reading)?;
     let toward = input
         .cursor
-        .filter(|c| distance(centre, *c) > 0.0)
+        .filter(|c| !fixed && distance(centre, *c) > 0.0)
         .unwrap_or(grip);
     let length = distance(centre, toward);
     if radius <= 0.0 || length <= 0.0 {
@@ -69,6 +79,15 @@ pub(super) fn point(
     ))
 }
 
-fn distance(a: Point, b: Point) -> f64 {
+/// How far `p` lies from `from` along the direction to `to`.
+fn along(from: Point, to: Point, p: Point) -> f64 {
+    let length = distance(from, to);
+    if length <= 0.0 {
+        return distance(from, p);
+    }
+    ((p.x - from.x) * (to.x - from.x) + (p.y - from.y) * (to.y - from.y)) / length
+}
+
+pub(super) fn distance(a: Point, b: Point) -> f64 {
     (b.x - a.x).hypot(b.y - a.y)
 }

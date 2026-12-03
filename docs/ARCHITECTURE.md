@@ -489,7 +489,14 @@ while cursor input is relative at prompts with a base. `#` forces absolute and
   opts into Cartesian. A circle stretched from a quadrant grip uses
   `DynamicDimensions::Radial { centre }` instead (`dynamic_input/radial.rs`):
   the new radius and how far the edge moves (`Field::Stretch`), both drawn
-  along the line from the centre to the pointer, as AutoCAD does. Scalar prompts already declare Distance/Angle/Number.
+  along the line from the centre to the pointer, as AutoCAD does. A line's end
+  grip uses `DynamicDimensions::Anchored { anchor }` when stretched: the
+  distance and angle from the grip plus the line's new length from the other
+  end (`Field::Total`, `dynamic_input/anchored.rs`); and `Along { anchor }`
+  when lengthened: how far the end moves and the new length, measured along
+  the line, with no angle (the radial fields with a fixed direction).
+  `dynamic_input/by_dimensions.rs` dispatches these per-shape fields; the grip
+  edit picks them in `grips/dimensions.rs`. Scalar prompts already declare Distance/Angle/Number.
 - `app/dynamic_input.rs` arbitrates keyboard ownership and submits answers.
   The raw-input hook captures navigation before egui applies spatial focus
   movement, so Tab follows semantic fields and Down opens options. The docked
