@@ -148,6 +148,34 @@ pub fn mirrored(base: Pos2, cursor: Pos2, zero: f32, step: f32) -> Option<Layout
     Some(layout)
 }
 
+/// A circle centred on `centre` resized from its grip at `grip`: the new
+/// radius, from the centre to the pointer, on one side of that line, and how
+/// far the edge moves, from the old edge to the pointer, on the other; both
+/// lie along the line from the centre, as AutoCAD draws them.
+pub fn radial(centre: Pos2, grip: Pos2, cursor: Pos2) -> Option<Layout> {
+    let d = cursor - centre;
+    if d.length() < MIN_LENGTH {
+        return None;
+    }
+    let along = d.normalized();
+    let out = outward(along);
+    let mut layout = Layout::default();
+    let offset = layout.dimension(centre, cursor, -out);
+    layout
+        .boxes
+        .push((Field::Distance, centre + d * 0.5 - out * offset));
+    let edge = centre + along * (grip - centre).length();
+    let offset = if (cursor - edge).length() < MIN_LENGTH {
+        (reach(out) + MARGIN).max(MIN_OFFSET)
+    } else {
+        layout.dimension(edge, cursor, out)
+    };
+    layout
+        .boxes
+        .push((Field::Stretch, edge + (cursor - edge) * 0.5 + out * offset));
+    Some(layout)
+}
+
 /// The two sides of the box with corners `base` and `cursor`: the width under
 /// (or over) the bottom edge, the height beside the edge the cursor is on.
 pub fn cartesian(base: Pos2, cursor: Pos2) -> Option<Layout> {
@@ -228,6 +256,32 @@ mod tests {
         // to the short way round instead of sweeping 315.
         let clockwise = polar(Pos2::ZERO, cursor, 0.0, 1.0).unwrap();
         assert!(centre(&clockwise, Field::Angle).y < 0.0);
+    }
+
+    #[test]
+    fn a_resized_circle_shows_its_radius_and_stretch_along_the_centre_line() {
+        // Centre at the origin, grip 100 to the right, pointer 200 up and right.
+        let cursor = Pos2::new(160.0, -120.0);
+        let layout = radial(Pos2::ZERO, Pos2::new(100.0, 0.0), cursor).unwrap();
+        let along = cursor.to_vec2().normalized();
+        let normal = Vec2::new(-along.y, along.x);
+        let radius = centre(&layout, Field::Distance).to_vec2();
+        let stretch = centre(&layout, Field::Stretch).to_vec2();
+        // Each box sits halfway along what it measures, on opposite sides.
+        assert!((radius.dot(along) - 100.0).abs() < 1e-3);
+        assert!((stretch.dot(along) - 150.0).abs() < 1e-3);
+        assert_eq!(radius.dot(normal).signum(), -stretch.dot(normal).signum());
+        // Two dimension lines, both parallel to the centre line.
+        let parallel: Vec<_> = layout
+            .lines
+            .iter()
+            .filter(|l| (l[1] - l[0]).normalized().dot(along).abs() > 0.999)
+            .collect();
+        assert_eq!(parallel.len(), 2);
+        // A pointer on the old edge still shows a stretch box, with no line.
+        let still = radial(Pos2::ZERO, Pos2::new(100.0, 0.0), Pos2::new(0.0, -100.0)).unwrap();
+        assert_eq!(still.boxes.len(), 2);
+        assert_eq!(still.lines.len(), 3);
     }
 
     #[test]

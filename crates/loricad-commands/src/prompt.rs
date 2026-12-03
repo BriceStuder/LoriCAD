@@ -73,7 +73,7 @@ pub enum GhostStyle {
 }
 
 /// Cursor field layout declared by the command, independent of its UI.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum DynamicDimensions {
     #[default]
     None,
@@ -86,6 +86,12 @@ pub enum DynamicDimensions {
     /// line: the length is half the line's, and a second field takes the
     /// whole length.
     Mirrored,
+    /// A circle resized from a grip on it (the base point): the new radius,
+    /// and how far the edge moves, both measured along the line from
+    /// `centre` to the pointer.
+    Radial {
+        centre: Point,
+    },
 }
 
 /// How a prompt is worded and what it accepts. Build with
