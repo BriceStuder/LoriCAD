@@ -284,9 +284,11 @@ fn ask(
             Answer::Enter => Reply::Enter,
         },
         _ => {
-            match ed.ask_point(options!(
-                PointOptions::new(message).dimensions(point_dimensions(mode, base, hot))
-            ))? {
+            let dimensions = point_dimensions(mode, base, hot);
+            let mut options = PointOptions::new(message).dimensions(dimensions);
+            // A circle's dimensions run from its centre: no line from the grip.
+            options.rubber_band = !matches!(dimensions, DynamicDimensions::Radial { .. });
+            match ed.ask_point(options!(options))? {
                 Answer::Value(at) => Reply::Given(Given::At(at)),
                 Answer::Keyword(k) => Reply::Keyword(k),
                 Answer::Enter => Reply::Enter,
@@ -572,6 +574,7 @@ mod tests {
                 input.fields(&ask, &settings),
                 [Field::Distance, Field::Stretch]
             );
+            assert!(!ask.rubber_band, "no line from the grip");
             let units = Units::default();
             assert_eq!(
                 input.value(Field::Distance, &ask, &settings, &units),
@@ -596,6 +599,7 @@ mod tests {
         let state = begin(&[circle], &[(0, 0)]);
         let ask = state.waiting().unwrap();
         assert_eq!(ask.dynamic_dimensions, DynamicDimensions::Polar);
+        assert!(ask.rubber_band);
     }
 
     #[test]
