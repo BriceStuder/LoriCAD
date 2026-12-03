@@ -131,6 +131,18 @@ Rules that follow:
   diff-friendly on purpose, and the schema (`loricad-files/src/native.rs`) is
   separate from the in-memory types so refactoring cannot change what is on
   disk by accident.
+- **Fuzzing:** `fuzz/` (outside the workspace; nightly and `cargo-fuzz`) has one
+  target per reader, `fuzz_lcad`, `fuzz_dxf` and `fuzz_dwg`, each feeding bytes
+  to `FileFormat::read` (so DWG goes through the whole conversion to a
+  `Document`, not only the `loricad-dwg` parse). A reader must return a drawing
+  or an error for any bytes: no panic, no hang (20 s), no more than 2 GiB of
+  memory. `fuzz/seed.sh` fills the starting corpus (the ezdxf fixtures, the
+  same drawings saved as `.lcad`, and any DWG in `private_material/`, which is
+  never committed). `.github/workflows/fuzz.yml` runs 60 s per target on a
+  pull request that touches a reader and 20 minutes weekly, keeping the grown
+  corpus in the cache. On Windows the ASan runtime DLL
+  (`clang_rt.asan_dynamic-x86_64.dll`, under the Visual Studio `VC\Tools\MSVC`
+  folder) must be on `PATH`.
 - **Versioning:** two phases, told apart by `CURRENT_VERSION`. *Development*
   (version 0, now): the schema changes in place with no bump and no
   conversion, and a file from an earlier build may not open; when a

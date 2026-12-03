@@ -1,0 +1,37 @@
+[package]
+name = "loricad-fuzz"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+# Not part of the main workspace: it needs a nightly compiler and libFuzzer.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+loricad-files = { path = "../crates/loricad-files" }
+
+[[bin]]
+name = "fuzz_lcad"
+path = "fuzz_targets/fuzz_lcad.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_dxf"
+path = "fuzz_targets/fuzz_dxf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_dwg"
+path = "fuzz_targets/fuzz_dwg.rs"
+test = false
+doc = false
+bench = false

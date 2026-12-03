@@ -1,0 +1,61 @@
+name: fuzz
+# A short run when a reader changes, and a longer one every week. The DWG
+# target starts from nothing in CI (the sample drawings are private), so it
+# mostly exercises the header and the section map; run `fuzz/seed.sh` locally
+# with real drawings for deeper coverage.
+on:
+  pull_request:
+    paths:
+      - "crates/loricad-files/**"
+      - "crates/loricad-dwg/**"
+      - "crates/loricad-core/**"
+      - "fuzz/**"
+      - ".github/workflows/fuzz.yml"
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "Seconds to fuzz each target"
+        default: "600"
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [fuzz_lcad, fuzz_dxf, fuzz_dwg]
+    env:
+      SECONDS_PER_TARGET: ${{ github.event_name == 'pull_request' && '60' || github.event.inputs.seconds || '1200' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - name: Starting files
+        working-directory: fuzz
+        run: sh seed.sh
+      # Corpus from the last scheduled run, so each week starts where the
+      # last one stopped.
+      - name: Restore the grown corpus
+        uses: actions/cache@v4
+        with:
+          path: fuzz/corpus-grown/${{ matrix.target }}
+          key: fuzz-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-${{ matrix.target }}-
+      - name: Fuzz
+        working-directory: fuzz
+        run: |
+          mkdir -p corpus-grown/${{ matrix.target }}
+          cargo fuzz run ${{ matrix.target }} corpus-grown/${{ matrix.target }} corpus/${{ matrix.target }} -- \
+            -max_total_time=$SECONDS_PER_TARGET -rss_limit_mb=2048 -timeout=20
+      - name: Keep what it found
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
