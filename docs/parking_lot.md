@@ -75,6 +75,7 @@ Also: Override and Compare in the style manager, the angle between two lines as 
 - Reassociate, Recreate Boundary, loop grips, writing associations to DXF, remapping on copy, `PICKSTYLE` selection.
 - Gradients drawn (see the plan below), transparency, background colour.
 - The rest of `acad.pat`/`acadiso.pat` and loading user `.pat` files.
+- `MEASUREMENT` (`Units::metric`) is stored, set by the Blank: millimetres starter, saved and written to DXF, but nothing uses it: the built-in hatch patterns stay at `acad.pat` (imperial) sizes, so ANSI31 at scale 1 is almost solid in a millimetre drawing. Still to build: choose `acadiso.pat` sizes (and `acadiso.lin` linetypes) from it, and read it from a DWG header (the header reader does not name the field, so every DWG opens imperial).
 - DWG import of hatches.
 - Hatches inside blocks: a block cannot hold one yet (the table refuses it), nor annotative hatches, non-XY planes or nonuniform scale.
 
@@ -146,6 +147,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 
 ## Interface
 
+- Dynamic input while dragging a grip: a circle's quadrant grip shows the new radius and the stretch, and a line's end grip shows the new length (Stretch) or the move and new length (Lengthen). Not built: an arc's or polyline's end grip in Lengthen still shows a distance and an angle (AutoCAD shows an arc length there); other objects' grips keep distance and angle. Checks still owed: tried by tests only, not by hand in the running app.
 - Resizing dialogs: only their width, not their height (lists in dialogs have fixed heights); the width added is kept for the session, not saved; other dialogs with fixed inner widths do not use the extra room yet (the Attribute Editor's list does); resizing a dialog in its own OS window checked by hand on Windows only.
 - Ribbon: stages between a whole panel and a collapsed one (small icon-only rows, large buttons turning small: only whole-panel-to-button collapse is built), a scroll arrow for a tab too wide even when every panel is collapsed, pinning a flyout open, contextual tabs for a selected object (only the Block Editor and layouts have contextual tabs), Alt-key hints.
 - Command line: history kept between sessions and answers typed inside a command recorded, a user-editable alias table, user-rebindable shortcuts, icons in suggestions.

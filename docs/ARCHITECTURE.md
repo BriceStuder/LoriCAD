@@ -625,7 +625,11 @@ an angle is radians counter-clockwise from east. Units only decide the text.
   fractional), `LUPREC` (decimals, or the fraction step 1/2^n), `AUNITS`
   (decimal degrees, deg/min/sec, grads, radians, surveyor's), `AUPREC`,
   `ANGDIR`, `ANGBASE` and `INSUNITS` (21 insertion units, kept but not yet used
-  to scale anything). All seven are system variables (`units_vars.rs`).
+  to scale anything). `MEASUREMENT` (`Units::metric`: 0 imperial, 1 metric)
+  says which hatch-pattern and linetype sizes the drawing means; the Blank:
+  millimetres starter sets it, and nothing reads it yet (the built-in hatch
+  patterns are `acad.pat` sizes whatever it says). All eight are system
+  variables (`units_vars.rs`).
 - **Writing and reading are pure** (`loricad-core/src/units/`): `format_length`,
   `format_angle`, `format_point`, `parse_length`, `parse_angle`, with round-trip
   tests for every format. Architectural and engineering lengths take one drawing
@@ -647,7 +651,10 @@ an angle is radians counter-clockwise from east. Units only decide the text.
   version bump; a file without it reads as decimal, an unknown code is refused)
   and the DXF header (`$LUNITS`, `$LUPREC`, `$AUNITS`, `$AUPREC`, `$ANGDIR`,
   `$ANGBASE`). `$INSUNITS` is read but not written, because the writer is R12;
-  the export notes say so.
+  the export notes say so. `metric` is a `.lcad` field left out when false, and
+  `$MEASUREMENT` in DXF; R12 has no such variable, so a metric drawing is
+  always written as R2000. DWG import does not read it (every DWG opens
+  imperial).
 - **The dialog** (`app/units_dialog.rs`) edits a draft and OK commits it.
   Direction... opens Direction Control (East, North, West, South and an angle).
   Not built: the Pick button of Direction Control, the Lighting units (the app is
