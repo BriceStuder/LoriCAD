@@ -585,6 +585,7 @@ mod tests {
             clockwise: true,
             base_angle: 1.5,
             insert: InsertUnits::from_code(4).unwrap(),
+            metric: true,
         });
         let p = Point::new;
         document.add(Entity::Line {

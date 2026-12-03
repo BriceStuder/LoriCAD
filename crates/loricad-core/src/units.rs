@@ -225,6 +225,9 @@ pub struct Units {
     /// (`ANGBASE`).
     pub base_angle: f64,
     pub insert: InsertUnits,
+    /// The drawing is metric (`MEASUREMENT` 1): hatch patterns and
+    /// linetypes come in their ISO sizes rather than their imperial ones.
+    pub metric: bool,
 }
 
 impl Default for Units {
@@ -237,6 +240,7 @@ impl Default for Units {
             clockwise: false,
             base_angle: 0.0,
             insert: InsertUnits::UNITLESS,
+            metric: false,
         }
     }
 }

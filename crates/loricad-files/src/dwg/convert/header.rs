@@ -21,6 +21,8 @@ pub(super) fn units(header: &DwgHeader) -> Units {
         },
         insert: InsertUnits::from_code(i64::from(header.insert_units))
             .unwrap_or(InsertUnits::UNITLESS),
+        // MEASUREMENT is not read from DWG yet.
+        metric: defaults.metric,
     }
     .sanitized()
 }

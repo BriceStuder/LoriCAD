@@ -1,10 +1,12 @@
 //! The unit settings in a DXF header: `$LUNITS`, `$LUPREC`, `$AUNITS`,
-//! `$AUPREC`, `$ANGDIR`, `$ANGBASE` and `$INSUNITS`.
+//! `$AUPREC`, `$ANGDIR`, `$ANGBASE`, `$INSUNITS` and `$MEASUREMENT`.
 
 use loricad_core::{AngleFormat, InsertUnits, LengthFormat, Units};
 
-/// The header variables to write, as (name, group code, value). `$INSUNITS` is
-/// not among them: R12 has no such variable, so the writer says it was left out.
+/// The header variables to write, as (name, group code, value). `$INSUNITS`
+/// and `$MEASUREMENT` are not among them: R12 has no such variables, so the
+/// writer says the insertion units were left out, and a metric drawing is
+/// always written as R2000.
 pub(super) fn header(units: &Units) -> [(&'static str, i32, String); 6] {
     [
         ("$LUNITS", 70, units.length.code().to_string()),
@@ -51,6 +53,7 @@ pub(super) fn read_header<'a>(groups: impl Iterator<Item = (i32, &'a str)>) -> U
                     .and_then(InsertUnits::from_code)
                     .unwrap_or(units.insert)
             }
+            "$MEASUREMENT" => units.metric = int() == Some(1),
             _ => {}
         }
         // A variable's value is the one group after its name.
@@ -86,6 +89,8 @@ mod tests {
             (50, "90.0"),
             (9, "$INSUNITS"),
             (70, "4"),
+            (9, "$MEASUREMENT"),
+            (70, "1"),
         ];
         let units = read_header(groups.into_iter());
         assert_eq!(units.length, LengthFormat::Architectural);
@@ -94,6 +99,7 @@ mod tests {
         assert!(units.clockwise);
         assert!((units.base_angle - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
         assert_eq!(units.insert.code(), 4);
+        assert!(units.metric);
     }
 
     #[test]
@@ -125,5 +131,23 @@ mod tests {
         assert_eq!(back.clockwise, units.clockwise);
         assert!((back.base_angle - 1.0).abs() < 1e-9);
         assert_eq!((back.length_precision, back.angle_precision), (5, 1));
+    }
+
+    #[test]
+    fn a_metric_drawing_is_saved_as_dxf_2000_and_stays_metric() {
+        let mut document = loricad_core::Document::default();
+        document.set_units(Units {
+            metric: true,
+            ..Units::default()
+        });
+        // A blank drawing would otherwise go to R12, which has no MEASUREMENT.
+        let encoded = super::super::write::write(&document).unwrap();
+        assert!(String::from_utf8_lossy(&encoded.bytes).contains("AC1015"));
+        let back = super::super::read::read(&encoded.bytes).unwrap().document;
+        assert!(back.units().metric);
+        let imperial = loricad_core::Document::default();
+        let encoded = super::super::write2000::write(&imperial).unwrap();
+        let back = super::super::read::read(&encoded.bytes).unwrap().document;
+        assert!(!back.units().metric);
     }
 }

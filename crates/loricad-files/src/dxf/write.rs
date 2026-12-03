@@ -112,9 +112,11 @@ fn r12_name(name: &str) -> bool {
 /// layouts need it, and R12 has no ellipse, spline, hatch or multiline text (AutoCAD turns
 /// them into lines, arcs and polylines when saving that far back, which we
 /// do not guess at), nor the APPID table a Model-tab freeze needs, nor plot flags,
-/// nor a turned Model view (the active VPORT record holds its twist).
+/// nor a turned Model view (the active VPORT record holds its twist), nor
+/// `$MEASUREMENT` (a metric drawing would reopen as imperial).
 fn needs_r2000(document: &Document) -> bool {
     !document.layouts().is_empty()
+        || document.units().metric
         || document.model_twist() != 0.0
         || super::model_freeze::any(document.layers())
         || !document.blocks().is_empty()
@@ -387,6 +389,7 @@ pub(super) fn write_r12(document: &Document) -> Result<Encoded, FileError> {
             "The insertion units are not part of this DXF version and were left out.".to_owned(),
         );
     }
+
     if document.model_plot() != &loricad_core::PlotSettings::for_model() {
         notes.push(
             "The Model tab's plot settings are not part of this DXF version and were left out."
@@ -612,6 +615,7 @@ mod tests {
             clockwise: true,
             base_angle: std::f64::consts::FRAC_PI_2,
             insert: InsertUnits::from_code(1).unwrap(),
+            metric: false,
         };
         document.set_units(units);
         let encoded = write(&document).unwrap();
