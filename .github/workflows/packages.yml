@@ -121,6 +121,10 @@ jobs:
   flathub:
     # The manifest to submit to Flathub, built the way Flathub will build it: from
     # the released tag, with the committed crate sources and no network for cargo.
+    # It builds the pinned release, not the checkout, so a push cannot break it (the
+    # `flatpak` job above tests the checkout); it runs on the Monday schedule and by
+    # hand, to notice a runtime, a crate or the linter moving on.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-24.08
