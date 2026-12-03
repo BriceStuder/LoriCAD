@@ -498,7 +498,10 @@ while cursor input is relative at prompts with a base. `#` forces absolute and
 - `Options::dimensions(DynamicDimensions::{Polar, Cartesian})` declares point
   dimension fields without adding UI dependencies to `loricad-commands`. Line,
   Move, Copy, Mirror and grip point edits opt into polar dimensions; Rectangle
-  opts into Cartesian. Scalar prompts already declare Distance/Angle/Number.
+  opts into Cartesian. A circle stretched from a quadrant grip uses
+  `DynamicDimensions::Radial { centre }` instead (`dynamic_input/radial.rs`):
+  the new radius and how far the edge moves (`Field::Stretch`), both drawn
+  along the line from the centre to the pointer, as AutoCAD does. Scalar prompts already declare Distance/Angle/Number.
 - `app/dynamic_input.rs` arbitrates keyboard ownership and submits answers.
   The raw-input hook captures navigation before egui applies spatial focus
   movement, so Tab follows semantic fields and Down opens options. The docked

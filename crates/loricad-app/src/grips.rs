@@ -17,7 +17,7 @@
 //! Stretch and Add vertex too.
 
 use loricad_canvas::GripHit;
-use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions};
+use loricad_commands::{Answer, Cancelled, DynamicDimensions, Editor, NumberOptions, PointOptions};
 use loricad_core::{Attributes, Entity, EntityId, Point, VertexGrip};
 use loricad_ui::key;
 
@@ -284,16 +284,32 @@ fn ask(
             Answer::Enter => Reply::Enter,
         },
         _ => {
-            match ed
-                .ask_point(options!(PointOptions::new(message)
-                    .dimensions(loricad_commands::DynamicDimensions::Polar)))?
-            {
+            let dimensions = point_dimensions(mode, base, hot);
+            let mut options = PointOptions::new(message).dimensions(dimensions);
+            // A circle's dimensions run from its centre: no line from the grip.
+            options.rubber_band = !matches!(dimensions, DynamicDimensions::Radial { .. });
+            match ed.ask_point(options!(options))? {
                 Answer::Value(at) => Reply::Given(Given::At(at)),
                 Answer::Keyword(k) => Reply::Keyword(k),
                 Answer::Enter => Reply::Enter,
             }
         }
     })
+}
+
+/// The fields a point is given in: a radius and how far the edge moves for a
+/// circle stretched from a grip on it, as AutoCAD does; else a distance and
+/// an angle from the base point.
+fn point_dimensions(mode: Mode, base: Point, hot: &[Hot]) -> DynamicDimensions {
+    if let ([h], Mode::Stretch) = (hot, mode) {
+        if let (Entity::Circle { center, .. }, [index]) = (&h.entity, h.grips.as_slice()) {
+            let on_grip = h.entity.grips().get(*index).is_some_and(|g| g.at == base);
+            if *index > 0 && on_grip {
+                return DynamicDimensions::Radial { centre: *center };
+            }
+        }
+    }
+    DynamicDimensions::Polar
 }
 
 /// A dimension among the objects: their grips are edited with dynamic input
@@ -537,6 +553,53 @@ mod tests {
                 radius: 6.0
             }
         );
+    }
+
+    #[test]
+    fn a_circle_s_quadrant_takes_its_radius_or_how_far_its_edge_moves() {
+        use crate::dynamic_input::Field;
+        use loricad_core::Units;
+        let circle = Entity::Circle {
+            center: p(0.0, 0.0),
+            radius: 2.0,
+        };
+        // Typed in either field, the new edge lies toward the pointer.
+        for (field, typed, radius) in [(Field::Distance, "10", 10.0), (Field::Stretch, "1", 3.0)] {
+            let mut state = begin(std::slice::from_ref(&circle), &[(0, 1)]);
+            let ask = state.waiting().unwrap().clone();
+            let settings = state.settings.dynamic_input.clone();
+            let input = &mut state.docs[0].dynamic_input;
+            input.cursor = Some(p(3.0, 4.0));
+            assert_eq!(
+                input.fields(&ask, &settings),
+                [Field::Distance, Field::Stretch]
+            );
+            assert!(!ask.rubber_band, "no line from the grip");
+            let units = Units::default();
+            assert_eq!(
+                input.value(Field::Distance, &ask, &settings, &units),
+                Some(5.0)
+            );
+            assert_eq!(
+                input.value(Field::Stretch, &ask, &settings, &units),
+                Some(3.0)
+            );
+            input.begin(field);
+            input.draft = typed.into();
+            let text = input.submission(&ask, &settings, &units).unwrap();
+            state.answer_dynamic(&text).unwrap();
+            state.settle_command();
+            let Entity::Circle { center, radius: r } = entity(&state) else {
+                panic!("still a circle")
+            };
+            assert_eq!(center, p(0.0, 0.0));
+            assert!((r - radius).abs() < 1e-9, "{field:?}: {r}");
+        }
+        // The centre grip still moves it by a distance and an angle.
+        let state = begin(&[circle], &[(0, 0)]);
+        let ask = state.waiting().unwrap();
+        assert_eq!(ask.dynamic_dimensions, DynamicDimensions::Polar);
+        assert!(ask.rubber_band);
     }
 
     #[test]
