@@ -110,3 +110,12 @@ fn rotated_bottom_right_mtext_keeps_the_line_end_at_its_attachment() {
     let end = text.world_point(&right, right.lines[0].width, right.lines[0].baseline);
     assert!(near(end.x, text.insertion.x) && near(end.y, text.insertion.y));
 }
+
+#[test]
+fn compact_left_alignment_after_a_break_overrides_the_preceding_centred_paragraph() {
+    let l = sample(r"\pxsm1,qc;\P\pql;ABC", 20.0);
+    assert_eq!(l.lines.len(), 2);
+    assert!(near(l.glyphs[0].x, 0.0));
+    assert!(l.lines[1].width < 20.0);
+    assert!(l.diagnostics.is_empty(), "{:?}", l.diagnostics);
+}

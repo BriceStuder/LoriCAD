@@ -11,7 +11,7 @@ use crate::text::fontctl::font_parts;
 use crate::text::paragraph::ParagraphStyle;
 use crate::text::parse::{Format, NodeKind, ParsedMText};
 use crate::text::stack::split_stack;
-use crate::text_style::LC_ROMAN_FAMILY;
+use crate::text_style::{BUNDLED_FAMILY, LC_ROMAN_FAMILY};
 
 pub(super) use crate::text::charstate::CharState;
 
@@ -107,6 +107,7 @@ pub(super) fn build(parsed: &ParsedMText, source: &str, cx: &Context) -> Built {
         bold: cx.params.bold,
         italic: cx.params.italic,
         stroke: cx.params.stroke,
+        system_face: cx.params.system_face,
         ..CharState::plain(cx.params.height)
     };
     let mut b = Builder {
@@ -146,15 +147,22 @@ pub(super) fn build(parsed: &ParsedMText, source: &str, cx: &Context) -> Built {
             NodeKind::Push => b.stack.push(state),
             NodeKind::Pop => state = b.stack.pop().unwrap_or(state),
             NodeKind::Format(format) => {
-                let family = font_parts(text).family;
-                let ours = family.eq_ignore_ascii_case("DejaVu Sans")
-                    || family.eq_ignore_ascii_case(LC_ROMAN_FAMILY);
-                if matches!(format, Format::Font(_)) && !ours {
-                    b.issue(range.clone(), LayoutIssue::FontSubstituted);
-                }
                 if let Some(mut next) = b.states[state].after(*format) {
-                    if matches!(format, Format::Font(_)) && ours {
-                        next.stroke = family.eq_ignore_ascii_case(LC_ROMAN_FAMILY);
+                    if matches!(format, Format::Font(_)) {
+                        let family = font_parts(text).family;
+                        next.system_face = None;
+                        if family.eq_ignore_ascii_case(LC_ROMAN_FAMILY) {
+                            next.stroke = true;
+                        } else if family.eq_ignore_ascii_case(BUNDLED_FAMILY) {
+                            next.stroke = false;
+                        } else if let Some(face) =
+                            FontFace::installed(family, next.bold, next.italic)
+                        {
+                            next.stroke = false;
+                            next.system_face = Some(face);
+                        } else {
+                            b.issue(range, LayoutIssue::FontSubstituted);
+                        }
                     }
                     b.states.push(next);
                     state = b.states.len() - 1;
@@ -188,7 +196,7 @@ impl Builder<'_> {
             self.segment_stroke(&look, text, source, literal, state);
             return;
         }
-        let face = FontFace::new(s.bold, s.italic);
+        let face = s.outline_face();
         let (Some(hb), Some(metrics)) = (font::face_of(face), font::metrics_of(face)) else {
             return;
         };
@@ -261,7 +269,7 @@ impl Builder<'_> {
         if let Some(look) = stroke::look(self.cx, &s) {
             return self.shape_flat_stroke(&look, text, state, size);
         }
-        let face = FontFace::new(s.bold, s.italic);
+        let face = s.outline_face();
         let (Some(hb), Some(metrics)) = (font::face_of(face), font::metrics_of(face)) else {
             return (Vec::new(), 0.0);
         };
@@ -302,7 +310,7 @@ impl Builder<'_> {
         let look = stroke::look(self.cx, &s);
         let face = look
             .as_ref()
-            .map_or(FontFace::new(s.bold, s.italic), |_| FontFace::LcRoman);
+            .map_or_else(|| s.outline_face(), |_| FontFace::LcRoman);
         let cap_height = match &look {
             Some(l) => l.font.metrics.cap_height,
             None => match font::metrics_of(face) {

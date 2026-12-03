@@ -7,7 +7,7 @@
 //! applied, x runs along the text, y runs up (so lines sit at negative y).
 //!
 //! What it does not do yet: the paragraph controls AutoCAD has not been seen
-//! to write, stacked fractions, fields, installed or per-run fonts, columns,
+//! to write, stacked fractions, fields, columns,
 //! vertical flow and mixed-direction (bidi) lines. Each of those is
 //! reported as a [`LayoutIssue`] rather than dropped without a word.
 
@@ -21,7 +21,7 @@ use super::font::{self, FontFace, Metrics};
 use super::parse::OpaqueReason;
 use super::{parse, TextError};
 use crate::mtext::{LineSpacingStyle, MText, MTextFlow};
-use crate::text_style::{FontDescriptor, TextStyle};
+use crate::text_style::{FontDescriptor, TextStyle, BUNDLED_FAMILY};
 
 /// Where a run of text takes its colour from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -179,6 +179,7 @@ pub(super) struct Params {
     /// The style's own bold and italic.
     pub bold: bool,
     pub italic: bool,
+    pub system_face: Option<FontFace>,
     /// The style asks for LC Roman, and its pen width as a fraction of height.
     pub stroke: bool,
     pub weight: f64,
@@ -211,13 +212,25 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
             return layout;
         }
     };
-    let bundled = match &style.font {
+    let system_face = match &style.font {
+        FontDescriptor::TrueType {
+            family,
+            bold,
+            italic,
+        } if !family.eq_ignore_ascii_case(BUNDLED_FAMILY) => {
+            FontFace::installed(family, *bold, *italic)
+        }
+        _ => None,
+    };
+    let supported = match &style.font {
         FontDescriptor::BundledSans => true,
         FontDescriptor::LcRoman { .. } => stroke_font.is_some(),
-        FontDescriptor::TrueType { family, .. } => family.eq_ignore_ascii_case("DejaVu Sans"),
+        FontDescriptor::TrueType { family, .. } => {
+            family.eq_ignore_ascii_case(BUNDLED_FAMILY) || system_face.is_some()
+        }
         _ => false,
     };
-    if !bundled {
+    if !supported {
         layout.diagnostics.push(LayoutDiagnostic {
             range: 0..0,
             issue: LayoutIssue::FontSubstituted,
@@ -238,7 +251,11 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
     let cx = Context {
         fields: text.field_values(),
         metrics: stroke_font.map_or_else(
-            || font::metrics(face),
+            || {
+                system_face
+                    .and_then(font::metrics_of)
+                    .unwrap_or_else(|| font::metrics(face))
+            },
             |f| font::Metrics {
                 cap_height: f.metrics.cap_height,
                 descent: f.metrics.descender,
@@ -261,6 +278,7 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
                 FontDescriptor::TrueType { italic: true, .. }
                     | FontDescriptor::LcRoman { italic: true, .. }
             ),
+            system_face,
             stroke: stroke_font.is_some(),
             weight: style.stroke_weight,
         },

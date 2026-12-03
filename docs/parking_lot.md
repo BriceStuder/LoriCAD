@@ -44,7 +44,7 @@ Keep it current: when something here is built, delete its line in the same chang
 
 - MTEXT editor: a font menu in the toolbar (the style menu is built), symbols, the ruler's tab kinds (centre, right, decimal) and right indent, distributed alignment, paragraph spacing kinds, lists beyond the basics (renumbering, continuing, nesting), automatic stacking and stack options, find and replace, spell check, columns, `-MTEXT`, and a look at the Paragraph dialog in the running app. Several of these wait for AutoCAD-made samples of their codes.
 - Text bounds, snapping, grips and picking lay text out in the `Standard` style, so a style with another width factor or slant is picked slightly off its drawn size; a style-aware `Document::object_bounds` is the fix.
-- Installed system fonts: text uses the four bundled DejaVu faces (regular, bold, italic, bold italic) and LC Roman.
+- Installed outline fonts work in text styles and inline font controls. Loading external SHX text fonts and their big fonts is still missing.
 - TEXT: a Contents row in Properties, TEXTEDIT on attribute definitions and multileaders; for a dimension's words, a stacked tolerance shown in the editor, an emptied editor bringing the measurement back (it now leaves the words as they were), and fields kept live (they are kept as their words), a ribbon item, an editor box readable at any zoom.
 - Character codes: `%%u` and `%%o` become underline and overline in MTEXT only when the editor is accepted, not as they are typed; typed attribute values (ATTDEF, ATTEDIT, insertion) keep them as typed. Single-line text and attributes do not draw `%%u` and `%%o` underlined or overlined (they are kept for the file).
 - Text styles: Annotative, renaming, a `TEXTSTYLE` variable.

@@ -35,7 +35,7 @@ fn font_controls_pick_the_bold_and_italic_faces() {
 
 #[test]
 fn another_family_is_drawn_in_the_bundled_one_and_says_so() {
-    let l = lay(&text("\\fArial|b1;a"));
+    let l = lay(&text("\\fLoriCAD Missing Fixture Font|b1;a"));
     assert_eq!(faces(&l), [FontFace::Bold]);
     assert!(l
         .diagnostics
@@ -188,4 +188,26 @@ fn a_stack_is_one_caret_step_and_one_delete() {
         (7, 1),
         "a delete there takes the whole stack"
     );
+}
+
+#[test]
+fn an_installed_inline_font_is_used_and_leaves_the_group_with_it() {
+    let installed = crate::text::system_font_families();
+    let Some(family) = ["Verdana", "Arial", "Liberation Sans"]
+        .into_iter()
+        .find(|name| {
+            installed
+                .iter()
+                .any(|family| family.eq_ignore_ascii_case(name))
+        })
+    else {
+        return;
+    };
+    let l = lay(&text(&format!("a{{\\f{family};A}}b")));
+    assert_eq!(l.glyphs.len(), 3);
+    assert_eq!(l.glyphs[0].face, FontFace::Regular);
+    assert!(matches!(l.glyphs[1].face, FontFace::System(_)));
+    assert!(!glyph_contours(l.glyphs[1].face, l.glyphs[1].id, 1.0).is_empty());
+    assert_eq!(l.glyphs[2].face, FontFace::Regular);
+    assert!(l.diagnostics.is_empty(), "{:?}", l.diagnostics);
 }

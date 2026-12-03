@@ -236,7 +236,7 @@ fn what_is_not_laid_out_is_reported() {
             .collect()
     };
     assert_eq!(issues("%<\\AcVar Date>%"), [LayoutIssue::FieldNotEvaluated]);
-    assert!(issues("\\fArial;a").contains(&LayoutIssue::FontSubstituted));
+    assert!(issues("\\fLoriCAD Missing Fixture Font;a").contains(&LayoutIssue::FontSubstituted));
     assert!(issues("\\pxqd;a").contains(&LayoutIssue::Skipped(OpaqueReason::ParagraphControl)));
     assert!(issues("a").is_empty());
     assert!(

@@ -11,3 +11,4 @@ workspace = true
 [dependencies]
 rstar = "0.12"
 rustybuzz = "0.20"
+fontdb = "0.23"
