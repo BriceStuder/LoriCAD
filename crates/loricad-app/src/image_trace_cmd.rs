@@ -21,6 +21,9 @@ const LEVEL: u8 = 128;
 const TOLERANCE: f64 = 1.5;
 /// Chains shorter than this, in pixels, are specks.
 const LEAST_LENGTH: f64 = 4.0;
+/// Breaks in a line up to this wide, in pixels between the ends of the thinned
+/// strokes (about the break plus a stroke's width), are joined across.
+const GAP: f64 = 10.0;
 /// The most pixels traced at once; a bigger picture is traced by area.
 const MOST_PIXELS: u64 = 40_000_000;
 /// The most objects one trace may make.
@@ -169,14 +172,19 @@ fn trace(
     let mut lines = Vec::new();
     let (mut cut, mut curves) = (false, 0usize);
     let found = loricad_raster::chains(&mask, cw as u32, ch as u32);
-    for chain in loricad_raster::join_chains(found) {
-        let length: f64 = chain
-            .windows(2)
-            .map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1))
-            .sum();
-        if length < LEAST_LENGTH {
-            continue;
-        }
+    // Specks go first, so they are not joined to the lines; then the breaks
+    // in a line are bridged.
+    let strokes: Vec<_> = loricad_raster::join_chains(found)
+        .into_iter()
+        .filter(|chain| {
+            let length: f64 = chain
+                .windows(2)
+                .map(|p| (p[1].0 - p[0].0).hypot(p[1].1 - p[0].1))
+                .sum();
+            length >= LEAST_LENGTH
+        })
+        .collect();
+    for chain in loricad_raster::bridge_gaps(strokes, GAP) {
         if lines.len() >= MOST_OBJECTS {
             cut = true;
             break;

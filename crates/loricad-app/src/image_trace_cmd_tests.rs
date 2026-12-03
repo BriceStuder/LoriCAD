@@ -168,6 +168,50 @@ fn half_a_ring_traces_to_an_arc() {
     assert_eq!(state.session().document().validate(), Ok(()));
 }
 
+/// A 100 x 40 picture of one 3-pixel line along y = 20 with a break in it,
+/// and a line of the same kind with a break too wide to join below it.
+fn broken() -> (AppState, TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("broken.png");
+    let mut page = image::RgbaImage::from_pixel(100, 40, image::Rgba([255, 255, 255, 255]));
+    let black = image::Rgba([0, 0, 0, 255]);
+    for (x0, x1, y) in [
+        (10u32, 40u32, 12u32),
+        (46, 90, 12),
+        (10, 30, 28),
+        (60, 90, 28),
+    ] {
+        for x in x0..=x1 {
+            for t in 0..3 {
+                page.put_pixel(x, y + t, black);
+            }
+        }
+    }
+    page.save(&path).unwrap();
+    let typed = path.to_string_lossy().replace('\\', "/");
+    let mut state = AppState::new();
+    state.start_command("-IMAGE", crate::image_cmd::image_attach_line);
+    state.settle_command();
+    for answer in [typed.as_str(), "0,0", "1", "0"] {
+        state.cmd_submit(answer);
+        state.settle_command();
+    }
+    (state, dir)
+}
+
+#[test]
+fn a_small_break_in_a_line_is_joined_and_a_wide_one_is_not() {
+    let (mut state, _dir) = broken();
+    run(&mut state, &["enter"]);
+    let made = traced(&state);
+    assert_eq!(made.len(), 3, "{made:?}");
+    let long = made.iter().filter(|e| match e {
+        Entity::Line { start, end } => (end.x - start.x).abs() > 70.0,
+        _ => false,
+    });
+    assert_eq!(long.count(), 1, "the upper line is one: {made:?}");
+}
+
 #[test]
 fn a_blank_area_says_so_and_changes_nothing() {
     let (mut state, _dir) = drawing();
