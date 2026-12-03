@@ -405,3 +405,44 @@ fn inserting_a_block_of_the_drawing_asks_the_app_and_adds_nothing_to_the_library
     assert_eq!(names(&state), before);
     assert!(win.taken.is_none());
 }
+
+#[test]
+fn the_blocks_of_the_drawing_are_listed_by_name_whatever_their_case() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (state, mut win) = setup(dir.path());
+    let mut document = state.session().document().clone();
+    let template = document
+        .block_named("Box")
+        .expect("the drawing's block")
+        .clone();
+    for (n, name) in ["zebra", "apple", "Mango"].into_iter().enumerate() {
+        let mut block = loricad_core::BlockDef::clone(&template);
+        block.id = loricad_core::BlockId(900 + n as u64);
+        block.name = name.into();
+        document.push_block(std::sync::Arc::new(block));
+    }
+    win.open_on(Place::Drawing);
+    let defaults = std::sync::Arc::clone(state.defaults());
+    let env = Env {
+        library: &defaults.library,
+        document: &document,
+        revision: 0,
+    };
+    let snap = Snapshot::take(&win, &env);
+    let listed: Vec<_> = snap.drawing.iter().map(|b| b.name.as_str()).collect();
+    assert_eq!(listed, ["apple", "Box", "Mango", "zebra"]);
+}
+
+#[test]
+fn the_list_view_of_the_drawing_has_a_row_for_a_block_and_can_insert_it() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (state, mut win) = setup(dir.path());
+    win.open_on(Place::Drawing);
+    win.view = View::List;
+    for _ in 0..3 {
+        assert!(frame(&mut win, &state).is_empty());
+    }
+    // A list row answers a double-click as a tile does.
+    let requests = apply(&mut win, &state, vec![Action::InsertDrawing("Box".into())]);
+    assert_eq!(requests, vec![Request::InsertDrawingBlock("Box".into())]);
+}

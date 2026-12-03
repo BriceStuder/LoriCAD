@@ -146,6 +146,8 @@ impl Snapshot {
                         }),
                     })
                     .collect();
+                snap.drawing
+                    .sort_by_cached_key(|b| (b.name.to_lowercase(), b.name.clone()));
             }
             Err(error) => snap.problem = Some(error.to_string()),
         }
