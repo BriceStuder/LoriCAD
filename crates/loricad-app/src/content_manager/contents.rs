@@ -8,7 +8,6 @@ use loricad_ui::{icons, Theme};
 
 use super::actions::Action;
 use super::block_menu::library_menu;
-use super::drawing::drawing_menu;
 use super::list::{empty_state, list_header, list_row, list_widths, shown_folder};
 use super::snapshot::Snapshot;
 use super::{Editing, Env, Place, Selected, View, Window};
@@ -255,44 +254,6 @@ impl Window {
         response.context_menu(|ui| library_menu(ui, id, &name, favourite, actions));
     }
 
-    fn drawing_items(
-        &mut self,
-        ui: &mut egui::Ui,
-        theme: &Theme,
-        env: &Env,
-        snap: &Snapshot,
-        actions: &mut Vec<Action>,
-    ) {
-        if snap.drawing.is_empty() {
-            let plain = key!("This drawing has no blocks. Make one with BLOCK.");
-            empty_state(ui, theme, snap.narrowed, plain);
-            return;
-        }
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
-            for block in &snap.drawing {
-                let selected = self.selected == Selected::Drawing(block.name.clone());
-                let texture = self
-                    .thumbs
-                    .drawing_block(ui.ctx(), env, &block.name, block.id);
-                let picture = match &texture {
-                    Ok(Some(t)) => Picture::Texture(t),
-                    Ok(None) => Picture::Empty,
-                    Err(()) => Picture::Pending,
-                };
-                let response = tile(ui, theme, &block.name, selected, picture);
-                if response.clicked() {
-                    actions.push(Action::Select(Selected::Drawing(block.name.clone())));
-                }
-                let name = block.name.clone();
-                if response.double_clicked() {
-                    actions.push(Action::InsertDrawing(name.clone()));
-                }
-                response.context_menu(|ui| drawing_menu(ui, block.id, &name, actions));
-            }
-        });
-    }
-
     fn trash_items(
         &mut self,
         ui: &mut egui::Ui,
@@ -325,7 +286,7 @@ impl Window {
 }
 
 /// What a tile shows above its name.
-enum Picture<'a> {
+pub(super) enum Picture<'a> {
     Texture(&'a egui::TextureHandle),
     /// Nothing to draw (an empty block, or one too detailed).
     Empty,
@@ -335,7 +296,7 @@ enum Picture<'a> {
 }
 
 /// One block or folder: a picture over a name, highlighted when chosen.
-fn tile(
+pub(super) fn tile(
     ui: &mut egui::Ui,
     theme: &Theme,
     label: &str,
