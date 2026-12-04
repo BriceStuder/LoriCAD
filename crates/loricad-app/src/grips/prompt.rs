@@ -29,9 +29,9 @@ pub(super) fn message(mode: Mode, copy: bool) -> &'static str {
 /// vertex. None where Ctrl does nothing.
 pub(super) fn tip(mode: Mode, hot: &[Hot]) -> Option<&'static str> {
     match mode {
-        Mode::Stretch if lengthenable(hot) => Some(key!("Tap Ctrl to lengthen")),
-        Mode::Stretch if polyline_grip(hot).is_some() => Some(key!("Tap Ctrl to add a vertex")),
-        Mode::Lengthen | Mode::AddVertex | Mode::ToArc => Some(key!("Tap Ctrl to stretch")),
+        Mode::Stretch if lengthenable(hot) => Some(key!("Ctrl: lengthen")),
+        Mode::Stretch if polyline_grip(hot).is_some() => Some(key!("Ctrl: add vertex")),
+        Mode::Lengthen | Mode::AddVertex | Mode::ToArc => Some(key!("Ctrl: stretch")),
         _ => None,
     }
 }

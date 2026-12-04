@@ -890,21 +890,21 @@ mod tests {
             state.settle_command();
         };
         let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
-        hinted(&mut state, "(Tap Ctrl to lengthen)");
+        hinted(&mut state, "(Ctrl: lengthen)");
         cycle(&mut state);
-        hinted(&mut state, "(Tap Ctrl to stretch)");
+        hinted(&mut state, "(Ctrl: stretch)");
         submit(&mut state, "c");
-        hinted(&mut state, "(copy) (Tap Ctrl to stretch)");
+        hinted(&mut state, "(copy) (Ctrl: stretch)");
         cycle(&mut state);
-        hinted(&mut state, "(copy) (Tap Ctrl to lengthen)");
+        hinted(&mut state, "(copy) (Ctrl: lengthen)");
 
         // The end of an open polyline lengthens; its middle vertex adds one.
         let mut state = begin(&[zigzag()], &[(0, 0)]);
-        hinted(&mut state, "(Tap Ctrl to lengthen)");
+        hinted(&mut state, "(Ctrl: lengthen)");
         let mut state = begin(&[zigzag()], &[(0, 1)]);
-        hinted(&mut state, "(Tap Ctrl to add a vertex)");
+        hinted(&mut state, "(Ctrl: add vertex)");
         cycle(&mut state);
-        hinted(&mut state, "(Tap Ctrl to stretch)");
+        hinted(&mut state, "(Ctrl: stretch)");
 
         // Nothing to say where Ctrl does nothing.
         let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 2)]);

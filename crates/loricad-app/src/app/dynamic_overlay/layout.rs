@@ -314,11 +314,11 @@ mod tests {
     fn the_tip_leaves_the_first_line_for_a_line_of_its_own() {
         let prompt = Prompt {
             command: "STRETCH".into(),
-            text: "Specify stretch point (Tap Ctrl to lengthen) or".into(),
+            text: "Specify stretch point (Ctrl: lengthen) or".into(),
             options: Vec::new(),
         };
         assert_eq!(
-            prompt_text(&prompt, Some("Tap Ctrl to lengthen")),
+            prompt_text(&prompt, Some("Ctrl: lengthen")),
             "STRETCH Specify stretch point or"
         );
     }
