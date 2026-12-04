@@ -80,16 +80,6 @@ impl Document {
     pub fn redefined_blocks(&self, def: BlockDef) -> Result<Redefinition, &'static str> {
         let target = def.id;
         let is_xref = self.is_xref_block(target);
-        // The strokes of a pattern would have to be drawn and moved with the
-        // block; that is not built. Xref content may hold them.
-        if !is_xref
-            && def
-                .entities
-                .iter()
-                .any(|e| matches!(e.entity, Entity::Hatch(_)))
-        {
-            return Err(key!("A block cannot hold a hatch yet."));
-        }
         // They have no ends to give the block a size.
         if !is_xref
             && def
@@ -262,14 +252,9 @@ impl Document {
                         widths,
                         ..
                     } => crate::polyline::check(points, bulges, widths).is_ok(),
-                    // A host block cannot hold a hatch, a construction line, a
-                    // ray or a raster image: the strokes, an infinite extent or
-                    // an external file would have to be drawn and moved with
-                    // the block. Xref content may.
-                    Entity::Hatch(_)
-                    | Entity::Xline { .. }
-                    | Entity::Ray { .. }
-                    | Entity::Image(_) => xref.is_some(),
+                    Entity::Hatch(h) => h.validate().is_ok(),
+                    // Xref content can hold objects with no finite extent or an external file.
+                    Entity::Xline { .. } | Entity::Ray { .. } | Entity::Image(_) => xref.is_some(),
                     _ => true,
                 };
                 if !layer_ok || !shape_ok {

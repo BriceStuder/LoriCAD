@@ -21,11 +21,15 @@ impl View {
         rect: Rect,
         style: &CanvasStyle,
         document: &Document,
-        pieces: &[loricad_core::Object],
+        (id, pieces): (EntityId, &[loricad_core::Object]),
         frozen: &[LayerId],
     ) {
         let visible = self.camera.visible_world(rect);
-        for piece in pieces.iter().filter(|p| !frozen.contains(&p.attrs.layer)) {
+        for (index, piece) in pieces
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| !frozen.contains(&p.attrs.layer))
+        {
             let point = matches!(piece.entity, Entity::Point { .. });
             if self.negligible_box(&piece.bounds(), point, &visible) {
                 continue;
@@ -35,6 +39,14 @@ impl View {
                 Color::Rgb(r, g, b) => egui::Color32::from_rgb(r, g, b),
             };
             match &piece.entity {
+                Entity::Hatch(hatch) => self.paint_hatch(
+                    painter,
+                    rect,
+                    Some(crate::hatch_cache::HatchKey::BlockPiece(id, index)),
+                    hatch,
+                    line,
+                    None,
+                ),
                 Entity::MText(text) => {
                     self.paint_mtext(painter, rect, style, document, text, line, false, false);
                 }

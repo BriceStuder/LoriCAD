@@ -15,6 +15,7 @@ use crate::tables::{BlockData, DwgLinetypeDef, LayerData};
 use crate::text::{DwgTextStyle, MTextData, TextData};
 
 pub(crate) enum Stored {
+    Hatch(Box<crate::hatch::DwgHatch>),
     Point(PointData),
     Line(LineData),
     Circle(CircleData),

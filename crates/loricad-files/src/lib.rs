@@ -8,6 +8,7 @@ mod block_import;
 mod dwg;
 mod dxf;
 mod error;
+mod hatch_import;
 mod linetype_import;
 mod native;
 mod plot;

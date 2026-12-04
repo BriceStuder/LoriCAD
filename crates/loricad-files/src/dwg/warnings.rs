@@ -4,7 +4,7 @@
 
 use loricad_dwg::{Degradation, ImportReport, Skipped};
 
-use super::convert::Notes;
+use super::convert::Refused;
 use crate::{block_import, plural};
 
 /// One sentence for a kind of skipped object, or `None` for the unsupported
@@ -35,11 +35,47 @@ fn skipped(why: &Skipped, count: u64) -> Option<String> {
     })
 }
 
+/// What the conversion noted that the reader's report does not cover.
+#[derive(Default)]
+pub(super) struct Notes {
+    /// Layers renamed because another had the same name (compared ignoring case).
+    pub renamed_layers: usize,
+    /// What reading the linetype definitions has to report.
+    pub linetypes: crate::linetype_import::Imported,
+    /// What building the blocks left out, worded.
+    pub blocks: Vec<String>,
+    /// Ellipses whose values make none (an arc turning more than once).
+    pub bad_ellipses: usize,
+    /// Splines whose values make none.
+    pub bad_splines: usize,
+    /// Splines stored by their fit points alone that could not be fitted.
+    pub fit_splines: usize,
+    /// Text whose values make none.
+    pub bad_text: usize,
+    pub bad_hatches: usize,
+}
+
+impl Notes {
+    pub(super) fn refused(&mut self, why: Refused) {
+        match why {
+            Refused::Ellipse => self.bad_ellipses += 1,
+            Refused::Spline => self.bad_splines += 1,
+            Refused::FitSpline => self.fit_splines += 1,
+            Refused::Text => self.bad_text += 1,
+            Refused::Hatch => self.bad_hatches += 1,
+        }
+    }
+}
+
 fn degraded(how: Degradation, count: u64) -> String {
     match how {
         Degradation::ElevationFlattened => format!(
             "Flattened {} that sat above or below the drawing plane.",
             plural(count, "object")
+        ),
+        Degradation::HatchAssociationsDetached => format!(
+            "Kept the boundaries of {} without their links to source objects.",
+            plural(count, "associative hatch object")
         ),
         Degradation::MissingLinetype => format!(
             "{} named a linetype that is not in the drawing; they follow their layer instead.",
@@ -111,6 +147,12 @@ pub(super) fn conversion_words(notes: &Notes) -> Vec<String> {
         out.push(format!(
             "Skipped {} whose values make no spline.",
             plural(notes.bad_splines as u64, "spline")
+        ));
+    }
+    if notes.bad_hatches > 0 {
+        out.push(format!(
+            "Skipped {} with invalid hatch geometry or pattern data.",
+            plural(notes.bad_hatches as u64, "hatch object")
         ));
     }
     if notes.bad_text > 0 {
