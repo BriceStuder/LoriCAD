@@ -44,3 +44,56 @@ fn an_outline_that_doubles_back_draws_no_streak() {
         }
     }
 }
+
+#[test]
+fn a_closed_outline_with_a_subpixel_bridge_does_not_grow_a_spike() {
+    let p = |x, y| Point::new(x, y);
+    let doc = Document::from_entities([Entity::Polyline {
+        points: vec![
+            p(0.0, 0.0),
+            p(0.0, 8.0),
+            p(0.037, 8.0),
+            p(0.4, 0.0),
+            p(6.0, -1.0),
+        ],
+        closed: true,
+        bulges: Vec::new(),
+        widths: Vec::new(),
+    }]);
+    let bounds = doc.bounds().unwrap();
+    let screen = Rect::from_min_size(Pos2::ZERO, SCREEN);
+    for mode in [CacheMode::Off, CacheMode::On] {
+        let mut rig = Rig::new(mode, Some((1, 0)));
+        rig.pointer = -2000.0;
+        for zoom in [0.5, 1.0, 2.0] {
+            rig.view.camera.center = p(3.0, 4.0);
+            rig.view.camera.zoom = zoom;
+            let camera = rig.view.camera;
+            let expected = Rect::from_two_pos(
+                camera.world_to_screen(bounds.min, screen),
+                camera.world_to_screen(bounds.max, screen),
+            )
+            .expand(3.0);
+            let triangles = rig.frame(&doc, &none());
+            let white = u32::from_le_bytes(Color32::WHITE.to_array());
+            let outline: Vec<_> = triangles
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .filter(|t| t.iter().any(|v| v[2] == white))
+                .collect();
+            assert!(!outline.is_empty(), "outline at zoom {zoom}, {mode:?}");
+            for v in outline.into_iter().flatten() {
+                let at = pos_from_vertex(v);
+                assert!(
+                    expected.contains(at),
+                    "outline corner at {at:?} (zoom {zoom}, {mode:?})"
+                );
+            }
+        }
+    }
+}
+
+fn pos_from_vertex(v: &[u32; 3]) -> Pos2 {
+    Pos2::new(f32::from_bits(v[0]), f32::from_bits(v[1]))
+}
