@@ -16,6 +16,7 @@
 
 use std::borrow::Cow;
 
+use crate::alias_settings::{self, AliasEdits};
 use crate::cmdline::{Suggestion, ALIASES};
 use crate::option_language::fold;
 
@@ -110,19 +111,25 @@ pub fn read(text: &str) -> (bool, String) {
 
 /// The names `text` is matched against in `locale`, with the name read
 /// from it.
-pub fn names_for(text: &str, locale: &str) -> (Vec<Suggestion>, String, bool) {
+pub fn names_for(text: &str, locale: &str, edits: &AliasEdits) -> (Vec<Suggestion>, String, bool) {
     let (english, typed) = read(text);
     let names = if english {
         english_names()
     } else {
         local_names(locale)
     };
+    let names = alias_settings::effective_names(names, edits, if english { "en" } else { locale });
     (names, typed, english)
 }
 
-/// The command a fully typed name or alias runs in `locale`.
+#[cfg(test)]
 pub fn command_for(text: &str, locale: &str) -> Option<&'static str> {
-    let (names, typed, _) = names_for(text, locale);
+    command_for_with(text, locale, &AliasEdits::new())
+}
+
+/// The command a fully typed name or alias runs.
+pub fn command_for_with(text: &str, locale: &str, edits: &AliasEdits) -> Option<&'static str> {
+    let (names, typed, _) = names_for(text, locale, edits);
     if typed.is_empty() {
         return None;
     }
