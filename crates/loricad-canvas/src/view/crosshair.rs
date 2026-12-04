@@ -126,7 +126,9 @@ impl View {
         picking: bool,
         shift: bool,
     ) -> Aim<'a> {
-        let held = !picking && self.ortho.enabled != shift;
+        let held = !picking
+            && !self.point_prompt.as_ref().is_some_and(|p| p.no_ortho)
+            && self.ortho.enabled != shift;
         Aim {
             document,
             modes: self

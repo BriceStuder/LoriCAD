@@ -23,6 +23,7 @@ mod line_middle;
 mod linetypes;
 mod mleader_styles;
 mod object_prompt_typing;
+mod ortho_corners;
 mod panel_places;
 mod placement;
 mod pline_snap;

@@ -79,6 +79,24 @@ fn the_end_of_a_polyline_in_progress_snaps() {
 }
 
 #[test]
+fn a_free_corner_keeps_an_off_axis_object_snap_with_strict_ortho() {
+    let ctx = Context::default();
+    let mut view = polyline_in_progress();
+    view.set_ortho(crate::Ortho {
+        enabled: true,
+        strict: true,
+    });
+    let at = p(50.5, 50.5);
+    let held = frame(&mut view, &ctx, 0.0, at);
+    assert_eq!(held.preview_cursor, Some(p(50.0, 150.0)));
+
+    view.point_prompt.as_mut().unwrap().no_ortho = true;
+    let corner = frame(&mut view, &ctx, 0.1, at);
+    assert_eq!(corner.preview_cursor, Some(p(50.0, 50.0)));
+    assert_eq!(corner.snapped.unwrap().kind, crate::SnapKind::Endpoint);
+}
+
+#[test]
 fn a_point_of_a_polyline_in_progress_is_kept_and_tracked_from() {
     let ctx = Context::default();
     let mut view = polyline_in_progress();

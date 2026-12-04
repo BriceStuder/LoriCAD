@@ -165,6 +165,8 @@ pub struct Options<T> {
     pub sweep: bool,
     /// For a point prompt: no object snaps, tracking or ortho (ZOOM's window).
     pub no_snap: bool,
+    /// For a point prompt: leave both axes free while retaining object snaps.
+    pub no_ortho: bool,
     /// For a point prompt: no dynamic input at the pointer (a dimension's grips).
     pub no_dynamic_input: bool,
     /// For a point prompt: the direction of the line the point places, when
@@ -203,6 +205,7 @@ impl<T> Options<T> {
             esc_backs: false,
             sweep: false,
             no_snap: false,
+            no_ortho: false,
             no_dynamic_input: false,
             along: None,
             turn: false,
@@ -258,13 +261,6 @@ impl<T> Options<T> {
     /// The angle asked for is an amount to turn by (see [`Options::turn`]).
     pub fn turn(mut self) -> Self {
         self.turn = true;
-        self
-    }
-
-    /// Take the corner of a box: the base still anchors relative input and
-    /// the dimensions, but no line is drawn to the pointer.
-    pub fn corner(mut self) -> Self {
-        self.rubber_band = false;
         self
     }
 
@@ -365,6 +361,8 @@ pub struct Prompt {
     /// See [`Options::sweep`].
     pub sweep: bool,
     pub no_snap: bool,
+    /// See [`Options::no_ortho`].
+    pub no_ortho: bool,
     /// See [`Options::no_dynamic_input`].
     pub no_dynamic_input: bool,
     /// See [`Options::along`].
@@ -423,6 +421,7 @@ impl Prompt {
             esc_backs: options.esc_backs,
             sweep: options.sweep,
             no_snap: options.no_snap,
+            no_ortho: options.no_ortho,
             no_dynamic_input: options.no_dynamic_input,
             along: options.along,
             turn: options.turn,
