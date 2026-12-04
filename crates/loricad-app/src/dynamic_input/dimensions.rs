@@ -61,6 +61,45 @@ impl Layout {
         self.arrows.push((b, along));
         offset
     }
+
+    /// A dimension along an arc about `centre` at `radius`, over the sweeps
+    /// `span` counted from the angle `from` the way `step` turns, with
+    /// extension lines out from the object's arc at `object`.
+    fn arc_dimension(
+        &mut self,
+        centre: Pos2,
+        from: f32,
+        step: f32,
+        span: (f32, f32),
+        object: f32,
+        radius: f32,
+    ) {
+        for s in [span.0, span.1] {
+            let ray = Vec2::angled(from + step * s);
+            self.lines.push(vec![
+                centre + ray * (object + GAP),
+                centre + ray * (radius + OVERSHOOT),
+            ]);
+        }
+        self.arc_line(centre, from, step, span, radius);
+    }
+
+    /// An arc about `centre` at `radius` with an arrowhead on each end.
+    fn arc_line(&mut self, centre: Pos2, from: f32, step: f32, span: (f32, f32), radius: f32) {
+        const STEPS: usize = 32;
+        let points: Vec<Pos2> = (0..=STEPS)
+            .map(|i| {
+                let s = span.0 + (span.1 - span.0) * i as f32 / STEPS as f32;
+                centre + Vec2::angled(from + step * s) * radius
+            })
+            .collect();
+        if (span.1 - span.0) * radius > 2.0 * ARROW {
+            let tip = |a: usize, b: usize| (points[b], (points[b] - points[a]).normalized());
+            self.arrows.push(tip(1, 0));
+            self.arrows.push(tip(STEPS - 1, STEPS));
+        }
+        self.lines.push(points);
+    }
 }
 
 /// How far a field's box reaches from its centre in the direction `v`.
@@ -211,6 +250,44 @@ pub fn along(anchor: Pos2, grip: Pos2, cursor: Pos2) -> Option<Layout> {
     (t > 0.0)
         .then(|| radial(anchor, grip, anchor + u * t))
         .flatten()
+}
+
+/// An arc lengthened from its grip at `grip`, turning about `centre` from its
+/// other end `anchor` to the pointer: the new length on an arc outside it,
+/// how far the end moves further out, and the included angle inside it.
+/// `step` is 1.0 when the arc runs clockwise on screen from the anchor and
+/// -1.0 when it runs counter-clockwise.
+pub fn arc(centre: Pos2, anchor: Pos2, grip: Pos2, cursor: Pos2, step: f32) -> Option<Layout> {
+    let r = (grip - centre).length();
+    if r < MIN_LENGTH || (cursor - centre).length() < MIN_LENGTH {
+        return None;
+    }
+    let angle = |p: Pos2| (p.y - centre.y).atan2(p.x - centre.x);
+    let from = angle(anchor);
+    let turn = |p: Pos2| ((angle(p) - from) * step).rem_euclid(TAU);
+    let (old, new) = (turn(grip), turn(cursor));
+    let ray = |sweep: f32| Vec2::angled(from + step * sweep);
+    let at = |sweep: f32, radius: f32| centre + ray(sweep) * radius;
+    let mut layout = Layout::default();
+    let out = (reach(ray(new * 0.5)) + MARGIN).max(MIN_OFFSET);
+    layout.arc_dimension(centre, from, step, (0.0, new), r, r + out);
+    layout.boxes.push((Field::Distance, at(new * 0.5, r + out)));
+    let middle = (old + new) * 0.5;
+    let further = out + 2.0 * reach(ray(middle)) + MARGIN;
+    if ((new - old) * r).abs() >= MIN_LENGTH {
+        let span = (old.min(new), old.max(new));
+        layout.arc_dimension(centre, from, step, span, r, r + further);
+    }
+    layout.boxes.push((Field::Stretch, at(middle, r + further)));
+    // The included angle: the radii to both ends and an arc between them.
+    for s in [0.0, new] {
+        layout.lines.push(vec![at(s, GAP), at(s, r - GAP)]);
+    }
+    let inner = r * 0.5;
+    layout.arc_line(centre, from, step, (0.0, new), inner);
+    let inside = (inner - reach(ray(new * 0.5)) - GAP).max(0.0);
+    layout.boxes.push((Field::Sweep, at(new * 0.5, inside)));
+    Some(layout)
 }
 
 /// The two sides of the box with corners `base` and `cursor`: the width under

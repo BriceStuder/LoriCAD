@@ -13,6 +13,7 @@ use crate::dynamic_settings::DynamicInputSettings;
 
 mod anchored;
 mod angles;
+mod arc_length;
 mod by_dimensions;
 pub mod dimensions;
 mod placement;
@@ -36,6 +37,10 @@ pub enum Field {
     /// measured from its other end (`Distance` and `Angle` count from the grip).
     Total,
     Angle,
+    /// The included angle of an arc lengthened from the grip on one end:
+    /// degrees in the drawing's angle format, from neither the base angle
+    /// nor in its direction.
+    Sweep,
     Number,
     Text,
     Keyword,
@@ -48,6 +53,7 @@ pub fn parse_field(field: Field, text: &str, reading: impl Into<Reading>) -> Opt
     let units = &reading.into().units;
     match field {
         Field::Angle => parse_angle(units, text).map(|a| units.to_display_angle(a).to_degrees()),
+        Field::Sweep => angles::parse_sweep(units, text),
         Field::Number => parse_number(text),
         _ => parse_length(text),
     }
@@ -62,6 +68,7 @@ fn field_text(field: Field, value: f64, units: &Units) -> String {
             format_angle(units, units.from_display_angle((-value).to_radians()))
         ),
         Field::Angle => format_angle(units, units.from_display_angle(value.to_radians())),
+        Field::Sweep => angles::sweep_text(value, units),
         Field::Number => format!("{value:.4}"),
         _ => format_length(units, value),
     }
@@ -70,7 +77,16 @@ fn field_text(field: Field, value: f64, units: &Units) -> String {
 /// A field's text as drawn when it is not being edited. Only plain degrees
 /// need their mark; the other angle formats write their own.
 pub fn shown_text(field: Field, live: &str, units: &Units) -> String {
-    if field == Field::Angle && units.angle == AngleFormat::DecimalDegrees {
+    // An included angle in a drawing of bearings reads in plain degrees.
+    let degrees = match field {
+        Field::Angle => units.angle == AngleFormat::DecimalDegrees,
+        Field::Sweep => matches!(
+            units.angle,
+            AngleFormat::DecimalDegrees | AngleFormat::Surveyor
+        ),
+        _ => false,
+    };
+    if degrees {
         format!("{live}\u{b0}")
     } else {
         live.to_owned()
@@ -182,9 +198,12 @@ impl DynamicInputState {
             // one locked last counts.
             // So do a radius and how far the edge moves.
             // So do a line's new length and the distance from its grip.
+            // So do an arc's new length, how far its end moves and its angle.
             let others: &[Field] = match current {
-                Field::Distance => &[Field::Length, Field::Stretch, Field::Total],
-                Field::Length | Field::Stretch | Field::Total => &[Field::Distance],
+                Field::Distance => &[Field::Length, Field::Stretch, Field::Total, Field::Sweep],
+                Field::Length | Field::Total => &[Field::Distance],
+                Field::Stretch => &[Field::Distance, Field::Sweep],
+                Field::Sweep => &[Field::Distance, Field::Stretch],
                 _ => &[],
             };
             for other in others {
@@ -395,6 +414,7 @@ impl DynamicInputState {
                         | Field::Stretch
                         | Field::Total
                         | Field::Angle
+                        | Field::Sweep
                 )
             })
             && (self

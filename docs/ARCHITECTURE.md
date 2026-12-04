@@ -506,7 +506,14 @@ while cursor input is relative at prompts with a base. `#` forces absolute and
   distance and angle from the grip plus the line's new length from the other
   end (`Field::Total`, `dynamic_input/anchored.rs`); and `Along { anchor }`
   when lengthened: how far the end moves and the new length, measured along
-  the line, with no angle (the radial fields with a fixed direction).
+  the line, with no angle (the radial fields with a fixed direction). An
+  arc's end grip, lengthened, uses `Arc { centre, anchor, ccw }`
+  (`dynamic_input/arc_length.rs`): how far the end moves along the arc, the
+  arc's new length and its new included angle (`Field::Sweep`, in the
+  drawing's angle format but from no base angle, bearings read as degrees);
+  any one gives the other two, so locking one unlocks the others. An open
+  polyline's end grip, lengthened, takes `Along` or `Arc` from its end
+  segment, whose length the fields measure.
   `dynamic_input/by_dimensions.rs` dispatches these per-shape fields; the grip
   edit picks them in `grips/dimensions.rs`. Scalar prompts already declare Distance/Angle/Number.
 - `app/dynamic_input.rs` arbitrates keyboard ownership and submits answers.

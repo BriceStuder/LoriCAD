@@ -1,10 +1,11 @@
 //! Fields whose meaning comes from the dimensions the prompt declares, rather
 //! than from the pointer's offset alone: a circle resized from its edge, a
-//! line's end stretched or lengthened from its grip.
+//! line's end stretched or lengthened from its grip, an arc's lengthened.
 use loricad_commands::{DynamicDimensions, Prompt};
 use loricad_core::Point;
 
 use super::angles::shown_angle;
+use super::arc_length::{self, Turn};
 use super::radial::distance;
 use super::{anchored, radial, DynamicInputState, Field};
 use crate::coordinates::Reading;
@@ -20,6 +21,7 @@ pub(super) fn fields(dimensions: DynamicDimensions) -> Option<Vec<Field>> {
         // How far the end moves comes first, as in AutoCAD.
         DynamicDimensions::Along { .. } => vec![Stretch, Distance],
         DynamicDimensions::Anchored { .. } => vec![Distance, Angle, Total],
+        DynamicDimensions::Arc { .. } => vec![Stretch, Distance, Sweep],
         _ => return None,
     })
 }
@@ -40,6 +42,22 @@ pub(super) fn value(
         }
         (DynamicDimensions::Along { anchor }, Field::Distance | Field::Stretch) => {
             Some(radial::value(input, field, anchor, grip, true, reading))
+        }
+        (
+            DynamicDimensions::Arc {
+                centre,
+                anchor,
+                ccw,
+            },
+            Field::Stretch | Field::Distance | Field::Sweep,
+        ) => {
+            let turn = Turn {
+                centre,
+                anchor,
+                grip,
+                ccw,
+            };
+            Some(arc_length::value(input, field, &turn, reading))
         }
         (DynamicDimensions::Anchored { anchor }, Field::Total) => {
             // The length the other fields give while they are typed or locked.
@@ -82,6 +100,22 @@ pub(super) fn point(
         }
         (DynamicDimensions::Along { anchor }, Field::Distance | Field::Stretch) => {
             Some(radial::point(input, anchor, grip, true, reading))
+        }
+        (
+            DynamicDimensions::Arc {
+                centre,
+                anchor,
+                ccw,
+            },
+            Field::Stretch | Field::Distance | Field::Sweep,
+        ) => {
+            let turn = Turn {
+                centre,
+                anchor,
+                grip,
+                ccw,
+            };
+            Some(arc_length::point(input, &turn, reading))
         }
         (DynamicDimensions::Anchored { anchor }, _) => {
             let total = anchored::total(input, reading)?;

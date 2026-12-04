@@ -104,13 +104,26 @@ pub enum DynamicDimensions {
     Along {
         anchor: Point,
     },
+    /// An arc lengthened from the grip on one end (the base point): how far
+    /// the end moves along the arc, the arc's new length and its new included
+    /// angle, all counted from `anchor`, its other end, turning about
+    /// `centre` (counter-clockwise from the anchor to the grip when `ccw`).
+    Arc {
+        centre: Point,
+        anchor: Point,
+        ccw: bool,
+    },
 }
 
 impl DynamicDimensions {
     /// Whether the length fields count from a fixed point (a circle's centre,
-    /// a lengthened line's other end) rather than along a path from the base.
+    /// a lengthened line's or arc's other end) rather than along a path from
+    /// the base.
     pub fn from_fixed_point(self) -> bool {
-        matches!(self, Self::Radial { .. } | Self::Along { .. })
+        matches!(
+            self,
+            Self::Radial { .. } | Self::Along { .. } | Self::Arc { .. }
+        )
     }
 }
 
