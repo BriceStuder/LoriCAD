@@ -21,6 +21,7 @@ pub(super) fn owns_focus(ctx: &egui::Context, state: &AppState) -> bool {
         Field::Stretch,
         Field::Total,
         Field::Angle,
+        Field::Sweep,
         Field::Number,
         Field::Text,
         Field::Keyword,
