@@ -2352,3 +2352,6 @@
 "Trace": "Vettorializza"
 "Vectorize": "Vettorializzazione"
 "$IMAGETRACE": "VETTORIALIZZAIMMAGINE, VIT"
+
+# Command Alias Editor
+"$ALIASES": "ALIASES"

@@ -117,7 +117,7 @@ pub(super) fn field_box(
     let live = input.live_text(field, ask, settings, *units);
     let slot = match field {
         Field::Y | Field::Angle | Field::Stretch => 1,
-        Field::Length | Field::Total => 2,
+        Field::Length | Field::Total | Field::Sweep => 2,
         _ => 0,
     };
     area(ctx, (uid, slot), rect, |ui, rect| {

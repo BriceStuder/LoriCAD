@@ -3632,3 +3632,8 @@
 "Overkill": "Supprimer les doublons"
 "Rotate View": "Faire pivoter la vue"
 "Gizmo": "Gizmo"
+"Reset Block": "Réinitialiser le bloc"
+"Edit Block In-place": "Modifier le bloc sur place"
+
+# Command Alias Editor
+"$ALIASES": "ALIASES"

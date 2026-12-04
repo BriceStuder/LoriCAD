@@ -10,6 +10,8 @@ use rust_i18n::t;
 
 use super::LoriCADApp;
 
+#[path = "context_menu_blocks.rs"]
+mod blocks;
 #[path = "context_menu_names.rs"]
 mod names;
 
@@ -132,6 +134,8 @@ impl LoriCADApp {
                 ],
             ),
         ];
+        // Reset Block, Block Editor and the rest, below the first rule.
+        rows.splice(3..3, self.block_rows());
         if selected {
             rows.extend([
                 Row::rule(),

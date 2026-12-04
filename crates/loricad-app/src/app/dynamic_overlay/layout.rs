@@ -138,6 +138,25 @@ fn ghost_dimensions(
             DynamicDimensions::Along { anchor } => dimensions::along(to_screen(anchor), base, end),
             _ => None,
         },
+        [Field::Stretch, Field::Distance, Field::Sweep] => match cx.ask.dynamic_dimensions {
+            DynamicDimensions::Arc {
+                centre,
+                anchor,
+                ccw,
+            } => {
+                // Whether the view shows the drawing turned over (y down).
+                let (c, a) = (to_screen(centre), to_screen(anchor));
+                let quarter = Point::new(
+                    centre.x - (anchor.y - centre.y),
+                    centre.y + (anchor.x - centre.x),
+                );
+                let (u, v) = (a - c, to_screen(quarter) - c);
+                let flipped = u.x * v.y - u.y * v.x < 0.0;
+                let step = if ccw == flipped { -1.0 } else { 1.0 };
+                dimensions::arc(c, a, base, end, step)
+            }
+            _ => None,
+        },
         [Field::Distance, Field::Angle, Field::Total] => match cx.ask.dynamic_dimensions {
             DynamicDimensions::Anchored { anchor } => dimensions::anchored(
                 to_screen(anchor),

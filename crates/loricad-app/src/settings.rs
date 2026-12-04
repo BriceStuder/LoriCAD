@@ -156,6 +156,7 @@ pub struct Settings {
     /// The interface language (a code of `language::LANGUAGES`); `None`
     /// follows the system's.
     pub language: Option<String>,
+    pub command_aliases: crate::alias_settings::AliasEdits,
     /// The Blocks palette: its tab, thumbnail size and insertion options.
     pub blocks_palette: crate::blocks_palette::Remembered,
     /// What a new external reference defaults to (`XREFTYPE`): attached, or
@@ -207,6 +208,7 @@ impl Default for Settings {
             update_checks: None,
             performance: Default::default(),
             language: None,
+            command_aliases: Default::default(),
             blocks_palette: Default::default(),
             xref_overlay: false,
             ref_path_type: RefPathDefault::default(),
@@ -320,6 +322,7 @@ impl Settings {
     pub fn sanitized(mut self) -> Self {
         self.dynamic_input = self.dynamic_input.sanitized();
         self.performance = self.performance.sanitized();
+        crate::alias_settings::sanitize(&mut self.command_aliases);
         // A language this version does not offer follows the system.
         self.language = self
             .language
@@ -505,6 +508,11 @@ mod tests {
                 show_frame_time: true,
             },
             language: Some("fr".into()),
+            command_aliases: [
+                ("LN".to_owned(), Some("draw.line".to_owned())),
+                ("L".to_owned(), None),
+            ]
+            .into(),
             blocks_palette: crate::blocks_palette::Remembered {
                 tab: crate::blocks_palette::Tab::Library,
                 large: true,

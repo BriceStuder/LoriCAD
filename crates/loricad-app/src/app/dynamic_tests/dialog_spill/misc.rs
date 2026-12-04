@@ -14,6 +14,13 @@ fn settings_keep_to_their_width_on_every_tab() {
 }
 
 #[test]
+fn the_alias_editor_keeps_to_its_width() {
+    let mut app = app();
+    app.state.open_alias_editor();
+    keeps_to_its_width(&mut app, "Command Alias Editor");
+}
+
+#[test]
 fn purge_keeps_to_its_width_on_both_tabs() {
     let mut app = app();
     run_command(&mut app, "PURGE");

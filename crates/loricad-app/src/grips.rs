@@ -17,7 +17,7 @@
 //! Stretch and Add vertex too.
 
 use loricad_canvas::GripHit;
-use loricad_commands::{Answer, Cancelled, DynamicDimensions, Editor, NumberOptions, PointOptions};
+use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions};
 use loricad_core::{Attributes, Entity, EntityId, Point, VertexGrip};
 use loricad_ui::key;
 
@@ -280,11 +280,8 @@ fn ask(
             let dimensions = point_dimensions(mode, base, hot);
             let mut options = PointOptions::new(message).dimensions(dimensions);
             // A circle's dimensions run from its centre, a lengthened line's
-            // from its other end: no line from the grip.
-            options.rubber_band = !matches!(
-                dimensions,
-                DynamicDimensions::Radial { .. } | DynamicDimensions::Along { .. }
-            );
+            // or arc's from its other end: no line from the grip.
+            options.rubber_band = !dimensions.from_fixed_point();
             match ed.ask_point(options!(options))? {
                 Answer::Value(at) => Reply::Given(Given::At(at)),
                 Answer::Keyword(k) => Reply::Keyword(k),
@@ -418,6 +415,7 @@ fn edit_grips(ed: &mut Editor, hits: &[GripHit]) -> Result<(), Cancelled> {
 
 #[cfg(test)]
 mod tests {
+    use loricad_commands::DynamicDimensions;
     use loricad_core::Point;
 
     use super::*;
@@ -950,6 +948,110 @@ mod tests {
         };
         assert!((radius - 2.0).abs() < 1e-9);
         assert!((end - 0.75 * std::f64::consts::PI).abs() < 1e-9, "{end}");
+    }
+
+    /// `object` lengthened from its grip `grip`, `typed` into `field` with
+    /// the pointer at (0, -30): the fields offered and the object made.
+    fn lengthened_typed(
+        object: Entity,
+        grip: usize,
+        field: crate::dynamic_input::Field,
+        typed: &str,
+    ) -> (Vec<crate::dynamic_input::Field>, Entity) {
+        let mut state = begin(&[object], &[(0, grip)]);
+        submit(&mut state, "L");
+        let ask = state.waiting().unwrap().clone();
+        assert!(!ask.rubber_band, "no line from the grip");
+        let settings = state.settings.dynamic_input.clone();
+        let input = &mut state.docs[0].dynamic_input;
+        input.cursor = Some(p(0.0, -30.0));
+        input.begin(field);
+        input.draft = typed.into();
+        let fields = input.fields(&ask, &settings);
+        let text = input
+            .submission(&ask, &settings, &loricad_core::Units::default())
+            .unwrap();
+        state.answer_dynamic(&text).unwrap();
+        state.settle_command();
+        (fields, entity(&state))
+    }
+
+    #[test]
+    fn a_lengthened_arc_end_takes_a_length_or_an_included_angle() {
+        use crate::dynamic_input::Field::{Distance, Stretch, Sweep};
+        use std::f64::consts::{FRAC_PI_2, PI};
+        // A quarter of a circle of radius 10, from (10, 0) to (0, 10).
+        let quarter = Entity::Arc {
+            center: p(0.0, 0.0),
+            radius: 10.0,
+            start: 0.0,
+            end: FRAC_PI_2,
+        };
+        let quarter_length = (5.0 * PI).to_string();
+        // From the end grip each field turns the end on to (-10, 0); from
+        // the start grip the arc grows the other way, round to (0, -10).
+        for (grip, field, typed, start, end) in [
+            (1, Sweep, "180", 0.0, PI),
+            (1, Stretch, quarter_length.as_str(), 0.0, PI),
+            (1, Distance, &(10.0 * PI).to_string(), 0.0, PI),
+            (0, Sweep, "180", -FRAC_PI_2, FRAC_PI_2),
+            (
+                0,
+                Stretch,
+                &(-2.5 * PI).to_string(),
+                FRAC_PI_2 / 2.0,
+                FRAC_PI_2,
+            ),
+        ] {
+            let (fields, made) = lengthened_typed(quarter.clone(), grip, field, typed);
+            assert_eq!(fields, [Stretch, Distance, Sweep]);
+            let Entity::Arc {
+                start: s,
+                end: e,
+                radius,
+                ..
+            } = made
+            else {
+                panic!("an arc")
+            };
+            let same = |a: f64, b: f64| {
+                (a - b)
+                    .rem_euclid(2.0 * PI)
+                    .min((b - a).rem_euclid(2.0 * PI))
+                    < 1e-9
+            };
+            assert!((radius - 10.0).abs() < 1e-9);
+            assert!(
+                same(s, start) && same(e, end),
+                "{grip} {field:?} {typed}: {s} {e}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_lengthened_polyline_end_reads_as_its_end_segment() {
+        use crate::dynamic_input::Field::{Distance, Stretch, Sweep};
+        // A straight segment, then half a circle below (10, 0)..(20, 0).
+        let path = Entity::Polyline {
+            points: vec![p(0.0, 0.0), p(10.0, 0.0), p(20.0, 0.0)],
+            closed: false,
+            bulges: vec![0.0, 1.0, 0.0],
+            widths: Vec::new(),
+        };
+        // The arc's end, turned back to a quarter: its lowest point.
+        let (fields, made) = lengthened_typed(path.clone(), 2, Sweep, "90");
+        assert_eq!(fields, [Stretch, Distance, Sweep]);
+        let Entity::Polyline { points, .. } = made else {
+            panic!("a polyline")
+        };
+        assert!(near(points[2], p(15.0, -5.0)), "{points:?}");
+        // The straight first segment lengthens as a line, its length its own.
+        let (fields, made) = lengthened_typed(path, 0, Distance, "12");
+        assert_eq!(fields, [Stretch, Distance]);
+        let Entity::Polyline { points, .. } = made else {
+            panic!("a polyline")
+        };
+        assert!(near(points[0], p(-2.0, 0.0)), "{points:?}");
     }
 
     fn zigzag() -> Entity {
