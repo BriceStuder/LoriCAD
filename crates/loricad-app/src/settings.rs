@@ -82,6 +82,8 @@ impl RefPathDefault {
 pub struct Settings {
     pub dynamic_input: crate::dynamic_settings::DynamicInputSettings,
     pub palette: Palette,
+    /// Model tab background in sRGB. None follows the active palette.
+    pub model_background: Option<[u8; 3]>,
     /// The paper of layouts; model space keeps the palette's background.
     pub layout_paper: LayoutPaper,
     /// The colour of light paper (white unless chosen).
@@ -174,6 +176,7 @@ impl Default for Settings {
         Self {
             dynamic_input: Default::default(),
             palette: Palette::default(),
+            model_background: None,
             layout_paper: LayoutPaper::default(),
             layout_paper_colour: Default::default(),
             show_grid: true,
@@ -441,6 +444,7 @@ mod tests {
                 pointer_visibility: 2,
             },
             palette: Palette::Slate,
+            model_background: Some([0, 0, 0]),
             layout_paper: LayoutPaper::Dark,
             layout_paper_colour: crate::paper_colour::PaperColour::Cream,
             show_grid: false,

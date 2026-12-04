@@ -2351,3 +2351,9 @@
 "Trace": "Vektorisieren"
 "Vectorize": "Vektorisierung"
 "$IMAGETRACE": "BILDVEKTORISIEREN, BVE"
+
+# Model space background
+"Model space background": "Hintergrund des Modellbereichs"
+"Choose model space background colour": "Hintergrundfarbe des Modellbereichs wählen"
+"Reset to theme": "Designfarbe wiederherstellen"
+"Dark paper": "Dunkles Papier"

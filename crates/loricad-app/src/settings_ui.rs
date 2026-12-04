@@ -106,6 +106,8 @@ fn display_left(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         }
     });
     ui.add_space(6.0);
+    crate::canvas_style::settings_group(ui, theme, draft);
+    ui.add_space(6.0);
     crosshair(ui, theme, draft);
     ui.add_space(6.0);
     sizes(ui, theme, draft);

@@ -2619,7 +2619,6 @@
 # Boîtes de dialogue (étape 7c) : compléments des Options et de la mise en page
 "Layout paper": "Arrière-plan des présentations"
 "Light, as printed": "Clair, comme à l'impression"
-"Dark, as model space": "Foncé, comme l'onglet Objet"
 "Off-white": "Blanc cassé"
 "Light grey": "Gris clair"
 "Grey": "Gris"
@@ -3631,3 +3630,9 @@
 "Gizmo": "Gizmo"
 "Reset Block": "Réinitialiser le bloc"
 "Edit Block In-place": "Modifier le bloc sur place"
+
+# Model space background
+"Model space background": "Fond de l'espace objet"
+"Choose model space background colour": "Choisir la couleur de fond de l'espace objet"
+"Reset to theme": "Rétablir la couleur du thème"
+"Dark paper": "Papier foncé"
