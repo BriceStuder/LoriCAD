@@ -4,6 +4,7 @@
 
 mod attribute;
 mod convert;
+mod hatch;
 mod text;
 mod warnings;
 

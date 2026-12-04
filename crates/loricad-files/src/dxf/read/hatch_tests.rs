@@ -305,17 +305,23 @@ fn a_record_cut_short_anywhere_is_never_a_panic() {
 }
 
 #[test]
-fn a_hatch_inside_a_block_is_skipped_by_name() {
+fn a_hatch_inside_a_block_follows_the_reference_scale_and_position() {
     let mut text = String::from("0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n2\nB\n70\n0\n10\n0\n20\n0\n");
     for (code, value) in hatch(HEAD, SQUARE, "1", TAIL) {
         text.push_str(&format!("{code}\n{value}\n"));
     }
-    text.push_str("0\nENDBLK\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n");
+    text.push_str(
+        "0\nENDBLK\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nINSERT\n2\nB\n10\n25\n20\n-15\n41\n2\n42\n3\n0\nENDSEC\n0\nEOF\n",
+    );
     let loaded = read(text.as_bytes()).unwrap();
-    assert!(loaded
-        .warnings
-        .iter()
-        .any(|w| w.contains("1 HATCH (inside a block)")));
-    loaded.document.validate().unwrap();
-    let _ = Point::new(0.0, 0.0);
+    let document = loaded.document;
+    document.validate().unwrap();
+    let pieces = document.insert_pieces(&document.objects()[0]).unwrap();
+    let Entity::Hatch(hatch) = &pieces[0].entity else {
+        panic!("expected a hatch in the placed block");
+    };
+    let bounds = hatch.bounds().unwrap();
+    assert_eq!(bounds.min, Point::new(25.0, -15.0));
+    assert_eq!(bounds.max, Point::new(33.0, -3.0));
+    assert_eq!(area(hatch), 96.0);
 }

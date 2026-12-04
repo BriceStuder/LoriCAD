@@ -192,7 +192,14 @@ impl View {
             } else {
                 None
             };
-            self.paint_hatch(painter, rect, Some(*id), h, line, highlight);
+            self.paint_hatch(
+                painter,
+                rect,
+                Some(crate::hatch_cache::HatchKey::Object(*id)),
+                h,
+                line,
+                highlight,
+            );
             return;
         }
         let plain = !selection.contains(id) && hover != Some(*id);
@@ -201,7 +208,7 @@ impl View {
             kept.of(self.document_token, document, object)
         });
         if let Some(pieces) = pieces.flatten() {
-            self.paint_insert_pieces(painter, rect, style, document, &pieces, frozen);
+            self.paint_insert_pieces(painter, rect, style, document, (*id, &pieces), frozen);
             return;
         }
         // A selected or hovered reference is stroked from the same kept

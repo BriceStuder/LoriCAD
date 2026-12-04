@@ -1782,7 +1782,6 @@
 "A block name cannot be empty.": "Un nom de bloc ne peut pas être vide."
 "A block name can be at most 255 characters long.": "Un nom de bloc ne doit pas dépasser 255 caractères."
 "A block name cannot contain < > / \\ \" : ; ? * | , = or `.": "Un nom de bloc ne peut pas contenir < > / \\ \" : ; ? * | , = ni `."
-"A block cannot hold a hatch yet.": "Un bloc ne peut pas encore contenir de hachure."
 "A block cannot hold a construction line or a ray.": "Un bloc ne peut pas contenir de droite ni de demi-droite."
 "A block cannot contain an insert of itself.": "Un bloc ne peut pas se contenir lui-même."
 "The Block Editor is already open.": "L'éditeur de blocs est déjà ouvert."

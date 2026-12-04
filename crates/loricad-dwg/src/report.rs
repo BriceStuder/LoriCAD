@@ -29,6 +29,8 @@ pub enum Degradation {
     /// form), imported as an ordinary block: its picture is kept, its
     /// parameters and actions are not read.
     AnonymousBlock,
+    /// Geometry was kept without its links to its original boundary objects.
+    HatchAssociationsDetached,
 }
 
 /// Content that did not come across.

@@ -105,3 +105,46 @@ fn mirroring_keeps_arcs_and_ellipses_on_the_same_curve() {
         }
     }
 }
+
+#[test]
+fn uneven_block_scale_maps_each_pattern_stroke() {
+    let source = patterned(nested(2), catalog_pattern("ANSI32", 1.0, 0.37, p(1.0, 2.0)));
+    let map = crate::Affine::scaling(-2.0, 3.0).then(&crate::Affine::rotation(0.7));
+    let image = eval(&source.transformed_for_block(&map).unwrap());
+    let original = eval(&source);
+    let expected = EvaluatedHatch {
+        strokes: original
+            .strokes
+            .iter()
+            .map(|s| s.map(|p| map.apply(p)))
+            .collect(),
+        ..original
+    };
+    assert!(same_strokes(&image, &expected));
+    assert!((image.area - 6.0 * expected.area).abs() < 1e-6);
+}
+
+#[test]
+fn an_unevenly_scaled_bulge_becomes_an_elliptic_edge() {
+    let loop_ = HatchLoop {
+        flags: HatchLoopFlags(HatchLoopFlags::POLYLINE),
+        boundary: HatchBoundary::Polyline(HatchPolyline {
+            vertices: vec![p(0.0, 0.0), p(4.0, 0.0)],
+            bulges: vec![-1.0, 0.0],
+            closed: true,
+        }),
+        sources: Vec::new(),
+    };
+    let source = solid(vec![loop_], HatchStyle::Normal);
+    let map = crate::Affine::scaling(-2.0, 3.0);
+    let image = source.transformed_for_block(&map).unwrap();
+    let HatchBoundary::Edges(edges) = &image.loops[0].boundary else {
+        panic!("expected edges after transforming a curved polyline");
+    };
+    assert!(matches!(edges[0], HatchEdge::EllipticArc { .. }));
+    let bounds = image.bounds().unwrap();
+    assert!((bounds.min.x + 8.0).hypot(bounds.min.y) < 1e-8);
+    assert!(bounds.max.x.hypot(bounds.max.y - 6.0) < 1e-8);
+    let area = image.area(5e-5).unwrap();
+    assert!((area - 6.0 * TAU).abs() < 0.005, "area {area}");
+}

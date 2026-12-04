@@ -42,6 +42,7 @@ mod error;
 mod framed;
 mod geometry;
 mod handles;
+mod hatch;
 mod header;
 mod inventory;
 mod limits;
@@ -66,6 +67,10 @@ pub use container::{section_names, Container};
 pub use drawing::{Drawing, DwgBlock, DwgColor, DwgEntity, DwgLayer, DwgLinetype};
 pub use error::{DwgError, DwgErrorKind, DwgStage};
 pub use handles::DwgHandle;
+pub use hatch::{
+    DwgHatch, DwgHatchBoundary, DwgHatchEdge, DwgHatchLoop, DwgHatchPattern, DwgHatchSpline,
+    DwgPatternLine,
+};
 pub use header::DwgHeader;
 pub use inventory::{Inventory, ObjectSummary};
 pub use limits::DwgLimits;

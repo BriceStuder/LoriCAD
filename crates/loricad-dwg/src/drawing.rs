@@ -140,6 +140,13 @@ fn decode(v: &mut Visit<'_, '_>, limits: &DwgLimits, pass: &mut Pass) -> Result<
             Ok(t) => Stored::MText(t),
             Err(_) => return unread(pass, v.handle, "MTEXT"),
         },
+        FixedType::Hatch => match crate::hatch::read(s, limits) {
+            Ok(hatch) => Stored::Hatch(Box::new(hatch)),
+            Err(why) => {
+                pass.others.insert(v.handle, why.to_owned());
+                return Ok(());
+            }
+        },
         FixedType::Point => Stored::Point(entities::read_point(s)?),
         FixedType::Line => Stored::Line(entities::read_line(s)?),
         FixedType::Circle => Stored::Circle(entities::read_circle(s)?),
@@ -228,6 +235,12 @@ fn attributes(
 
 fn shape_of(record: &Record, pass: &Pass, report: &mut ImportReport) -> Result<Shape, Skipped> {
     match &record.stored {
+        Stored::Hatch(h) => {
+            if h.associative {
+                report.degrade(Degradation::HatchAssociationsDetached);
+            }
+            Ok(Shape::Hatch(h.clone()))
+        }
         Stored::Point(d) => shapes::point(d, report),
         Stored::Line(d) => shapes::line(d, report),
         Stored::Circle(d) => shapes::circle(d, report),
