@@ -2351,3 +2351,6 @@
 "Trace": "Vektorisieren"
 "Vectorize": "Vektorisierung"
 "$IMAGETRACE": "BILDVEKTORISIEREN, BVE"
+
+# Command Alias Editor
+"$ALIASES": "ALIASES"

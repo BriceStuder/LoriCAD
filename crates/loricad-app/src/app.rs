@@ -2,6 +2,7 @@
 //! canvas and status bar. Everything the user can do goes through the command
 //! registry (see `commands.rs`); this file only draws UI and dispatches.
 
+pub(crate) mod alias_editor;
 mod attribute_definition_dialog;
 mod attribute_editor_dialog;
 mod attribute_editor_table;
@@ -33,6 +34,7 @@ mod dynamic_tests;
 mod field_dialog;
 mod file_dialogs;
 mod file_menu;
+mod frame;
 mod history_keys;
 mod home_page;
 pub(crate) mod image_adjust_dialog;
@@ -358,7 +360,8 @@ impl LoriCADApp {
 
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
         // Don't steal keys while the user is typing in a text field.
-        if self.typing_a_name_or_text()
+        if self.state.command_dialogs.aliases.is_some()
+            || self.typing_a_name_or_text()
             || !self.state.cmdline.input.is_empty()
             || ctx.wants_keyboard_input()
         {
@@ -386,65 +389,5 @@ impl LoriCADApp {
         if let Some(id) = fired {
             self.run(id);
         }
-    }
-}
-
-impl eframe::App for LoriCADApp {
-    fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
-        self.capture_dynamic_keys(ctx, input);
-    }
-
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.apply_layout_request(ctx);
-        if !self.io_waker_set {
-            // A finished file job wakes the window to collect it.
-            let ctx = ctx.clone();
-            self.state.io.set_waker(move || ctx.request_repaint());
-            self.io_waker_set = true;
-        }
-        self.poll_io();
-        self.state.report_picker_problem();
-        self.tick_updates(ctx);
-        self.state.pump_command();
-        self.update_automation(ctx);
-        self.state.sync_mtext_editor();
-        self.state.sync_xref_load();
-        self.handle_files_and_exit(ctx);
-        self.file_menu_shortcut(ctx);
-        self.route_typing_to_command_line(ctx);
-        self.handle_shortcuts(ctx);
-        self.ribbon(ctx);
-        self.document_tabs(ctx);
-        self.status_bar(ctx);
-        self.panels(ctx);
-        self.snap_menu(ctx);
-        self.context_menu(ctx);
-        self.tool_windows(ctx);
-        self.confirm_dialog(ctx);
-        self.large_open_dialog(ctx);
-        self.block_close_dialog(ctx);
-        self.consent_dialog(ctx);
-        self.autosave_when_due(ctx);
-        self.update_window_title(ctx);
-        crate::window_memory::observe(ctx);
-        // Cancel appears once file work has taken a while; get a frame then.
-        if self.state.io_busy() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(250));
-        }
-        // A command between prompts is busy for a moment: look again soon.
-        // One waiting for the user needs no frames until the user acts.
-        if self.state.command_working() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(16));
-        }
-    }
-
-    fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        self.state.settings.save(storage);
-        self.updates.save(storage);
-        self.state.defaults().save(storage);
-        dock::save(&self.dock, &self.places, storage);
-        self.detached.save(storage);
-        self.state.recent.save(storage);
-        crate::window_memory::save(storage);
     }
 }

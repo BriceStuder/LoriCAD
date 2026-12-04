@@ -3631,3 +3631,6 @@
 "Gizmo": "Gizmo"
 "Reset Block": "Réinitialiser le bloc"
 "Edit Block In-place": "Modifier le bloc sur place"
+
+# Command Alias Editor
+"$ALIASES": "ALIASES"

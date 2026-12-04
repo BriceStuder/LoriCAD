@@ -90,8 +90,13 @@ impl PanelViewer<'_> {
             .state
             .dynamic_ask()
             .is_some_and(|ask| ask.wants == loricad_commands::Wants::Text);
+        if self.state.command_dialogs.aliases.is_some() {
+            ui.disable();
+            ui.memory_mut(|m| m.surrender_focus(input_id));
+        }
         let had_focus = ui.memory(|m| m.has_focus(input_id));
-        let requested_focus = std::mem::take(&mut self.state.cmdline.focus);
+        let requested_focus = std::mem::take(&mut self.state.cmdline.focus)
+            && self.state.command_dialogs.aliases.is_none();
         if requested_focus {
             ui.memory_mut(|m| m.request_focus(input_id));
         }

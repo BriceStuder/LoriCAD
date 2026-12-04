@@ -45,7 +45,6 @@ use loricad_ui::key;
 
 pub fn build_registry() -> Registry<AppState> {
     let mut registry = Registry::default();
-    // A running command owns the drawing: see `Command::transparent`.
     registry.busy_when(AppState::command_running);
     // The Home page has no drawing behind it: see `Command::global`.
     registry.needs_drawing_when(|s| s.home);
@@ -440,6 +439,9 @@ fn all() -> Vec<Command<AppState>> {
         cmd("manage.settings", "Settings", |s| s.show_settings = true)
             .transparent()
             .global(),
+        cmd("manage.aliases", "Aliases", AppState::open_alias_editor)
+            .global()
+            .when(|s| !s.modal_open()),
         cmd("manage.crash_log", "Crash log", AppState::show_crash_log)
             .transparent()
             .global(),
