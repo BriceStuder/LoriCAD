@@ -90,3 +90,33 @@ fn nothing_is_hit_outside_the_block_editor() {
         );
     }
 }
+
+#[test]
+fn a_press_takes_a_handle_of_the_picked_item_only() {
+    use loricad_core::block::Handle;
+    let mut view = View::default();
+    let document = editor();
+    let at = |view: &View, p: Pos2| {
+        let world = view.camera.screen_to_world(p, screen());
+        view.schema_handle_at(&document, screen(), world)
+    };
+    // Nothing is picked: no handles.
+    assert_eq!(at(&view, pos2(320.0, 200.0)), None);
+    view.set_schema_pick(Some(PARAMETER));
+    assert_eq!(
+        at(&view, pos2(320.0, 200.0)),
+        Some((PARAMETER, Handle::End))
+    );
+    assert_eq!(
+        at(&view, pos2(280.0, 200.0)),
+        Some((PARAMETER, Handle::Start))
+    );
+    assert_eq!(at(&view, pos2(300.0, 200.0)), None);
+    // The frame's corners belong to the action, which is not picked.
+    assert_eq!(at(&view, pos2(340.0, 220.0)), None);
+    view.set_schema_pick(Some(ACTION));
+    assert_eq!(
+        at(&view, pos2(340.0, 220.0)),
+        Some((ACTION, Handle::Corner(0)))
+    );
+}

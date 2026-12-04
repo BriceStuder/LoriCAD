@@ -97,7 +97,7 @@ pub fn show(ui: &mut Ui, theme: &Theme, state: &AppState) -> Option<Edit> {
                     let document = &doc.session.document();
                     let selected: Vec<&Object> = crate::selected_objects::of(ui.ctx(), doc);
                     edit = match state.schema_pick() {
-                        Some(item) => crate::schema_pick::body(ui, theme, document, item),
+                        Some(item) => crate::schema_rows::body(ui, theme, document, item),
                         None => body(ui, theme, document, &selected),
                     };
                 });

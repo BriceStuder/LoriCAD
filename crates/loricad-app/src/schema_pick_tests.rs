@@ -87,3 +87,54 @@ fn erase_takes_the_picked_action_or_a_parameter_with_its_actions_and_undo_brings
     // Nothing picked: Erase is for the selection.
     assert!(!state.erase_schema_item());
 }
+
+#[test]
+fn pressing_a_handle_asks_for_a_place_and_moves_it_in_one_undo_step() {
+    use loricad_core::block::{DynamicParameterKind, Handle};
+    let mut state = editing_bar();
+    add_parameter(&mut state);
+    let end_of = |state: &crate::state::AppState| match drafted(state).unwrap().parameters[0].kind {
+        DynamicParameterKind::Linear { end, .. } => end,
+        _ => panic!("a linear parameter"),
+    };
+    assert_eq!(end_of(&state), loricad_core::Point::new(4.0, 0.0));
+    state.click_schema(Some(PARAMETER));
+    state.start_schema_move(PARAMETER, Handle::End);
+    state.settle_command();
+    assert!(state.command_running());
+    state.answer_point(loricad_core::Point::new(7.0, 0.0));
+    state.settle_command();
+    assert_eq!(end_of(&state), loricad_core::Point::new(7.0, 0.0));
+    state.undo();
+    assert_eq!(end_of(&state), loricad_core::Point::new(4.0, 0.0));
+    // Onto the start there is no length left: nothing moves.
+    state.start_schema_move(PARAMETER, Handle::End);
+    state.settle_command();
+    state.answer_point(loricad_core::Point::new(0.0, 0.0));
+    state.settle_command();
+    assert_eq!(end_of(&state), loricad_core::Point::new(4.0, 0.0));
+}
+
+#[test]
+fn a_typed_point_and_a_value_set_edit_the_schema() {
+    use loricad_core::block::{DynamicValueSet, Handle};
+    let mut state = editing_bar();
+    add_parameter(&mut state);
+    state.apply_schema_edit(SchemaEdit::Move(
+        PARAMETER,
+        Handle::End,
+        loricad_core::Point::new(5.0, 0.0),
+    ));
+    let schema = drafted(&state).unwrap();
+    assert_eq!(
+        schema.handles(PARAMETER)[1].1,
+        loricad_core::Point::new(5.0, 0.0)
+    );
+    state.apply_schema_edit(SchemaEdit::Parameter(
+        ParameterId(1),
+        ParameterEdit::ValueSet(DynamicValueSet::List(vec![2.0, 8.0])),
+    ));
+    let set = drafted(&state).unwrap().parameters[0].value_set().clone();
+    // The block as drawn (5 long) is kept in the list.
+    assert_eq!(set, DynamicValueSet::List(vec![2.0, 5.0, 8.0]));
+}

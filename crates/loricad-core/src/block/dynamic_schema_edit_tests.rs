@@ -2,6 +2,11 @@
 
 use super::dynamic_tests::sample_schema;
 use super::*;
+use crate::Point;
+
+fn p(x: f64, y: f64) -> Point {
+    Point::new(x, y)
+}
 
 const PARAMETER: ParameterId = ParameterId(1);
 const ACTION: ActionId = ActionId(1);
@@ -126,4 +131,101 @@ fn deleting_a_parameter_takes_its_actions_and_deleting_an_action_leaves_it() {
     assert!(schema.without(DynamicItem::Action(ActionId(7))).is_none());
     // Ids are never reused.
     assert_eq!(without.next_parameter_id, schema.next_parameter_id);
+}
+
+#[test]
+fn a_value_set_is_replaced_and_a_list_keeps_the_value_as_drawn() {
+    let schema = sample_schema();
+    // The line is 1 long as drawn.
+    let listed = schema
+        .with_parameter_edit(
+            PARAMETER,
+            ParameterEdit::ValueSet(DynamicValueSet::List(vec![2.0, 3.0])),
+        )
+        .expect("a list");
+    assert_eq!(
+        listed.parameters[0].value_set(),
+        &DynamicValueSet::List(vec![1.0, 2.0, 3.0])
+    );
+    let range = DynamicValueSet::Range {
+        min: 0.5,
+        max: 4.0,
+        increment: Some(0.5),
+    };
+    let ranged = schema
+        .with_parameter_edit(PARAMETER, ParameterEdit::ValueSet(range.clone()))
+        .expect("a range");
+    assert_eq!(ranged.parameters[0].value_set(), &range);
+    let backwards = DynamicValueSet::Range {
+        min: 4.0,
+        max: 0.5,
+        increment: None,
+    };
+    assert!(schema
+        .with_parameter_edit(PARAMETER, ParameterEdit::ValueSet(backwards))
+        .is_none());
+}
+
+#[test]
+fn the_handles_of_a_parameter_and_of_a_frame_move_and_refuse_a_degenerate_result() {
+    let schema = sample_schema();
+    let parameter = DynamicItem::Parameter(PARAMETER);
+    let at = |h: Handle| {
+        schema
+            .handles(parameter)
+            .into_iter()
+            .find(|(k, _)| *k == h)
+            .map(|(_, p)| p)
+    };
+    assert_eq!(at(Handle::Start), Some(p(10.0, 10.0)));
+    assert_eq!(at(Handle::End), Some(p(11.0, 10.0)));
+    let moved = schema
+        .with_handle_moved(parameter, Handle::End, p(14.0, 10.0))
+        .expect("moved");
+    assert_eq!(moved.handles(parameter)[1].1, p(14.0, 10.0));
+    // Onto the start: no length.
+    assert!(schema
+        .with_handle_moved(parameter, Handle::End, p(10.0, 10.0))
+        .is_none());
+    assert!(schema
+        .with_handle_moved(parameter, Handle::End, p(f64::NAN, 0.0))
+        .is_none());
+    assert!(schema
+        .with_handle_moved(parameter, Handle::Corner(0), p(0.0, 0.0))
+        .is_none());
+
+    // The frame is 10.5..12 by 9..12; the upper right corner moves, the
+    // lower left stays.
+    let frame = DynamicItem::Action(ACTION);
+    assert_eq!(schema.handles(frame).len(), 4);
+    let wider = schema
+        .with_handle_moved(frame, Handle::Corner(2), p(20.0, 15.0))
+        .expect("moved");
+    let DynamicActionKind::Stretch { frame: moved, .. } = &wider.actions[0].kind else {
+        panic!("a stretch");
+    };
+    assert_eq!((moved.min, moved.max), (p(10.5, 9.0), p(20.0, 15.0)));
+    // Dragged across the opposite corner it turns over, not flat.
+    assert!(schema
+        .with_handle_moved(frame, Handle::Corner(2), p(10.5, 15.0))
+        .is_none());
+}
+
+#[test]
+fn a_rotation_has_a_base_and_a_radius_handle() {
+    let mut schema = sample_schema();
+    schema.parameters[0].kind = DynamicParameterKind::Rotation {
+        base: p(0.0, 0.0),
+        radius: 2.0,
+        value_set: DynamicValueSet::Any,
+    };
+    let item = DynamicItem::Parameter(PARAMETER);
+    assert_eq!(schema.handles(item)[1], (Handle::End, p(2.0, 0.0)));
+    let moved = schema
+        .with_handle_moved(item, Handle::End, p(0.0, 5.0))
+        .expect("radius");
+    assert_eq!(moved.handles(item)[1], (Handle::End, p(5.0, 0.0)));
+    assert!(schema
+        .with_handle_moved(item, Handle::End, p(0.0, 0.0))
+        .is_none());
 }

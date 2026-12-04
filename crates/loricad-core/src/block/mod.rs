@@ -67,7 +67,7 @@ pub use dynamic::{
 pub use dynamic_eval::{evaluate, DynamicBlockError};
 pub use dynamic_fit::Pruned;
 pub use dynamic_lookup::CUSTOM;
-pub use dynamic_schema_edit::{ActionEdit, DynamicItem, ParameterEdit};
+pub use dynamic_schema_edit::{ActionEdit, DynamicItem, Handle, ParameterEdit};
 pub use editing::BlockEditSave;
 pub use field::{
     DataField, FieldObjectRef, FieldRun, FieldStatus, FieldText, FieldValue, MAX_FIELDS_PER_TEXT,

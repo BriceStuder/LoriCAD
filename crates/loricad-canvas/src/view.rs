@@ -68,7 +68,7 @@ pub use select_gesture::SelectionStyle;
 use types::Request;
 pub use types::{
     CanvasOutput, CanvasStyle, Click, Crosshair, Ghost, GhostStyle, GridSettings, PointPrompt,
-    PointerSizes, RegionSelect,
+    PointerSizes, RegionSelect, SchemaHandle,
 };
 
 /// Per-drawing view state.
@@ -303,9 +303,13 @@ impl View {
         let grip_hover = cursor
             .filter(|_| grips_on && self.drag.is_none())
             .and_then(|c| grip_at(document, selection, c, self.sizes.grip / self.camera.zoom));
+        let handle_pick = pressed_at
+            .filter(|_| selecting && self.pending.is_none())
+            .and_then(|at| self.schema_handle_at(document, rect, at));
+        let on_grip = grip_pick.is_some() || handle_pick.is_some();
         keep_selected(&mut self.warm, selection);
         let swallow = self.press_taken;
-        if grip_pick.is_some() || (prompting && pressed_at.is_some()) {
+        if on_grip || (prompting && pressed_at.is_some()) {
             self.press_taken = true;
         }
         if !ui.input(|i| i.pointer.primary_down()) {
@@ -341,7 +345,7 @@ impl View {
                 cursor,
                 tolerance,
                 shift,
-                taken: swallow || grip_pick.is_some(),
+                taken: swallow || on_grip,
             };
             selected = self.select_frame(ui, &response, rect, document, press);
         } else {
@@ -413,7 +417,7 @@ impl View {
 
         let double_click = (selecting
             && !in_layout
-            && grip_pick.is_none()
+            && !on_grip
             && response.double_clicked_by(PointerButton::Primary))
         .then(|| cursor.and_then(|c| pick_here(document, c, tolerance)))
         .flatten();
@@ -425,6 +429,7 @@ impl View {
             double_click,
             select: selected.region,
             grips,
+            schema_handle: handle_pick,
             prompted,
             picked,
             path,

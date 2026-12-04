@@ -8,7 +8,7 @@
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, StrokeKind};
 use loricad_core::block::{
     DynamicAction, DynamicActionKind, DynamicBlock, DynamicItem, DynamicParameter,
-    DynamicParameterKind,
+    DynamicParameterKind, Handle,
 };
 use loricad_core::{Document, Point};
 
@@ -21,6 +21,8 @@ const PICKED: Color32 = Color32::from_rgb(255, 196, 96);
 const TICK: f32 = 5.0;
 /// The side of the square marking a parameter's grip.
 const GRIP: f32 = 7.0;
+/// The side of a handle of the picked item.
+const HANDLE: f32 = 9.0;
 /// Room a label of this many characters takes, for picking it.
 const CHAR: f32 = 6.5;
 const LABEL_HEIGHT: f32 = 14.0;
@@ -207,6 +209,25 @@ impl View {
         parameters.chain(actions).next()
     }
 
+    /// The handle of the picked item a press at `at` takes, when the Block
+    /// Editor is open: the points the item can be moved by.
+    pub(super) fn schema_handle_at(
+        &self,
+        document: &Document,
+        rect: Rect,
+        at: Point,
+    ) -> Option<(DynamicItem, Handle)> {
+        let item = self.schema_pick?;
+        let schema = document.block_editor_dynamic()?;
+        let click = self.camera.world_to_screen(at, rect);
+        let reach = HANDLE / 2.0 + EXTRA_PX;
+        schema
+            .handles(item)
+            .into_iter()
+            .find(|(_, p)| (self.camera.world_to_screen(*p, rect) - click).length() <= reach)
+            .map(|(handle, _)| (item, handle))
+    }
+
     pub(super) fn paint_block_schema(&self, painter: &Painter, rect: Rect, document: &Document) {
         let Some(schema) = document.block_editor_dynamic() else {
             return;
@@ -234,6 +255,19 @@ impl View {
                 font.clone(),
                 colour.gamma_multiply(if on { 1.0 } else { 0.8 }),
             );
+        }
+        if let Some(item) = self.schema_pick {
+            // The picked item's handles: hollow squares to press and move.
+            for (_, at) in schema.handles(item) {
+                let square = Rect::from_center_size(to_screen(at), egui::vec2(HANDLE, HANDLE));
+                painter.rect_filled(square, 0.0, Color32::BLACK.gamma_multiply(0.6));
+                painter.rect_stroke(
+                    square,
+                    0.0,
+                    Stroke::new(1.5_f32, PICKED),
+                    StrokeKind::Middle,
+                );
+            }
         }
         for parameter in &schema.parameters {
             let on = picked(DynamicItem::Parameter(parameter.id));
