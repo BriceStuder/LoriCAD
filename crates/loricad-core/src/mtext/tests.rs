@@ -155,16 +155,20 @@ fn the_frame_follows_attachment_and_direction() {
     assert!(near(bl, p(10.0, 20.0 - h)));
 
     t.attachment = MTextAttachment::BottomRight;
+    // A bottom attachment reaches down to the drawn descent, so the height differs.
+    let (_, h) = t.extent();
     let [tl, _, br, _] = t.frame();
     assert!(near(br, p(10.0, 20.0)));
     assert!(near(tl, p(0.0, 20.0 + h)));
 
     t.attachment = MTextAttachment::MiddleCenter;
+    let (_, h) = t.extent();
     let b = t.bounds();
     assert!(near(b.min, p(5.0, 20.0 - h / 2.0)) && near(b.max, p(15.0, 20.0 + h / 2.0)));
 
     // Turned a quarter, the box lies along the y axis, left edge at the insertion point.
     t.attachment = MTextAttachment::TopLeft;
+    let (_, h) = t.extent();
     t.direction = p(0.0, 3.0);
     let [tl, tr, _, bl] = t.frame();
     assert!(near(tl, p(10.0, 20.0)));

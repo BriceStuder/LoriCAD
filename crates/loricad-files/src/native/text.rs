@@ -349,7 +349,6 @@ impl SingleLineTextDto {
 
 impl MTextDto {
     pub(super) fn from_mtext(m: &MText) -> Self {
-        let spacing = m.line_spacing;
         let background = m.background.map(|b| BackgroundDto {
             fill: match b.fill {
                 BackgroundFill::Window => FillDto::Window,
@@ -383,9 +382,9 @@ impl MTextDto {
             style: m.style.0,
             contents: m.contents.clone(),
             fields: m.fields.iter().map(DataFieldDto::of).collect(),
-            line_spacing: (spacing != EntityLineSpacing::default()).then(|| SpacingDto {
-                style: spacing.style.into(),
-                factor: spacing.factor,
+            line_spacing: (m.line_spacing != EntityLineSpacing::default()).then(|| SpacingDto {
+                style: m.line_spacing.style.into(),
+                factor: m.line_spacing.factor,
             }),
             background,
             columns,
@@ -444,9 +443,8 @@ impl MTextDto {
                 background_extra_bits: self.background.as_ref().map_or(0, |b| b.extra_bits),
             },
         };
-        match text.validate() {
-            Ok(()) => Ok(text),
-            Err(e) => invalid(format!("text is not valid: {e}")),
-        }
+        text.validate()
+            .or_else(|e| invalid(format!("text is not valid: {e}")))?;
+        Ok(text)
     }
 }
