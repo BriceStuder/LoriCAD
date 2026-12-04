@@ -2,6 +2,7 @@
 //! control changes it. Shared by layout (which draws with it) and the
 //! formatting queries (which show it).
 
+use super::font::FontFace;
 use super::layout::TextColor;
 use super::parse::{Format, Scalar};
 
@@ -19,6 +20,7 @@ pub(crate) struct CharState {
     pub strike: bool,
     pub bold: bool,
     pub italic: bool,
+    pub system_face: Option<FontFace>,
     /// Drawn in LC Roman (the style's font, or a `` control naming it).
     pub stroke: bool,
     /// A pen width the text sets for itself, in thousandths of the cap
@@ -43,6 +45,11 @@ fn apply(value: Scalar, current: f64) -> f64 {
 pub const TRACKING_PER_HEIGHT: f64 = 0.6145;
 
 impl CharState {
+    pub fn outline_face(&self) -> FontFace {
+        self.system_face
+            .unwrap_or_else(|| FontFace::new(self.bold, self.italic))
+    }
+
     /// The extra space after each character that tracking makes (negative
     /// below 1.0), in drawing units.
     pub fn tracking_extra(&self) -> f64 {
@@ -61,6 +68,7 @@ impl CharState {
             strike: false,
             bold: false,
             italic: false,
+            system_face: None,
             stroke: false,
             weight: None,
             color: TextColor::Entity,

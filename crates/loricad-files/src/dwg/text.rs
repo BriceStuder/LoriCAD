@@ -138,6 +138,7 @@ pub(super) fn entity(shape: &Shape, styles: &Styles) -> Option<Entity> {
             contents,
             placement,
             alignment: None,
+            baseline_offset: None,
         };
         text.validate().ok()?;
         return Some(Entity::Text(Box::new(text)));

@@ -252,6 +252,8 @@ pub(super) struct MTextDto {
     /// How tall the box is when taller than its text; absent for as tall as it.
     #[serde(default, skip_serializing_if = "is_zero")]
     box_height: f64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    single_line: bool,
     attachment: AttachmentPointDto,
     flow: FlowDto,
     #[serde(default)]
@@ -286,6 +288,8 @@ pub(super) struct SingleLineTextDto {
     placement: AttributeTextDto,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     alignment: Option<TextAlignmentDto>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    baseline_offset: Option<f64>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -306,6 +310,7 @@ impl SingleLineTextDto {
         Self {
             contents: text.contents.clone(),
             placement: AttributeTextDto::of(&text.placement),
+            baseline_offset: text.baseline_offset,
             alignment: text.alignment.map(|a| TextAlignmentDto {
                 mode: match a.mode {
                     TextAlignmentMode::Align => TextAlignmentModeDto::Align,
@@ -334,6 +339,7 @@ impl SingleLineTextDto {
             contents: self.contents.clone(),
             placement: self.placement.text()?,
             alignment,
+            baseline_offset: self.baseline_offset,
         };
         text.validate()
             .or_else(|why| invalid(format!("single-line text is not valid: {why}")))?;
@@ -343,7 +349,6 @@ impl SingleLineTextDto {
 
 impl MTextDto {
     pub(super) fn from_mtext(m: &MText) -> Self {
-        let spacing = m.line_spacing;
         let background = m.background.map(|b| BackgroundDto {
             fill: match b.fill {
                 BackgroundFill::Window => FillDto::Window,
@@ -371,14 +376,15 @@ impl MTextDto {
             height: m.nominal_height,
             width: m.reference_width,
             box_height: m.reference_height,
+            single_line: m.single_line,
             attachment: m.attachment.into(),
             flow: m.flow.into(),
             style: m.style.0,
             contents: m.contents.clone(),
             fields: m.fields.iter().map(DataFieldDto::of).collect(),
-            line_spacing: (spacing != EntityLineSpacing::default()).then(|| SpacingDto {
-                style: spacing.style.into(),
-                factor: spacing.factor,
+            line_spacing: (m.line_spacing != EntityLineSpacing::default()).then(|| SpacingDto {
+                style: m.line_spacing.style.into(),
+                factor: m.line_spacing.factor,
             }),
             background,
             columns,
@@ -423,6 +429,7 @@ impl MTextDto {
             nominal_height: self.height,
             reference_width: self.width,
             reference_height: self.box_height,
+            single_line: self.single_line,
             attachment: self.attachment.into(),
             flow: self.flow.into(),
             style: TextStyleId(self.style),
@@ -436,9 +443,8 @@ impl MTextDto {
                 background_extra_bits: self.background.as_ref().map_or(0, |b| b.extra_bits),
             },
         };
-        match text.validate() {
-            Ok(()) => Ok(text),
-            Err(e) => invalid(format!("text is not valid: {e}")),
-        }
+        text.validate()
+            .or_else(|e| invalid(format!("text is not valid: {e}")))?;
+        Ok(text)
     }
 }

@@ -193,6 +193,9 @@ pub struct MText {
     /// grip drag, or a box dragged out with two corners); 0 for as tall as
     /// the text. The text is the same box in the drawing and in the editor.
     pub reference_height: f64,
+    /// The drawing projection of a TEXT entity uses its own scale and
+    /// includes trailing spaces in justification.
+    pub single_line: bool,
     pub attachment: MTextAttachment,
     pub flow: MTextFlow,
     pub style: TextStyleId,
@@ -243,6 +246,7 @@ impl MText {
             nominal_height: height,
             reference_width: 0.0,
             reference_height: 0.0,
+            single_line: false,
             attachment: MTextAttachment::TopLeft,
             flow: MTextFlow::LeftToRight,
             style,

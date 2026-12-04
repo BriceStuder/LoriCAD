@@ -93,3 +93,29 @@ fn alignment_and_indents_work_together() {
     assert!(near(right_edge(&l, 0), 20.0));
     assert!(l.glyphs[0].x > 2.0);
 }
+
+#[test]
+fn rotated_bottom_right_mtext_keeps_the_line_end_at_its_attachment() {
+    let mut text = MText::new(Point::new(10.0, 20.0), 2.0, "H7", TextStyleId::STANDARD);
+    text.reference_width = 20.0;
+    text.direction = Point::new(0.0, 1.0);
+    let style = TextStyle::standard();
+    let left = text.layout(&style);
+    assert!(near(left.glyphs[0].x, 0.0));
+
+    text.attachment = crate::mtext::MTextAttachment::BottomRight;
+    let right = text.layout(&style);
+    assert!(near(right.frame_width, 20.0));
+    assert!(near(right.glyphs[0].x, 20.0 - right.actual_width));
+    let end = text.world_point(&right, right.lines[0].width, right.lines[0].baseline);
+    assert!(near(end.x, text.insertion.x) && near(end.y, text.insertion.y));
+}
+
+#[test]
+fn compact_left_alignment_after_a_break_overrides_the_preceding_centred_paragraph() {
+    let l = sample(r"\pxsm1,qc;\P\pql;ABC", 20.0);
+    assert_eq!(l.lines.len(), 2);
+    assert!(near(l.glyphs[0].x, 0.0));
+    assert!(l.lines[1].width < 20.0);
+    assert!(l.diagnostics.is_empty(), "{:?}", l.diagnostics);
+}

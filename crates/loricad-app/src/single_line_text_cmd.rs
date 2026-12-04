@@ -159,6 +159,25 @@ fn ask_height(ed: &Editor, start: &Start, rubber_band: bool) -> Result<f64, Canc
     }
 }
 
+fn new_text(
+    ed: &Editor,
+    at: Point,
+    height: f64,
+    contents: String,
+    style: TextStyleId,
+) -> Result<SingleLineText, Cancelled> {
+    let factors = ed.read(move |doc| {
+        doc.text_style(style)
+            .map(|style| (style.width_factor, style.oblique_radians))
+    })?;
+    let mut text = SingleLineText::new(at, height, contents, style);
+    if let Some((width, oblique)) = factors {
+        text.placement.width_factor = width;
+        text.placement.oblique = oblique;
+    }
+    Ok(text)
+}
+
 /// Make the text from what was asked, and add it as one undo step. Typed
 /// character codes (`%%c`...) become their characters, as in a DXF file.
 fn add_text(
@@ -173,7 +192,7 @@ fn add_text(
         return Ok(());
     }
     let style = start.style;
-    let mut text = SingleLineText::new(start.at, height, contents, style);
+    let mut text = new_text(ed, start.at, height, contents, style)?;
     match start.mode {
         PlacementMode::Justified(horizontal, vertical) => {
             text.placement.rotation = rotation;
@@ -219,7 +238,7 @@ pub fn draw_text(ed: &mut Editor) -> Result<(), Cancelled> {
     } else {
         height
     };
-    let mut draft = SingleLineText::new(start.at, shown, "", start.style);
+    let mut draft = new_text(ed, start.at, shown, String::new(), start.style)?;
     draft.placement.rotation = rotation;
     if let PlacementMode::Justified(horizontal, vertical) = start.mode {
         draft.placement.horizontal = horizontal;

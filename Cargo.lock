@@ -2265,7 +2265,6 @@ dependencies = [
  "chrono",
  "eframe",
  "egui_dock",
- "fontdb",
  "getrandom 0.3.4",
  "image",
  "interprocess",
@@ -2330,6 +2329,7 @@ dependencies = [
 name = "loricad-core"
 version = "0.5.0"
 dependencies = [
+ "fontdb",
  "rstar",
  "rustybuzz",
 ]

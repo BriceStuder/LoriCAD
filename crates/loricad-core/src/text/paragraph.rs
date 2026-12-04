@@ -128,7 +128,13 @@ fn distance(text: &str) -> Option<f64> {
 /// `sm<line-spacing multiple>` and `t<tab>[,<tab>...]`. `None` for anything
 /// else, which stays opaque.
 pub(super) fn decode(payload: &str) -> Option<ParagraphStyle> {
-    let keys = payload.strip_prefix('x')?;
+    // AutoCAD can omit the scaling marker on an alignment-only control.
+    // Only accept this form for alignment, which has no distance to scale.
+    let keys = match payload.strip_prefix('x') {
+        Some(keys) => keys,
+        None if matches!(payload, "ql" | "qc" | "qr" | "qj") => payload,
+        None => return None,
+    };
     let mut style = ParagraphStyle::default();
     if keys.is_empty() {
         return Some(style);

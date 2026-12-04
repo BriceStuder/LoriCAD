@@ -7,10 +7,11 @@
 //! applied, x runs along the text, y runs up (so lines sit at negative y).
 //!
 //! What it does not do yet: the paragraph controls AutoCAD has not been seen
-//! to write, stacked fractions, fields, installed or per-run fonts, columns,
+//! to write, stacked fractions, fields, columns,
 //! vertical flow and mixed-direction (bidi) lines. Each of those is
 //! reported as a [`LayoutIssue`] rather than dropped without a word.
 
+mod alignment;
 mod items;
 mod lines;
 mod spacing;
@@ -21,7 +22,7 @@ use super::font::{self, FontFace, Metrics};
 use super::parse::OpaqueReason;
 use super::{parse, TextError};
 use crate::mtext::{LineSpacingStyle, MText, MTextFlow};
-use crate::text_style::{FontDescriptor, TextStyle};
+use crate::text_style::{FontDescriptor, TextStyle, BUNDLED_FAMILY};
 
 /// Where a run of text takes its colour from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,6 +152,8 @@ pub struct TextLayout {
     /// bottom of the last.
     pub actual_width: f64,
     pub actual_height: f64,
+    /// The horizontal range of the lines after paragraph alignment.
+    pub(crate) text_span: (f64, f64),
     /// The box the text sits in: the reference width when wrapping, else the
     /// text's own width; as tall as the text.
     pub frame_width: f64,
@@ -165,6 +168,9 @@ pub(super) const LINE_PITCH: f64 = 5.0 / 3.0;
 pub(super) const DEFAULT_TAB: f64 = 4.0;
 /// The width of an empty text's frame, in text heights.
 const EMPTY_WIDTH: f64 = 0.6;
+const EPS: f64 = 1e-9;
+/// AutoCAD treats a reference width below a tenth of the nominal height as unbounded.
+const MIN_WRAP_WIDTH_PER_HEIGHT: f64 = 0.1;
 
 /// What layout reads from the entity and style.
 pub(super) struct Params {
@@ -174,9 +180,11 @@ pub(super) struct Params {
     pub spacing_factor: f64,
     pub width_factor: f64,
     pub oblique: f64,
+    pub single_line: bool,
     /// The style's own bold and italic.
     pub bold: bool,
     pub italic: bool,
+    pub system_face: Option<FontFace>,
     /// The style asks for LC Roman, and its pen width as a fraction of height.
     pub stroke: bool,
     pub weight: f64,
@@ -209,19 +217,31 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
             return layout;
         }
     };
-    let bundled = match &style.font {
+    let system_face = match &style.font {
+        FontDescriptor::TrueType {
+            family,
+            bold,
+            italic,
+        } if !family.eq_ignore_ascii_case(BUNDLED_FAMILY) => {
+            FontFace::installed(family, *bold, *italic)
+        }
+        _ => None,
+    };
+    let supported = match &style.font {
         FontDescriptor::BundledSans => true,
         FontDescriptor::LcRoman { .. } => stroke_font.is_some(),
-        FontDescriptor::TrueType { family, .. } => family.eq_ignore_ascii_case("DejaVu Sans"),
+        FontDescriptor::TrueType { family, .. } => {
+            family.eq_ignore_ascii_case(BUNDLED_FAMILY) || system_face.is_some()
+        }
         _ => false,
     };
-    if !bundled {
+    if !supported {
         layout.diagnostics.push(LayoutDiagnostic {
             range: 0..0,
             issue: LayoutIssue::FontSubstituted,
         });
     }
-    if text.flow != MTextFlow::LeftToRight || style.vertical {
+    if text.flow == MTextFlow::TopToBottom || style.vertical {
         layout.diagnostics.push(LayoutDiagnostic {
             range: 0..0,
             issue: LayoutIssue::FlowNotSupported,
@@ -236,19 +256,35 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
     let cx = Context {
         fields: text.field_values(),
         metrics: stroke_font.map_or_else(
-            || font::metrics(face),
+            || {
+                system_face
+                    .and_then(font::metrics_of)
+                    .unwrap_or_else(|| font::metrics(face))
+            },
             |f| font::Metrics {
                 cap_height: f.metrics.cap_height,
+                average_width: None,
                 descent: f.metrics.descender,
             },
         ),
         params: Params {
             height: text.nominal_height,
-            wrap: (text.reference_width > 0.0).then_some(text.reference_width),
+            wrap: (text.reference_width > 0.0
+                && text.reference_width >= MIN_WRAP_WIDTH_PER_HEIGHT * text.nominal_height)
+                .then_some(text.reference_width),
             spacing_style: text.line_spacing.style,
             spacing_factor: text.line_spacing.factor,
-            width_factor: style.width_factor,
-            oblique: style.oblique_radians,
+            width_factor: if text.single_line {
+                1.0
+            } else {
+                style.width_factor
+            },
+            oblique: if text.single_line {
+                0.0
+            } else {
+                style.oblique_radians
+            },
+            single_line: text.single_line,
             bold: matches!(
                 style.font,
                 FontDescriptor::TrueType { bold: true, .. }
@@ -259,6 +295,7 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
                 FontDescriptor::TrueType { italic: true, .. }
                     | FontDescriptor::LcRoman { italic: true, .. }
             ),
+            system_face,
             stroke: stroke_font.is_some(),
             weight: style.stroke_weight,
         },
@@ -270,14 +307,46 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
         &built.states,
         &cx,
         text.contents.len(),
+        text.attachment,
         &mut layout,
     );
+    if !text.single_line {
+        fit_first_line_ascent(&mut layout);
+    }
     layout.frame_width = match cx.params.wrap {
         Some(width) => width,
         None => layout.actual_width.max(EMPTY_WIDTH * cx.params.height),
     };
     layout.frame_height = layout.actual_height.max(text.reference_height);
     layout
+}
+
+/// Make room above the nominal cap for accents on the first line.
+fn fit_first_line_ascent(layout: &mut TextLayout) {
+    let Some(first) = layout.lines.first() else {
+        return;
+    };
+    let extra = layout.glyphs[first.glyphs.clone()]
+        .iter()
+        .filter_map(|glyph| {
+            let bounds = font::face_of(glyph.face)?
+                .glyph_bounding_box(rustybuzz::ttf_parser::GlyphId(glyph.id))?;
+            Some(glyph.y + f64::from(bounds.y_max) * glyph.scale_y)
+        })
+        .fold(0.0_f64, f64::max);
+    if extra <= 0.0 {
+        return;
+    }
+    for glyph in &mut layout.glyphs {
+        glyph.y -= extra;
+    }
+    for line in &mut layout.lines {
+        line.baseline -= extra;
+    }
+    for decoration in &mut layout.decorations {
+        decoration.y -= extra;
+    }
+    layout.actual_height += extra;
 }
 
 #[cfg(test)]

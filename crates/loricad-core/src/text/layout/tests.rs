@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use super::*;
+use crate::mtext::MTextAttachment;
 use crate::text::{glyph_contours, FontFace, TextResource};
 use crate::text_style::TextStyleId;
 use crate::Point;
@@ -50,6 +51,34 @@ fn a_capital_is_exactly_the_text_height_tall_on_the_first_line() {
     assert!(top.abs() < 1e-6, "the cap height lands on the top: {top}");
     assert!((layout.lines[0].baseline + H).abs() < 1e-9);
     assert!(layout.diagnostics.is_empty());
+}
+
+#[test]
+fn tiny_reference_width_uses_the_unbounded_layout() {
+    let mut m = wrapped("WIDE WORDS\\PSTILL", 0.05 * H);
+    m.attachment = MTextAttachment::TopCenter;
+    let narrow = lay(&m);
+    m.reference_width = 0.0;
+    let unbounded = lay(&m);
+    assert_eq!(narrow, unbounded);
+    assert_eq!(narrow.lines.len(), 2);
+    m.reference_width = 0.2 * H;
+    assert_eq!(lay(&m).lines.len(), 3);
+}
+
+#[test]
+fn first_line_accents_fit_below_the_top_attachment() {
+    let m = text("É\\PH");
+    let l = lay(&m);
+    let g = &l.glyphs[0];
+    let top = glyph_contours(g.face, g.id, 1.0)
+        .iter()
+        .flatten()
+        .map(|p| g.place(p.0, p.1).1)
+        .fold(f64::MIN, f64::max);
+    assert!(top.abs() < 1e-6);
+    assert!(l.lines[0].baseline < -H);
+    assert!((l.lines[0].baseline - l.lines[1].baseline - PITCH).abs() < 1e-9);
 }
 
 #[test]
@@ -236,7 +265,7 @@ fn what_is_not_laid_out_is_reported() {
             .collect()
     };
     assert_eq!(issues("%<\\AcVar Date>%"), [LayoutIssue::FieldNotEvaluated]);
-    assert!(issues("\\fArial;a").contains(&LayoutIssue::FontSubstituted));
+    assert!(issues("\\fLoriCAD Missing Fixture Font;a").contains(&LayoutIssue::FontSubstituted));
     assert!(issues("\\pxqd;a").contains(&LayoutIssue::Skipped(OpaqueReason::ParagraphControl)));
     assert!(issues("a").is_empty());
     assert!(

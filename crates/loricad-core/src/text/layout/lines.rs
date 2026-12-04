@@ -2,16 +2,17 @@
 
 use std::ops::Range;
 
+use super::alignment::{align_line, Aligned, Gap};
 use super::items::{CharState, Elem};
 use super::spacing::{gap_above, spacing_of, Spacing};
 use super::{
     CaretStop, Context, Decoration, DecorationKind, LaidOutLine, PositionedGlyph, TextLayout,
-    DEFAULT_TAB, LINE_PITCH,
+    DEFAULT_TAB, EPS, LINE_PITCH,
 };
-use crate::mtext::LineSpacingStyle;
+use crate::mtext::{LineSpacingStyle, MTextAttachment};
+use crate::text::font;
 use crate::text::paragraph::{ParagraphAlignment, ParagraphStyle};
 
-const EPS: f64 = 1e-9;
 /// Slants beyond this are clamped, since the shear grows without bound.
 const MAX_SLANT_DEGREES: f64 = 85.0;
 
@@ -184,11 +185,18 @@ pub(super) fn place(
     states: &[CharState],
     cx: &Context,
     source_len: usize,
+    attachment: MTextAttachment,
     out: &mut TextLayout,
 ) {
     let p = &cx.params;
     let tab = (DEFAULT_TAB * p.height).max(EPS);
     let spans = break_lines(elems, p.wrap, tab);
+    let (across, down) = attachment.fractions();
+    let default_align = match across {
+        0.5 => ParagraphAlignment::Center,
+        1.0 => ParagraphAlignment::Right,
+        _ => ParagraphAlignment::Left,
+    };
     let mut baseline = 0.0;
     let mut lowest = 0.0_f64;
     let mut last_height = p.height;
@@ -326,6 +334,9 @@ pub(super) fn place(
             prev,
             next: None,
         });
+        if p.single_line {
+            visible = x;
+        }
         out.lines.push(LaidOutLine {
             baseline,
             height,
@@ -336,13 +347,20 @@ pub(super) fn place(
         });
         line_start_byte = end_byte;
         out.actual_width = out.actual_width.max(visible);
-        if span.align != ParagraphAlignment::Default {
+        let align = match span.align {
+            ParagraphAlignment::Default => default_align,
+            explicit => explicit,
+        };
+        if matches!(
+            align,
+            ParagraphAlignment::Center | ParagraphAlignment::Right | ParagraphAlignment::Justified
+        ) {
             // Only spaces between words stretch a justified line.
             let from = first_visible.unwrap_or(0.0) + EPS;
             gaps.retain(|g| g.x > from && g.x < visible - EPS);
             aligned.push(Aligned {
                 line: k,
-                align: span.align,
+                align,
                 justify: !span.ends_paragraph,
                 visible,
                 gaps,
@@ -356,62 +374,35 @@ pub(super) fn place(
     for a in &aligned {
         align_line(out, a, target);
     }
+    let start = out
+        .glyphs
+        .iter()
+        .map(|g| g.x)
+        .reduce(f64::min)
+        .unwrap_or(0.0);
+    let end = out
+        .lines
+        .iter()
+        .map(|line| line.width)
+        .fold(start, f64::max);
+    out.text_span = (start, end);
     let descent = cx.metrics.descent / cx.metrics.cap_height * last_height;
-    out.actual_height = (-baseline + descent).max(-lowest);
-}
-
-/// A space's end on a line: what lies after it moves when the line is
-/// justified.
-struct Gap {
-    x: f64,
-    glyph: usize,
-    caret: usize,
-}
-
-/// A line that is not left aligned, to be moved once the width is known.
-struct Aligned {
-    line: usize,
-    align: ParagraphAlignment,
-    justify: bool,
-    visible: f64,
-    gaps: Vec<Gap>,
-    glyphs: Range<usize>,
-    carets: Range<usize>,
-    decorations: Range<usize>,
-}
-
-/// Move a line to the right or centre of `target`, or spread its words to
-/// fill it.
-fn align_line(out: &mut TextLayout, a: &Aligned, target: f64) {
-    let room = (target - a.visible).max(0.0);
-    let (offset, extra) = match a.align {
-        ParagraphAlignment::Right => (room, 0.0),
-        ParagraphAlignment::Center => (room / 2.0, 0.0),
-        ParagraphAlignment::Justified if a.justify && !a.gaps.is_empty() => {
-            (0.0, room / a.gaps.len() as f64)
-        }
-        _ => return,
-    };
-    let after = |pass: &dyn Fn(&Gap) -> bool| {
-        offset + extra * a.gaps.iter().filter(|g| pass(g)).count() as f64
-    };
-    for i in a.glyphs.clone() {
-        let dx = after(&|g| g.glyph <= i);
-        out.glyphs[i].x += dx;
-    }
-    for j in a.carets.clone() {
-        let dx = after(&|g| g.caret <= j);
-        out.carets[j].x += dx;
-    }
-    for d in a.decorations.clone() {
-        let (dx0, dx1) = (
-            after(&|g| g.x <= out.decorations[d].x0 + EPS),
-            after(&|g| g.x <= out.decorations[d].x1 + EPS),
-        );
-        out.decorations[d].x0 += dx0;
-        out.decorations[d].x1 += dx1;
-    }
-    out.lines[a.line].width += offset + extra * a.gaps.len() as f64;
+    let bottom =
+        if down == 0.0 || out.glyphs.is_empty() || out.glyphs.iter().any(|g| g.face.is_stroke()) {
+            baseline - descent
+        } else {
+            // A middle or bottom attachment uses the descenders that are drawn,
+            // rather than reserving room for descenders in every font.
+            out.glyphs
+                .iter()
+                .filter_map(|g| {
+                    let bounds = font::face_of(g.face)?
+                        .glyph_bounding_box(rustybuzz::ttf_parser::GlyphId(g.id))?;
+                    Some(g.y + f64::from(bounds.y_min) * g.scale_y)
+                })
+                .fold(baseline, f64::min)
+        };
+    out.actual_height = -bottom.min(lowest);
 }
 
 /// Add a line under, over or through `x0..x1`, joining it to one just before.

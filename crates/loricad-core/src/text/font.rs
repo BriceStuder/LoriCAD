@@ -1,16 +1,15 @@
-//! The bundled font: metrics, and glyph outlines as flat contours.
-//!
-//! The application ships DejaVu Sans (see `assets/fonts/LICENSE-DejaVu.txt`)
-//! so text looks the same on every machine and in every plot. A style that
-//! asks for another font still gets this one, and says so in the layout's
-//! diagnostics; what the style asked for is never overwritten.
+//! Font metrics and glyph outlines as flat contours. DejaVu Sans is bundled
+//! and also serves as the fallback when a requested outline font is missing.
+
+mod system;
+pub use system::system_font_families;
 
 use std::sync::OnceLock;
 
-use rustybuzz::ttf_parser::{GlyphId, OutlineBuilder};
+use rustybuzz::ttf_parser::{GlyphId, OutlineBuilder, Tag};
 use rustybuzz::Face;
 
-/// One of the four bundled DejaVu faces, or LC Roman, the stroke font.
+/// A bundled face, a loaded system outline face, or LC Roman.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum FontFace {
     #[default]
@@ -21,6 +20,8 @@ pub enum FontFace {
     /// LC Roman: its glyph ids are slots in `stroke_font::lc_roman()` and
     /// its outlines depend on a pen weight.
     LcRoman,
+    /// The slot of an installed outline face.
+    System(usize),
 }
 
 impl FontFace {
@@ -33,8 +34,18 @@ impl FontFace {
         }
     }
 
-    fn index(self) -> usize {
-        self as usize
+    fn bundled_index(self) -> Option<usize> {
+        match self {
+            Self::Regular => Some(0),
+            Self::Bold => Some(1),
+            Self::Italic => Some(2),
+            Self::BoldItalic => Some(3),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn installed(family: &str, bold: bool, italic: bool) -> Option<Self> {
+        system::installed(family, bold, italic)
     }
 
     pub fn is_stroke(self) -> bool {
@@ -49,17 +60,23 @@ static BYTES: [&[u8]; 4] = [
     include_bytes!("../../assets/fonts/DejaVuSans-BoldOblique.ttf"),
 ];
 
-/// The shaping face, or `None` if the bundled bytes were somehow unreadable.
+/// The shaping face, if its outline font is available.
 pub(crate) fn face_of(face: FontFace) -> Option<&'static Face<'static>> {
+    if let FontFace::System(slot) = face {
+        return system::face(slot);
+    }
     static FACES: OnceLock<[Option<Face<'static>>; 4]> = OnceLock::new();
     FACES
         .get_or_init(|| BYTES.map(|bytes| Face::from_slice(bytes, 0)))
-        .get(face.index())?
+        .get(face.bundled_index()?)?
         .as_ref()
 }
 
 /// The measures of a face.
 pub(crate) fn metrics_of(face: FontFace) -> Option<Metrics> {
+    if let FontFace::System(slot) = face {
+        return system::measures(slot);
+    }
     static METRICS: OnceLock<[Option<Metrics>; 4]> = OnceLock::new();
     METRICS
         .get_or_init(|| {
@@ -71,7 +88,7 @@ pub(crate) fn metrics_of(face: FontFace) -> Option<Metrics> {
             ]
             .map(|f| face_of(f).map(metrics))
         })
-        .get(face.index())
+        .get(face.bundled_index()?)
         .copied()
         .flatten()
 }
@@ -86,21 +103,32 @@ pub(crate) fn face() -> Option<&'static Face<'static>> {
 pub(crate) struct Metrics {
     /// The height of a capital letter, which is what a text height means.
     pub cap_height: f64,
+    /// The OS/2 average character width, if the outline font declares it.
+    pub average_width: Option<f64>,
     /// Below the baseline, positive.
     pub descent: f64,
 }
 
 pub(crate) fn metrics(face: &Face) -> Metrics {
     let em = f64::from(face.units_per_em());
-    // The height of an H: older fonts leave the OS/2 cap height unset.
-    let cap = face
-        .glyph_index('H')
-        .and_then(|g| face.glyph_bounding_box(g))
+    // AutoCAD measures outline text height using the outline of 'A'.
+    let cap = ['A', 'H']
+        .into_iter()
+        .filter_map(|c| face.glyph_bounding_box(face.glyph_index(c)?))
         .map(|b| f64::from(b.y_max))
+        .find(|height| *height > 0.0)
         .or_else(|| face.capital_height().map(f64::from))
         .unwrap_or(0.7 * em);
+    let average_width = face
+        .raw_face()
+        .table(Tag::from_bytes(b"OS/2"))
+        .and_then(|table| table.get(2..4)?.try_into().ok())
+        .map(i16::from_be_bytes)
+        .filter(|width| *width > 0)
+        .map(f64::from);
     Metrics {
         cap_height: cap.max(1.0),
+        average_width,
         descent: f64::from(face.descender()).abs(),
     }
 }

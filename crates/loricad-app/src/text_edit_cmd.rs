@@ -42,14 +42,16 @@ fn edit_one(ed: &mut Editor, id: EntityId) -> Result<bool, Cancelled> {
     let Some((original, style)) = found else {
         return edit_mtext_with_id(ed, id);
     };
-    let Some(typed) = ed.edit_line(Some(id), original.projection())? else {
+    let projection = original.projection();
+    let unchanged = SingleLineText::contents_of_projection(&projection.contents);
+    let Some(typed) = ed.edit_line(Some(id), projection)? else {
         return Ok(false);
     };
     let contents = loricad_core::text::percent_codes(
         &SingleLineText::contents_of_projection(&typed.contents),
         false,
     );
-    if contents == original.contents {
+    if contents == original.contents || contents == unchanged {
         return Ok(false);
     }
     let style = style.unwrap_or_else(TextStyle::standard);

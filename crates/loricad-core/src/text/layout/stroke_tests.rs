@@ -152,7 +152,7 @@ fn a_font_control_switches_between_the_fonts_in_one_text() {
         [FontFace::Regular, FontFace::LcRoman, FontFace::Regular]
     );
     assert!(l.diagnostics.is_empty(), "{:?}", l.diagnostics);
-    let l = lay_roman("a\\fArial;b", &roman(false, false));
+    let l = lay_roman("a\\fLoriCAD Missing Fixture Font;b", &roman(false, false));
     assert!(l
         .diagnostics
         .iter()

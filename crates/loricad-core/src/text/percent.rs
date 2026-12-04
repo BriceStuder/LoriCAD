@@ -11,6 +11,15 @@
 /// words) they stay as they are, so the file written back keeps them. Any
 /// other `%%` is left alone, as is a single `%` or a field `%<…>%`.
 pub fn percent_codes(text: &str, markup: bool) -> String {
+    replace_codes(text, markup, true)
+}
+
+/// Only interpret decoration switches in TEXT that already decoded symbols.
+pub(crate) fn percent_decorations(text: &str) -> String {
+    replace_codes(text, true, false)
+}
+
+fn replace_codes(text: &str, markup: bool, symbols: bool) -> String {
     let mut out = String::with_capacity(text.len());
     let (mut under, mut over) = (false, false);
     let mut chars = text.chars().peekable();
@@ -21,10 +30,10 @@ pub fn percent_codes(text: &str, markup: bool) -> String {
         }
         chars.next();
         match chars.peek().map(char::to_ascii_lowercase) {
-            Some('c') => out.push('\u{D8}'),
-            Some('d') => out.push('\u{B0}'),
-            Some('p') => out.push('\u{B1}'),
-            Some('%') => out.push('%'),
+            Some('c') if symbols => out.push('\u{D8}'),
+            Some('d') if symbols => out.push('\u{B0}'),
+            Some('p') if symbols => out.push('\u{B1}'),
+            Some('%') if symbols => out.push('%'),
             Some('u') if markup => {
                 under = !under;
                 out.push_str(if under { "\\L" } else { "\\l" });

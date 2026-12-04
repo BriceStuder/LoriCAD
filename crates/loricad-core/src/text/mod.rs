@@ -31,7 +31,7 @@ pub use edit::{
     escape_for_contents, plain_text_of, replace_text, replace_with_control, EditRefusal, Edited,
 };
 pub use error::{TextError, TextResource};
-pub use font::{glyph_contours, glyph_outline, Contour, FontFace};
+pub use font::{glyph_contours, glyph_outline, system_font_families, Contour, FontFace};
 pub use fontctl::{font_control, font_parts, FontFlags, FontParts};
 pub use format::{apply_char_edit, format_in, CharEdit, Formatted, Mixed, SelectionFormat};
 pub use layout::{
@@ -51,6 +51,7 @@ pub use parse::{
     ParsedMText, Scalar,
 };
 pub use percent::percent_codes;
+pub(crate) use percent::percent_decorations;
 pub use stack::{split_stack, toggle_stack, StackParts};
 pub use stroke_font::{
     lc_roman, Segment, Stroke, StrokeFont, StrokeFontError, StrokeGlyph, StrokeMetrics,

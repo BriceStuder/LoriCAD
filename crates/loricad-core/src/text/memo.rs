@@ -15,16 +15,15 @@ use crate::text_style::{FontDescriptor, TextStyle};
 /// until a quarter of it is free again, so the texts in use stay.
 const CAPACITY: usize = 512;
 
-/// Everything layout reads, and nothing it does not (not the position, the
-/// direction or the attachment, so moving text keeps its layout). The
-/// contents only hold a marker where a field shows, so what each field shows
+/// Everything layout reads, and nothing it does not (neither position nor
+/// direction, so moving or rotating text keeps its layout). The contents only hold a marker where a field shows, so what each field shows
 /// is part of the key too.
 #[derive(PartialEq, Eq, Hash)]
 struct Key {
     contents: String,
     fields: Vec<String>,
     numbers: [u64; 7],
-    codes: [u8; 3],
+    codes: [u8; 4],
     font: FontDescriptor,
 }
 
@@ -45,7 +44,8 @@ impl Key {
             codes: [
                 text.line_spacing.style.code(),
                 text.flow.code() | u8::from(style.vertical) << 7,
-                text.columns.kind as u8,
+                text.columns.kind as u8 | u8::from(text.single_line) << 7,
+                text.attachment.code(),
             ],
             font: style.font.clone(),
         }

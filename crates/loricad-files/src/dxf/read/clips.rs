@@ -31,6 +31,16 @@ struct Spatial {
 }
 
 impl Filters {
+    /// The target of a named entry in each extension dictionary containing it.
+    pub(super) fn entries_named<'a>(
+        &'a self,
+        name: &'a str,
+    ) -> impl Iterator<Item = (&'a str, &'a str)> + 'a {
+        self.dictionaries
+            .iter()
+            .filter_map(move |(handle, entries)| Some((handle.as_str(), entry(entries, name)?)))
+    }
+
     /// How many `SPATIAL_FILTER` objects the file held.
     pub(super) fn count(&self) -> usize {
         self.spatial.len()
@@ -44,20 +54,20 @@ impl Filters {
         let target = entry(entries, "ACAD_FILTER")?;
         // `ACAD_FILTER` is a dictionary of filters, but some writers point it
         // straight at the one filter.
-        if let Some(spatial) = self.spatial.get(&target) {
+        if let Some(spatial) = self.spatial.get(target) {
             return spatial.boundary();
         }
-        let entries = self.dictionaries.get(&target)?;
+        let entries = self.dictionaries.get(target)?;
         let target = entry(entries, "SPATIAL")?;
-        self.spatial.get(&target)?.boundary()
+        self.spatial.get(target)?.boundary()
     }
 }
 
-fn entry(entries: &[(String, String)], name: &str) -> Option<String> {
+fn entry<'a>(entries: &'a [(String, String)], name: &str) -> Option<&'a str> {
     entries
         .iter()
         .find(|(entry, _)| entry.eq_ignore_ascii_case(name))
-        .map(|(_, target)| target.clone())
+        .map(|(_, target)| target.as_str())
 }
 
 impl Spatial {
