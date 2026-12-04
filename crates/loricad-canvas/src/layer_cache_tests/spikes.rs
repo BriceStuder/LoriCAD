@@ -77,7 +77,9 @@ fn a_closed_outline_with_a_subpixel_bridge_does_not_grow_a_spike() {
             let triangles = rig.frame(&doc, &none());
             let white = u32::from_le_bytes(Color32::WHITE.to_array());
             let outline: Vec<_> = triangles
-                .chunks_exact(3)
+                .as_chunks::<3>()
+                .0
+                .iter()
                 .filter(|t| t.iter().any(|v| v[2] == white))
                 .collect();
             assert!(!outline.is_empty(), "outline at zoom {zoom}, {mode:?}");
