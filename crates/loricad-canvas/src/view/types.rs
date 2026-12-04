@@ -98,6 +98,9 @@ pub struct Click {
     pub entity: Option<EntityId>,
     /// Shift was held: remove from the selection instead of adding.
     pub remove: bool,
+    /// The parameter or action of a dynamic block's schema that was hit, in
+    /// the Block Editor, when no object was.
+    pub item: Option<loricad_core::block::DynamicItem>,
 }
 
 /// A finished region selection (box drag, polygon or fence).
@@ -156,6 +159,12 @@ pub struct PointPrompt {
     pub along: Option<Point>,
 }
 
+/// A handle of a parameter or action of a dynamic block's schema.
+pub type SchemaHandle = (
+    loricad_core::block::DynamicItem,
+    loricad_core::block::Handle,
+);
+
 #[derive(Default)]
 pub struct CanvasOutput {
     pub rect: Option<Rect>,
@@ -178,6 +187,9 @@ pub struct CanvasOutput {
     /// Grips pressed to edit, the one pressed first (nothing is selected or
     /// deselected by it): usually one, several when picked with Shift first.
     pub grips: Vec<GripHit>,
+    /// A handle of the picked parameter or action that was pressed, in the
+    /// Block Editor.
+    pub schema_handle: Option<SchemaHandle>,
     /// The right button was clicked while a command was waiting for a point.
     pub prompt_enter: bool,
     /// Shift or Ctrl and the right button while a point is asked for: where

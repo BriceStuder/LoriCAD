@@ -22,9 +22,11 @@ mod acquire;
 mod backdrop;
 mod background;
 mod builder;
+mod constants;
 mod crosshair;
 mod dash_paint;
 mod dynamic_overlay;
+use constants::{BOX_MIN_PX, GRID_MAJOR_EVERY, GRID_MIN_PX, HIGHLIGHT_WIDTH, WHEEL_ZOOM_RATE};
 mod entity_paint;
 mod hatch_paint;
 mod image_paint;
@@ -66,19 +68,8 @@ pub use select_gesture::SelectionStyle;
 use types::Request;
 pub use types::{
     CanvasOutput, CanvasStyle, Click, Crosshair, Ghost, GhostStyle, GridSettings, PointPrompt,
-    PointerSizes, RegionSelect,
+    PointerSizes, RegionSelect, SchemaHandle,
 };
-
-/// Minimum on-screen distance between grid lines.
-const GRID_MIN_PX: f64 = 16.0;
-/// A heavier grid line every this many lines.
-const GRID_MAJOR_EVERY: i64 = 5;
-/// Zoom per mouse wheel point (exponential, so it feels even at any scale).
-const WHEEL_ZOOM_RATE: f32 = 0.003;
-/// Width of the translucent highlight under selected/hovered entities.
-const HIGHLIGHT_WIDTH: f32 = 6.0;
-/// A drag shorter than this (screen points) is not a selection box.
-const BOX_MIN_PX: f32 = 4.0;
 
 /// Per-drawing view state.
 #[derive(Default)]
@@ -109,6 +100,8 @@ pub struct View {
     drag: Option<(Pos2, Pos2)>,
     /// What a click on nothing and a drag do (see `select_gesture.rs`).
     selection_style: SelectionStyle,
+    /// The parameter or action picked in the Block Editor, drawn brighter.
+    schema_pick: Option<loricad_core::block::DynamicItem>,
     /// An implied window or lasso under way (window and lasso selection style).
     pending: Option<select_gesture::Pending>,
     /// Screen path of a press in empty space at a sweep prompt, while the
@@ -310,9 +303,13 @@ impl View {
         let grip_hover = cursor
             .filter(|_| grips_on && self.drag.is_none())
             .and_then(|c| grip_at(document, selection, c, self.sizes.grip / self.camera.zoom));
+        let handle_pick = pressed_at
+            .filter(|_| selecting && self.pending.is_none())
+            .and_then(|at| self.schema_handle_at(document, rect, at));
+        let on_grip = grip_pick.is_some() || handle_pick.is_some();
         keep_selected(&mut self.warm, selection);
         let swallow = self.press_taken;
-        if grip_pick.is_some() || (prompting && pressed_at.is_some()) {
+        if on_grip || (prompting && pressed_at.is_some()) {
             self.press_taken = true;
         }
         if !ui.input(|i| i.pointer.primary_down()) {
@@ -348,7 +345,7 @@ impl View {
                 cursor,
                 tolerance,
                 shift,
-                taken: swallow || grip_pick.is_some(),
+                taken: swallow || on_grip,
             };
             selected = self.select_frame(ui, &response, rect, document, press);
         } else {
@@ -420,7 +417,7 @@ impl View {
 
         let double_click = (selecting
             && !in_layout
-            && grip_pick.is_none()
+            && !on_grip
             && response.double_clicked_by(PointerButton::Primary))
         .then(|| cursor.and_then(|c| pick_here(document, c, tolerance)))
         .flatten();
@@ -432,6 +429,7 @@ impl View {
             double_click,
             select: selected.region,
             grips,
+            schema_handle: handle_pick,
             prompted,
             picked,
             path,

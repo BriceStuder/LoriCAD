@@ -275,6 +275,45 @@ impl DynamicParameter {
         normalize_angle(self.value_set(), value, true)
     }
 
+    /// Where the grip an insert with `state` shows sits, in block
+    /// coordinates; `None` when the parameter has none (it asks for no grip,
+    /// or it is a visibility or lookup, which have no grip yet). A linear
+    /// parameter's sits `value` along its line from its start, a rotation's
+    /// its radius from the base turned by the value, a flip's in the middle
+    /// of its line, and a polar, XY or point parameter's on its point. The
+    /// Block Editor draws it from here with `state` `None`, so what it shows
+    /// is where an untouched insert will have it.
+    pub fn grip_point(&self, state: Option<&DynamicInstanceState>) -> Option<Point> {
+        if self.grips < 1 {
+            return None;
+        }
+        if self.has_point() {
+            return self.end_point(state).ok();
+        }
+        let value = self.value(state).ok()?;
+        match &self.kind {
+            DynamicParameterKind::Linear { .. } => {
+                let axis = self.axis()?;
+                Some(Point::new(
+                    axis.start.x + axis.dir.0 * value,
+                    axis.start.y + axis.dir.1 * value,
+                ))
+            }
+            DynamicParameterKind::Rotation { base, radius, .. } => Some(Point::new(
+                base.x + radius * value.cos(),
+                base.y + radius * value.sin(),
+            )),
+            DynamicParameterKind::Flip { base, end } => {
+                Some(Point::new((base.x + end.x) / 2.0, (base.y + end.y) / 2.0))
+            }
+            DynamicParameterKind::Polar { .. }
+            | DynamicParameterKind::Xy { .. }
+            | DynamicParameterKind::Point { .. }
+            | DynamicParameterKind::Visibility { .. }
+            | DynamicParameterKind::Lookup { .. } => None,
+        }
+    }
+
     /// The value an insert with `state` has.
     pub(super) fn value(
         &self,

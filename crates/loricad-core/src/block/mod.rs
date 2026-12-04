@@ -33,6 +33,7 @@ mod dynamic_eval;
 mod dynamic_fit;
 mod dynamic_lookup;
 mod dynamic_parameter;
+mod dynamic_schema_edit;
 mod dynamic_value_set;
 mod dynamic_visibility;
 mod edit;
@@ -66,6 +67,7 @@ pub use dynamic::{
 pub use dynamic_eval::{evaluate, DynamicBlockError};
 pub use dynamic_fit::Pruned;
 pub use dynamic_lookup::CUSTOM;
+pub use dynamic_schema_edit::{ActionEdit, DynamicItem, Handle, ParameterEdit};
 pub use editing::BlockEditSave;
 pub use field::{
     DataField, FieldObjectRef, FieldRun, FieldStatus, FieldText, FieldValue, MAX_FIELDS_PER_TEXT,
@@ -312,6 +314,8 @@ mod dynamic_polar_tests;
 mod dynamic_rotation_tests;
 #[cfg(test)]
 mod dynamic_scale_tests;
+#[cfg(test)]
+mod dynamic_schema_edit_tests;
 #[cfg(test)]
 mod dynamic_tests;
 #[cfg(test)]

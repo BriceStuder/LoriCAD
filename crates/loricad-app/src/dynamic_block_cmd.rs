@@ -434,3 +434,7 @@ mod visibility_tests;
 #[cfg(test)]
 #[path = "dynamic_lookup_cmd_tests.rs"]
 mod lookup_tests;
+
+#[cfg(test)]
+#[path = "schema_pick_tests.rs"]
+mod schema_pick_tests;

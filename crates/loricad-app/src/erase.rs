@@ -12,7 +12,7 @@ use loricad_commands::Wording;
 /// key!("Select objects").
 pub fn command() -> Command<AppState> {
     Command::new("modify.erase", "Erase", |s: &mut AppState| {
-        if !s.erase_viewport() {
+        if !s.erase_viewport() && !s.erase_schema_item() {
             s.start_command("ERASE", erase_objects);
         }
     })
@@ -26,7 +26,9 @@ pub fn command() -> Command<AppState> {
 pub fn may_fire(id: &str, s: &AppState) -> bool {
     match id {
         "view.dynamic_input" => false,
-        "modify.erase" => !s.selection().is_empty() || s.viewport_picked(),
+        "modify.erase" => {
+            !s.selection().is_empty() || s.viewport_picked() || s.schema_pick().is_some()
+        }
         _ => true,
     }
 }
