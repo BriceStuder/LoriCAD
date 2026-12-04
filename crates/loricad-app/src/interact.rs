@@ -227,7 +227,7 @@ impl AppState {
         };
         // The command asks in English (outside callers read it so); it is
         // shown in the language of the interface.
-        let mut text = crate::prompt_language::shown(ask);
+        let mut text = crate::prompt_language::with_tip(ask);
         // A keyword-only question reads "Erase source objects? <No> [Yes/No]".
         if !ask.keywords.is_empty() && ask.wants != Wants::Keyword && !ask.message.ends_with(" or")
         {
@@ -480,6 +480,7 @@ mod tests {
             no_dynamic_input: false,
             along: None,
             turn: false,
+            tip: None,
             mtext: None,
             mtext_of: None,
             single_line: false,

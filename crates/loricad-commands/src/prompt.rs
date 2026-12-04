@@ -175,6 +175,9 @@ pub struct Options<T> {
     /// a direction, so it is read without the base angle or the coordinate
     /// system's turn, and a picked point measures from the system's X axis.
     pub turn: bool,
+    /// A word on a key that changes what is asked (a grip edit's Ctrl): shown
+    /// beside the question, not part of it, so outside callers never see it.
+    pub tip: Option<String>,
 }
 
 pub type PointOptions = Options<Point>;
@@ -203,6 +206,7 @@ impl<T> Options<T> {
             no_dynamic_input: false,
             along: None,
             turn: false,
+            tip: None,
         }
     }
 
@@ -242,6 +246,12 @@ impl<T> Options<T> {
     /// [`Options::along`]).
     pub fn along(mut self, direction: Point) -> Self {
         self.along = Some(direction);
+        self
+    }
+
+    /// Say a word beside the question (see [`Options::tip`]).
+    pub fn tip(mut self, tip: impl Into<String>) -> Self {
+        self.tip = Some(tip.into());
         self
     }
 
@@ -361,6 +371,8 @@ pub struct Prompt {
     pub along: Option<Point>,
     /// See [`Options::turn`].
     pub turn: bool,
+    /// See [`Options::tip`].
+    pub tip: Option<String>,
     /// For [`Wants::MTextEditor`]: the text to edit.
     pub mtext: Option<Box<MText>>,
     /// For [`Wants::MTextEditor`]: the text object being edited, if there is
@@ -414,6 +426,7 @@ impl Prompt {
             no_dynamic_input: options.no_dynamic_input,
             along: options.along,
             turn: options.turn,
+            tip: options.tip.clone(),
             mtext: None,
             mtext_of: None,
             single_line: false,

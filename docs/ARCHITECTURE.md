@@ -516,6 +516,16 @@ while cursor input is relative at prompts with a base. `#` forces absolute and
   segment, whose length the fields measure.
   `dynamic_input/by_dimensions.rs` dispatches these per-shape fields; the grip
   edit picks them in `grips/dimensions.rs`. Scalar prompts already declare Distance/Angle/Number.
+- **A prompt's tip** (`Options::tip`, `Prompt::tip`): a short word beside the
+  question that says what a key does here, not part of the question, so the
+  English message, the assistant, the MCP server and the tests that read
+  prompts see no difference. A grip edit sets it wherever a tap of Ctrl
+  switches the edit ("Ctrl: lengthen", "Ctrl: add vertex", "Ctrl: stretch";
+  texts in `grips/prompt.rs`) and sets none where Ctrl does nothing. The
+  command line puts it in brackets after the question; dynamic input moves it
+  to a fainter second line under the question (`dynamic_overlay/layout.rs`),
+  so the box keeps its 340-point width limit. A command that wants a tip sets
+  it on its `Options`; do not add the key to the message.
 - `app/dynamic_input.rs` arbitrates keyboard ownership and submits answers.
   The raw-input hook captures navigation before egui applies spatial focus
   movement, so Tab follows semantic fields and Down opens options. The docked

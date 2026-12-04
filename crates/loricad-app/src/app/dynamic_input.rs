@@ -72,41 +72,8 @@ impl AppState {
     pub(crate) fn dynamic_ask(&self) -> Option<Prompt> {
         let waiting = self.waiting().filter(|ask| !ask.no_dynamic_input);
         waiting.cloned().or_else(|| {
-            self.sysvar_prompt().map(|p| Prompt {
-                wants: Wants::Text,
-                message: p.text.into_owned(),
-                wording: None,
-                keywords: Vec::new(),
-                base: None,
-                ghost: None,
-                ghost_style: GhostStyle::Normal,
-                snap_geometry: Default::default(),
-                rubber_band: true,
-                marker: None,
-                default_hint: None,
-                allow_empty: false,
-                pick_locked: false,
-                esc_backs: false,
-                sweep: false,
-                no_snap: false,
-                no_dynamic_input: false,
-                along: None,
-                turn: false,
-                mtext: None,
-                mtext_of: None,
-                single_line: false,
-                overkill: None,
-                attribute_definition: None,
-                attribute_editor: None,
-                attribute_values: None,
-                block_dialog: None,
-                field_dialog: None,
-                xref_load: None,
-                xref_attach: None,
-                image_attach: None,
-                image_adjust: None,
-                dynamic_dimensions: DynamicDimensions::None,
-            })
+            self.sysvar_prompt()
+                .map(|p| bare_prompt(Wants::Text, p.text.into_owned()))
         })
     }
 
@@ -115,41 +82,48 @@ impl AppState {
             && self.settings.dynamic_input.pointer()
             && !self.command_running()
             && self.cmdline.sysvar.is_none())
-        .then(|| Prompt {
-            wants: Wants::Point,
-            message: String::new(),
-            wording: None,
-            keywords: Vec::new(),
-            base: None,
-            ghost: None,
-            ghost_style: GhostStyle::Normal,
-            snap_geometry: Default::default(),
-            rubber_band: true,
-            marker: None,
-            default_hint: None,
-            allow_empty: false,
-            pick_locked: false,
-            esc_backs: false,
-            sweep: false,
-            no_snap: false,
-            no_dynamic_input: false,
-            along: None,
-            turn: false,
-            mtext: None,
-            mtext_of: None,
-            single_line: false,
-            overkill: None,
-            attribute_definition: None,
-            attribute_editor: None,
-            attribute_values: None,
-            block_dialog: None,
-            field_dialog: None,
-            xref_load: None,
-            xref_attach: None,
-            image_attach: None,
-            image_adjust: None,
-            dynamic_dimensions: DynamicDimensions::None,
-        })
+        .then(|| bare_prompt(Wants::Point, String::new()))
+    }
+}
+
+/// A prompt that asks for `wants` with nothing else set: no options, ghost,
+/// base point or dialog.
+fn bare_prompt(wants: Wants, message: String) -> Prompt {
+    Prompt {
+        wants,
+        message,
+        wording: None,
+        keywords: Vec::new(),
+        base: None,
+        ghost: None,
+        ghost_style: GhostStyle::Normal,
+        snap_geometry: Default::default(),
+        rubber_band: true,
+        marker: None,
+        default_hint: None,
+        allow_empty: false,
+        pick_locked: false,
+        esc_backs: false,
+        sweep: false,
+        no_snap: false,
+        no_dynamic_input: false,
+        along: None,
+        turn: false,
+        tip: None,
+        mtext: None,
+        mtext_of: None,
+        single_line: false,
+        overkill: None,
+        attribute_definition: None,
+        attribute_editor: None,
+        attribute_values: None,
+        block_dialog: None,
+        field_dialog: None,
+        xref_load: None,
+        xref_attach: None,
+        image_attach: None,
+        image_adjust: None,
+        dynamic_dimensions: DynamicDimensions::None,
     }
 }
 

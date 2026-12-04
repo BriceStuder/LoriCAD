@@ -14,6 +14,16 @@ pub fn shown(ask: &Prompt) -> String {
     }
 }
 
+/// The question with its tip, if it has one, in brackets after it: the
+/// command line's form (dynamic input gives the tip a line of its own).
+pub fn with_tip(ask: &Prompt) -> String {
+    let text = shown(ask);
+    match &ask.tip {
+        Some(tip) => format!("{text} ({})", tr(tip)),
+        None => text,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use loricad_commands::Options;
