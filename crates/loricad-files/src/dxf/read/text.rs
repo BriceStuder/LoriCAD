@@ -58,7 +58,7 @@ fn font_of(record: &Record) -> FontDescriptor {
 pub(super) fn value_of(record: &str, code: i32, raw: &str) -> String {
     match (record, code) {
         // A dimension's one space means "no text".
-        ("MTEXT", 1 | 3) | ("MULTILEADER", 304) | ("DIMENSION" | "XRECORD", 1) => {
+        ("MTEXT", 1 | 3) | ("MULTILEADER", 304) | ("DIMENSION" | "TEXT" | "XRECORD", 1) => {
             raw.trim_end_matches(['\r', '\n']).to_owned()
         }
         _ => raw.trim().to_owned(),
@@ -194,6 +194,13 @@ impl Importer {
             style,
         );
         text.placement.rotation = record.number(50).unwrap_or(0.0).to_radians();
+        if !aligned && (horizontal != 0 || vertical != 0) {
+            if let Some(first) = Self::point(record, 10, 20).filter(|first| *first != at) {
+                let (sin, cos) = text.placement.rotation.sin_cos();
+                let offset = ((first.y - at.y) * cos - (first.x - at.x) * sin) / height;
+                text.baseline_offset = offset.is_finite().then_some(offset);
+            }
+        }
         text.placement.width_factor = record.number(41).unwrap_or(1.0);
         text.placement.oblique = record.number(51).unwrap_or(0.0).to_radians();
         text.placement.generation_flags = record.int(71).unwrap_or(0) as u8;
@@ -371,6 +378,44 @@ mod tests {
         assert_eq!(found.placement.vertical, TextVertical::Top);
         assert!((found.placement.rotation - 0.5).abs() < 1e-9);
         assert_eq!(back.text_style(found.style()).unwrap().name, "Notes");
+    }
+
+    #[test]
+    fn justified_text_uses_its_own_width_baseline_and_legacy_underlining() {
+        let dxf = concat!(
+            "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nSTYLE\n",
+            "0\nSTYLE\n2\nNotes\n41\n0.8\n0\nENDTAB\n0\nENDSEC\n",
+            "0\nSECTION\n2\nENTITIES\n0\nTEXT\n",
+            "10\n10\n20\n12\n11\n40\n21\n8\n40\n2\n41\n0.65\n",
+            "72\n2\n73\n1\n7\nNotes\n1\n%%UAB \n0\nENDSEC\n0\nEOF\n",
+        );
+        let doc = read_dxf(dxf.as_bytes()).unwrap().document;
+        let Entity::Text(text) = &doc.objects()[0].entity else {
+            panic!("expected TEXT");
+        };
+        assert_eq!(text.contents, "%%UAB ");
+        let style = doc.text_style(text.style()).unwrap();
+        assert_eq!(style.width_factor, 0.8);
+        let projection = text.projection();
+        let layout = projection.layout(style);
+        let normal_width = MText::new(Point::default(), 2.0, "AB", TextStyleId::STANDARD)
+            .layout(&TextStyle::standard())
+            .actual_width;
+        assert!(
+            layout.actual_width > normal_width * 0.65,
+            "count the last space"
+        );
+        let mut without_style_width = style.clone();
+        without_style_width.width_factor = 1.0;
+        assert_eq!(
+            layout.actual_width,
+            projection.layout(&without_style_width).actual_width
+        );
+        assert_eq!(layout.glyphs.len(), 2);
+        assert_eq!(layout.decorations.len(), 1);
+        let start = projection.world_point(&layout, 0.0, layout.lines[0].baseline);
+        assert!((start.x + layout.actual_width - 40.0).abs() < 1e-9);
+        assert!((start.y - 12.0).abs() < 1e-9);
     }
 
     #[test]

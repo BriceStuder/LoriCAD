@@ -334,6 +334,9 @@ pub(super) fn place(
             prev,
             next: None,
         });
+        if p.include_trailing_spaces {
+            visible = x;
+        }
         out.lines.push(LaidOutLine {
             baseline,
             height,

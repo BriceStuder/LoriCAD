@@ -107,7 +107,26 @@ pub(super) fn single_line(
 ) -> Result<(), FileError> {
     let p = &text.placement;
     out.pair(100, "AcDbText");
-    out.point3(10, finite(p.position.x)?, finite(p.position.y)?, 0.0);
+    let first = if text.alignment.is_none()
+        && (p.horizontal != TextHorizontal::Left || p.vertical != TextVertical::Baseline)
+    {
+        let stock;
+        let style = match document.text_style(p.style) {
+            Some(style) => style,
+            None => {
+                stock = TextStyle::standard();
+                &stock
+            }
+        };
+        let projection = text.projection();
+        let layout = projection.layout(style);
+        layout.lines.first().map_or(p.position, |line| {
+            projection.world_point(&layout, 0.0, line.baseline)
+        })
+    } else {
+        p.position
+    };
+    out.point3(10, finite(first.x)?, finite(first.y)?, 0.0);
     out.pair(40, finite(p.height)?);
     out.pair(1, escaped(&text.contents));
     out.pair(50, finite(p.rotation.to_degrees())?);

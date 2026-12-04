@@ -44,7 +44,7 @@ impl Key {
             codes: [
                 text.line_spacing.style.code(),
                 text.flow.code() | u8::from(style.vertical) << 7,
-                text.columns.kind as u8,
+                text.columns.kind as u8 | u8::from(text.single_line) << 7,
                 text.attachment.code(),
             ],
             font: style.font.clone(),

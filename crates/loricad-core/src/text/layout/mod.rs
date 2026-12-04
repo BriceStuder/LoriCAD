@@ -176,6 +176,7 @@ pub(super) struct Params {
     pub spacing_factor: f64,
     pub width_factor: f64,
     pub oblique: f64,
+    pub include_trailing_spaces: bool,
     /// The style's own bold and italic.
     pub bold: bool,
     pub italic: bool,
@@ -266,8 +267,17 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
             wrap: (text.reference_width > 0.0).then_some(text.reference_width),
             spacing_style: text.line_spacing.style,
             spacing_factor: text.line_spacing.factor,
-            width_factor: style.width_factor,
-            oblique: style.oblique_radians,
+            width_factor: if text.single_line {
+                1.0
+            } else {
+                style.width_factor
+            },
+            oblique: if text.single_line {
+                0.0
+            } else {
+                style.oblique_radians
+            },
+            include_trailing_spaces: text.single_line,
             bold: matches!(
                 style.font,
                 FontDescriptor::TrueType { bold: true, .. }

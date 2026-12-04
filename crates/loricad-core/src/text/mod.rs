@@ -51,6 +51,7 @@ pub use parse::{
     ParsedMText, Scalar,
 };
 pub use percent::percent_codes;
+pub(crate) use percent::percent_decorations;
 pub use stack::{split_stack, toggle_stack, StackParts};
 pub use stroke_font::{
     lc_roman, Segment, Stroke, StrokeFont, StrokeFontError, StrokeGlyph, StrokeMetrics,

@@ -2,7 +2,9 @@
 //! fields of an attribute because DXF places both in the same way; its
 //! [`MText`] projection is the one drawing, picking and plotting use.
 
-use crate::block::AttributeText;
+use crate::block::{AttributeText, TextHorizontal, TextVertical};
+use crate::mtext::MTextAttachment;
+use crate::text::{self, Format, NodeKind};
 use crate::text_style::TextStyle;
 use crate::{MText, Point, TextStyleId};
 
@@ -28,6 +30,9 @@ pub struct SingleLineText {
     pub contents: String,
     pub placement: AttributeText,
     pub alignment: Option<TextAlignment>,
+    /// The vertical distance from a DXF justification point to its saved
+    /// baseline, in text heights. A ratio follows moves, rotations and scales.
+    pub baseline_offset: Option<f64>,
 }
 
 impl SingleLineText {
@@ -41,6 +46,7 @@ impl SingleLineText {
             contents: contents.into(),
             placement: AttributeText::new(position, height, style),
             alignment: None,
+            baseline_offset: None,
         }
     }
 
@@ -51,6 +57,12 @@ impl SingleLineText {
         }
         if self.contents.contains(['\0', '\r', '\n']) {
             return Err("single-line text cannot contain NUL or a line break");
+        }
+        if self
+            .baseline_offset
+            .is_some_and(|offset| !offset.is_finite())
+        {
+            return Err("the text baseline offset is not finite");
         }
         if let Some(alignment) = self.alignment {
             if self.placement.horizontal != crate::block::TextHorizontal::Left
@@ -70,7 +82,31 @@ impl SingleLineText {
 
     /// The equivalent multiline text used by the shared text engine.
     pub fn projection(&self) -> MText {
-        self.placement.projection(&self.contents)
+        let mut projected = self.placement.projection(&self.contents);
+        projected.single_line = true;
+        projected.contents = text::percent_decorations(&projected.contents);
+
+        // Justification along the line is still measured by the text engine.
+        // Place the top a cap height above the baseline when it is known.
+        let top = self.baseline_offset.map(|offset| offset + 1.0).or({
+            match self.placement.vertical {
+                TextVertical::Baseline => Some(1.0),
+                TextVertical::Middle => Some(0.5),
+                TextVertical::Top => Some(0.0),
+                TextVertical::Bottom => None,
+            }
+        });
+        if let Some(top) = top {
+            let (x, y) = projected.unit_direction();
+            let up = top * self.placement.height;
+            projected.insertion = projected.insertion.translated(-y * up, x * up);
+            projected.attachment = match self.placement.horizontal {
+                TextHorizontal::Left => MTextAttachment::TopLeft,
+                TextHorizontal::Center => MTextAttachment::TopCenter,
+                TextHorizontal::Right => MTextAttachment::TopRight,
+            };
+        }
+        projected
     }
 
     pub fn style(&self) -> TextStyleId {
@@ -98,16 +134,19 @@ impl SingleLineText {
             (second.y - self.position().y).atan2(second.x - self.position().x);
         self.placement.horizontal = crate::block::TextHorizontal::Left;
         self.placement.vertical = crate::block::TextVertical::Baseline;
-        self.placement.width_factor = 1.0;
+        self.baseline_offset = None;
         let mut unit = self.clone();
         unit.alignment = None;
+        unit.placement.width_factor = 1.0;
         unit.placement.height = 1.0;
         let natural = unit.projection().layout(style).actual_width;
         if !natural.is_finite() || natural <= 1e-12 {
             return Err("the text has no measurable width");
         }
         match mode {
-            TextAlignmentMode::Align => self.placement.height = span / natural,
+            TextAlignmentMode::Align => {
+                self.placement.height = span / (natural * self.placement.width_factor)
+            }
             TextAlignmentMode::Fit => {
                 self.placement.width_factor = span / (natural * self.placement.height)
             }
@@ -119,7 +158,20 @@ impl SingleLineText {
     /// The words of an edited projection (see [`Self::projection`]): escapes
     /// and the width and oblique codes are gone, and a line break is a space.
     pub fn contents_of_projection(projected: &str) -> String {
-        crate::text::plain_text_of(projected, 0..projected.len()).replace(['\r', '\n'], " ")
+        let Ok(parsed) = text::parse(projected) else {
+            return text::plain_text_of(projected, 0..projected.len()).replace(['\r', '\n'], " ");
+        };
+        // The editor shows decoration switches as styling; put them back as
+        // legacy TEXT codes, without taking escaped \L or \O for switches.
+        let mut contents = String::with_capacity(projected.len());
+        for node in parsed.nodes {
+            contents.push_str(match node.kind {
+                NodeKind::Format(Format::Underline(_)) => "%%u",
+                NodeKind::Format(Format::Overline(_)) => "%%o",
+                _ => &projected[node.source],
+            });
+        }
+        text::plain_text_of(&contents, 0..contents.len()).replace(['\r', '\n'], " ")
     }
 
     /// The same text with new words. Its place, height, rotation, style and
@@ -132,19 +184,16 @@ impl SingleLineText {
     ) -> Result<Self, &'static str> {
         let mut edited = self.clone();
         edited.contents = contents.into();
+        if edited.contents != self.contents {
+            edited.baseline_offset = None;
+        }
         if edited.contents.is_empty() {
             return Err("the text is empty");
         }
         match self.alignment {
             Some(alignment) => {
-                let width_factor = self.placement.width_factor;
                 edited.resolve_alignment(alignment.mode, alignment.second, style)?;
-                // Align keeps the width factor the text had.
-                if alignment.mode == TextAlignmentMode::Align {
-                    edited.placement.width_factor = width_factor;
-                    edited.placement.height /= width_factor;
-                }
-                edited.validate().map(|_| edited)
+                Ok(edited)
             }
             None => edited.validate().map(|_| edited),
         }
