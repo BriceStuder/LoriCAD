@@ -525,7 +525,13 @@ while cursor input is relative at prompts with a base. `#` forces absolute and
   command line puts it in brackets after the question; dynamic input moves it
   to a fainter second line under the question (`dynamic_overlay/layout.rs`),
   so the box keeps its 340-point width limit. A command that wants a tip sets
-  it on its `Options`; do not add the key to the message.
+  it on its `Options`; do not add the key to the message. Where Delete also
+  answers a grip edit, the tip names both keys ("Ctrl/Del: add/remove vertex"):
+  Delete on its own (`app/ctrl_watch.rs`, answers in `grips/keys.rs`) answers
+  Remove vertex on a polyline's vertex grip, and Convert to line on the
+  middle grip of an arc segment, and only when nothing is typed in the command
+  line or a dynamic-input field; anywhere else it does nothing and keeps its
+  usual meaning.
 - `app/dynamic_input.rs` arbitrates keyboard ownership and submits answers.
   The raw-input hook captures navigation before egui applies spatial focus
   movement, so Tab follows semantic fields and Down opens options. The docked
