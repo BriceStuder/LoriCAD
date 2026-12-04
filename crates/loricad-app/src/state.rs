@@ -387,7 +387,7 @@ impl AppState {
             || self.cmdline.sysvar.is_some()
             || self.file_work_stalled()
             || self.docs[self.active].view.has_warm_grips()
-            || !self.docs[self.active].selection.is_empty()
+            || self.has_selection_or_pick()
     }
 
     /// Esc: cancel the running command, else a half-typed variable prompt, else

@@ -32,6 +32,11 @@ impl AppState {
         doc.view.schema_pick().filter(|item| schema.contains(*item))
     }
 
+    /// Something Esc would deselect: objects, or a parameter or action.
+    pub(crate) fn has_selection_or_pick(&self) -> bool {
+        !self.docs[self.active].selection.is_empty() || self.schema_pick().is_some()
+    }
+
     /// Esc with nothing running: nothing selected, nothing picked.
     pub(crate) fn clear_selection_and_pick(&mut self) {
         let doc = &mut self.docs[self.active];

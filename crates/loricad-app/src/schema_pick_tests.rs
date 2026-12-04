@@ -23,6 +23,18 @@ fn a_click_picks_an_item_and_a_click_on_an_object_or_nothing_drops_it() {
 }
 
 #[test]
+fn escape_drops_a_pick() {
+    let mut state = editing_bar();
+    add_parameter(&mut state);
+    state.click_schema(Some(PARAMETER));
+    // The Cancel command is on offer, and it deselects.
+    assert!(state.can_cancel());
+    state.cancel();
+    assert_eq!(state.schema_pick(), None);
+    assert!(!state.can_cancel());
+}
+
+#[test]
 fn a_pick_only_works_in_the_block_editor() {
     let mut state = crate::state::AppState::new();
     state.click_schema(Some(PARAMETER));
