@@ -5,7 +5,7 @@ use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Stroke};
 use loricad_commands::Prompt as Ask;
 use loricad_ui::icons;
 
-use super::layout::{GAP, HEIGHT};
+use super::layout::{GAP, HEIGHT, TIP_LINE};
 use crate::app::dynamic_boxes::{area, box_fill, dynamic_filter};
 use crate::app::dynamic_input::field_id;
 use crate::cmdline::{CmdOption, Prompt};
@@ -30,23 +30,41 @@ pub(super) fn prompt_box(
     input: &mut DynamicInputState,
     look: &Look,
     prompt: &Prompt,
-    text: &str,
+    (text, tip): (&str, Option<&str>),
     rect: Rect,
 ) {
     let (grey, ink) = (look.grey, look.ink);
     area(ctx, (uid, "prompt"), rect, |ui, rect| {
         box_fill(ui, rect, grey, ink);
-        let text_rect = rect.shrink2(egui::vec2(5.0, 2.0));
+        let (first, second) = rect.split_top_bottom_at_y(rect.top() + HEIGHT);
+        let text_rect = first.shrink2(egui::vec2(5.0, 2.0));
         let arrow_width = if prompt.options.is_empty() { 0.0 } else { 24.0 };
         ui.put(
             Rect::from_min_max(text_rect.min, text_rect.max - egui::vec2(arrow_width, 0.0)),
             egui::Label::new(egui::RichText::new(text).font(look.font.clone()).color(ink))
                 .truncate(),
         );
+        // The tip, on its own line under the question, a little fainter.
+        if let Some(tip) = tip {
+            let tip_rect = Rect::from_min_size(
+                egui::pos2(second.left() + 5.0, second.top() - 3.0),
+                egui::vec2(second.width() - 10.0, TIP_LINE),
+            );
+            let faint = ink.gamma_multiply(0.75);
+            ui.put(
+                tip_rect,
+                egui::Label::new(
+                    egui::RichText::new(tip)
+                        .font(look.font.clone())
+                        .color(faint),
+                )
+                .truncate(),
+            );
+        }
         if !prompt.options.is_empty() {
             let button = ui
                 .put(
-                    Rect::from_min_max(egui::pos2(rect.right() - 24.0, rect.top()), rect.max),
+                    Rect::from_min_max(egui::pos2(rect.right() - 24.0, rect.top()), first.max),
                     loricad_ui::icon_set::Icon::new(icons::DYNAMIC_INPUT_OPTIONS, 14.0)
                         .clickable()
                         .color(ink),

@@ -24,7 +24,9 @@ use loricad_ui::key;
 use crate::state::AppState;
 
 mod dimensions;
+mod prompt;
 use dimensions::{has_dimension, point_dimensions};
+use prompt::{message, tip};
 
 /// Scale factors at or below this are refused.
 const MIN_FACTOR: f64 = 1e-9;
@@ -213,22 +215,7 @@ fn ask(
             .filter_map(|h| result(mode, h, base, from_pointer(mode, base, at, zero)))
             .collect()
     };
-    let message = match (mode, copy) {
-        (Mode::Stretch, false) => key!("Specify stretch point"),
-        (Mode::Stretch, true) => key!("Specify stretch point (copy)"),
-        (Mode::Lengthen, false) => key!("Specify new end point"),
-        (Mode::Lengthen, true) => key!("Specify new end point (copy)"),
-        (Mode::AddVertex, _) => key!("Specify new vertex"),
-        (Mode::ToArc, _) => key!("Specify a point on the arc"),
-        (Mode::Move, false) => key!("Specify move point"),
-        (Mode::Move, true) => key!("Specify move point (copy)"),
-        (Mode::Rotate, false) => key!("Specify rotation angle"),
-        (Mode::Rotate, true) => key!("Specify rotation angle (copy)"),
-        (Mode::Scale, false) => key!("Specify scale factor"),
-        (Mode::Scale, true) => key!("Specify scale factor (copy)"),
-        (Mode::Mirror, false) => key!("Specify second point of mirror line"),
-        (Mode::Mirror, true) => key!("Specify second point of mirror line (copy)"),
-    };
+    let message = message(mode, copy);
     macro_rules! options {
         ($options:expr) => {{
             let mut options = $options
@@ -243,6 +230,9 @@ fn ask(
             }
             if has_dimension(hot) {
                 options = options.no_dynamic_input();
+            }
+            if let Some(tip) = tip(mode, &hot) {
+                options = options.tip(tip);
             }
             // Ctrl answers this one (see `AppState::cycle_grip_option`).
             if lengthenable(&hot) {
@@ -887,6 +877,41 @@ mod tests {
         assert!(state.cmd_prompt().text.starts_with("Specify stretch point"));
         submit(&mut state, "-3,4");
         assert_eq!(entities(&state), [line(p(-3.0, 4.0), p(10.0, 0.0))]);
+    }
+
+    #[test]
+    fn the_prompt_says_what_a_tap_of_ctrl_leads_to() {
+        let hinted = |state: &mut AppState, hint: &str| {
+            let text = state.cmd_prompt().text.to_string();
+            assert!(text.contains(hint), "{text}");
+        };
+        let cycle = |state: &mut AppState| {
+            state.cycle_grip_option();
+            state.settle_command();
+        };
+        let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
+        hinted(&mut state, "(Tap Ctrl to lengthen)");
+        cycle(&mut state);
+        hinted(&mut state, "(Tap Ctrl to stretch)");
+        submit(&mut state, "c");
+        hinted(&mut state, "(copy) (Tap Ctrl to stretch)");
+        cycle(&mut state);
+        hinted(&mut state, "(copy) (Tap Ctrl to lengthen)");
+
+        // The end of an open polyline lengthens; its middle vertex adds one.
+        let mut state = begin(&[zigzag()], &[(0, 0)]);
+        hinted(&mut state, "(Tap Ctrl to lengthen)");
+        let mut state = begin(&[zigzag()], &[(0, 1)]);
+        hinted(&mut state, "(Tap Ctrl to add a vertex)");
+        cycle(&mut state);
+        hinted(&mut state, "(Tap Ctrl to stretch)");
+
+        // Nothing to say where Ctrl does nothing.
+        let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 2)]);
+        assert!(!state.cmd_prompt().text.contains("Ctrl"));
+        let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
+        submit(&mut state, "");
+        assert!(!state.cmd_prompt().text.contains("Ctrl"), "moving");
     }
 
     #[test]
