@@ -27,7 +27,7 @@ Keep it current: when something here is built, delete its line in the same chang
 - Object isolation: it lasts for the session only (AutoCAD can keep it in the file, `OBJECTISOLATIONMODE`), and a hatch is not kept behind its boundary after a Draw Order change.
 - Overkill: a line or arc lying wholly on a polyline segment goes, but one that only overlaps a segment is not merged into it; redirecting associations to the survivor, AutoCAD conformance fixtures.
 - Match Properties: the Settings dialog (the Settings option works at the command line, switching one property at a time; the choice lasts the session and is not saved), and the properties we have no object for (transparency, thickness, plot style, viewport, table, material).
-- Grips: AutoCAD's hover menu. Its polyline choices (Add vertex, Remove vertex, Convert to arc or line) work as options of the grip's prompt, and Ctrl switches Stretch and Add vertex; Add vertex on an end vertex adds beyond the end.
+- Grips: AutoCAD's hover menu. Its polyline choices (Add vertex, Remove vertex, Convert to arc or line) work as options of the grip's prompt, and Ctrl switches Stretch and Add vertex; Add vertex on an end vertex adds beyond the end. Delete answers Remove vertex or Convert to line during a polyline grip edit (no AutoCAD equivalent: its grip menu only); not built: Delete on an arc's, a spline's or any other object's grip, and Delete does not remove several vertices at once. Checks still owed: the Delete key and the "Ctrl/Del" tips seen on Linux, and in the French, German and Italian interface.
 
 ## Selection, snapping and input
 

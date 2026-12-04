@@ -3,6 +3,8 @@
 
 use loricad_ui::key;
 
+use loricad_core::VertexGrip;
+
 use super::{lengthenable, polyline_grip, Hot, Mode};
 
 pub(super) fn message(mode: Mode, copy: bool) -> &'static str {
@@ -24,14 +26,36 @@ pub(super) fn message(mode: Mode, copy: bool) -> &'static str {
     }
 }
 
+/// What Delete does to a polyline's grip (see `keys.rs`).
+#[derive(Clone, Copy, PartialEq)]
+enum Delete {
+    Nothing,
+    Remove,
+    Straighten,
+}
+
 /// What a tap of Ctrl leads to, the same choice as the first of the options
-/// Ctrl answers: the end of an open polyline lengthens rather than adding a
-/// vertex. None where Ctrl does nothing.
+/// Ctrl answers (the end of an open polyline lengthens rather than adding a
+/// vertex), and what Delete does. None where neither key does anything.
 pub(super) fn tip(mode: Mode, hot: &[Hot]) -> Option<&'static str> {
-    match mode {
-        Mode::Stretch if lengthenable(hot) => Some(key!("Ctrl: lengthen")),
-        Mode::Stretch if polyline_grip(hot).is_some() => Some(key!("Ctrl: add vertex")),
-        Mode::Lengthen | Mode::AddVertex | Mode::ToArc => Some(key!("Ctrl: stretch")),
-        _ => None,
-    }
+    let grip = polyline_grip(hot);
+    let delete = match (mode, grip) {
+        (Mode::Stretch | Mode::Lengthen, Some(VertexGrip::Vertex(_))) => Delete::Remove,
+        (Mode::Stretch | Mode::Lengthen, Some(VertexGrip::Segment { arc: true, .. })) => {
+            Delete::Straighten
+        }
+        _ => Delete::Nothing,
+    };
+    Some(match (mode, delete) {
+        (Mode::Stretch, Delete::Remove) if lengthenable(hot) => {
+            key!("Ctrl/Del: lengthen/remove vertex")
+        }
+        (Mode::Stretch, _) if lengthenable(hot) => key!("Ctrl: lengthen"),
+        (Mode::Stretch, Delete::Remove) => key!("Ctrl/Del: add/remove vertex"),
+        (Mode::Stretch, Delete::Straighten) => key!("Ctrl/Del: add vertex/straighten"),
+        (Mode::Stretch, _) if grip.is_some() => key!("Ctrl: add vertex"),
+        (Mode::Lengthen, Delete::Remove) => key!("Ctrl/Del: stretch/remove vertex"),
+        (Mode::Lengthen | Mode::AddVertex | Mode::ToArc, _) => key!("Ctrl: stretch"),
+        _ => return None,
+    })
 }
