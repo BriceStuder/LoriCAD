@@ -14,7 +14,8 @@
 //! polyline also offers Add vertex (a point on the segment) and, for a vertex,
 //! Remove vertex; the middle of a straight segment offers Convert to arc (a
 //! point on the arc) and that of an arc Convert to line. Ctrl switches between
-//! Stretch and Add vertex too.
+//! Stretch and Add vertex too, and Delete removes the vertex or straightens
+//! the arc (see `keys.rs`).
 
 use loricad_canvas::GripHit;
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions};
@@ -24,6 +25,7 @@ use loricad_ui::key;
 use crate::state::AppState;
 
 mod dimensions;
+mod keys;
 mod prompt;
 use dimensions::{has_dimension, point_dimensions};
 use prompt::{message, tip};
@@ -39,21 +41,6 @@ impl AppState {
             return;
         }
         self.start_command("Stretch", move |ed| edit_grips(ed, &hits));
-    }
-
-    /// Ctrl while editing an end grip: switch between Stretch and Lengthen.
-    /// Does nothing when the waiting prompt offers neither.
-    pub fn cycle_grip_option(&mut self) {
-        let label = self.waiting().and_then(|ask| {
-            ask.keywords
-                .iter()
-                .map(|k| k.label.as_str())
-                .find(|l| matches!(*l, "Lengthen" | "Stretch" | "Add vertex"))
-                .map(str::to_owned)
-        });
-        if let Some(label) = label {
-            self.answer_keyword(&label);
-        }
     }
 
     /// Esc with grips picked but not used: forget them.
@@ -897,12 +884,24 @@ mod tests {
         hinted(&mut state, "(copy) (Ctrl: lengthen)");
 
         // The end of an open polyline lengthens; its middle vertex adds one.
+        // Delete removes either; after a tap it still removes the end.
         let mut state = begin(&[zigzag()], &[(0, 0)]);
-        hinted(&mut state, "(Ctrl: lengthen)");
+        hinted(&mut state, "(Ctrl/Del: lengthen/remove vertex)");
+        cycle(&mut state);
+        hinted(&mut state, "(Ctrl/Del: stretch/remove vertex)");
         let mut state = begin(&[zigzag()], &[(0, 1)]);
-        hinted(&mut state, "(Ctrl: add vertex)");
+        hinted(&mut state, "(Ctrl/Del: add/remove vertex)");
         cycle(&mut state);
         hinted(&mut state, "(Ctrl: stretch)");
+        // The middle of a straight segment, then of an arc one.
+        let mut state = begin(&[zigzag()], &[(0, 3)]);
+        hinted(&mut state, "(Ctrl: add vertex)");
+        let mut bent = zigzag();
+        if let Entity::Polyline { bulges, .. } = &mut bent {
+            *bulges = vec![0.5, 0.0, 0.0];
+        }
+        let mut state = begin(&[bent], &[(0, 3)]);
+        hinted(&mut state, "(Ctrl/Del: add vertex/straighten)");
 
         // Nothing to say where Ctrl does nothing.
         let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 2)]);
@@ -1136,6 +1135,40 @@ mod tests {
             panic!()
         };
         assert!(bulges.is_empty());
+    }
+
+    #[test]
+    fn delete_removes_a_vertex_or_straightens_an_arc_unless_typing() {
+        let mut state = begin(&[zigzag()], &[(0, 1)]);
+        state.cmdline.input = "1".into();
+        assert!(!state.delete_grip_vertex(), "Delete edits the typed text");
+        state.cmdline.input.clear();
+        assert!(state.delete_grip_vertex());
+        state.settle_command();
+        assert!(!state.command_running());
+        let Entity::Polyline { points, .. } = entity(&state) else {
+            panic!()
+        };
+        assert_eq!(points, [p(0.0, 0.0), p(10.0, 10.0)]);
+
+        let mut bent = zigzag();
+        if let Entity::Polyline { bulges, .. } = &mut bent {
+            *bulges = vec![0.5, 0.0, 0.0];
+        }
+        let mut state = begin(&[bent], &[(0, 3)]);
+        assert!(state.delete_grip_vertex());
+        state.settle_command();
+        let Entity::Polyline { bulges, .. } = entity(&state) else {
+            panic!()
+        };
+        assert!(bulges.iter().all(|b| *b == 0.0), "{bulges:?}");
+
+        // Nothing for a line's end or a straight segment's middle.
+        let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
+        assert!(!state.delete_grip_vertex());
+        let mut state = begin(&[zigzag()], &[(0, 3)]);
+        assert!(!state.delete_grip_vertex());
+        assert!(state.command_running());
     }
 
     #[test]
