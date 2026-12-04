@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 /// content keeps to its width: `app/dynamic_tests/dialog_spill*` (the
 /// dialogs the app draws) or a test in the file itself.
 const COVERED: &[&str] = &[
+    "crates/loricad-app/src/app/alias_editor.rs",
     "crates/loricad-app/src/app/attribute_definition_dialog.rs",
     "crates/loricad-app/src/app/attribute_editor_dialog.rs",
     "crates/loricad-app/src/app/attribute_values_dialog.rs",
