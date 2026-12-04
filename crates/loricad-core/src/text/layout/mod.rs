@@ -11,6 +11,7 @@
 //! vertical flow and mixed-direction (bidi) lines. Each of those is
 //! reported as a [`LayoutIssue`] rather than dropped without a word.
 
+mod alignment;
 mod items;
 mod lines;
 mod spacing;
@@ -167,6 +168,9 @@ pub(super) const LINE_PITCH: f64 = 5.0 / 3.0;
 pub(super) const DEFAULT_TAB: f64 = 4.0;
 /// The width of an empty text's frame, in text heights.
 const EMPTY_WIDTH: f64 = 0.6;
+const EPS: f64 = 1e-9;
+/// AutoCAD treats a reference width below a tenth of the nominal height as unbounded.
+const MIN_WRAP_WIDTH_PER_HEIGHT: f64 = 0.1;
 
 /// What layout reads from the entity and style.
 pub(super) struct Params {
@@ -176,7 +180,7 @@ pub(super) struct Params {
     pub spacing_factor: f64,
     pub width_factor: f64,
     pub oblique: f64,
-    pub include_trailing_spaces: bool,
+    pub single_line: bool,
     /// The style's own bold and italic.
     pub bold: bool,
     pub italic: bool,
@@ -259,12 +263,15 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
             },
             |f| font::Metrics {
                 cap_height: f.metrics.cap_height,
+                average_width: None,
                 descent: f.metrics.descender,
             },
         ),
         params: Params {
             height: text.nominal_height,
-            wrap: (text.reference_width > 0.0).then_some(text.reference_width),
+            wrap: (text.reference_width > 0.0
+                && text.reference_width >= MIN_WRAP_WIDTH_PER_HEIGHT * text.nominal_height)
+                .then_some(text.reference_width),
             spacing_style: text.line_spacing.style,
             spacing_factor: text.line_spacing.factor,
             width_factor: if text.single_line {
@@ -277,7 +284,7 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
             } else {
                 style.oblique_radians
             },
-            include_trailing_spaces: text.single_line,
+            single_line: text.single_line,
             bold: matches!(
                 style.font,
                 FontDescriptor::TrueType { bold: true, .. }
@@ -303,12 +310,43 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
         text.attachment,
         &mut layout,
     );
+    if !text.single_line {
+        fit_first_line_ascent(&mut layout);
+    }
     layout.frame_width = match cx.params.wrap {
         Some(width) => width,
         None => layout.actual_width.max(EMPTY_WIDTH * cx.params.height),
     };
     layout.frame_height = layout.actual_height.max(text.reference_height);
     layout
+}
+
+/// Make room above the nominal cap for accents on the first line.
+fn fit_first_line_ascent(layout: &mut TextLayout) {
+    let Some(first) = layout.lines.first() else {
+        return;
+    };
+    let extra = layout.glyphs[first.glyphs.clone()]
+        .iter()
+        .filter_map(|glyph| {
+            let bounds = font::face_of(glyph.face)?
+                .glyph_bounding_box(rustybuzz::ttf_parser::GlyphId(glyph.id))?;
+            Some(glyph.y + f64::from(bounds.y_max) * glyph.scale_y)
+        })
+        .fold(0.0_f64, f64::max);
+    if extra <= 0.0 {
+        return;
+    }
+    for glyph in &mut layout.glyphs {
+        glyph.y -= extra;
+    }
+    for line in &mut layout.lines {
+        line.baseline -= extra;
+    }
+    for decoration in &mut layout.decorations {
+        decoration.y -= extra;
+    }
+    layout.actual_height += extra;
 }
 
 #[cfg(test)]

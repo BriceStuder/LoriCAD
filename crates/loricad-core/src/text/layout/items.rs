@@ -3,7 +3,8 @@
 
 use std::ops::Range;
 
-use rustybuzz::UnicodeBuffer;
+use rustybuzz::ttf_parser::Tag;
+use rustybuzz::{Feature, GlyphBuffer, UnicodeBuffer};
 
 use super::{Context, LayoutDiagnostic, LayoutIssue};
 use crate::text::font::{self, FontFace};
@@ -197,15 +198,10 @@ impl Builder<'_> {
             return;
         }
         let face = s.outline_face();
-        let (Some(hb), Some(metrics)) = (font::face_of(face), font::metrics_of(face)) else {
+        let Some((shaped, scale, tracking)) = self.shape_outline(text, &s, face) else {
             return;
         };
-        let scale = s.height / metrics.cap_height;
         let across = scale * cx.params.width_factor * s.width;
-        let mut buffer = UnicodeBuffer::new();
-        buffer.push_str(text);
-        buffer.guess_segment_properties();
-        let shaped = rustybuzz::shape(hb, &[], buffer);
         let (infos, positions) = (shaped.glyph_infos(), shaped.glyph_positions());
 
         let mut starts: Vec<usize> = infos.iter().map(|i| i.cluster as usize).collect();
@@ -246,7 +242,7 @@ impl Builder<'_> {
                 i += 1;
             }
             // Tracking adds its space once, however many glyphs make the cluster.
-            cluster.advance = (cluster.advance + s.tracking_extra()).max(0.0);
+            cluster.advance = (cluster.advance + tracking).max(0.0);
             let at = starts.partition_point(|&v| v <= start);
             let end = starts.get(at).copied().unwrap_or(text.len());
             let piece = text.get(start..end).unwrap_or("");
@@ -265,23 +261,18 @@ impl Builder<'_> {
     /// Shape `text` as one run at `size` times the text height: its glyphs
     /// with their pen offsets, and the run's advance.
     fn shape_flat(&self, text: &str, state: usize, size: f64) -> (Vec<ShapedGlyph>, f64) {
+        if text.is_empty() {
+            return (Vec::new(), 0.0);
+        }
         let s = self.states[state];
         if let Some(look) = stroke::look(self.cx, &s) {
             return self.shape_flat_stroke(&look, text, state, size);
         }
         let face = s.outline_face();
-        let (Some(hb), Some(metrics)) = (font::face_of(face), font::metrics_of(face)) else {
+        let Some((shaped, scale, tracking)) = self.shape_outline(text, &s, face) else {
             return (Vec::new(), 0.0);
         };
-        if text.is_empty() {
-            return (Vec::new(), 0.0);
-        }
-        let scale = s.height / metrics.cap_height;
         let across = scale * self.cx.params.width_factor * s.width * size;
-        let mut buffer = UnicodeBuffer::new();
-        buffer.push_str(text);
-        buffer.guess_segment_properties();
-        let shaped = rustybuzz::shape(hb, &[], buffer);
         let mut pen = 0.0;
         let mut glyphs = Vec::new();
         for (info, pos) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
@@ -291,9 +282,35 @@ impl Builder<'_> {
                 dx: pen + f64::from(pos.x_offset) * across,
                 dy: f64::from(pos.y_offset) * scale * size,
             });
-            pen += (f64::from(pos.x_advance) * across + s.tracking_extra() * size).max(0.0);
+            pen += (f64::from(pos.x_advance) * across + tracking * size).max(0.0);
         }
         (glyphs, pen)
+    }
+
+    fn shape_outline(
+        &self,
+        text: &str,
+        s: &CharState,
+        face: FontFace,
+    ) -> Option<(GlyphBuffer, f64, f64)> {
+        let hb = font::face_of(face)?;
+        let metrics = font::metrics_of(face)?;
+        let scale = s.height / metrics.cap_height;
+        let mut buffer = UnicodeBuffer::new();
+        buffer.push_str(text);
+        buffer.guess_segment_properties();
+        // AutoCAD MTEXT uses unkerned advances and rounds tracking toward
+        // zero in font units, using the font's average character width.
+        let mut features = &[][..];
+        let no_kerning = [Feature::new(Tag::from_bytes(b"kern"), 0, ..)];
+        let mut tracking = s.tracking_extra();
+        if !self.cx.params.single_line && matches!(face, FontFace::System(_)) {
+            features = &no_kerning;
+            if let Some(width) = metrics.average_width {
+                tracking = ((s.tracking - 1.0) * width).trunc() * scale;
+            }
+        }
+        Some((rustybuzz::shape(hb, features, buffer), scale, tracking))
     }
 
     /// A stack: the numerator over the denominator at a smaller size, with

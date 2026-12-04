@@ -2,17 +2,17 @@
 
 use std::ops::Range;
 
+use super::alignment::{align_line, Aligned, Gap};
 use super::items::{CharState, Elem};
 use super::spacing::{gap_above, spacing_of, Spacing};
 use super::{
     CaretStop, Context, Decoration, DecorationKind, LaidOutLine, PositionedGlyph, TextLayout,
-    DEFAULT_TAB, LINE_PITCH,
+    DEFAULT_TAB, EPS, LINE_PITCH,
 };
 use crate::mtext::{LineSpacingStyle, MTextAttachment};
 use crate::text::font;
 use crate::text::paragraph::{ParagraphAlignment, ParagraphStyle};
 
-const EPS: f64 = 1e-9;
 /// Slants beyond this are clamped, since the shear grows without bound.
 const MAX_SLANT_DEGREES: f64 = 85.0;
 
@@ -334,7 +334,7 @@ pub(super) fn place(
             prev,
             next: None,
         });
-        if p.include_trailing_spaces {
+        if p.single_line {
             visible = x;
         }
         out.lines.push(LaidOutLine {
@@ -403,60 +403,6 @@ pub(super) fn place(
                 .fold(baseline, f64::min)
         };
     out.actual_height = -bottom.min(lowest);
-}
-
-/// A space's end on a line: what lies after it moves when the line is
-/// justified.
-struct Gap {
-    x: f64,
-    glyph: usize,
-    caret: usize,
-}
-
-/// A line that is not left aligned, to be moved once the width is known.
-struct Aligned {
-    line: usize,
-    align: ParagraphAlignment,
-    justify: bool,
-    visible: f64,
-    gaps: Vec<Gap>,
-    glyphs: Range<usize>,
-    carets: Range<usize>,
-    decorations: Range<usize>,
-}
-
-/// Move a line to the right or centre of `target`, or spread its words to
-/// fill it.
-fn align_line(out: &mut TextLayout, a: &Aligned, target: f64) {
-    let room = (target - a.visible).max(0.0);
-    let (offset, extra) = match a.align {
-        ParagraphAlignment::Right => (room, 0.0),
-        ParagraphAlignment::Center => (room / 2.0, 0.0),
-        ParagraphAlignment::Justified if a.justify && !a.gaps.is_empty() => {
-            (0.0, room / a.gaps.len() as f64)
-        }
-        _ => return,
-    };
-    let after = |pass: &dyn Fn(&Gap) -> bool| {
-        offset + extra * a.gaps.iter().filter(|g| pass(g)).count() as f64
-    };
-    for i in a.glyphs.clone() {
-        let dx = after(&|g| g.glyph <= i);
-        out.glyphs[i].x += dx;
-    }
-    for j in a.carets.clone() {
-        let dx = after(&|g| g.caret <= j);
-        out.carets[j].x += dx;
-    }
-    for d in a.decorations.clone() {
-        let (dx0, dx1) = (
-            after(&|g| g.x <= out.decorations[d].x0 + EPS),
-            after(&|g| g.x <= out.decorations[d].x1 + EPS),
-        );
-        out.decorations[d].x0 += dx0;
-        out.decorations[d].x1 += dx1;
-    }
-    out.lines[a.line].width += offset + extra * a.gaps.len() as f64;
 }
 
 /// Add a line under, over or through `x0..x1`, joining it to one just before.

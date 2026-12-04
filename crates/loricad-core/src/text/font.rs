@@ -6,7 +6,7 @@ pub use system::system_font_families;
 
 use std::sync::OnceLock;
 
-use rustybuzz::ttf_parser::{GlyphId, OutlineBuilder};
+use rustybuzz::ttf_parser::{GlyphId, OutlineBuilder, Tag};
 use rustybuzz::Face;
 
 /// A bundled face, a loaded system outline face, or LC Roman.
@@ -103,21 +103,32 @@ pub(crate) fn face() -> Option<&'static Face<'static>> {
 pub(crate) struct Metrics {
     /// The height of a capital letter, which is what a text height means.
     pub cap_height: f64,
+    /// The OS/2 average character width, if the outline font declares it.
+    pub average_width: Option<f64>,
     /// Below the baseline, positive.
     pub descent: f64,
 }
 
 pub(crate) fn metrics(face: &Face) -> Metrics {
     let em = f64::from(face.units_per_em());
-    // The height of an H: older fonts leave the OS/2 cap height unset.
-    let cap = face
-        .glyph_index('H')
-        .and_then(|g| face.glyph_bounding_box(g))
+    // AutoCAD measures outline text height using the outline of 'A'.
+    let cap = ['A', 'H']
+        .into_iter()
+        .filter_map(|c| face.glyph_bounding_box(face.glyph_index(c)?))
         .map(|b| f64::from(b.y_max))
+        .find(|height| *height > 0.0)
         .or_else(|| face.capital_height().map(f64::from))
         .unwrap_or(0.7 * em);
+    let average_width = face
+        .raw_face()
+        .table(Tag::from_bytes(b"OS/2"))
+        .and_then(|table| table.get(2..4)?.try_into().ok())
+        .map(i16::from_be_bytes)
+        .filter(|width| *width > 0)
+        .map(f64::from);
     Metrics {
         cap_height: cap.max(1.0),
+        average_width,
         descent: f64::from(face.descender()).abs(),
     }
 }
