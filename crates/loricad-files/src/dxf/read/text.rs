@@ -65,6 +65,12 @@ pub(super) fn value_of(record: &str, code: i32, raw: &str) -> String {
     }
 }
 
+/// Whether two MTEXT contents read the same once formatting is set aside.
+fn same_words(a: &str, b: &str) -> bool {
+    let words = |text: &str| loricad_core::text::plain_text_of(text, 0..text.len());
+    loricad_core::text::parse(a).is_ok() && words(a) == words(b)
+}
+
 impl Importer {
     /// AutoCAD puts some paragraph controls in an extension dictionary's
     /// ACAD_MTEXT_2008_RT record rather than in the entity's own text groups.
@@ -259,11 +265,15 @@ impl Importer {
             .and_then(|n| self.text_styles.by_name.get(&decode(n).to_lowercase()))
             .copied()
             .unwrap_or(TextStyleId::STANDARD);
-        let restored = super::clips::extension_dictionary(record)
+        let own = percent_codes(&decode(&contents), true);
+        // The record is a cache AutoCAD writes beside the entity. Another
+        // program may edit the entity's own groups and leave it behind, so
+        // it is used only while it holds the same words.
+        let contents = super::clips::extension_dictionary(record)
             .and_then(|handle| self.mtext_round_trip.get(&handle))
             .map(|contents| percent_codes(&decode(contents), true))
-            .filter(|contents| loricad_core::text::parse(contents).is_ok());
-        let contents = restored.unwrap_or_else(|| percent_codes(&decode(&contents), true));
+            .filter(|restored| same_words(restored, &own))
+            .unwrap_or(own);
         let mut text = MText::new(at, height, contents, style);
         text.reference_width = record.number(41).filter(|w| *w > 0.0).unwrap_or(0.0);
         text.attachment = record
@@ -492,6 +502,25 @@ mod tests {
         assert_eq!(restored[0].contents, r"\pxqc;A\PB");
         assert_eq!(restored[0].attachment, MTextAttachment::BottomRight);
         assert_eq!(texts(text.as_bytes())[0].contents, r"A\PB");
+    }
+
+    #[test]
+    fn a_round_trip_record_that_no_longer_matches_the_entity_is_ignored() {
+        let bytes = file(concat!(
+            "5\nA\n102\n{ACAD_XDICTIONARY\n360\nB\n102\n}\n",
+            "10\n0\n20\n0\n40\n2\n41\n20\n71\n9\n1\nEDITED\n",
+        ));
+        let text = String::from_utf8(bytes).unwrap();
+        let entities = text.strip_suffix("0\nEOF\n").unwrap();
+        let objects = concat!(
+            "0\nSECTION\n2\nOBJECTS\n",
+            "0\nDICTIONARY\n5\nB\n330\nA\n3\nACAD_MTEXT_2008_RT\n360\nC\n",
+            "0\nXRECORD\n5\nC\n330\nB\n100\nAcDbXrecord\n40\n2109.0\n",
+            "1\n\\pxqc;OLD\n",
+            "0\nENDSEC\n0\nEOF\n",
+        );
+        let read = texts(format!("{entities}{objects}").as_bytes());
+        assert_eq!(read[0].contents, "EDITED");
     }
 
     #[test]
