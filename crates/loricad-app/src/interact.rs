@@ -151,21 +151,15 @@ impl AppState {
                 }
             }
             None => {
-                let mut prompt = runner.prompt().and_then(canvas_prompt);
+                // A one-shot TK chain explicitly requests axis locking.
+                let mut prompt = runner
+                    .prompt()
+                    .and_then(|ask| canvas_prompt(ask, self.once.tracking_chain()));
                 // Picking an object for a field while the text editor is open.
                 if prompt.is_none() && doc.mtext_editor.as_ref().is_some_and(|e| e.field_pick) {
                     prompt = Some(PointPrompt {
-                        base: None,
-                        ghost: None,
-                        ghost_style: loricad_canvas::GhostStyle::Normal,
-                        snap_geometry: Default::default(),
-                        rubber_band: false,
-                        marker: None,
                         pick: true,
-                        pick_locked: false,
-                        sweep: false,
-                        no_snap: false,
-                        along: None,
+                        ..PointPrompt::default()
                     });
                 }
                 // After the base of `FRO` or the first of `M2P` the rubber
@@ -427,7 +421,7 @@ impl AppState {
 }
 
 /// What the canvas should do for a prompt, if it takes points.
-fn canvas_prompt(ask: &Ask) -> Option<PointPrompt> {
+fn canvas_prompt(ask: &Ask, tracking_chain: bool) -> Option<PointPrompt> {
     (ask.wants == Wants::Object || takes_clicked_points(ask)).then(|| PointPrompt {
         base: ask.base,
         rubber_band: ask.rubber_band,
@@ -435,6 +429,7 @@ fn canvas_prompt(ask: &Ask) -> Option<PointPrompt> {
         pick_locked: ask.pick_locked,
         sweep: ask.sweep,
         no_snap: ask.no_snap,
+        no_ortho: ask.no_ortho && !tracking_chain,
         along: ask.along,
         ghost: ask.ghost.clone(),
         snap_geometry: ask.snap_geometry.clone(),
@@ -477,6 +472,7 @@ mod tests {
             default_hint: None,
             sweep: false,
             no_snap: false,
+            no_ortho: false,
             no_dynamic_input: false,
             along: None,
             turn: false,

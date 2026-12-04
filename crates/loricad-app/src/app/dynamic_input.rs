@@ -106,6 +106,7 @@ fn bare_prompt(wants: Wants, message: String) -> Prompt {
         esc_backs: false,
         sweep: false,
         no_snap: false,
+        no_ortho: false,
         no_dynamic_input: false,
         along: None,
         turn: false,

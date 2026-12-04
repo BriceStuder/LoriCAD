@@ -154,6 +154,8 @@ pub struct PointPrompt {
     pub sweep: bool,
     /// No object snaps, tracking or ortho: the point is where the pointer is.
     pub no_snap: bool,
+    /// Suppress ortho for a free corner while still resolving snaps.
+    pub no_ortho: bool,
     /// The direction of the line the point places, for Tangent and
     /// Perpendicular when there is no base (XLINE's Ang).
     pub along: Option<Point>,

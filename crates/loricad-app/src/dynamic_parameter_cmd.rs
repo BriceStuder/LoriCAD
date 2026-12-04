@@ -147,7 +147,11 @@ pub(super) fn xy_parameter(
     schema: &DynamicBlock,
 ) -> Result<DynamicParameter, Cancelled> {
     let base = ed.get_point(PointOptions::new(key!("Specify base point")))?;
-    let end = ed.get_point(PointOptions::new(key!("Specify opposite corner")).base(base))?;
+    let end = ed.get_point(
+        PointOptions::new(key!("Specify opposite corner"))
+            .base(base)
+            .no_ortho(),
+    )?;
     let named = ask_naming(ed, schema, "Distance", "horizontal distance")?;
     let polar_like = schema.parameters.iter().filter(|p| p.is_xy()).count() + 1;
     let y_label = ask_line(
