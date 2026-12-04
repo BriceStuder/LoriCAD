@@ -11,7 +11,8 @@
 //!   Fence while it is drawn. Esc drops either.
 
 use egui::{Key, Modifiers, PointerButton, Rect, Response, Ui};
-use loricad_core::{Document, Point};
+use loricad_core::block::DynamicItem;
+use loricad_core::{Document, EntityId, Point};
 
 use super::types::{Click, RegionSelect};
 use super::{View, BOX_MIN_PX};
@@ -94,6 +95,16 @@ impl View {
         }
     }
 
+    /// The parameter or action picked in the Block Editor, drawn brighter
+    /// (the app checks it is still in the schema).
+    pub fn schema_pick(&self) -> Option<DynamicItem> {
+        self.schema_pick
+    }
+
+    pub fn set_schema_pick(&mut self, pick: Option<DynamicItem>) {
+        self.schema_pick = pick;
+    }
+
     /// Whether an implied window or a lasso is under way.
     pub fn selection_pending(&self) -> bool {
         self.pending.is_some()
@@ -137,6 +148,27 @@ impl View {
         }
     }
 
+    /// What a click at `at` hits: an object, and in the Block Editor a
+    /// parameter or action of the schema. The schema's names and grip
+    /// squares come before the objects under them, its lines and frames
+    /// after, and an object that is hit leaves no schema item.
+    fn pick_all(
+        &self,
+        document: &Document,
+        rect: Rect,
+        at: Point,
+        tolerance: f64,
+    ) -> (Option<EntityId>, Option<DynamicItem>) {
+        use super::dynamic_overlay::Targets;
+        if let Some(item) = self.schema_hit(document, rect, at, Targets::Marks) {
+            return (None, Some(item));
+        }
+        if let Some(id) = pick_here(document, at, tolerance) {
+            return (Some(id), None);
+        }
+        (None, self.schema_hit(document, rect, at, Targets::Lines))
+    }
+
     /// Only the layer that owned the original press may start a drag; once
     /// started, it may continue beyond that layer or the canvas.
     fn drag_owned(&self, ui: &Ui, rect: Rect) -> bool {
@@ -158,9 +190,13 @@ impl View {
     ) -> Selected {
         let mut out = Selected::default();
         if response.clicked_by(PointerButton::Primary) && !press.taken {
-            out.click = press.cursor.map(|c| Click {
-                entity: pick_here(document, c, press.tolerance),
-                remove: press.shift,
+            out.click = press.cursor.map(|c| {
+                let (entity, item) = self.pick_all(document, rect, c, press.tolerance);
+                Click {
+                    entity,
+                    remove: press.shift,
+                    item,
+                }
             });
         }
         if response.dragged_by(PointerButton::Primary) && !press.taken && self.drag_owned(ui, rect)
@@ -240,14 +276,22 @@ impl View {
             }
         }
         if let (true, Some(at)) = (clicked, press.cursor) {
-            match pick_here(document, at, press.tolerance) {
-                Some(id) => {
+            match self.pick_all(document, rect, at, press.tolerance) {
+                (None, Some(item)) => {
+                    out.click = Some(Click {
+                        entity: None,
+                        remove: press.shift,
+                        item: Some(item),
+                    });
+                }
+                (Some(id), item) => {
                     out.click = Some(Click {
                         entity: Some(id),
                         remove: press.shift,
+                        item,
                     });
                 }
-                None => {
+                (None, None) => {
                     self.pending = Some(Pending::Window(at));
                     out.started_window = true;
                 }

@@ -253,44 +253,13 @@ impl Insert {
         schema
             .parameters
             .iter()
-            .filter(|p| p.grips >= 1)
             .filter_map(|p| {
-                if p.has_point() {
-                    let end = p.end_point(self.dynamic.as_deref()).ok()?;
-                    let grip = DynamicGrip {
-                        parameter: p.id,
-                        index: 0,
-                    };
-                    return Some((grip, map.apply(end)));
-                }
-                let value = p.value(self.dynamic.as_deref()).ok()?;
-                let at = match &p.kind {
-                    DynamicParameterKind::Linear { .. } => {
-                        let axis = p.axis()?;
-                        Point::new(
-                            axis.start.x + axis.dir.0 * value,
-                            axis.start.y + axis.dir.1 * value,
-                        )
-                    }
-                    DynamicParameterKind::Rotation { base, radius, .. } => {
-                        Point::new(base.x + radius * value.cos(), base.y + radius * value.sin())
-                    }
-                    // The middle of the mirror line.
-                    DynamicParameterKind::Flip { base, end } => {
-                        Point::new((base.x + end.x) / 2.0, (base.y + end.y) / 2.0)
-                    }
-                    DynamicParameterKind::Polar { .. }
-                    | DynamicParameterKind::Xy { .. }
-                    | DynamicParameterKind::Point { .. }
-                    | DynamicParameterKind::Visibility { .. }
-                    | DynamicParameterKind::Lookup { .. } => return None,
-                };
-                let at = map.apply(at);
+                let at = p.grip_point(self.dynamic.as_deref())?;
                 let grip = DynamicGrip {
                     parameter: p.id,
                     index: 0,
                 };
-                Some((grip, at))
+                Some((grip, map.apply(at)))
             })
             .collect()
     }
