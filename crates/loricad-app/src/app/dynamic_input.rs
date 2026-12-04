@@ -40,7 +40,7 @@ impl AppState {
         // measured along the path from where it starts. With no base point
         // the first field is X, so a lone number there is that distance too.
         let input = &self.docs[self.active].dynamic_input;
-        let echo = input.echo(&ask, &self.settings.dynamic_input, reading);
+        let shown = input.echo(&ask, &self.settings.dynamic_input, reading);
         let along = (ask.wants == Wants::Point
             && matches!(input.active, Some(Field::Distance | Field::X))
             && input.locks.is_empty()
@@ -51,14 +51,12 @@ impl AppState {
         .map(|p| format!("#*{},{}", p.x, p.y));
         let text = match along {
             Some(text) => Ok(text),
-            None => self.docs[self.active]
-                .dynamic_input
+            None => input
                 .submission(&ask, &self.settings.dynamic_input, reading)
                 .map_err(str::to_owned),
         };
-        // The command line shows what was typed, not the point it gave.
         let result =
-            text.and_then(|text| self.answer_dynamic_as(&text, echo.as_deref().unwrap_or(&text)));
+            text.and_then(|text| self.answer_dynamic_as(&text, shown.as_deref().unwrap_or(&text)));
         match result {
             Ok(()) => self.docs[self.active].dynamic_input.clear(),
             Err(why) => {
