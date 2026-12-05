@@ -58,6 +58,7 @@ mod circle_arc_commands;
 mod clipboard;
 mod cmd_aliases;
 mod cmdline;
+mod colour_row;
 mod colour_ui;
 mod command_language;
 mod command_record;

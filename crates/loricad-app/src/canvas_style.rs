@@ -14,11 +14,10 @@
 //! crosshair dark over the sheet unless the user chose its colour (off the
 //! sheet the canvas keeps it off-white).
 
-use eframe::egui::{self, Color32};
+use eframe::egui::Color32;
 use loricad_canvas::{CanvasStyle, Crosshair, Space};
 use loricad_commands::Command;
-use loricad_ui::{widgets, Colors, Theme};
-use rust_i18n::t;
+use loricad_ui::Colors;
 
 use crate::paper_colour::luminance;
 use crate::settings::{LayoutPaper, Settings};
@@ -97,33 +96,6 @@ fn custom_model(colors: &Colors, background: Color32) -> CanvasStyle {
             ..dark(colors)
         }
     }
-}
-
-/// Model background row, shown under the colour themes it belongs with.
-pub fn settings_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
-    ui.add_space(4.0);
-    ui.label(t!("Model space background"));
-    let [r, g, b, _] = Theme::with_palette(draft.palette)
-        .colors
-        .canvas_bg
-        .to_array();
-    let mut rgb = draft.model_background.unwrap_or([r, g, b]);
-    ui.horizontal_wrapped(|ui| {
-        if ui
-            .color_edit_button_srgb(&mut rgb)
-            .on_hover_text(t!("Choose model space background colour"))
-            .changed()
-        {
-            draft.model_background = Some(rgb);
-        }
-        let [r, g, b] = rgb;
-        ui.label(format!("#{r:02X}{g:02X}{b:02X}"));
-        ui.add_enabled_ui(draft.model_background.is_some(), |ui| {
-            if widgets::secondary_button(ui, theme, &t!("Reset to theme")).clicked() {
-                draft.model_background = None;
-            }
-        });
-    });
 }
 
 fn dark(c: &Colors) -> CanvasStyle {

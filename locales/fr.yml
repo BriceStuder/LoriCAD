@@ -2400,7 +2400,6 @@
 "AutoSnap": "Accrochage aux objets"
 "Autosave": "Sauvegarde automatique"
 "Check for new versions automatically": "Rechercher automatiquement les nouvelles versions"
-"Choose a colour": "Choisir une couleur"
 "Chosen by the system": "Choisi par le système"
 "Click for a window, drag for a lasso": "Clics pour une fenêtre, glisser pour un lasso"
 "Click on empty space, then click again to select by box. Drag to draw a lasso; Space while dragging changes its mode.": "Cliquez dans le vide, puis encore une fois pour sélectionner par fenêtre. Glissez pour tracer un lasso ; Espace pendant le glissé change son mode (sélection  / capture / trajet)."
@@ -3638,9 +3637,7 @@
 "Edit Block In-place": "Modifier le bloc sur place"
 
 # Model space background
-"Model space background": "Fond de l'espace objet"
 "Choose model space background colour": "Choisir la couleur de fond de l'espace objet"
-"Reset to theme": "Rétablir la couleur du thème"
 "Dark paper": "Papier foncé"
 
 # Command Alias Editor
@@ -3649,3 +3646,8 @@
 # Theme tab
 "Theme": "Thème"
 "Crosshair colour": "Couleur du réticule"
+"Model space": "Espace objet"
+"Background": "Arrière-plan"
+"Automatic": "Automatique"
+"Follows the theme": "Suit le thème"
+"Choose the crosshair colour": "Choisir la couleur du réticule"
