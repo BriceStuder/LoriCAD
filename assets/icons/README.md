@@ -83,6 +83,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](raster-quality.svg) | `raster-quality.svg` | gauge | Quality |
 | ![](raster-transparency.svg) | `raster-transparency.svg` | blend | Transparency |
 | ![](block-save.svg) | `block-save.svg` | save | Save Block |
+| ![](colour-reset.svg) | `colour-reset.svg` | rotate-ccw | colour_row.rs |
 | ![](combo-arrow.svg) | `combo-arrow.svg` | chevron-down | menu.rs |
 | ![](command-line-collapse.svg) | `command-line-collapse.svg` | chevron-down | app/command_line.rs |
 | ![](command-line-expand.svg) | `command-line-expand.svg` | chevron-right | app/command_line.rs |
