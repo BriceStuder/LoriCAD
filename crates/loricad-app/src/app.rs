@@ -147,6 +147,15 @@ pub struct LoriCADApp {
     updates: crate::updates::Updates,
 }
 
+/// Rename belongs to the focused row, even when another manager is open.
+pub(crate) fn manager_rename_key(ui: &egui::Ui, focused: bool) -> bool {
+    focused
+        && ui.is_enabled()
+        && ui.input_mut(|input| {
+            input.modifiers.is_none() && input.consume_key(egui::Modifiers::NONE, egui::Key::F2)
+        })
+}
+
 impl LoriCADApp {
     pub fn new(
         theme: Theme,
