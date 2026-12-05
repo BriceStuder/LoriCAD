@@ -14,7 +14,7 @@ pub fn hex(rgb: [u8; 3]) -> String {
 
 /// Edit `value`, where `None` is the default `default`, described as
 /// `default_text` while it is in force. A `warn` text puts a warning sign
-/// after the row that says it on hover.
+/// after the row that says it on hover; true is returned when it is clicked.
 pub fn row(
     ui: &mut egui::Ui,
     theme: &Theme,
@@ -23,7 +23,7 @@ pub fn row(
     default_text: &str,
     hover: &str,
     warn: Option<&str>,
-) {
+) -> bool {
     ui.horizontal_wrapped(|ui| {
         let mut rgb = value.unwrap_or(default);
         if ui
@@ -42,15 +42,15 @@ pub fn row(
                 *value = None;
             }
         });
-        if let Some(text) = warn {
-            warning_sign(ui, text);
-        }
-    });
+        warn.is_some_and(|text| warning_sign(ui, text))
+    })
+    .inner
 }
 
-/// A small amber warning sign that says `text` when hovered.
-fn warning_sign(ui: &mut egui::Ui, text: &str) {
-    let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(16.0), egui::Sense::hover());
+/// A small amber warning sign that says `text` when hovered and is true when
+/// clicked.
+fn warning_sign(ui: &mut egui::Ui, text: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(16.0), egui::Sense::click());
     loricad_ui::icon_set::paint(
         ui.painter(),
         rect.center(),
@@ -59,7 +59,10 @@ fn warning_sign(ui: &mut egui::Ui, text: &str) {
         15.0,
         egui::Color32::from_rgb(235, 170, 40),
     );
-    response.on_hover_text(text);
+    let response = response.on_hover_text(text);
+    response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
 }
 
 #[cfg(test)]

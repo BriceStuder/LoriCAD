@@ -136,7 +136,7 @@ pub fn contrast(a: Color32, b: Color32) -> f64 {
 /// the nearest colour toward white or black (whichever contrasts more) that
 /// does, so its hue is kept as far as the floor allows. A background where
 /// even white or black falls short gets the better of the two.
-fn legible(mark: Color32, background: Color32, floor: f64) -> Color32 {
+pub fn legible(mark: Color32, background: Color32, floor: f64) -> Color32 {
     if contrast(mark, background) >= floor {
         return mark;
     }

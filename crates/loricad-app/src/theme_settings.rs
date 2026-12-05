@@ -13,9 +13,14 @@ use crate::mark_colours::{Mark, MarkColours};
 use crate::settings::{Settings, UI_SCALES};
 use crate::theme_preview::preview;
 
-/// What the canvas does with a colour that is hard to see.
-fn hard_to_see() -> String {
-    t!("May be difficult to see against the background").into_owned()
+/// The warning shown beside a colour that is hard to see, and what a click
+/// on it does.
+fn hard_to_see(click: &str) -> String {
+    format!(
+        "{}
+{click}",
+        t!("May be difficult to see against the background")
+    )
 }
 
 /// Colours: the palette, the crosshair, then for the Model tab and for
@@ -93,15 +98,19 @@ pub fn page(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         cols[1].add_space(6.0);
         widgets::group_box(&mut cols[1], theme, &t!("Crosshair colour"), |ui| {
             let [r, g, b, _] = Crosshair::OFF_WHITE.to_array();
-            colour_row::row(
+            let warn = faint.then(|| hard_to_see(&t!("Click to use the automatic colour.")));
+            let fix = colour_row::row(
                 ui,
                 theme,
                 &mut draft.crosshair_color,
                 [r, g, b],
                 &t!("Automatic"),
                 &t!("Choose the crosshair colour"),
-                faint.then(hard_to_see).as_deref(),
+                warn.as_deref(),
             );
+            if fix {
+                draft.crosshair_color = None;
+            }
         });
         if layouts {
             cols[1].add_space(6.0);
@@ -145,9 +154,11 @@ fn mark_rows(
             ui.end_row();
         }
         for mark in Mark::ALL {
-            let warn = marks.hard_to_see(mark, now).then(hard_to_see);
+            let warn = marks
+                .hard_to_see(mark, now)
+                .then(|| hard_to_see(&t!("Click to adjust it.")));
             ui.label(mark.label());
-            colour_row::row(
+            let fix = colour_row::row(
                 ui,
                 theme,
                 marks.get_mut(mark),
@@ -156,6 +167,9 @@ fn mark_rows(
                 &t!("Choose a colour"),
                 warn.as_deref(),
             );
+            if fix {
+                marks.adjust(mark, now.background);
+            }
             ui.end_row();
         }
     });
