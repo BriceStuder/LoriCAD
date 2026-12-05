@@ -22,6 +22,7 @@ impl Default for PrintHandle {
 pub struct CommandDialogs {
     /// Where paper plots go; the printers of this machine unless a test says otherwise.
     pub print: PrintHandle,
+    pub aliases: Option<crate::app::alias_editor::Editor>,
     pub definition: Option<DefinitionDraft>,
     pub editor: Option<EditorDraft>,
     /// The attribute values of a block being inserted (`ATTDIA` 1).
@@ -55,9 +56,16 @@ pub struct CommandDialogs {
 }
 
 impl AppState {
+    pub fn open_alias_editor(&mut self) {
+        self.command_dialogs.aliases = Some(crate::app::alias_editor::Editor::new(
+            &self.settings.command_aliases,
+        ));
+    }
+
     /// A dialog is open and owns the keyboard.
     pub fn modal_open(&self) -> bool {
         self.show_settings
+            || self.command_dialogs.aliases.is_some()
             || !self.large_opens.is_empty()
             || self.show_units
             || self.command_dialogs.properties.is_some()

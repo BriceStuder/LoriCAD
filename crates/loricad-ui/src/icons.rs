@@ -122,6 +122,7 @@ icons! {
     CONTEXT_VIEW_PANEL_PROPERTIES = '\u{e299}';
     CONTEXT_VIEW_ZOOM_EXTENTS = '\u{e1b5}';
     DIALOG_CLOSE = '\u{e1b1}';
+    DIALOG_WARNING = '\u{e192}';
     DIM_ALIGNED = '\u{e1c3}';
     DIM_ANGULAR = '\u{e4f1}';
     DIM_ARC = '\u{e4b4}';

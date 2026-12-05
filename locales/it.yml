@@ -627,6 +627,13 @@
 "Specify stretch point (copy)": "Specifica il punto di stiramento (copia)"
 "Specify new end point": "Specifica il nuovo punto finale"
 "Specify new end point (copy)": "Specifica il nuovo punto finale (copia)"
+"Ctrl: lengthen": "Ctrl: allunga"
+"Ctrl: add vertex": "Ctrl: aggiungi vertice"
+"Ctrl: stretch": "Ctrl: stira"
+"Ctrl/Del: add/remove vertex": "Ctrl/Canc: aggiungi/rimuovi vertice"
+"Ctrl/Del: lengthen/remove vertex": "Ctrl/Canc: allunga/rimuovi vertice"
+"Ctrl/Del: add vertex/straighten": "Ctrl/Canc: aggiungi vertice/raddrizza"
+"Ctrl/Del: stretch/remove vertex": "Ctrl/Canc: stira/rimuovi vertice"
 "Specify move point": "Specifica il punto di spostamento"
 "Specify move point (copy)": "Specifica il punto di spostamento (copia)"
 "Specify rotation angle (copy)": "Specifica l'angolo di rotazione (copia)"
@@ -939,7 +946,6 @@
 "Double hatch area": "Tratteggia in entrambe le direzioni"
 "Associate the hatch with its boundary": "Associa il tratteggio al suo contorno"
 "Change the settings": "Modifica le impostazioni"
-"Press Enter or click to accept the hatch": "Premi Invio o fai clic per accettare il tratteggio"
 "Enter an option <accept>": "Immetti un'opzione <accetta>"
 
 # Dynamic blocks
@@ -1774,7 +1780,6 @@
 "A block name cannot be empty.": "Un nome di blocco non può essere vuoto."
 "A block name can be at most 255 characters long.": "Un nome di blocco può essere lungo al massimo 255 caratteri."
 "A block name cannot contain < > / \\ \" : ; ? * | , = or `.": "Un nome di blocco non può contenere < > / \\ \" : ; ? * | , = o `."
-"A block cannot hold a hatch yet.": "Un blocco non può ancora contenere un tratteggio."
 "A block cannot hold a construction line or a ray.": "Un blocco non può contenere una linea di costruzione o un raggio."
 "A block cannot contain an insert of itself.": "Un blocco non può contenere un inserimento di se stesso."
 "The Block Editor is already open.": "L'editor blocchi è già aperto."
@@ -2360,3 +2365,36 @@
 "Drag to draw a lasso. Two clicks always draw a rectangle.": "Trascina per disegnare un lazo. Due clic disegnano sempre un rettangolo."
 "Selection mode: 0 two clicks, 1 drag, 2 both": "Modalità di selezione: 0 due clic, 1 trascinamento, 2 entrambi"
 "Freehand selection while dragging: 0 off, 1 on": "Selezione a mano libera durante il trascinamento: 0 disattivata, 1 attivata"
+
+# Model space background
+"Choose model space background colour": "Scegli il colore di sfondo dello spazio modello"
+"Dark paper": "Carta scura"
+
+# Command Alias Editor
+"$ALIASES": "ALIASES"
+
+# Theme tab
+"Appearance": "Aspetto"
+"Crosshair colour": "Colore del mirino"
+"Model space": "Spazio modello"
+"Background": "Sfondo"
+"Automatic": "Automatico"
+"Choose the crosshair colour": "Scegli il colore del mirino"
+
+# Theme tab colours
+"Layouts": "Layout"
+"Selection": "Selezione"
+"Default": "Predefinito"
+"Choose a colour": "Scegli un colore"
+"Selection glow": "Alone di selezione"
+"Hover highlight": "Evidenziazione al passaggio"
+"Window box": "Riquadro finestra"
+"Crossing box": "Riquadro intersezione"
+"Snap marker": "Indicatore di snap"
+"Grid, minor lines": "Griglia, linee secondarie"
+"Grid, major lines": "Griglia, linee principali"
+"X axis": "Asse X"
+"Y axis": "Asse Y"
+"May be difficult to see against the background": "Potrebbe essere difficile da vedere su questo sfondo"
+"Click to adjust it.": "Fai clic per regolarlo."
+"Click to use the automatic colour.": "Fai clic per usare il colore automatico."

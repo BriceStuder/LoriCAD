@@ -82,6 +82,11 @@ impl RefPathDefault {
 pub struct Settings {
     pub dynamic_input: crate::dynamic_settings::DynamicInputSettings,
     pub palette: Palette,
+    /// Model tab background in sRGB. None follows the active palette.
+    pub model_background: Option<[u8; 3]>,
+    /// Colours set for the marks over the Model tab, and over layouts.
+    pub model_marks: crate::mark_colours::MarkColours,
+    pub layout_marks: crate::mark_colours::MarkColours,
     /// The paper of layouts; model space keeps the palette's background.
     pub layout_paper: LayoutPaper,
     /// The colour of light paper (white unless chosen).
@@ -155,6 +160,7 @@ pub struct Settings {
     /// The interface language (a code of `language::LANGUAGES`); `None`
     /// follows the system's.
     pub language: Option<String>,
+    pub command_aliases: crate::alias_settings::AliasEdits,
     /// The Blocks palette: its tab, thumbnail size and insertion options.
     pub blocks_palette: crate::blocks_palette::Remembered,
     /// What a new external reference defaults to (`XREFTYPE`): attached, or
@@ -173,6 +179,9 @@ impl Default for Settings {
         Self {
             dynamic_input: Default::default(),
             palette: Palette::default(),
+            model_background: None,
+            model_marks: Default::default(),
+            layout_marks: Default::default(),
             layout_paper: LayoutPaper::default(),
             layout_paper_colour: Default::default(),
             show_grid: true,
@@ -206,6 +215,7 @@ impl Default for Settings {
             update_checks: None,
             performance: Default::default(),
             language: None,
+            command_aliases: Default::default(),
             blocks_palette: Default::default(),
             xref_overlay: false,
             ref_path_type: RefPathDefault::default(),
@@ -325,6 +335,7 @@ impl Settings {
     pub fn sanitized(mut self) -> Self {
         self.dynamic_input = self.dynamic_input.sanitized();
         self.performance = self.performance.sanitized();
+        crate::alias_settings::sanitize(&mut self.command_aliases);
         // A language this version does not offer follows the system.
         self.language = self
             .language
@@ -422,6 +433,10 @@ mod tests {
             self.0.insert(key.to_owned(), value);
         }
 
+        fn remove_string(&mut self, key: &str) {
+            self.0.remove(key);
+        }
+
         fn flush(&mut self) {}
     }
 
@@ -471,6 +486,15 @@ mod tests {
                 pointer_visibility: 2,
             },
             palette: Palette::Slate,
+            model_background: Some([0, 0, 0]),
+            model_marks: crate::mark_colours::MarkColours {
+                selection: Some([1, 2, 3]),
+                ..Default::default()
+            },
+            layout_marks: crate::mark_colours::MarkColours {
+                grid_major: Some([4, 5, 6]),
+                ..Default::default()
+            },
             layout_paper: LayoutPaper::Dark,
             layout_paper_colour: crate::paper_colour::PaperColour::Cream,
             show_grid: false,
@@ -538,6 +562,11 @@ mod tests {
                 show_frame_time: true,
             },
             language: Some("fr".into()),
+            command_aliases: [
+                ("LN".to_owned(), Some("draw.line".to_owned())),
+                ("L".to_owned(), None),
+            ]
+            .into(),
             blocks_palette: crate::blocks_palette::Remembered {
                 tab: crate::blocks_palette::Tab::Library,
                 large: true,

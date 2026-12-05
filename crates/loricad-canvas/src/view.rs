@@ -57,6 +57,7 @@ pub(crate) mod text_raster;
 #[cfg(test)]
 mod track_drawn_tests;
 mod twist;
+mod wheel;
 mod xref_paint;
 pub use text_paint::paint_text;
 mod types;

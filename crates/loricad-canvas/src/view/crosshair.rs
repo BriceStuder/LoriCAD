@@ -126,7 +126,9 @@ impl View {
         picking: bool,
         shift: bool,
     ) -> Aim<'a> {
-        let held = !picking && self.ortho.enabled != shift;
+        let held = !picking
+            && !self.point_prompt.as_ref().is_some_and(|p| p.no_ortho)
+            && self.ortho.enabled != shift;
         Aim {
             document,
             modes: self
@@ -214,7 +216,7 @@ impl View {
         // The whole notch at once, as AutoCAD does: egui's smoothed delta
         // creeps on for a sixth of a second, and the sharp picture waits for
         // the view to stand still.
-        let (scroll, pinch) = ui.input(|i| (i.raw_scroll_delta.y, i.zoom_delta()));
+        let (scroll, pinch) = (super::wheel::raw_scroll_y(ui), ui.input(|i| i.zoom_delta()));
         let factor = f64::from((scroll * self.wheel_rate()).exp() * pinch);
         if (factor - 1.0).abs() > 1e-9 {
             self.camera.zoom_at(pos, rect, factor);

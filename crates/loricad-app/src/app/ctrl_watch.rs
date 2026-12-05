@@ -1,5 +1,6 @@
 //! Keys watched before any other: a lone press of Ctrl, which cycles a grip
-//! edit's options, and the keys of a selection under way.
+//! edit's options, Delete, which removes a polyline's vertex from its grip,
+//! and the keys of a selection under way.
 
 use eframe::egui;
 
@@ -9,9 +10,24 @@ impl LoriCADApp {
     /// Esc and Space go to a selection gesture under way before other tools.
     pub(super) fn watch_keys(&mut self, ctx: &egui::Context) {
         self.watch_ctrl(ctx);
+        self.watch_delete(ctx);
         if !self.state.home && !self.state.modal_open() {
             let doc = &mut self.state.docs[self.state.active];
             doc.view.take_selection_keys(ctx);
+        }
+    }
+
+    /// Delete on its own while a polyline's grip is edited, with nothing
+    /// typed: remove the vertex or straighten the arc (taken from whatever
+    /// else would have it).
+    pub(super) fn watch_delete(&mut self, ctx: &egui::Context) {
+        let free = !self.state.home
+            && !self.state.mtext_editing()
+            && !self.state.modal_open()
+            && self.state.confirm.is_none();
+        let pressed = ctx.input(|i| i.key_pressed(egui::Key::Delete) && i.modifiers.is_none());
+        if free && pressed && self.state.delete_grip_vertex() {
+            ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete));
         }
     }
 

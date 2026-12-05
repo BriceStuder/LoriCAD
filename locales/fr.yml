@@ -613,6 +613,11 @@
 "Select hatch object": "Sélectionnez les hachures"
 "Press Enter or click to apply the change": "Appuyez sur Entrée ou cliquez pour appliquer la modification"
 "Pick internal point": "Cliquez un point dans la zone à hachurer"
+"Pick another internal point or press Enter to accept the hatch": "Cliquez dans une autre zone ou appuyez sur Entrée pour valider les hachures"
+"Select more objects or press Enter to accept the hatch": "Sélectionnez d'autres objets ou appuyez sur Entrée pour valider les hachures"
+"That area is already part of the hatch.": "Cette zone fait déjà partie des hachures."
+"%{count} object is already part of the hatch.": "%{count} objet fait déjà partie des hachures."
+"%{count} objects are already part of the hatch.": "%{count} objets font déjà partie des hachures."
 
 # Déplacer, copier, miroir, rotation, échelle, étirer, poignées
 "Specify second point of move or <use first point as displacement>": "Spécifiez le deuxième point du déplacement ou <utiliser le premier point comme déplacement>"
@@ -631,6 +636,13 @@
 "Specify stretch point (copy)": "Spécifiez le point cible de l'étirement (copie)"
 "Specify new end point": "Spécifiez la nouvelle extrémité"
 "Specify new end point (copy)": "Spécifiez la nouvelle extrémité (copie)"
+"Ctrl: lengthen": "Ctrl : alLonger"
+"Ctrl: add vertex": "Ctrl : ajout sommet"
+"Ctrl: stretch": "Ctrl : Étirer"
+"Ctrl/Del: add/remove vertex": "Ctrl/Suppr : ajout/suppression sommet"
+"Ctrl/Del: lengthen/remove vertex": "Ctrl/Suppr : alLonger/suppression sommet"
+"Ctrl/Del: add vertex/straighten": "Ctrl/Suppr : ajout sommet/redresser"
+"Ctrl/Del: stretch/remove vertex": "Ctrl/Suppr : Étirer/suppression sommet"
 "Specify move point": "Spécifiez le point cible du déplacement"
 "Specify move point (copy)": "Spécifiez le point cible du déplacement (copie)"
 "Specify rotation angle (copy)": "Spécifiez l'angle de rotation (copie)"
@@ -943,7 +955,6 @@
 "Double hatch area": "Hachurer dans les deux sens"
 "Associate the hatch with its boundary": "Associer les hachures à leur contour"
 "Change the settings": "Changez les réglages"
-"Press Enter or click to accept the hatch": "Appuyez sur Entrée ou clic droit pour accepter les hachures"
 "Enter an option <accept>": "Entrez une option <accepter>"
 
 # Blocs dynamiques
@@ -1146,6 +1157,7 @@
 "[PAth]": "Trajectoire"
 "[Pattern]": "Motif"
 "[Percent]": "Pourcentage"
+"[Pick internal point]": "Choix des points"
 "[Pick points]": "choisir des Points"
 "[PLotstyles]": "styles de TRacé"
 "[Points]": "Points"
@@ -1782,7 +1794,6 @@
 "A block name cannot be empty.": "Un nom de bloc ne peut pas être vide."
 "A block name can be at most 255 characters long.": "Un nom de bloc ne doit pas dépasser 255 caractères."
 "A block name cannot contain < > / \\ \" : ; ? * | , = or `.": "Un nom de bloc ne peut pas contenir < > / \\ \" : ; ? * | , = ni `."
-"A block cannot hold a hatch yet.": "Un bloc ne peut pas encore contenir de hachure."
 "A block cannot hold a construction line or a ray.": "Un bloc ne peut pas contenir de droite ni de demi-droite."
 "A block cannot contain an insert of itself.": "Un bloc ne peut pas se contenir lui-même."
 "The Block Editor is already open.": "L'éditeur de blocs est déjà ouvert."
@@ -2393,7 +2404,6 @@
 "AutoSnap": "Accrochage aux objets"
 "Autosave": "Sauvegarde automatique"
 "Check for new versions automatically": "Rechercher automatiquement les nouvelles versions"
-"Choose a colour": "Choisir une couleur"
 "Chosen by the system": "Choisi par le système"
 "Color theme": "Thème de couleurs"
 "Crosshair": "Réticule"
@@ -2615,7 +2625,6 @@
 # Boîtes de dialogue (étape 7c) : compléments des Options et de la mise en page
 "Layout paper": "Arrière-plan des présentations"
 "Light, as printed": "Clair, comme à l'impression"
-"Dark, as model space": "Foncé, comme l'onglet Objet"
 "Off-white": "Blanc cassé"
 "Light grey": "Gris clair"
 "Grey": "Gris"
@@ -3638,3 +3647,34 @@
 "Drag to draw a lasso. Two clicks always draw a rectangle.": "Glissez pour tracer un lasso. Deux clics tracent toujours un rectangle."
 "Selection mode: 0 two clicks, 1 drag, 2 both": "Mode de sélection : 0 deux clics, 1 glisser, 2 les deux"
 "Freehand selection while dragging: 0 off, 1 on": "Sélection à main levée en glissant : 0 désactivée, 1 activée"
+
+# Model space background
+"Choose model space background colour": "Choisir la couleur de fond de l'espace objet"
+"Dark paper": "Papier foncé"
+
+# Command Alias Editor
+"$ALIASES": "ALIASES"
+
+# Theme tab
+"Appearance": "Apparence"
+"Crosshair colour": "Couleur du réticule"
+"Model space": "Espace objet"
+"Background": "Arrière-plan"
+"Automatic": "Automatique"
+"Choose the crosshair colour": "Choisir la couleur du réticule"
+
+# Theme tab colours
+"Layouts": "Présentations"
+"Choose a colour": "Choisir une couleur"
+"Selection glow": "Halo de sélection"
+"Hover highlight": "Surbrillance au survol"
+"Window box": "Cadre de fenêtre"
+"Crossing box": "Cadre de capture"
+"Snap marker": "Marqueur d'accrochage"
+"Grid, minor lines": "Grille, lignes secondaires"
+"Grid, major lines": "Grille, lignes principales"
+"X axis": "Axe X"
+"Y axis": "Axe Y"
+"May be difficult to see against the background": "Peut être difficile à voir sur ce fond"
+"Click to adjust it.": "Cliquer pour l'ajuster."
+"Click to use the automatic colour.": "Cliquer pour utiliser la couleur automatique."

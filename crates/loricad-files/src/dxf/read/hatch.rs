@@ -1,4 +1,4 @@
-//! HATCH records, in ENTITIES.
+//! HATCH records in drawings and block definitions.
 //!
 //! The groups of a HATCH repeat codes with different meanings (`10` is the
 //! elevation, then a vertex, then a seed point; `97` is a fit-point count
@@ -19,10 +19,9 @@
 use std::f64::consts::TAU;
 
 use loricad_core::hatch::{
-    builtin, BoundarySource, HatchBoundary, HatchEdge, HatchEntity, HatchFill, HatchGradient,
-    HatchLoop, HatchLoopFlags, HatchPattern, HatchPolyline, HatchSpline, HatchStyle, PatternLine,
-    PatternType, MAX_DASHES, MAX_EDGES, MAX_LOOPS, MAX_PATTERN_LINES, MAX_SEEDS, MAX_STOPS,
-    MAX_VERTICES,
+    BoundarySource, HatchBoundary, HatchEdge, HatchEntity, HatchFill, HatchGradient, HatchLoop,
+    HatchLoopFlags, HatchPattern, HatchPolyline, HatchSpline, HatchStyle, PatternLine, PatternType,
+    MAX_DASHES, MAX_EDGES, MAX_LOOPS, MAX_PATTERN_LINES, MAX_SEEDS, MAX_STOPS, MAX_VERTICES,
 };
 use loricad_core::{Entity, Point};
 
@@ -249,26 +248,6 @@ fn pattern_lines(c: &mut Cursor) -> Result<Vec<PatternLine>, Fail> {
     Ok(lines)
 }
 
-/// Where a named pattern's origin must have been, if it is one we know:
-/// AutoCAD bakes it into the line bases.
-fn origin_of(
-    name: &str,
-    kind: PatternType,
-    scale: f64,
-    angle: f64,
-    lines: &[PatternLine],
-) -> Point {
-    let known = builtin()
-        .find(name)
-        .filter(|d| kind == PatternType::Predefined && d.lines.len() == lines.len() && scale > 0.0);
-    let (Some(def), Some(first)) = (known, lines.first()) else {
-        return Point::default();
-    };
-    let own = def.lines[0].origin;
-    let local = Point::new(own.0 * scale, own.1 * scale).rotated(Point::default(), angle);
-    Point::new(first.base.x - local.x, first.base.y - local.y)
-}
-
 fn color_of(aci: Option<i64>, rgb: Option<i64>) -> [u8; 3] {
     match (rgb, aci) {
         (Some(v), _) => [(v >> 16) as u8, (v >> 8) as u8, v as u8],
@@ -372,7 +351,7 @@ fn read(record: &Record, budget: &mut usize) -> Result<HatchEntity, Fail> {
             angle,
             scale_or_spacing: scale,
             double,
-            origin: origin_of(name, kind, scale, angle, &lines),
+            origin: crate::hatch_import::origin_of(name, kind, scale, angle, &lines),
             lines,
         });
     }
@@ -408,12 +387,16 @@ fn read(record: &Record, budget: &mut usize) -> Result<HatchEntity, Fail> {
 
 impl Importer {
     pub(super) fn hatch(&mut self, record: &Record) {
-        if self.reading_block() {
-            self.skip("HATCH (inside a block)");
-            return;
-        }
         match read(record, &mut self.hatch_budget) {
-            Ok(h) => self.add(record, Entity::Hatch(Box::new(h))),
+            Ok(h) => {
+                // Block definitions do not resolve source handles as drawing objects.
+                let h = if self.reading_block() {
+                    h.detached()
+                } else {
+                    h
+                };
+                self.add(record, Entity::Hatch(Box::new(h)));
+            }
             Err(Fail::NotFlat) => self.skip("HATCH (not facing up in the drawing plane)"),
             Err(Fail::TooLarge) => self.skip("HATCH (too large)"),
             Err(Fail::Damaged) => self.damaged += 1,

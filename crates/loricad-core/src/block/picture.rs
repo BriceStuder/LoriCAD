@@ -207,6 +207,9 @@ impl Insert {
 /// `entity` under `map`: one entity, exactly, when the map keeps shapes;
 /// otherwise one entity that follows the mapped shape (see the module notes).
 pub(crate) fn mapped(entity: &Entity, map: &Affine) -> Vec<Entity> {
+    if let Entity::Hatch(h) = entity {
+        return hatch_piece(h, map);
+    }
     match map.similarity() {
         Some(s) => vec![similar(entity, &s)],
         None => uneven(entity, map),
@@ -315,12 +318,17 @@ fn uneven(entity: &Entity, map: &Affine) -> Vec<Entity> {
             .iter()
             .flat_map(|p| uneven(p, map))
             .collect(),
-        // A hatch cannot be placed in a block (the table refuses it), so
-        // there is nothing of one to draw here.
-        Entity::Hatch(_) => Vec::new(),
+        Entity::Hatch(h) => hatch_piece(h, map),
         // An image cannot be placed in a block (the table refuses it).
         Entity::Image(_) => Vec::new(),
     }
+}
+
+fn hatch_piece(h: &crate::hatch::HatchEntity, map: &Affine) -> Vec<Entity> {
+    h.transformed_for_block(map)
+        .into_iter()
+        .map(|h| Entity::Hatch(Box::new(h)))
+        .collect()
 }
 
 /// A circle, arc or ellipse under an uneven map: an exact ellipse, or when

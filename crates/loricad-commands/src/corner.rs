@@ -1,6 +1,6 @@
 //! The opposite corner of a box, like AutoCAD's `getcorner`: measured from a
-//! base point, with no line to the pointer, X and Y in dynamic input and, unless
-//! the command draws its own, an outline of the box.
+//! base point, with both axes free, X and Y in dynamic input and, unless the
+//! command draws its own, an outline of the box.
 
 use loricad_core::{Entity, Point};
 
@@ -40,6 +40,19 @@ impl Editor {
 }
 
 impl<T> Options<T> {
+    /// Take the corner of a box. The base anchors relative input and the
+    /// dimensions, and the pointer can move freely on both axes.
+    pub fn corner(mut self) -> Self {
+        self.rubber_band = false;
+        self.no_ortho()
+    }
+
+    /// Suspend the axis lock for this point while still offering snaps.
+    pub fn no_ortho(mut self) -> Self {
+        self.no_ortho = true;
+        self
+    }
+
     /// Take the point where the pointer is: no object snaps, tracking or
     /// ortho (see [`Options::no_snap`]).
     pub fn no_snap(mut self) -> Self {

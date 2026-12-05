@@ -9,6 +9,7 @@ use std::borrow::Cow;
 
 use loricad_core::Point;
 
+use crate::alias_settings::AliasEdits;
 use crate::state::AppState;
 use loricad_ui::key;
 
@@ -143,7 +144,9 @@ impl CommandLine {
         let moves_the_view = id.starts_with("view.zoom")
             || id.starts_with("view.ccs")
             || ["view.pan", "view.rotate", "view.plan"].contains(&id);
-        if (view && !moves_the_view) || id == "tool.select" || id == "edit.cancel" {
+        if (view && !moves_the_view)
+            || matches!(id, "tool.select" | "edit.cancel" | "manage.aliases")
+        {
             return;
         }
         self.last_command = Some(id);
@@ -153,9 +156,10 @@ impl CommandLine {
     /// commands that make something are kept, newest first, once each.
     pub fn note_recent(&mut self, id: &'static str) {
         const KEPT: usize = 6;
-        if ["edit.", "view.", "file.", "tool.", "layer."]
-            .iter()
-            .any(|prefix| id.starts_with(prefix))
+        if id == "manage.aliases"
+            || ["edit.", "view.", "file.", "tool.", "layer."]
+                .iter()
+                .any(|prefix| id.starts_with(prefix))
         {
             return;
         }
@@ -248,18 +252,29 @@ impl Suggestion {
 /// Commands matching what has been typed, best first, in the language of
 /// the interface (English after `_`). `enabled` hides commands that cannot
 /// run right now.
+#[cfg(test)]
 pub fn suggestions(text: &str, enabled: impl Fn(&str) -> bool) -> Vec<Suggestion> {
     suggestions_in(text, enabled, &rust_i18n::locale())
 }
 
+#[cfg(test)]
 pub(crate) fn suggestions_in(
     text: &str,
     enabled: impl Fn(&str) -> bool,
     locale: &str,
 ) -> Vec<Suggestion> {
+    suggestions_with(text, enabled, locale, &AliasEdits::new())
+}
+
+fn suggestions_with(
+    text: &str,
+    enabled: impl Fn(&str) -> bool,
+    locale: &str,
+    edits: &AliasEdits,
+) -> Vec<Suggestion> {
     use crate::option_language::fold;
-    let (names, t, english) = crate::command_language::names_for(text, locale);
-    if t.is_empty() {
+    let (names, t, english) = crate::command_language::names_for(text, locale, edits);
+    if t.is_empty() || edits.get(&t).is_some_and(Option::is_none) {
         return Vec::new();
     }
     let mut found: Vec<(u8, Suggestion)> = names
@@ -299,7 +314,7 @@ pub(crate) fn suggestions_in(
     out
 }
 
-/// The command a fully typed name or alias stands for.
+#[cfg(test)]
 fn command_for(text: &str) -> Option<&'static str> {
     crate::command_language::command_for(text, &rust_i18n::locale())
 }
@@ -343,7 +358,12 @@ impl AppState {
         if !starts_alpha || self.cmd_option_for(text).is_some() {
             return Vec::new();
         }
-        suggestions(text, enabled)
+        suggestions_with(
+            text,
+            enabled,
+            &rust_i18n::locale(),
+            &self.settings.command_aliases,
+        )
     }
 
     /// Choose an option (typed or clicked).
@@ -391,7 +411,11 @@ impl AppState {
             return None;
         }
 
-        if let Some(command) = command_for(t) {
+        if let Some(command) = crate::command_language::command_for_with(
+            t,
+            &rust_i18n::locale(),
+            &self.settings.command_aliases,
+        ) {
             return Some(command);
         }
         if self.sysvar_typed(t) {
@@ -407,6 +431,19 @@ impl AppState {
 mod tests {
     use super::*;
     use loricad_core::{Entity, Units};
+
+    #[test]
+    fn suggestions_use_saved_bindings_and_hide_suppressed_aliases() {
+        let edits = [
+            ("L".to_owned(), None),
+            ("LN".to_owned(), Some("draw.line".to_owned())),
+        ]
+        .into();
+        let list = |text| suggestions_with(text, |_| true, "en", &edits);
+        assert!(list("L").is_empty());
+        assert_eq!(list("ln")[0].label(), "LN (LINE)");
+        assert_eq!(list("LINE")[0].command, "draw.line");
+    }
 
     #[test]
     fn commands_echo_by_their_autocad_names() {

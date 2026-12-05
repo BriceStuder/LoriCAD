@@ -165,6 +165,8 @@ pub struct Options<T> {
     pub sweep: bool,
     /// For a point prompt: no object snaps, tracking or ortho (ZOOM's window).
     pub no_snap: bool,
+    /// For a point prompt: leave both axes free while retaining object snaps.
+    pub no_ortho: bool,
     /// For a point prompt: no dynamic input at the pointer (a dimension's grips).
     pub no_dynamic_input: bool,
     /// For a point prompt: the direction of the line the point places, when
@@ -175,6 +177,9 @@ pub struct Options<T> {
     /// a direction, so it is read without the base angle or the coordinate
     /// system's turn, and a picked point measures from the system's X axis.
     pub turn: bool,
+    /// A word on a key that changes what is asked (a grip edit's Ctrl): shown
+    /// beside the question, not part of it, so outside callers never see it.
+    pub tip: Option<String>,
 }
 
 pub type PointOptions = Options<Point>;
@@ -200,9 +205,11 @@ impl<T> Options<T> {
             esc_backs: false,
             sweep: false,
             no_snap: false,
+            no_ortho: false,
             no_dynamic_input: false,
             along: None,
             turn: false,
+            tip: None,
         }
     }
 
@@ -245,16 +252,15 @@ impl<T> Options<T> {
         self
     }
 
-    /// The angle asked for is an amount to turn by (see [`Options::turn`]).
-    pub fn turn(mut self) -> Self {
-        self.turn = true;
+    /// Say a word beside the question (see [`Options::tip`]).
+    pub fn tip(mut self, tip: impl Into<String>) -> Self {
+        self.tip = Some(tip.into());
         self
     }
 
-    /// Take the corner of a box: the base still anchors relative input and
-    /// the dimensions, but no line is drawn to the pointer.
-    pub fn corner(mut self) -> Self {
-        self.rubber_band = false;
+    /// The angle asked for is an amount to turn by (see [`Options::turn`]).
+    pub fn turn(mut self) -> Self {
+        self.turn = true;
         self
     }
 
@@ -355,12 +361,16 @@ pub struct Prompt {
     /// See [`Options::sweep`].
     pub sweep: bool,
     pub no_snap: bool,
+    /// See [`Options::no_ortho`].
+    pub no_ortho: bool,
     /// See [`Options::no_dynamic_input`].
     pub no_dynamic_input: bool,
     /// See [`Options::along`].
     pub along: Option<Point>,
     /// See [`Options::turn`].
     pub turn: bool,
+    /// See [`Options::tip`].
+    pub tip: Option<String>,
     /// For [`Wants::MTextEditor`]: the text to edit.
     pub mtext: Option<Box<MText>>,
     /// For [`Wants::MTextEditor`]: the text object being edited, if there is
@@ -411,9 +421,11 @@ impl Prompt {
             esc_backs: options.esc_backs,
             sweep: options.sweep,
             no_snap: options.no_snap,
+            no_ortho: options.no_ortho,
             no_dynamic_input: options.no_dynamic_input,
             along: options.along,
             turn: options.turn,
+            tip: options.tip.clone(),
             mtext: None,
             mtext_of: None,
             single_line: false,
