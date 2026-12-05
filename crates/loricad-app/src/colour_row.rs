@@ -38,6 +38,9 @@ pub fn row(
             None => ui.weak(format!("{default_text} {}", hex(default))),
         };
         ui.add_enabled_ui(value.is_some(), |ui| {
+            // On one line: short of room, the button moves down whole
+            // rather than breaking its word in two.
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             if widgets::secondary_button(ui, theme, &t!("Reset")).clicked() {
                 *value = None;
             }
