@@ -157,9 +157,20 @@ pub fn save_cancellable(
     document: &Document,
     cancelled: &AtomicBool,
 ) -> Result<Vec<String>, FileError> {
+    save_with_replace(path, document, cancelled, |from, to| fs::rename(from, to))
+}
+
+/// Atomically save while allowing a caller to coordinate the final replacement
+/// with a file lock. The callback runs only after the temporary file is synced.
+pub fn save_with_replace(
+    path: &Path,
+    document: &Document,
+    cancelled: &AtomicBool,
+    replace: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
+) -> Result<Vec<String>, FileError> {
     let format = format_for(path).ok_or_else(|| FileError::UnknownFormat(path.to_owned()))?;
     let Encoded { bytes, notes } = format.write(document)?;
-    write_atomically(path, &bytes, cancelled)?;
+    write_atomically_with(path, &bytes, cancelled, replace)?;
     Ok(notes)
 }
 
@@ -170,6 +181,15 @@ pub(crate) fn write_atomically(
     path: &Path,
     bytes: &[u8],
     cancelled: &AtomicBool,
+) -> Result<(), FileError> {
+    write_atomically_with(path, bytes, cancelled, |from, to| fs::rename(from, to))
+}
+
+fn write_atomically_with(
+    path: &Path,
+    bytes: &[u8],
+    cancelled: &AtomicBool,
+    replace: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
 ) -> Result<(), FileError> {
     if cancelled.load(Ordering::Relaxed) {
         return Err(FileError::Cancelled);
@@ -182,7 +202,7 @@ pub(crate) fn write_atomically(
         if cancelled.load(Ordering::Relaxed) {
             return Err(std::io::ErrorKind::Interrupted.into());
         }
-        fs::rename(&temporary, path)
+        replace(&temporary, path)
     })();
     if written.is_err() {
         // Ours alone: `create_beside` made it, and refuses to reuse a name.

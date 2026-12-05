@@ -93,6 +93,7 @@ mod dock;
 mod donut_cmd;
 mod draw;
 mod draw_order;
+mod drawing_access;
 mod dynamic_block_cmd;
 mod dynamic_block_prompts;
 mod dynamic_input;

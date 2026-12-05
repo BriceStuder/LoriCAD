@@ -11,6 +11,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
+
+use crate::drawing_access::{Access, DrawingLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -21,7 +23,7 @@ pub enum Done {
     Opened {
         path: PathBuf,
         /// Boxed: a loaded drawing is far larger than the other results.
-        result: Box<Result<Loaded, FileError>>,
+        result: Box<Result<(Loaded, Access), FileError>>,
     },
     Saved {
         uid: u64,
@@ -29,7 +31,7 @@ pub enum Done {
         /// Where the history stood when the copy was taken, so edits made
         /// while the file was being written still count as unsaved.
         position: u64,
-        result: Result<Vec<String>, FileError>,
+        result: Result<(Vec<String>, Arc<DrawingLock>), FileError>,
     },
     Exported {
         path: PathBuf,

@@ -135,7 +135,7 @@ impl AppState {
         if let Some(i) = self
             .docs
             .iter()
-            .position(|d| d.path.as_deref().is_some_and(|p| same_file(p, path)))
+            .position(|d| d.source_path().is_some_and(|p| same_file(p, path)))
         {
             self.active = i;
             self.home = false;
@@ -165,7 +165,7 @@ impl AppState {
     ) -> &mut crate::state::Doc {
         let blank = {
             let doc = &self.docs[self.active];
-            doc.path.is_none()
+            doc.source_path().is_none()
                 && !doc.is_modified()
                 && doc.block_edit.is_none()
                 && doc.session.document().is_empty()
@@ -194,6 +194,13 @@ impl AppState {
 
     /// Save drawing `index` to its file, or ask where if it has none.
     pub fn save_doc(&mut self, index: usize) -> bool {
+        if self
+            .docs
+            .get(index)
+            .is_some_and(crate::state::Doc::is_read_only)
+        {
+            return self.save_doc_as(index);
+        }
         if self.docs.get(index).is_some_and(|d| d.lcblock.is_some()) {
             return self.save_lcblock(index);
         }
@@ -227,7 +234,7 @@ impl AppState {
             None => (
                 "Save drawing as",
                 format!("{}.{}", doc.title, loricad_files::NATIVE_EXTENSION),
-                self.folder_for_dialogs(doc.path.as_deref()),
+                self.folder_for_dialogs(doc.source_path()),
             ),
         };
         let Some(chosen) = self.picker.save(
