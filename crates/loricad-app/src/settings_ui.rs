@@ -149,11 +149,13 @@ fn display_right(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     });
     ui.add_space(6.0);
     widgets::group_box(ui, theme, &t!("Windows"), |ui| {
-        ui.checkbox(
-            &mut draft.popout_windows,
-            t!("Dialogs and panels pop out as windows"),
-        )
-        .on_hover_text(t!("Dialogs and floating panels open as their own windows, which can be moved to another monitor. Off keeps them inside the main window."));
+        let can = crate::session::can_pop_out();
+        let label = t!("Dialogs and panels pop out as windows");
+        ui.add_enabled(can, egui::Checkbox::new(&mut draft.popout_windows, label))
+            .on_hover_text(t!("Dialogs and floating panels open as their own windows, which can be moved to another monitor. Off keeps them inside the main window."));
+        if !can {
+            ui.label(t!("Not available on Wayland: a window of its own would fall behind the main window. They stay inside it."));
+        }
     });
     ui.add_space(6.0);
     crate::language::settings_group(ui, theme, draft);

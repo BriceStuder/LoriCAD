@@ -70,7 +70,7 @@ impl LoriCADApp {
                     && self.places.detached_place(panel).is_some() =>
             {
                 if let Some((at, size)) = self.places.detached_place(panel) {
-                    if self.state.settings.popout_windows {
+                    if crate::session::pops_out(self.state.settings.popout_windows) {
                         self.detached.add(panel, Some(at), size);
                     } else {
                         let ppp = ctx.pixels_per_point();

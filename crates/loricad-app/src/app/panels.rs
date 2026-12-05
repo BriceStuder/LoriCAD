@@ -34,7 +34,7 @@ impl LoriCADApp {
             None => (dock::COMMAND_LINE_MIN_HEIGHT, dock::COLLAPSED_HEIGHT),
         };
         let collapsing = self.state.cmdline.saved_split.is_some();
-        let in_windows = self.state.settings.popout_windows;
+        let in_windows = crate::session::pops_out(self.state.settings.popout_windows);
         let (space, settings) = (self.state.space(), &self.state.settings);
         let (paper, colour) = (settings.layout_paper, settings.layout_paper_colour);
         let mut viewer = PanelViewer {
