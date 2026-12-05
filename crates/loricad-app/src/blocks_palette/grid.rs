@@ -176,7 +176,7 @@ fn name_field(
 }
 
 /// One block: its picture over its name, lit when the pointer is on it.
-fn tile(
+pub(crate) fn tile(
     ui: &mut egui::Ui,
     theme: &Theme,
     size: Size,
