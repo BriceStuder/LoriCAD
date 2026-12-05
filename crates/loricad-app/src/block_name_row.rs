@@ -63,11 +63,31 @@ pub fn show(ui: &mut Ui, theme: &Theme, entities: &[&Entity], kind: Option<Entit
         return;
     };
     let open = crate::block_pick::is_open(ui.ctx());
-    let clicked = ui
-        .put(button, egui::Button::new("...").small().selected(open))
+    let clicked = dots_button(ui, theme, button, open)
         .on_hover_text(t!("Replace with another block"))
         .clicked();
     crate::block_pick::row_drawn(ui.ctx(), label.union(cell), name, kind, clicked);
+}
+
+/// The "..." button: three dots drawn in `rect`, so no font can wrap them,
+/// lit while hovered or while its pop-up is `open`.
+fn dots_button(ui: &mut Ui, theme: &Theme, rect: Rect, open: bool) -> egui::Response {
+    let response = ui.interact(
+        rect,
+        ui.scope_id().with("block_pick_button"),
+        egui::Sense::click(),
+    );
+    let c = &theme.colors;
+    let painter = ui.painter();
+    if open || response.hovered() {
+        painter.rect_filled(rect, 3.0, c.hover);
+    }
+    let colour = if open { c.accent } else { c.text };
+    for step in [-1.0, 0.0, 1.0] {
+        let at = rect.center() + egui::vec2(step * 4.0, 0.0);
+        painter.circle_filled(at, 1.4, colour);
+    }
+    response
 }
 
 #[cfg(test)]

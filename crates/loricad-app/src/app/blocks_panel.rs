@@ -36,6 +36,9 @@ impl PanelViewer<'_> {
     /// The Properties panel's pop-up of blocks to replace the selected
     /// references with, drawn over the panel once its rows are.
     pub(super) fn block_pick(&mut self, ctx: &egui::Context) {
+        if !crate::block_pick::is_open(ctx) {
+            return;
+        }
         let defaults = Arc::clone(self.state.defaults());
         let doc = &self.state.docs[self.state.active];
         let env = Env {
@@ -45,6 +48,8 @@ impl PanelViewer<'_> {
         };
         let editing = doc.block_edit.as_ref().map(|e| e.block);
         let thumbs = self.state.command_dialogs.content.thumbnails();
+        // Pictures of a changed block go, and a few new ones are made a frame.
+        thumbs.keep_current(&env);
         let picked = crate::block_pick::show(ctx, self.theme, &env, thumbs, editing);
         if let Some((block, kind)) = picked {
             let edit = crate::properties_ui::Edit::Block { block, kind };
