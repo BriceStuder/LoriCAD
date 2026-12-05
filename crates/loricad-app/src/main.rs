@@ -237,6 +237,7 @@ mod schema_rows;
 mod schema_value_set;
 mod selected_objects;
 mod selection;
+mod selection_vars;
 mod session;
 mod settings;
 mod settings_tracking;
