@@ -563,6 +563,23 @@ mod tests {
     }
 
     #[test]
+    fn with_no_base_a_distance_or_an_angle_takes_the_point_picked() {
+        let world = loricad_core::Ccs::WORLD;
+        for wants in [Wants::Distance, Wants::Angle] {
+            let a = ask(wants, None, &[]);
+            assert!(takes_clicked_points(&a));
+            assert_eq!(
+                reply_for_point(&a, world, p(3.0, 4.0)),
+                Some(Reply::Point(p(3.0, 4.0)))
+            );
+            assert_eq!(
+                typed_reply(&a, "3,4", p(0.0, 0.0), None, &Units::default()),
+                Some(Ok(Reply::Point(p(3.0, 4.0))))
+            );
+        }
+    }
+
+    #[test]
     fn typed_lengths_and_angles_use_the_drawings_units() {
         let units = Units {
             length: loricad_core::LengthFormat::Architectural,
