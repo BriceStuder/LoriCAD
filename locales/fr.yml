@@ -244,6 +244,19 @@
 "Viewport Layers": "Calques de la fenêtre"
 "Light Paper": "Papier clair"
 
+# Hatch Creation (the contextual tab while HATCH runs)
+"Hatch Creation": "Création de hachures"
+"Origin": "Origine"
+"Pick Points": "Choix des points"
+"Set Origin": "Définir l'origine"
+"Finish": "Terminer"
+"Solid fill": "Remplissage plein"
+"Parallel lines, by spacing": "Lignes parallèles, par espacement"
+"All patterns": "Tous les motifs"
+"Filter patterns": "Filtrer les motifs"
+"No pattern has that name.": "Aucun motif ne porte ce nom."
+"Islands": "Îlots"
+
 # Menus, palettes and the status bar (step 3). Texts that are also data
 # (table rows, property names, kinds of object) are marked key!("…") in
 # the code and translated where they are drawn.
