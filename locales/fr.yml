@@ -3645,3 +3645,7 @@
 
 # Command Alias Editor
 "$ALIASES": "ALIASES"
+
+# Theme tab
+"Theme": "Thème"
+"Crosshair colour": "Couleur du réticule"

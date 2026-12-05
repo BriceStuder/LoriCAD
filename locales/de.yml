@@ -2366,3 +2366,7 @@
 
 # Command Alias Editor
 "$ALIASES": "ALIASES"
+
+# Theme tab
+"Theme": "Design"
+"Crosshair colour": "Farbe des Fadenkreuzes"

@@ -2364,3 +2364,7 @@
 
 # Command Alias Editor
 "$ALIASES": "ALIASES"
+
+# Theme tab
+"Theme": "Tema"
+"Crosshair colour": "Colore del mirino"
