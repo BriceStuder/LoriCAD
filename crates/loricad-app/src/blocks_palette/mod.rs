@@ -19,7 +19,7 @@ use crate::content_manager::chrome::{choice, icon_button};
 use crate::content_manager::thumbnails::Thumbnails;
 use crate::content_manager::Env as LibraryEnv;
 
-mod grid;
+pub(crate) mod grid;
 mod library_place;
 pub mod lists;
 mod options_ui;

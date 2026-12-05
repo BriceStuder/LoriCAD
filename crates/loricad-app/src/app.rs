@@ -113,6 +113,8 @@ pub struct LoriCADApp {
     state: AppState,
     ribbon: Ribbon,
     ribbon_state: RibbonState,
+    /// The tab that was showing when the Hatch Creation tab opened.
+    tab_before_hatch: Option<&'static str>,
     dock: DockState<PanelTab>,
     /// Where each panel was last docked, for showing a hidden one again.
     places: dock::Places,
@@ -143,6 +145,15 @@ pub struct LoriCADApp {
     file_menu_open: bool,
     /// Whether a newer version exists, once the user has allowed asking.
     updates: crate::updates::Updates,
+}
+
+/// Rename belongs to the focused row, even when another manager is open.
+pub(crate) fn manager_rename_key(ui: &egui::Ui, focused: bool) -> bool {
+    focused
+        && ui.is_enabled()
+        && ui.input_mut(|input| {
+            input.modifiers.is_none() && input.consume_key(egui::Modifiers::NONE, egui::Key::F2)
+        })
 }
 
 impl LoriCADApp {
@@ -200,6 +211,7 @@ impl LoriCADApp {
             state,
             ribbon: ribbon_def::default_ribbon(),
             ribbon_state: RibbonState::default(),
+            tab_before_hatch: None,
             dock,
             places,
             detached,

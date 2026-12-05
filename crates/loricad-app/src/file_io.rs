@@ -62,6 +62,7 @@ impl AppState {
             return;
         }
         self.opening.clear();
+        self.io.open_progress.clear();
         self.saving.clear();
         if let Some(confirm) = self.confirm.as_mut() {
             confirm.set_saving(None);

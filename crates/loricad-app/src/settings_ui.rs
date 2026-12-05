@@ -119,12 +119,19 @@ fn display_right(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     selection(ui, theme, draft);
     ui.add_space(6.0);
     widgets::group_box(ui, theme, &t!("Windows"), |ui| {
-        let can = crate::session::can_pop_out();
+        // On a Wayland desktop the checkbox is the XWayland choice
+        // (`session.rs`), which takes effect at the next start.
+        let wayland = crate::session::wayland_desktop();
+        let can = !wayland || crate::session::has_xwayland();
         let label = t!("Dialogs and panels pop out as windows");
         ui.add_enabled(can, egui::Checkbox::new(&mut draft.popout_windows, label))
             .on_hover_text(t!("Dialogs and floating panels open as their own windows, which can be moved to another monitor. Off keeps them inside the main window."));
         if !can {
             ui.label(t!("Not available on Wayland: a window of its own would fall behind the main window. They stay inside it."));
+        } else if wayland {
+            ui.label(t!(
+                "On Wayland, windows of their own run through XWayland, from the next start."
+            ));
         }
     });
     ui.add_space(6.0);
@@ -195,31 +202,32 @@ fn ortho(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     });
 }
 
-/// What a click on empty space and a drag do.
 fn selection(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
-    use loricad_canvas::SelectionStyle;
+    use loricad_canvas::PickMode;
+
+    let label = |mode| match mode {
+        PickMode::TwoClicks => t!("Two clicks"),
+        PickMode::Drag => t!("Press and drag"),
+        PickMode::Both => t!("Two clicks or drag"),
+    };
     widgets::group_box(ui, theme, &t!("Selection"), |ui| {
-        for (style, label, description) in [
-            (
-                SelectionStyle::ClickClears,
-                t!("Click to clear"),
-                t!("A click on empty space clears the selection. Drag right to select what is inside a box, left for what it touches."),
-            ),
-            (
-                SelectionStyle::WindowLasso,
-                t!("Click for a window, drag for a lasso"),
-                t!("Click on empty space, then click again to select by box. Drag to draw a lasso; Space while dragging changes its mode."),
-            ),
-        ] {
-            ui.radio_value(&mut draft.selection_style, style, label.clone());
-            ui.indent(label, |ui| {
-                ui.label(
-                    egui::RichText::new(description)
-                        .size(theme.font_size_small)
-                        .color(theme.colors.text_weak),
-                );
-            });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(t!("Selection mode (PICKMODE)"));
+            egui::ComboBox::from_id_salt("pick_mode")
+                .selected_text(label(draft.selection.mode))
+                .show_ui(ui, |ui| {
+                    for mode in [PickMode::TwoClicks, PickMode::Drag, PickMode::Both] {
+                        ui.selectable_value(&mut draft.selection.mode, mode, label(mode));
+                    }
+                });
+        });
+        if draft.selection.mode == PickMode::Drag {
+            ui.label(t!("Clicking empty space clears the selection."));
         }
+        ui.checkbox(&mut draft.selection.lasso, t!("Lasso selection"))
+            .on_hover_text(t!(
+                "Drag to draw a lasso. Two clicks always draw a rectangle."
+            ));
     });
 }
 

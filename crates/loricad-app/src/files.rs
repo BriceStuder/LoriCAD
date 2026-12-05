@@ -1031,6 +1031,33 @@ mod tests {
     }
 
     #[test]
+    fn a_locked_drawing_opens_only_after_read_only_is_accepted() {
+        let dir = Scratch::new("read-only-open");
+        let path = dir.path("plan.lcad");
+        let (mut owner, script) = state();
+        draw(&mut owner);
+        script.will_save_to(Some(path.clone()));
+        assert!(owner.save_active());
+
+        let (mut other, _) = state();
+        assert!(other.open_path(&path));
+        assert_eq!(other.read_only_open(), Some(path.as_path()));
+        assert!(other.session().document().is_empty());
+        assert!(!other.io.open_progress.contains_key(&path));
+
+        other.answer_read_only_open(false);
+        assert!(other.read_only_open().is_none());
+        assert!(other.session().document().is_empty());
+
+        assert!(other.open_path(&path));
+        other.answer_read_only_open(true);
+        let doc = &other.docs[other.active];
+        assert!(doc.is_read_only());
+        assert_eq!(doc.session.document().len(), 1);
+        assert!(doc.lock_for_save(&path).is_err());
+    }
+
+    #[test]
     fn a_saved_drawing_keeps_working_after_reopening() {
         let dir = Scratch::new("reopen");
         let (mut state, script) = state();
@@ -1041,10 +1068,13 @@ mod tests {
             .session
             .perform(loricad_commands::RemoveEntities::new(vec![first]));
         script.will_save_to(Some(dir.path("plan.lcad")));
-        state.save_active();
+        assert!(state.save_active());
+        state.request_close(0);
+        assert!(state.home);
 
         let (mut other, _) = self::state();
-        other.open_path(&dir.path("plan.lcad"));
+        assert!(other.open_path(&dir.path("plan.lcad")));
+        assert!(!other.docs[other.active].is_read_only());
         draw(&mut other);
         let ids: Vec<_> = other.docs[0]
             .session

@@ -38,6 +38,11 @@ pub(crate) const SELECTING_MORE: &str =
 /// Asked while the settings cannot draw the hatch.
 pub(crate) const CHANGE: &str = key!("Change the settings");
 const UNDO: &str = key!("Undo");
+// The options' own prompts, which the Hatch Creation tab answers too.
+pub(crate) const PATTERN: &str = key!("Enter a pattern name, SOLID, USER, or ? to list");
+pub(crate) const SCALE: &str = key!("Specify a scale for the pattern");
+pub(crate) const ANGLE: &str = key!("Specify an angle for the pattern");
+pub(crate) const SPACING: &str = key!("Specify the spacing between lines");
 
 /// What the current settings are, as a line for the command line.
 pub(crate) fn summary(m: &Memory) -> Wording {
@@ -92,8 +97,7 @@ pub(crate) fn with_keywords<T>(
 fn ask_pattern(ed: &Editor) -> Result<(), Cancelled> {
     loop {
         let typed = ed.get_string(
-            Options::<String>::new(key!("Enter a pattern name, SOLID, USER, or ? to list"))
-                .default(ed.defaults().hatch.get().name()),
+            Options::<String>::new(PATTERN).default(ed.defaults().hatch.get().name()),
         )?;
         let text = typed.trim();
         if text == "?" {
@@ -154,28 +158,20 @@ pub(crate) fn adjust(ed: &Editor, keyword: &str) -> Result<(), Cancelled> {
     match keyword {
         "Pattern" => ask_pattern(ed)?,
         "Scale" => {
-            let scale = positive(
-                ed,
-                key!("Specify a scale for the pattern"),
-                ed.defaults().hatch.get().scale,
-            )?;
+            let scale = positive(ed, SCALE, ed.defaults().hatch.get().scale)?;
             ed.defaults().hatch.change(|m| m.scale = scale);
         }
         "Angle" => {
             // Counted from the coordinate system's X axis, as AutoCAD's HPANG.
             let angle = ed.get_angle(
-                NumberOptions::new(key!("Specify an angle for the pattern"))
+                NumberOptions::new(ANGLE)
                     .default(ed.defaults().hatch.get().angle)
                     .turn(),
             )?;
             ed.defaults().hatch.change(|m| m.angle = angle);
         }
         "Spacing" => {
-            let spacing = positive(
-                ed,
-                key!("Specify the spacing between lines"),
-                ed.defaults().hatch.get().spacing,
-            )?;
+            let spacing = positive(ed, SPACING, ed.defaults().hatch.get().spacing)?;
             ed.defaults().hatch.change(|m| m.spacing = spacing);
         }
         "Double" => {

@@ -1,5 +1,5 @@
 //! One row for a colour the user may override: a swatch that opens the
-//! picker, what it is now, and a button to go back to the default. The same
+//! picker, what it is now, and an icon to go back to the default. The same
 //! row serves every colour setting, so they read alike.
 
 use eframe::egui;
@@ -24,7 +24,8 @@ pub fn row(
     hover: &str,
     warn: Option<&str>,
 ) -> bool {
-    ui.horizontal_wrapped(|ui| {
+    ui.horizontal(|ui| {
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         let mut rgb = value.unwrap_or(default);
         if ui
             .color_edit_button_srgb(&mut rgb)
@@ -38,7 +39,9 @@ pub fn row(
             None => ui.weak(format!("{default_text} {}", hex(default))),
         };
         ui.add_enabled_ui(value.is_some(), |ui| {
-            if widgets::secondary_button(ui, theme, &t!("Reset")).clicked() {
+            // An icon, not a word: the row stays narrow in every language.
+            let tip = t!("Reset");
+            if widgets::icon_button(ui, theme, loricad_ui::icons::COLOUR_RESET, &tip).clicked() {
                 *value = None;
             }
         });

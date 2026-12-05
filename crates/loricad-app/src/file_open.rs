@@ -31,6 +31,7 @@ impl AppState {
             return None;
         }
         self.opening.push(path.to_owned());
+        let read = self.io.track_open(path);
         self.set_message(Wording::new(
             key!("Opening %{name}..."),
             &[("name", &display_name(path))],
@@ -46,9 +47,7 @@ impl AppState {
                 Access::request(&path, mode).map_err(FileError::from)
             };
             let result = match access {
-                Ok(Some(access)) => {
-                    loricad_files::load_cancellable(&path, cancelled).map(|loaded| (loaded, access))
-                }
+                Ok(Some(access)) => read(&path, cancelled).map(|loaded| (loaded, access)),
                 Ok(None) => return Done::OpenReadOnlyPrompt(path),
                 Err(error) => Err(error),
             };
@@ -64,6 +63,7 @@ impl AppState {
 
     pub(crate) fn forget_open(&mut self, path: &Path) {
         self.opening.retain(|p| p != path);
+        self.io.open_progress.remove(path);
     }
 
     pub(crate) fn queue_read_only(&mut self, path: PathBuf) {
