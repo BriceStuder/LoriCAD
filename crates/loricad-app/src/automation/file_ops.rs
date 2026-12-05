@@ -405,7 +405,7 @@ pub fn cancel(
 /// Undo the "being opened / saved" bookkeeping of a job given up on.
 fn forget(state: &mut AppState, plan: Plan, path: &Path) {
     match plan {
-        Plan::Open => state.opening.retain(|p| !same_file(p, path)),
+        Plan::Open => state.forget_open(path),
         Plan::Save { uid } | Plan::SaveAs { uid } => state.saving.retain(|u| *u != uid),
         Plan::ExportDxf { .. } | Plan::ExportSheet { .. } | Plan::Command { .. } => {}
     }

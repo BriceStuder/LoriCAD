@@ -1,6 +1,8 @@
 //! The fixed chrome around the dock: title bar, ribbon, document tabs and
 //! status bar.
 
+use std::path::Path;
+
 use eframe::egui;
 use loricad_core::units::format_length;
 use loricad_ui::widgets;
@@ -151,7 +153,17 @@ impl LoriCADApp {
             )
             .show(root, |ui| {
                 ui.horizontal(|ui| {
-                    self.status_message(ui);
+                    let opening = self.state.opening.first();
+                    self.status_message(ui, opening.map(|path| path.as_path()));
+                    if let Some(path) = opening {
+                        let stage = self
+                            .state
+                            .io
+                            .open_progress
+                            .get(path)
+                            .and_then(|progress| progress.lock().ok().and_then(|stage| *stage));
+                        self.open_status_progress(ui, stage);
+                    }
                     if self.state.file_work_stalled()
                         && widgets::secondary_button(ui, &self.theme, &t!("Cancel")).clicked()
                     {
@@ -178,11 +190,19 @@ impl LoriCADApp {
     }
 
     /// What the running command asks for, otherwise the last feedback.
-    fn status_message(&self, ui: &mut egui::Ui) {
+    fn status_message(&self, ui: &mut egui::Ui, opening: Option<&Path>) {
         let command_status = self.state.command_status();
         let ready = t!("Ready");
         let said = crate::message_language::shown_message(&self.state);
-        let message = if let Some(status) = &command_status {
+        let opening_label = opening.map(|path| {
+            t!(
+                "Opening %{name}...",
+                name = crate::files::display_name(path)
+            )
+        });
+        let message = if let Some(label) = &opening_label {
+            label.as_ref()
+        } else if let Some(status) = &command_status {
             status.as_str()
         } else if self.state.message.is_empty() {
             ready.as_ref()
@@ -191,7 +211,12 @@ impl LoriCADApp {
         };
         // Leave room for the readout and toggles on the right; a long message
         // is cut short rather than running into them.
-        let room = (ui.available_width() - READOUT_WIDTH - 360.0).max(120.0);
+        let room = ui.available_width() - READOUT_WIDTH - 360.0;
+        let room = if opening.is_some() {
+            (room - 140.0).max(80.0)
+        } else {
+            room.max(120.0)
+        };
         ui.scope(|ui| {
             ui.set_max_width(room);
             ui.add(
@@ -199,6 +224,41 @@ impl LoriCADApp {
                     .truncate(),
             );
         });
+    }
+
+    fn open_status_progress(&self, ui: &mut egui::Ui, stage: Option<loricad_files::LoadProgress>) {
+        use loricad_files::LoadProgress;
+        let colors = &self.theme.colors;
+        if let Some(LoadProgress::Reading { bytes, total }) =
+            stage.filter(|stage| matches!(stage, LoadProgress::Reading { total, .. } if *total > 0))
+        {
+            let fraction = (bytes.min(total) as f32) / (total as f32);
+            ui.add(
+                egui::ProgressBar::new(fraction)
+                    .desired_width(130.0)
+                    .fill(colors.accent)
+                    .show_percentage(),
+            )
+            .on_hover_text(t!("Reading drawing"));
+            return;
+        }
+        let (rect, response) = ui.allocate_exact_size(
+            egui::vec2(130.0, ui.spacing().interact_size.y),
+            egui::Sense::hover(),
+        );
+        let track = rect.shrink2(egui::vec2(0.0, 4.0));
+        let width = track.width() * 0.28;
+        let phase = ui.input(|input| (input.time * 1.8).fract()) as f32;
+        let left = track.left() + (track.width() - width) * phase;
+        let fill = egui::Rect::from_min_size(
+            egui::pos2(left, track.top()),
+            egui::vec2(width, track.height()),
+        );
+        ui.painter().rect_filled(track, 3.0, colors.border);
+        ui.painter().rect_filled(fill, 3.0, colors.accent);
+        response.on_hover_text(t!("Loading drawing"));
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(33));
     }
 
     /// Fixed width so the toggles to its left do not jump as the readout
