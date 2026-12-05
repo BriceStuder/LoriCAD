@@ -330,6 +330,22 @@ fn is_no_matching_config(error: &eframe::Error) -> bool {
     matches!(error, eframe::Error::NoGlutinConfigs(..))
 }
 
+/// Whether every window waits for the screen's refresh when it swaps buffers.
+/// On a Wayland session it does not: the compositor sends no frame callback to
+/// a window that is fully hidden (a detached panel behind the maximised main
+/// window), and a swap that waits for one blocks the thread that draws every
+/// window, so the whole program freezes until the panel is visible again.
+/// egui draws only when asked to, so without the wait it does not spin.
+fn wants_vsync(
+    wayland_display: Option<&std::ffi::OsStr>,
+    backend: Option<&std::ffi::OsStr>,
+) -> bool {
+    let on_wayland = cfg!(target_os = "linux")
+        && wayland_display.is_some_and(|d| !d.is_empty())
+        && backend.is_none_or(|b| b != "x11");
+    !on_wayland
+}
+
 fn main() -> eframe::Result {
     profile::seed_beta_from_release();
     crash_log::install();
@@ -349,6 +365,10 @@ fn main() -> eframe::Result {
             // window_memory keeps the restore size that eframe loses when maximised.
             persist_window: false,
             multisampling: samples,
+            vsync: wants_vsync(
+                std::env::var_os("WAYLAND_DISPLAY").as_deref(),
+                std::env::var_os("WINIT_UNIX_BACKEND").as_deref(),
+            ),
             ..Default::default()
         };
         result = eframe::run_native(profile::name(), options, app_creator());
@@ -361,7 +381,17 @@ fn main() -> eframe::Result {
 
 #[cfg(test)]
 mod tests {
-    use super::MULTISAMPLES;
+    use super::{wants_vsync, MULTISAMPLES};
+
+    #[test]
+    fn a_wayland_session_does_not_wait_for_the_screen_when_swapping() {
+        let os = std::ffi::OsStr::new;
+        let wayland = cfg!(target_os = "linux");
+        assert_eq!(wants_vsync(Some(os("wayland-0")), None), !wayland);
+        assert!(wants_vsync(None, None));
+        assert!(wants_vsync(Some(os("")), None));
+        assert!(wants_vsync(Some(os("wayland-0")), Some(os("x11"))));
+    }
 
     #[test]
     fn the_window_asks_for_smooth_edges_first_and_can_settle_for_none() {
