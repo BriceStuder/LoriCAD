@@ -106,6 +106,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](context-view-panel-properties.svg) | `context-view-panel-properties.svg` | sliders-horizontal | app/context_menu.rs |
 | ![](context-view-zoom-extents.svg) | `context-view-zoom-extents.svg` | zoom-in | app/context_menu.rs |
 | ![](dialog-close.svg) | `dialog-close.svg` | x | widgets/containers.rs |
+| ![](dialog-warning.svg) | `dialog-warning.svg` | triangle-alert | Theme page (colour that may be hard to see) |
 | ![](dim-aligned.svg) | `dim-aligned.svg` | move-diagonal | Aligned |
 | ![](dim-angular.svg) | `dim-angular.svg` | triangle-right | Angular |
 | ![](dim-arc.svg) | `dim-arc.svg` | circle-dashed | Arc Length |

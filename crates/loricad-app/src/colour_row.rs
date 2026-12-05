@@ -13,7 +13,8 @@ pub fn hex(rgb: [u8; 3]) -> String {
 }
 
 /// Edit `value`, where `None` is the default `default`, described as
-/// `default_text` while it is in force.
+/// `default_text` while it is in force. A `warn` text puts a warning sign
+/// after the row that says it on hover.
 pub fn row(
     ui: &mut egui::Ui,
     theme: &Theme,
@@ -21,6 +22,7 @@ pub fn row(
     default: [u8; 3],
     default_text: &str,
     hover: &str,
+    warn: Option<&str>,
 ) {
     ui.horizontal_wrapped(|ui| {
         let mut rgb = value.unwrap_or(default);
@@ -33,14 +35,31 @@ pub fn row(
         }
         match value {
             Some(rgb) => ui.label(hex(*rgb)),
-            None => ui.weak(format!("{default_text} ({})", hex(default))),
+            None => ui.weak(format!("{default_text} {}", hex(default))),
         };
         ui.add_enabled_ui(value.is_some(), |ui| {
             if widgets::secondary_button(ui, theme, &t!("Reset")).clicked() {
                 *value = None;
             }
         });
+        if let Some(text) = warn {
+            warning_sign(ui, text);
+        }
     });
+}
+
+/// A small amber warning sign that says `text` when hovered.
+fn warning_sign(ui: &mut egui::Ui, text: &str) {
+    let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(16.0), egui::Sense::hover());
+    loricad_ui::icon_set::paint(
+        ui.painter(),
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        loricad_ui::icons::DIALOG_WARNING,
+        15.0,
+        egui::Color32::from_rgb(235, 170, 40),
+    );
+    response.on_hover_text(text);
 }
 
 #[cfg(test)]
