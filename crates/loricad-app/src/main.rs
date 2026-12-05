@@ -234,6 +234,7 @@ mod schema_rows;
 mod schema_value_set;
 mod selected_objects;
 mod selection;
+mod session;
 mod settings;
 mod settings_tracking;
 mod settings_ui;
@@ -340,10 +341,7 @@ fn wants_vsync(
     wayland_display: Option<&std::ffi::OsStr>,
     backend: Option<&std::ffi::OsStr>,
 ) -> bool {
-    let on_wayland = cfg!(target_os = "linux")
-        && wayland_display.is_some_and(|d| !d.is_empty())
-        && backend.is_none_or(|b| b != "x11");
-    !on_wayland
+    !session::is_wayland(wayland_display, backend)
 }
 
 fn main() -> eframe::Result {
