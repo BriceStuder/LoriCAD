@@ -73,6 +73,17 @@ pub fn light_paper(space: Space, paper: LayoutPaper) -> bool {
 }
 
 pub fn canvas_style(colors: &Colors, space: Space, settings: &Settings) -> CanvasStyle {
+    let mut style = base_style(colors, space, settings);
+    let marks = match space {
+        Space::Model => &settings.model_marks,
+        _ => &settings.layout_marks,
+    };
+    marks.apply(&mut style);
+    style
+}
+
+/// The derived colours, before any the user set for the marks.
+fn base_style(colors: &Colors, space: Space, settings: &Settings) -> CanvasStyle {
     if light_paper(space, settings.layout_paper) {
         return light(colors, settings.layout_paper_colour.color32());
     }

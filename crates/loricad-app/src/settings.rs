@@ -84,6 +84,9 @@ pub struct Settings {
     pub palette: Palette,
     /// Model tab background in sRGB. None follows the active palette.
     pub model_background: Option<[u8; 3]>,
+    /// Colours set for the marks over the Model tab, and over layouts.
+    pub model_marks: crate::mark_colours::MarkColours,
+    pub layout_marks: crate::mark_colours::MarkColours,
     /// The paper of layouts; model space keeps the palette's background.
     pub layout_paper: LayoutPaper,
     /// The colour of light paper (white unless chosen).
@@ -178,6 +181,8 @@ impl Default for Settings {
             dynamic_input: Default::default(),
             palette: Palette::default(),
             model_background: None,
+            model_marks: Default::default(),
+            layout_marks: Default::default(),
             layout_paper: LayoutPaper::default(),
             layout_paper_colour: Default::default(),
             show_grid: true,
@@ -452,6 +457,14 @@ mod tests {
             },
             palette: Palette::Slate,
             model_background: Some([0, 0, 0]),
+            model_marks: crate::mark_colours::MarkColours {
+                selection: Some([1, 2, 3]),
+                ..Default::default()
+            },
+            layout_marks: crate::mark_colours::MarkColours {
+                grid_major: Some([4, 5, 6]),
+                ..Default::default()
+            },
             layout_paper: LayoutPaper::Dark,
             layout_paper_colour: crate::paper_colour::PaperColour::Cream,
             show_grid: false,
