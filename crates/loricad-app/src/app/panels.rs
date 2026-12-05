@@ -435,5 +435,6 @@ impl PanelViewer<'_> {
         if let Some(edit) = crate::properties_ui::show(ui, self.theme, self.state) {
             self.state.apply_property_edit(edit);
         }
+        self.block_pick(ui.ctx());
     }
 }

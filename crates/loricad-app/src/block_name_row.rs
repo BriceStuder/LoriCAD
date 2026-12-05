@@ -2,8 +2,8 @@
 //! read only, when every object shown is a block reference. References to
 //! different blocks read "Varies".
 
-use eframe::egui::{Align2, FontId, Ui};
-use loricad_core::Entity;
+use eframe::egui::{self, Align2, FontId, Rect, Ui};
+use loricad_core::{Entity, EntityKind};
 use loricad_ui::i18n::tr;
 use loricad_ui::Theme;
 use rust_i18n::t;
@@ -26,20 +26,48 @@ pub fn shared_name<'a>(entities: &[&'a Entity]) -> Option<Option<&'a str>> {
     Some(same.then_some(first))
 }
 
-/// Draws the row when every entity shown is a block reference.
-pub fn show(ui: &mut Ui, theme: &Theme, entities: &[&Entity]) {
+/// Whether an external reference is among `entities`: its block cannot be
+/// replaced from here.
+fn has_xref(entities: &[&Entity]) -> bool {
+    entities
+        .iter()
+        .any(|e| matches!(e, Entity::Insert(i) if i.is_xref))
+}
+
+/// Draws the row when every entity shown is a block reference, with a "..."
+/// button that opens the pop-up of blocks to replace them with (see
+/// `block_pick`). `kind` is the panel's type filter.
+pub fn show(ui: &mut Ui, theme: &Theme, entities: &[&Entity], kind: Option<EntityKind>) {
     let Some(name) = shared_name(entities) else {
         return;
     };
-    let (_, cell) = row_frame(ui, theme, &t!("Name"));
+    let (label, cell) = row_frame(ui, theme, &t!("Name"));
+    let button = (!has_xref(entities)).then(|| {
+        let side = cell.height() - 4.0;
+        Rect::from_min_size(
+            egui::pos2(cell.max.x - side - 2.0, cell.min.y + 2.0),
+            egui::vec2(side, side),
+        )
+    });
+    let text_end = button.map_or(cell.max.x, |b| b.min.x - 2.0);
+    let text_area = Rect::from_min_max(cell.min, egui::pos2(text_end, cell.max.y));
     let varies = tr(VARIES);
-    ui.painter().text(
-        cell.left_center() + eframe::egui::vec2(8.0, 0.0),
+    ui.painter_at(text_area).text(
+        cell.left_center() + egui::vec2(8.0, 0.0),
         Align2::LEFT_CENTER,
         name.unwrap_or(&varies),
         FontId::proportional(theme.font_size_body),
         theme.colors.text_weak,
     );
+    let Some(button) = button else {
+        return;
+    };
+    let open = crate::block_pick::is_open(ui.ctx());
+    let clicked = ui
+        .put(button, egui::Button::new("...").small().selected(open))
+        .on_hover_text(t!("Replace with another block"))
+        .clicked();
+    crate::block_pick::row_drawn(ui.ctx(), label.union(cell), name, kind, clicked);
 }
 
 #[cfg(test)]
