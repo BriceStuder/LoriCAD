@@ -122,6 +122,7 @@ mod files;
 mod frame_readout;
 mod grips;
 mod hatch_areas;
+mod group_cmd;
 mod hatch_cmd;
 mod hatch_edit;
 mod hatch_gallery;

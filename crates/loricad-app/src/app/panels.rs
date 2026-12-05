@@ -297,7 +297,6 @@ impl PanelViewer<'_> {
         if !matches!(self.command_line_strip, Some((dock::Strip::Below, _))) {
             self.layout_tabs(ui);
         }
-        // After the layout tabs, which may have changed the space this frame.
         let (space, settings) = (self.state.space(), &self.state.settings);
         self.style = canvas_style::canvas_style(&self.theme.colors, space, settings);
         let crosshair = self.state.settings.crosshair();
@@ -328,8 +327,11 @@ impl PanelViewer<'_> {
                 .set_input_exclusions(vec![ui.available_rect_before_wrap()]);
         }
         doc.view.set_pointer_sizes(sizes);
+        let settings = &self.state.settings;
         doc.view
             .set_selection_options(self.state.settings.selection);
+        doc.view
+            .set_show_group_frames(settings.select_groups && settings.show_group_frames);
         // The kept picture of the plain entities (see `layer_cache`).
         doc.view.set_document_token(Some(doc.session.draw_token()));
         // Shared so a picture is made off this thread; weak, so edits copy nothing.
