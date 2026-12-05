@@ -19,7 +19,7 @@ mod template;
 mod xref;
 
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -138,6 +138,55 @@ pub fn load_cancellable(path: &Path, cancelled: &AtomicBool) -> Result<Loaded, F
     let format = format_for(path).ok_or_else(|| FileError::UnknownFormat(path.to_owned()))?;
     format.check_size(fs::metadata(path)?.len())?;
     let bytes = fs::read(path)?;
+    format.read_cancellable(&bytes, cancelled)
+}
+
+/// What can be measured while opening a drawing. Format decoding has no byte count.
+#[derive(Clone, Copy)]
+pub enum LoadProgress {
+    Reading { bytes: u64, total: u64 },
+    Decoding,
+}
+
+pub fn load_with_progress(
+    path: &Path,
+    cancelled: &AtomicBool,
+    mut progress: impl FnMut(LoadProgress),
+) -> Result<Loaded, FileError> {
+    let format = format_for(path).ok_or_else(|| FileError::UnknownFormat(path.to_owned()))?;
+    if cancelled.load(Ordering::Relaxed) {
+        return Err(FileError::Cancelled);
+    }
+    let mut file = fs::File::open(path)?;
+    let total = file.metadata()?.len();
+    format.check_size(total)?;
+    let capacity = usize::try_from(total).map_err(std::io::Error::other)?;
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(capacity)
+        .map_err(std::io::Error::other)?;
+    let mut chunk = [0; 64 * 1024];
+    let mut read = 0;
+    loop {
+        if cancelled.load(Ordering::Relaxed) {
+            return Err(FileError::Cancelled);
+        }
+        progress(LoadProgress::Reading { bytes: read, total });
+        let count = match file.read(&mut chunk) {
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            result => result?,
+        };
+        if count == 0 {
+            break;
+        }
+        read += count as u64;
+        format.check_size(read)?;
+        bytes.extend_from_slice(&chunk[..count]);
+    }
+    if cancelled.load(Ordering::Relaxed) {
+        return Err(FileError::Cancelled);
+    }
+    progress(LoadProgress::Decoding);
     format.read_cancellable(&bytes, cancelled)
 }
 

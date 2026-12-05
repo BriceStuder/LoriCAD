@@ -187,8 +187,8 @@ Rules that follow:
   methods: `read_cancellable` (a slow reader gives up when the flag is set;
   the default ignores it) and `check_size` (refuse a file by its length
   before it is read into memory). The app opens through `load_cancellable`,
-  which checks the size, reads, then dispatches, and passes the open job's
-  Cancel flag; `FORMATS` is native, DXF, DWG, and the Open dialog's filters
+  or its progress-reporting variant, which check the size, read, then dispatch,
+  and pass the open job's Cancel flag; `FORMATS` is native, DXF, DWG, and the Open dialog's filters
   come from it. Before that, `AppState::open_path` asks about any file over
   20 MiB (`loricad-app/src/large_file.rs`, "Open it anyway?"); it warns and
   never refuses. Automation opens skip the question.
@@ -244,6 +244,10 @@ Rules that follow:
   - *Cancellable* (open, save, export: what the user waits for) each get a
     thread of their own, so one stuck on a slow disk or a dead network path
     blocks nothing else.
+  - *Open progress:* the status bar names the first active open and shows the
+    fraction of bytes read from that file. Decoding has an animated bar
+    without a percentage. Completion, failure, and cancellation all remove
+    that open from the status bar.
   - *Edits during a save:* the save writes the copy taken when it began and
     records the history position of that copy (`Session::mark_saved_at`), so
     anything done meanwhile still shows as unsaved.
