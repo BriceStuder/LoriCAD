@@ -217,7 +217,7 @@ impl LoriCADApp {
         anchor: &egui::Response,
         clicked: &mut Option<&'static str>,
     ) {
-        let id = egui::Id::new("snap_mode_menu");
+        let id = egui::Id::unique("snap_mode_menu");
         let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
         if anchor.secondary_clicked() {
             open = !open;
@@ -280,7 +280,7 @@ impl LoriCADApp {
         let pick = loricad_ui::menu::popup(
             ui,
             &self.theme,
-            egui::Id::new("status_settings_menu"),
+            egui::Id::unique("status_settings_menu"),
             &response,
             200.0,
             |ui| {

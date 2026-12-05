@@ -49,7 +49,7 @@ impl LoriCADApp {
         }
         let mut word = None;
         let mut settings = false;
-        let area = egui::Area::new(egui::Id::new("snap_menu"))
+        let area = egui::Area::new(egui::Id::unique("snap_menu"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(x, y))
             .show(ctx, |ui| {

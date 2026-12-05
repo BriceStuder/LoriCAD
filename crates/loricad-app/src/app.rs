@@ -251,7 +251,7 @@ impl LoriCADApp {
         if self.state.home
             || self.state.mtext_editing()
             || self.state.modal_open()
-            || ctx.wants_keyboard_input()
+            || ctx.egui_wants_keyboard_input()
             // Enter just after a layer was named: the Layers panel takes it.
             || crate::layer_naming::enter_makes_next(ctx)
         {
@@ -315,7 +315,7 @@ impl LoriCADApp {
             i.raw
                 .dropped_files
                 .iter()
-                .filter_map(|f| f.path.clone())
+                .map(|f| f.path().to_path_buf())
                 .collect()
         });
         if !dropped.is_empty() {
@@ -363,7 +363,7 @@ impl LoriCADApp {
         if self.state.command_dialogs.aliases.is_some()
             || self.typing_a_name_or_text()
             || !self.state.cmdline.input.is_empty()
-            || ctx.wants_keyboard_input()
+            || ctx.egui_wants_keyboard_input()
         {
             return;
         }

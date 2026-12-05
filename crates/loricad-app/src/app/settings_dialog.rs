@@ -92,7 +92,7 @@ impl LoriCADApp {
             true => ctx.input(|i| i.viewport().monitor_size),
             false => None,
         }
-        .unwrap_or_else(|| ctx.screen_rect().size());
+        .unwrap_or_else(|| ctx.content_rect().size());
         // Fixed, so the dialog does not change size between tabs: tall enough
         // for Display and Drafting, the longest pages, and smaller on short
         // screens.
