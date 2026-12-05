@@ -82,12 +82,14 @@ pub fn canvas_style(colors: &Colors, space: Space, settings: &Settings) -> Canva
     dark(colors)
 }
 
-/// Custom backgrounds can be any colour. Keep the automatic foreground
-/// visible and use the corresponding light or dark grid and crosshair.
+/// Custom backgrounds can be any colour. Start from the light or dark set,
+/// then bring every mark to the contrast it needs against this background
+/// (the floors the paper presets are tested to), so none can vanish on a
+/// mid-tone.
 fn custom_model(colors: &Colors, background: Color32) -> CanvasStyle {
     // At this luminance black and white have the same contrast ratio.
     const BLACK_WHITE_CROSSOVER: f64 = 0.179;
-    if luminance(background) > BLACK_WHITE_CROSSOVER {
+    let base = if luminance(background) > BLACK_WHITE_CROSSOVER {
         light(colors, background)
     } else {
         CanvasStyle {
@@ -95,7 +97,56 @@ fn custom_model(colors: &Colors, background: Color32) -> CanvasStyle {
             entity: Color32::WHITE,
             ..dark(colors)
         }
+    };
+    let legible = |mark, floor| legible(mark, background, floor);
+    CanvasStyle {
+        entity: legible(base.entity, TEXT_CONTRAST),
+        selected: legible(base.selected, MARK_CONTRAST),
+        window: legible(base.window, MARK_CONTRAST),
+        crossing: legible(base.crossing, MARK_CONTRAST),
+        snap: legible(base.snap, TEXT_CONTRAST),
+        crosshair: legible(base.crosshair, MARK_CONTRAST),
+        ..base
     }
+}
+
+/// The contrast ratio lines, selection, boxes and the crosshair keep against
+/// the background, and the one the snap label (small text) and lines keep.
+const MARK_CONTRAST: f64 = 3.0;
+const TEXT_CONTRAST: f64 = 4.5;
+
+/// WCAG contrast ratio between two colours.
+pub fn contrast(a: Color32, b: Color32) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// `mark` if it already has `floor` contrast against `background`, otherwise
+/// the nearest colour toward white or black (whichever contrasts more) that
+/// does, so its hue is kept as far as the floor allows. A background where
+/// even white or black falls short gets the better of the two.
+fn legible(mark: Color32, background: Color32, floor: f64) -> Color32 {
+    if contrast(mark, background) >= floor {
+        return mark;
+    }
+    let target = if contrast(Color32::WHITE, background) >= contrast(Color32::BLACK, background) {
+        Color32::WHITE
+    } else {
+        Color32::BLACK
+    };
+    if contrast(target, background) < floor {
+        return target;
+    }
+    let (mut lo, mut hi) = (0.0_f32, 1.0_f32);
+    for _ in 0..16 {
+        let mid = (lo + hi) / 2.0;
+        if contrast(mark.lerp_to_gamma(target, mid), background) >= floor {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    mark.lerp_to_gamma(target, hi)
 }
 
 fn dark(c: &Colors) -> CanvasStyle {
@@ -145,12 +196,6 @@ mod tests {
 
     const WHITE: PaperColour = PaperColour::White;
 
-    /// WCAG contrast ratio (as `loricad-ui`'s theme contrast tests).
-    fn contrast(a: Color32, b: Color32) -> f64 {
-        let (a, b) = (luminance(a), luminance(b));
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
-    }
-
     fn layout_style(
         c: &Colors,
         space: Space,
@@ -196,6 +241,71 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Every mark keeps its contrast on any background the picker can give:
+    /// a grey ramp and ramps of each hue, through the mid-tones where black
+    /// and white are both barely enough.
+    #[test]
+    fn every_mark_can_be_seen_on_any_custom_background() {
+        for c in [Colors::neutral(), Colors::slate()] {
+            for v in (0..=255u8).step_by(5) {
+                for rgb in [
+                    [v, v, v],
+                    [v / 4, v / 2, v],
+                    [v / 3, v, v / 3],
+                    [v, v / 4, v / 4],
+                    [v, v, v / 4],
+                ] {
+                    let bg = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
+                    let s = custom_model(&c, bg);
+                    assert_eq!(s.background, bg);
+                    let marks = [
+                        ("lines", s.entity, 4.5),
+                        ("selection", s.selected, 3.0),
+                        ("window box", s.window, 3.0),
+                        ("crossing box", s.crossing, 3.0),
+                        ("snap", s.snap, 4.5),
+                        ("crosshair", s.crosshair, 3.0),
+                    ];
+                    for (what, colour, floor) in marks {
+                        let ratio = contrast(colour, bg);
+                        assert!(ratio >= floor, "{rgb:?} {what}: {ratio:.2} < {floor}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Marks that already read are left alone, so the usual dark and pale
+    /// looks do not change.
+    #[test]
+    fn a_background_that_already_works_keeps_the_stock_marks() {
+        let c = Colors::neutral();
+        let pale = Color32::from_gray(0xEE);
+        let (custom, stock) = (custom_model(&c, pale), light(&c, pale));
+        assert_eq!(
+            (
+                custom.selected,
+                custom.snap,
+                custom.crossing,
+                custom.crosshair
+            ),
+            (stock.selected, stock.snap, stock.crossing, stock.crosshair)
+        );
+    }
+
+    #[test]
+    fn legible_goes_no_further_than_it_must() {
+        let bg = Color32::from_gray(0x78);
+        let accent = Color32::from_rgb(61, 125, 184);
+        let fixed = legible(accent, bg, 3.0);
+        assert!(contrast(fixed, bg) >= 3.0);
+        assert!(
+            contrast(fixed, bg) < 3.3,
+            "nudged, not pushed to black or white"
+        );
+        assert_eq!(legible(Color32::WHITE, Color32::BLACK, 3.0), Color32::WHITE);
     }
 
     #[test]
