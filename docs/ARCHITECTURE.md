@@ -548,6 +548,10 @@ while cursor input is relative at prompts with a base. `#` forces absolute and
   command line and other text fields keep their normal keyboard ownership.
   With no command running the same hook takes Up and Down for the command
   history (`app/history_keys.rs`), which egui would turn into focus movement.
+- The command line shows what was typed in the fields, as AutoCAD writes it
+  (`10`, `@10<90`, `<45`, `@10,20`), not the point they were turned into
+  (`DynamicInputState::echo`, `dynamic_input/echo.rs`); the command still
+  receives that point as `#x,y`.
 - `app/dynamic_overlay.rs` draws compact rectangular foreground tooltips with
   stable TextEdit IDs. At a prompt with a base point the fields sit on ghost
   dimensions, as in AutoCAD (`dynamic_input/dimensions.rs`, pure screen-space
