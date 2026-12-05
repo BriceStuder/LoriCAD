@@ -2357,10 +2357,17 @@
 "$IMAGETRACE": "VETTORIALIZZAIMMAGINE, VIT"
 
 # Model space background
-"Model space background": "Sfondo dello spazio modello"
 "Choose model space background colour": "Scegli il colore di sfondo dello spazio modello"
-"Reset to theme": "Ripristina il colore del tema"
 "Dark paper": "Carta scura"
 
 # Command Alias Editor
 "$ALIASES": "ALIASES"
+
+# Theme tab
+"Theme": "Tema"
+"Crosshair colour": "Colore del mirino"
+"Model space": "Spazio modello"
+"Background": "Sfondo"
+"Automatic": "Automatico"
+"Follows the theme": "Segue il tema"
+"Choose the crosshair colour": "Scegli il colore del mirino"

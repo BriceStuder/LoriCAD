@@ -87,7 +87,7 @@ impl LoriCADApp {
             self.state.begin_one_shot(wish);
         }
         if settings {
-            self.settings_tab = 1;
+            self.settings_tab = crate::settings_ui::DRAFTING_TAB;
             self.state.show_settings = true;
         }
         if word.is_some() || settings || outside {

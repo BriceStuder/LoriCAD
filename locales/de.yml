@@ -2359,10 +2359,17 @@
 "$IMAGETRACE": "BILDVEKTORISIEREN, BVE"
 
 # Model space background
-"Model space background": "Hintergrund des Modellbereichs"
 "Choose model space background colour": "Hintergrundfarbe des Modellbereichs wählen"
-"Reset to theme": "Designfarbe wiederherstellen"
 "Dark paper": "Dunkles Papier"
 
 # Command Alias Editor
 "$ALIASES": "ALIASES"
+
+# Theme tab
+"Theme": "Design"
+"Crosshair colour": "Farbe des Fadenkreuzes"
+"Model space": "Modellbereich"
+"Background": "Hintergrund"
+"Automatic": "Automatisch"
+"Follows the theme": "Folgt dem Design"
+"Choose the crosshair colour": "Farbe des Fadenkreuzes wählen"
