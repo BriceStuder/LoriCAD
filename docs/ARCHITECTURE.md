@@ -237,11 +237,14 @@ Rules that follow:
   Unix uses advisory locks. The reservation stays held while an atomic save
   swaps the file and the drawing handle is reopened. The hidden reservation
   entry is reusable and remains on disk, but only a live OS lock owns it.
-  When a source can be read but cannot be reserved, LoriCAD reports the
-  situation, marks its tab Read Only and sends Save to Save As. The original
-  source path is protected even if entered manually in Save As. DWG and DXF
-  retain the import workflow. Wider Windows and network interoperability
-  still needs manual verification.
+  Windows also takes a shared byte-range lock so an application probing for
+  an exclusive lock sees the drawing is busy. The Unix lock is advisory:
+  other CAD programs that use the same lock can detect it. If LoriCAD can
+  read the source without reserving it, Open Read Only or Cancel is offered
+  before reading the drawing. An unattended open reports a failure instead
+  of displaying a question. An accepted read-only tab sends Save to Save As
+  and protects its original source. DWG and DXF retain the import workflow.
+  Cross-application behaviour still needs manual verification.
 - **File work runs off the UI thread** (`loricad-app/src/io.rs`, `file_io.rs`).
   Open, save, export and autosave each have a `begin_*` half, which takes what
   the job needs (a path, or a *copy* of the drawing) and hands it to a worker,

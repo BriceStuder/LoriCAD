@@ -44,7 +44,13 @@ impl eframe::App for LoriCADApp {
             }
         }
         self.confirm_dialog(ctx);
-        self.large_open_dialog(ctx);
+        if self.state.confirm.is_none() {
+            if self.state.read_only_open().is_some() {
+                self.read_only_open_dialog(ctx);
+            } else {
+                self.large_open_dialog(ctx);
+            }
+        }
         self.block_close_dialog(ctx);
         self.consent_dialog(ctx);
         self.autosave_when_due(ctx);

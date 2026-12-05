@@ -361,6 +361,7 @@ impl LoriCADApp {
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
         // Don't steal keys while the user is typing in a text field.
         if self.state.command_dialogs.aliases.is_some()
+            || self.state.read_only_open().is_some()
             || self.typing_a_name_or_text()
             || !self.state.cmdline.input.is_empty()
             || ctx.egui_wants_keyboard_input()

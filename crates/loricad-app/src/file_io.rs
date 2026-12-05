@@ -9,12 +9,10 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
-use loricad_commands::Session;
-
 use loricad_core::plot::PlotSpace;
 
 use crate::drawing_access::{self, Access, DrawingLock};
-use crate::files::{display_name, same_file};
+use crate::files::display_name;
 use crate::io::Done;
 use crate::state::AppState;
 use loricad_commands::Wording;
@@ -82,6 +80,10 @@ impl AppState {
 
     fn handle(&mut self, done: Done) {
         match done {
+            Done::OpenReadOnlyPrompt(path) => {
+                self.forget_open(&path);
+                self.queue_read_only(path);
+            }
             Done::Opened { path, result } => {
                 let report = match &*result {
                     Ok((loaded, _)) => Ok(loaded.warnings.clone()),
@@ -144,108 +146,6 @@ impl AppState {
                 Some(done) => self.handle(done),
                 None => break,
             }
-        }
-    }
-
-    // ---- open ----
-    /// Start reading `path`. The drawing appears in its tab when the read is
-    /// done (`finish_open`).
-    pub(crate) fn begin_open(&mut self, path: &Path) -> Option<u64> {
-        if self.opening.iter().any(|p| same_file(p, path)) {
-            return None;
-        }
-        self.opening.push(path.to_owned());
-        self.set_message(Wording::new(
-            key!("Opening %{name}..."),
-            &[("name", &display_name(path))],
-        ));
-        let path = path.to_owned();
-        let previews = self.previews.clone();
-        Some(self.submit_cancellable(move |cancelled| {
-            let result = drawing_access::load(&path, cancelled);
-            // Once it has read, a picture for Home, unless one is kept already.
-            if let (Some(previews), Ok((loaded, _))) = (&previews, &result) {
-                previews.request_unless_stored(&path, || loaded.document.clone());
-            }
-            Done::Opened {
-                result: Box::new(result),
-                path,
-            }
-        }))
-    }
-
-    fn finish_open(
-        &mut self,
-        path: &Path,
-        result: Result<(loricad_files::Loaded, Access), loricad_files::FileError>,
-    ) {
-        self.opening.retain(|p| p != path);
-        let (mut loaded, access) = match result {
-            Ok(success) => success,
-            Err(error) => {
-                self.locate.retain(|(p, _)| p != path);
-                self.tell(Wording::new(
-                    key!("Could not open %{name}: %{error}"),
-                    &[
-                        ("name", &path.display().to_string()),
-                        ("error", &error.to_string()),
-                    ],
-                ));
-                return;
-            }
-        };
-        // Opened by some other route while it was being read: use that tab.
-        if let Some(i) = self
-            .docs
-            .iter()
-            .position(|d| d.source_path().is_some_and(|p| same_file(p, path)))
-        {
-            self.active = i;
-            self.commit_recent(path);
-            return;
-        }
-        self.abort_command();
-        self.refresh_loaded(&mut loaded.document, path);
-        let title = display_name(path);
-        let read_only = access.is_read_only();
-        for warning in &loaded.warnings {
-            self.cmdline.say(warning.clone());
-        }
-        if loaded.imported {
-            // An exchange format (DXF, DWG): it opens as a new drawing that
-            // has no file of its own yet, so it counts as unsaved.
-            let objects = loaded.document.len();
-            let session = Session::recovered(loaded.document);
-            let doc = self.install_document(title, session);
-            doc.file_access = Some(access);
-            doc.show_as_saved();
-            self.commit_recent(path);
-            let text = if loaded.warnings.is_empty() {
-                key!("Imported %{file}: %{objects}")
-            } else {
-                key!("Imported %{file}: %{objects} (see the command line for what was left out)")
-            };
-            let file = path.file_name().map_or_else(
-                || path.display().to_string(),
-                |n| n.to_string_lossy().into_owned(),
-            );
-            let said = Wording::new(text, &[("file", &file)]);
-            self.tell(said.part("objects", crate::text::objects(objects)));
-            if read_only {
-                self.report_read_only(&file);
-            }
-            return;
-        }
-        let session = Session::with_document(loaded.document);
-        let doc = self.install_document(title.clone(), session);
-        doc.path = Some(path.to_owned());
-        doc.file_access = Some(access);
-        doc.show_as_saved();
-        self.commit_recent(path);
-        if read_only {
-            self.report_read_only(&title);
-        } else {
-            self.set_message(Wording::new(key!("Opened %{name}"), &[("name", &title)]));
         }
     }
 

@@ -115,6 +115,7 @@ mod field_picker;
 mod field_refresh;
 mod field_text_edit;
 mod file_io;
+mod file_open;
 mod files;
 mod frame_readout;
 mod grips;

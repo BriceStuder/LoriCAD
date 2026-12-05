@@ -1,6 +1,6 @@
 //! Application state that commands operate on. No UI code here.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -190,6 +190,7 @@ pub struct AppState {
     pub(crate) saving: Vec<u64>,
     /// Files being read right now.
     pub(crate) opening: Vec<PathBuf>,
+    pub(crate) read_only_opens: VecDeque<PathBuf>,
     /// Large files waiting for the user to say whether to open them.
     pub(crate) large_opens: Vec<crate::large_file::LargeOpen>,
     /// A pass of recovery copies is being written; the next one waits.
@@ -270,6 +271,7 @@ impl AppState {
             xref_job: None,
             saving: Vec::new(),
             opening: Vec::new(),
+            read_only_opens: VecDeque::new(),
             large_opens: Vec::new(),
             autosaving: false,
             block_requests: Default::default(),

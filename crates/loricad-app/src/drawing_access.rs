@@ -11,10 +11,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use loricad_core::Document;
-use loricad_files::{FileError, Loaded};
+use loricad_files::FileError;
 use rust_i18n::t;
 
 use crate::state::{AppState, Doc};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OpenMode {
+    Ask,
+    ReadOnly,
+    Unattended,
+}
 
 pub(crate) enum Access {
     Writable(Arc<DrawingLock>),
@@ -22,13 +29,25 @@ pub(crate) enum Access {
 }
 
 impl Access {
-    pub(crate) fn open(path: &Path) -> Self {
-        if !path.is_file() {
-            return Self::ReadOnly(path.to_owned());
+    /// A readable drawing whose write reservation is unavailable needs a
+    /// decision from the person opening it. A failed read is an open error.
+    pub(crate) fn request(path: &Path, mode: OpenMode) -> io::Result<Option<Self>> {
+        if mode == OpenMode::ReadOnly {
+            return Ok(Some(Self::ReadOnly(path.to_owned())));
+        }
+        if !path.metadata()?.is_file() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "not a drawing file",
+            ));
         }
         match DrawingLock::acquire(path) {
-            Ok(lock) => Self::Writable(lock),
-            Err(_) => Self::ReadOnly(path.to_owned()),
+            Ok(lock) => Ok(Some(Self::Writable(lock))),
+            Err(_) if mode == OpenMode::Ask => {
+                File::open(path)?;
+                Ok(None)
+            }
+            Err(error) => Err(error),
         }
     }
 
@@ -136,10 +155,12 @@ fn claim_file(path: &Path) -> io::Result<File> {
         .write(true)
         .share_mode(FILE_SHARE_READ)
         .open(path)?;
-    OpenOptions::new()
+    let reader = OpenOptions::new()
         .read(true)
         .share_mode(FILE_SHARE_READ)
-        .open(path)
+        .open(path)?;
+    reader.try_lock_shared().map_err(io::Error::from)?;
+    Ok(reader)
 }
 
 #[cfg(not(windows))]
@@ -147,16 +168,6 @@ fn claim_file(path: &Path) -> io::Result<File> {
     let file = OpenOptions::new().read(true).write(true).open(path)?;
     file.try_lock().map_err(io::Error::from)?;
     Ok(file)
-}
-
-pub(crate) fn load(path: &Path, cancelled: &AtomicBool) -> Result<(Loaded, Access), FileError> {
-    // Avoid creating reservations for paths the drawing loader will refuse.
-    let access = if loricad_files::format_for(path).is_some() {
-        Access::open(path)
-    } else {
-        Access::ReadOnly(path.to_owned())
-    };
-    loricad_files::load_cancellable(path, cancelled).map(|loaded| (loaded, access))
 }
 
 impl Doc {
@@ -219,7 +230,7 @@ impl Doc {
 impl AppState {
     pub(crate) fn report_read_only(&mut self, name: &str) {
         self.tell(loricad_commands::Wording::new(
-            loricad_ui::key!("%{name} is in use or not writable. Opened read-only."),
+            loricad_ui::key!("Opened %{name} read-only."),
             &[("name", name)],
         ));
     }

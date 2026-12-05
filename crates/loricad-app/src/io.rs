@@ -20,6 +20,7 @@ use loricad_files::{FileError, Loaded};
 
 /// What a finished job reports back.
 pub enum Done {
+    OpenReadOnlyPrompt(PathBuf),
     Opened {
         path: PathBuf,
         /// Boxed: a loaded drawing is far larger than the other results.

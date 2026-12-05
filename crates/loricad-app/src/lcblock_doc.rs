@@ -85,17 +85,30 @@ impl AppState {
     /// at once: a block file is small beside a drawing. Returns whether it
     /// opened; a failure is said in the status bar.
     pub(crate) fn open_lcblock(&mut self, path: &Path) -> bool {
-        let access = crate::drawing_access::Access::open(path);
+        use crate::drawing_access::{Access, OpenMode};
+
+        match Access::request(path, OpenMode::Ask) {
+            Ok(Some(access)) => self.open_lcblock_with_access(path, access),
+            Ok(None) => {
+                self.queue_read_only(path.to_owned());
+                true
+            }
+            Err(error) => {
+                self.report_open_error(path, &error);
+                false
+            }
+        }
+    }
+
+    pub(crate) fn open_lcblock_with_access(
+        &mut self,
+        path: &Path,
+        access: crate::drawing_access::Access,
+    ) -> bool {
         let file = match BlockFile::load(path) {
             Ok(file) => file,
             Err(error) => {
-                self.tell(Wording::new(
-                    key!("Could not open %{name}: %{error}"),
-                    &[
-                        ("name", &path.display().to_string()),
-                        ("error", &error.to_string()),
-                    ],
-                ));
+                self.report_open_error(path, &error);
                 return false;
             }
         };
