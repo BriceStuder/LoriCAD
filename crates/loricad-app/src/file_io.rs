@@ -62,6 +62,7 @@ impl AppState {
             return;
         }
         self.opening.clear();
+        self.io.open_progress.clear();
         self.saving.clear();
         if let Some(confirm) = self.confirm.as_mut() {
             confirm.set_saving(None);
@@ -154,6 +155,7 @@ impl AppState {
             return None;
         }
         self.opening.push(path.to_owned());
+        let read = self.io.track_open(path);
         self.set_message(Wording::new(
             key!("Opening %{name}..."),
             &[("name", &display_name(path))],
@@ -161,7 +163,7 @@ impl AppState {
         let path = path.to_owned();
         let previews = self.previews.clone();
         Some(self.submit_cancellable(move |cancelled| {
-            let result = loricad_files::load_cancellable(&path, cancelled);
+            let result = read(&path, cancelled);
             // Once it has read, a picture for Home, unless one is kept already.
             if let (Some(previews), Ok(loaded)) = (&previews, &result) {
                 previews.request_unless_stored(&path, || loaded.document.clone());
@@ -173,12 +175,17 @@ impl AppState {
         }))
     }
 
+    pub(crate) fn forget_open(&mut self, path: &Path) {
+        self.opening.retain(|p| p != path);
+        self.io.open_progress.remove(path);
+    }
+
     fn finish_open(
         &mut self,
         path: &Path,
         result: Result<loricad_files::Loaded, loricad_files::FileError>,
     ) {
-        self.opening.retain(|p| p != path);
+        self.forget_open(path);
         let mut loaded = match result {
             Ok(loaded) => loaded,
             Err(error) => {
