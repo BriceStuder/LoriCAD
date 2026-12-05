@@ -12,7 +12,7 @@ use loricad_canvas::CanvasStyle;
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 
-use crate::canvas_style::contrast;
+use crate::canvas_style::{contrast, legible};
 
 /// A part of the canvas whose colour can be set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,6 +168,16 @@ impl MarkColours {
                 .is_some_and(|floor| contrast(mark.colour(style), style.background) < floor)
     }
 
+    /// Bring the colour set for `mark` to the contrast it needs against
+    /// `background`, moving it no further than that.
+    pub fn adjust(&mut self, mark: Mark, background: Color32) {
+        let Some(floor) = mark.floor() else { return };
+        if let Some([r, g, b]) = self.get(mark) {
+            let fixed = legible(Color32::from_rgb(r, g, b), background, floor);
+            *self.get_mut(mark) = Some([fixed.r(), fixed.g(), fixed.b()]);
+        }
+    }
+
     /// The derived colour of `mark` in `style`, for the row's default.
     pub fn default_of(mark: Mark, derived: &CanvasStyle) -> [u8; 3] {
         let [r, g, b, _] = mark.colour(derived).to_srgba_unmultiplied();
@@ -219,6 +229,25 @@ mod tests {
         );
         assert_eq!(layout.snap, Color32::from_rgb(0, 0, 255));
         assert_ne!(style(&settings).snap, Color32::from_rgb(0, 0, 255));
+    }
+
+    #[test]
+    fn adjusting_a_faint_colour_makes_it_visible_and_keeps_it_close() {
+        let mut settings = Settings::default();
+        let bg = style(&settings).background;
+        settings.model_marks.window = Some([60, 70, 200]);
+        let styled = style(&settings);
+        assert!(settings.model_marks.hard_to_see(Mark::Window, &styled));
+        settings.model_marks.adjust(Mark::Window, bg);
+        let styled = style(&settings);
+        assert!(!settings.model_marks.hard_to_see(Mark::Window, &styled));
+        let [r, g, b] = settings.model_marks.window.unwrap();
+        assert!(b > r && b > g, "still bluish: {r} {g} {b}");
+        // A colour that is fine, or not set, is left alone.
+        let before = settings.model_marks.clone();
+        settings.model_marks.adjust(Mark::Window, bg);
+        settings.model_marks.adjust(Mark::Snap, bg);
+        assert_eq!(settings.model_marks, before);
     }
 
     #[test]
