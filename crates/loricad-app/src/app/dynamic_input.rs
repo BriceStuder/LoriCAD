@@ -7,7 +7,7 @@ use crate::dynamic_input::{parse_field, Field};
 use crate::state::AppState;
 
 pub(super) fn field_id(uid: u64, field: Field) -> egui::Id {
-    egui::Id::new(("dynamic_input", uid, field))
+    egui::Id::unique(("dynamic_input", uid, field))
 }
 
 pub(super) fn owns_focus(ctx: &egui::Context, state: &AppState) -> bool {
@@ -144,8 +144,8 @@ impl LoriCADApp {
             && !self.state.modal_open()
             && !self.file_menu_open
             && self.state.confirm.is_none()
-            && (!ctx.wants_keyboard_input()
-                || ctx.memory(|m| m.has_focus(egui::Id::new("command_line_input"))))
+            && (!ctx.egui_wants_keyboard_input()
+                || ctx.memory(|m| m.has_focus(egui::Id::unique("command_line_input"))))
         {
             raw.events.retain(|event| {
                 if matches!(event, Event::Key { key: Key::ArrowDown | Key::ArrowUp, modifiers, .. }
@@ -166,7 +166,7 @@ impl LoriCADApp {
             || self.state.confirm.is_some()
             || self.state.cmdline.focus
             || !self.state.cmdline.input.is_empty()
-            || (ctx.wants_keyboard_input() && !owns_focus(ctx, &self.state))
+            || (ctx.egui_wants_keyboard_input() && !owns_focus(ctx, &self.state))
         {
             return;
         }
@@ -211,7 +211,7 @@ impl LoriCADApp {
             || !self.state.settings.dynamic_input.enabled()
             || self.state.cmdline.focus
             || !self.state.cmdline.input.is_empty()
-            || (ctx.wants_keyboard_input() && !own_focus);
+            || (ctx.egui_wants_keyboard_input() && !own_focus);
         if unavailable {
             self.state.docs[self.state.active].dynamic_input.clear();
             if own_focus {
@@ -397,7 +397,7 @@ impl PanelViewer<'_> {
             || self.state.modal_open()
             || self.state.confirm.is_some()
             || !self.state.settings.dynamic_input.enabled()
-            || (ctx.wants_keyboard_input() && !owns_focus(ctx, self.state));
+            || (ctx.egui_wants_keyboard_input() && !owns_focus(ctx, self.state));
         let ask = self.state.dynamic_ask();
         let settings = self.state.settings.dynamic_input.clone();
         let reading = self.state.reading();

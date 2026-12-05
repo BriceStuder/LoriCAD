@@ -33,7 +33,7 @@ struct Carry {
 /// Where the app records, each frame of a carry, whether the pointer is near
 /// a place the window could dock (a `bool`).
 pub(super) fn near_key(panel: PanelTab) -> egui::Id {
-    egui::Id::new(("panel_carry_near", panel))
+    egui::Id::unique(("panel_carry_near", panel))
 }
 
 /// A handle was dragged this frame.
@@ -62,21 +62,21 @@ pub(super) struct Header {
 /// button, in the tone of a docked tab bar. The title and the space beside it
 /// are the handle that carries the window (a double click docks it where it
 /// was).
-pub(super) fn header(ctx: &egui::Context, theme: &Theme, panel: PanelTab, title: &str) -> Header {
+pub(super) fn header(root: &mut egui::Ui, theme: &Theme, panel: PanelTab, title: &str) -> Header {
     let mut out = Header {
         dock: false,
         close: false,
         moved: None,
     };
     let c = &theme.colors;
-    egui::TopBottomPanel::top(egui::Id::new(("panel_header", panel)))
+    egui::Panel::top(egui::Id::unique(("panel_header", panel)))
         .frame(
             egui::Frame::NONE
                 .fill(c.tab_strip())
                 .inner_margin(egui::Margin::symmetric(8, 1)),
         )
         .show_separator_line(false)
-        .show(ctx, |ui| {
+        .show(root, |ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let side = ui.spacing().interact_size.y;
                 if widgets::icon_button(
@@ -139,7 +139,7 @@ fn carry(ctx: &egui::Context, drag: &egui::Response, panel: PanelTab) -> Option<
         }
         return None;
     }
-    let key = egui::Id::new(("panel_carry", panel));
+    let key = egui::Id::unique(("panel_carry", panel));
     let ppp = ctx.pixels_per_point();
     let (pointer, held) = match screen_pointer::query() {
         Some(screen) => (Some(screen.at), screen.held),

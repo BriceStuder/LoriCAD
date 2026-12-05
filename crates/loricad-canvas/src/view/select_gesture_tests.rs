@@ -37,7 +37,7 @@ fn key(key: Key) -> Event {
 /// A frame in which the app first gives the canvas its selection keys.
 fn frame(view: &mut View, ctx: &Context, doc: &Document, events: Vec<Event>) -> CanvasOutput {
     let mut result = None;
-    let _ = ctx.run(
+    ctx.run_pass(
         RawInput {
             screen_rect: Some(SCREEN),
             events,
@@ -45,23 +45,26 @@ fn frame(view: &mut View, ctx: &Context, doc: &Document, events: Vec<Event>) -> 
         },
         |ctx| {
             view.take_selection_keys(ctx);
-            egui::CentralPanel::default()
-                .frame(egui::Frame::NONE)
-                .show(ctx, |ui| {
-                    result = Some(view.show(
-                        ui,
-                        &style(),
-                        &GridSettings {
-                            visible: false,
-                            spacing: 10.0,
-                        },
-                        doc,
-                        &BTreeSet::new(),
-                        &SnapModes::default(),
-                    ));
-                });
+            ctx.root_ui(|root| {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(root, |ui| {
+                        result = Some(view.show(
+                            ui,
+                            &style(),
+                            &GridSettings {
+                                visible: false,
+                                spacing: 10.0,
+                            },
+                            doc,
+                            &BTreeSet::new(),
+                            &SnapModes::default(),
+                        ));
+                    });
+            });
         },
-    );
+    )
+    .drop_without_applying_deltas();
     result.expect("the canvas was shown")
 }
 

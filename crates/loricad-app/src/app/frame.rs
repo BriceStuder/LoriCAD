@@ -10,7 +10,8 @@ impl eframe::App for LoriCADApp {
         self.capture_dynamic_keys(ctx, input);
     }
 
-    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+    fn ui(&mut self, root: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let ctx = &root.ctx().clone();
         self.apply_layout_request(ctx);
         if !self.io_waker_set {
             // A finished file job wakes the window to collect it.
@@ -29,10 +30,10 @@ impl eframe::App for LoriCADApp {
         self.file_menu_shortcut(ctx);
         self.route_typing_to_command_line(ctx);
         self.handle_shortcuts(ctx);
-        self.ribbon(ctx);
-        self.document_tabs(ctx);
-        self.status_bar(ctx);
-        self.panels(ctx);
+        self.ribbon(root);
+        self.document_tabs(root);
+        self.status_bar(root);
+        self.panels(root);
         self.snap_menu(ctx);
         self.context_menu(ctx);
         self.tool_windows(ctx);
