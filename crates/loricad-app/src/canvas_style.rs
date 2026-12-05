@@ -1,6 +1,6 @@
 //! The colours the canvas paints with, from the theme and where the user is.
 //!
-//! Model space is drawn on the palette's background. A layout's sheet is
+//! Model space follows the palette unless the user picks a colour. A layout's sheet is
 //! light paper with black lines unless the user chose dark paper
 //! ([`LayoutPaper`]), as AutoCAD shows layouts: a preview of the printed
 //! sheet. The paper is white unless the user chose another light preset
@@ -14,13 +14,14 @@
 //! crosshair dark over the sheet unless the user chose its colour (off the
 //! sheet the canvas keeps it off-white).
 
-use eframe::egui::Color32;
+use eframe::egui::{self, Color32};
 use loricad_canvas::{CanvasStyle, Crosshair, Space};
 use loricad_commands::Command;
-use loricad_ui::Colors;
+use loricad_ui::{widgets, Colors, Theme};
+use rust_i18n::t;
 
-use crate::paper_colour::PaperColour;
-use crate::settings::LayoutPaper;
+use crate::paper_colour::luminance;
+use crate::settings::{LayoutPaper, Settings};
 use crate::state::AppState;
 use loricad_ui::key;
 
@@ -72,17 +73,57 @@ pub fn light_paper(space: Space, paper: LayoutPaper) -> bool {
     space.layout().is_some() && paper == LayoutPaper::Light
 }
 
-pub fn canvas_style(
-    colors: &Colors,
-    space: Space,
-    paper: LayoutPaper,
-    colour: PaperColour,
-) -> CanvasStyle {
-    if light_paper(space, paper) {
-        light(colors, colour.color32())
-    } else {
-        dark(colors)
+pub fn canvas_style(colors: &Colors, space: Space, settings: &Settings) -> CanvasStyle {
+    if light_paper(space, settings.layout_paper) {
+        return light(colors, settings.layout_paper_colour.color32());
     }
+    if let (Space::Model, Some([r, g, b])) = (space, settings.model_background) {
+        return custom_model(colors, Color32::from_rgb(r, g, b));
+    }
+    dark(colors)
+}
+
+/// Custom backgrounds can be any colour. Keep the automatic foreground
+/// visible and use the corresponding light or dark grid and crosshair.
+fn custom_model(colors: &Colors, background: Color32) -> CanvasStyle {
+    // At this luminance black and white have the same contrast ratio.
+    const BLACK_WHITE_CROSSOVER: f64 = 0.179;
+    if luminance(background) > BLACK_WHITE_CROSSOVER {
+        light(colors, background)
+    } else {
+        CanvasStyle {
+            background,
+            entity: Color32::WHITE,
+            ..dark(colors)
+        }
+    }
+}
+
+/// Model background row, shown under the colour themes it belongs with.
+pub fn settings_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
+    ui.add_space(4.0);
+    ui.label(t!("Model space background"));
+    let [r, g, b, _] = Theme::with_palette(draft.palette)
+        .colors
+        .canvas_bg
+        .to_array();
+    let mut rgb = draft.model_background.unwrap_or([r, g, b]);
+    ui.horizontal_wrapped(|ui| {
+        if ui
+            .color_edit_button_srgb(&mut rgb)
+            .on_hover_text(t!("Choose model space background colour"))
+            .changed()
+        {
+            draft.model_background = Some(rgb);
+        }
+        let [r, g, b] = rgb;
+        ui.label(format!("#{r:02X}{g:02X}{b:02X}"));
+        ui.add_enabled_ui(draft.model_background.is_some(), |ui| {
+            if widgets::secondary_button(ui, theme, &t!("Reset to theme")).clicked() {
+                draft.model_background = None;
+            }
+        });
+    });
 }
 
 fn dark(c: &Colors) -> CanvasStyle {
@@ -123,7 +164,7 @@ fn light(c: &Colors, paper: Color32) -> CanvasStyle {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::paper_colour;
+    use crate::paper_colour::PaperColour;
     use loricad_core::{LayoutId, ViewportId};
 
     const MODEL: Space = Space::Model;
@@ -134,9 +175,55 @@ mod tests {
 
     /// WCAG contrast ratio (as `loricad-ui`'s theme contrast tests).
     fn contrast(a: Color32, b: Color32) -> f64 {
-        let lum = |c: Color32| paper_colour::luminance(c);
-        let (a, b) = (lum(a), lum(b));
+        let (a, b) = (luminance(a), luminance(b));
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    fn layout_style(
+        c: &Colors,
+        space: Space,
+        paper: LayoutPaper,
+        colour: PaperColour,
+    ) -> CanvasStyle {
+        canvas_style(
+            c,
+            space,
+            &Settings {
+                layout_paper: paper,
+                layout_paper_colour: colour,
+                ..Settings::default()
+            },
+        )
+    }
+
+    #[test]
+    fn custom_background_is_exact_and_limited_to_the_model_tab() {
+        for c in [Colors::neutral(), Colors::slate()] {
+            for rgb in [[0, 0, 0], [255, 255, 255], [61, 125, 184]] {
+                for paper in [LayoutPaper::Light, LayoutPaper::Dark] {
+                    let mut settings = Settings {
+                        model_background: Some(rgb),
+                        layout_paper: paper,
+                        layout_paper_colour: PaperColour::Cream,
+                        ..Settings::default()
+                    };
+                    let model = canvas_style(&c, MODEL, &settings);
+                    let [r, g, b] = rgb;
+                    assert_eq!(model.background, Color32::from_rgb(r, g, b));
+                    assert!(contrast(model.entity, model.background) >= 4.5);
+                    for space in [SHEET, THROUGH] {
+                        let expected = layout_style(&c, space, paper, PaperColour::Cream);
+                        let actual = canvas_style(&c, space, &settings);
+                        assert_eq!(
+                            (actual.background, actual.entity, actual.surround),
+                            (expected.background, expected.entity, expected.surround)
+                        );
+                    }
+                    settings.model_background = None;
+                    assert_eq!(canvas_style(&c, MODEL, &settings).background, c.canvas_bg);
+                }
+            }
+        }
     }
 
     #[test]
@@ -144,14 +231,14 @@ mod tests {
         let grey = PaperColour::LightGrey;
         for c in [Colors::neutral(), Colors::slate()] {
             for paper in [LayoutPaper::Light, LayoutPaper::Dark] {
-                assert_eq!(canvas_style(&c, MODEL, paper, grey).background, c.canvas_bg);
+                assert_eq!(layout_style(&c, MODEL, paper, grey).background, c.canvas_bg);
             }
             for space in [SHEET, THROUGH] {
-                let light = canvas_style(&c, space, LayoutPaper::Light, WHITE);
+                let light = layout_style(&c, space, LayoutPaper::Light, WHITE);
                 assert_eq!((light.background, light.entity), (Color32::WHITE, INK));
-                let tinted = canvas_style(&c, space, LayoutPaper::Light, grey);
+                let tinted = layout_style(&c, space, LayoutPaper::Light, grey);
                 assert_eq!(tinted.background, Color32::from_gray(0xEE));
-                let dark = canvas_style(&c, space, LayoutPaper::Dark, grey);
+                let dark = layout_style(&c, space, LayoutPaper::Dark, grey);
                 assert_eq!((dark.background, dark.entity), (c.canvas_bg, c.text));
                 // Around the sheet it is dark on either paper.
                 assert_eq!(light.surround, dark.surround);
@@ -165,7 +252,7 @@ mod tests {
     fn what_is_drawn_on_light_paper_can_be_seen_on_every_paper_offered() {
         for c in [Colors::neutral(), Colors::slate()] {
             for paper in PaperColour::ALL {
-                let s = canvas_style(&c, SHEET, LayoutPaper::Light, paper);
+                let s = layout_style(&c, SHEET, LayoutPaper::Light, paper);
                 let marks = [
                     ("lines", s.entity),
                     ("selection", s.selected),

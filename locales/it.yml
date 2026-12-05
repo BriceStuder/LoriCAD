@@ -2356,5 +2356,11 @@
 "Vectorize": "Vettorializzazione"
 "$IMAGETRACE": "VETTORIALIZZAIMMAGINE, VIT"
 
+# Model space background
+"Model space background": "Sfondo dello spazio modello"
+"Choose model space background colour": "Scegli il colore di sfondo dello spazio modello"
+"Reset to theme": "Ripristina il colore del tema"
+"Dark paper": "Carta scura"
+
 # Command Alias Editor
 "$ALIASES": "ALIASES"
