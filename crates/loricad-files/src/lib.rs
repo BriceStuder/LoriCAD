@@ -135,19 +135,18 @@ pub fn load(path: &Path) -> Result<Loaded, FileError> {
 /// `cancelled` is set (for a slow import the user gave up on). A file over
 /// its format's size limit is refused before it is read.
 pub fn load_cancellable(path: &Path, cancelled: &AtomicBool) -> Result<Loaded, FileError> {
-    let format = format_for(path).ok_or_else(|| FileError::UnknownFormat(path.to_owned()))?;
-    format.check_size(fs::metadata(path)?.len())?;
-    let bytes = fs::read(path)?;
-    format.read_cancellable(&bytes, cancelled)
+    load_with_progress(path, cancelled, |_| {})
 }
 
 /// What can be measured while opening a drawing. Format decoding has no byte count.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadProgress {
     Reading { bytes: u64, total: u64 },
     Decoding,
 }
 
+/// Like [`load_cancellable`], and `progress` is told how many bytes have been
+/// read of the file's length, then that decoding has begun.
 pub fn load_with_progress(
     path: &Path,
     cancelled: &AtomicBool,
@@ -328,6 +327,43 @@ mod tests {
             start: Point::new(0.0, 0.0),
             end: Point::new(3.0, 4.0),
         }])
+    }
+
+    #[test]
+    fn loading_reports_the_bytes_read_and_then_decoding() {
+        let dir = scratch_dir("progress");
+        let path = dir.join("plan.lcad");
+        save(&path, &drawing()).unwrap();
+        let size = fs::metadata(&path).unwrap().len();
+        let mut seen = Vec::new();
+        let loaded =
+            load_with_progress(&path, &AtomicBool::new(false), |stage| seen.push(stage)).unwrap();
+        assert_eq!(loaded.document.len(), 1);
+        assert_eq!(
+            seen.first(),
+            Some(&LoadProgress::Reading {
+                bytes: 0,
+                total: size
+            })
+        );
+        assert_eq!(seen.last(), Some(&LoadProgress::Decoding));
+        assert!(seen.iter().all(|stage| match stage {
+            LoadProgress::Reading { bytes, total } => bytes <= total && *total == size,
+            LoadProgress::Decoding => true,
+        }));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_cancelled_load_reads_nothing() {
+        let dir = scratch_dir("progress-cancel");
+        let path = dir.join("plan.lcad");
+        save(&path, &drawing()).unwrap();
+        let mut told = false;
+        let result = load_with_progress(&path, &AtomicBool::new(true), |_| told = true);
+        assert!(matches!(result, Err(FileError::Cancelled)));
+        assert!(!told, "nothing was read, so nothing is reported");
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
