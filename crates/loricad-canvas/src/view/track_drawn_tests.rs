@@ -23,17 +23,17 @@ fn frame(view: &mut View, ctx: &Context, time: f64, at: Point) -> CanvasOutput {
         ..SnapModes::default()
     };
     let mut result = None;
-    let _ = ctx.run(
+    ctx.run_ui(
         RawInput {
             screen_rect: Some(SCREEN),
             time: Some(time),
             events: vec![Event::PointerMoved(pos)],
             ..RawInput::default()
         },
-        |ctx| {
+        |root| {
             egui::CentralPanel::default()
                 .frame(egui::Frame::NONE)
-                .show(ctx, |ui| {
+                .show(root, |ui| {
                     result = Some(view.show(
                         ui,
                         &style(),
@@ -47,7 +47,8 @@ fn frame(view: &mut View, ctx: &Context, time: f64, at: Point) -> CanvasOutput {
                     ));
                 });
         },
-    );
+    )
+    .drop_without_applying_deltas();
     result.expect("the canvas was shown")
 }
 
@@ -76,6 +77,24 @@ fn the_end_of_a_polyline_in_progress_snaps() {
     let mut view = polyline_in_progress();
     let out = frame(&mut view, &ctx, 0.0, p(50.5, 50.5));
     assert_eq!(out.preview_cursor, Some(p(50.0, 50.0)), "closing by hand");
+}
+
+#[test]
+fn a_free_corner_keeps_an_off_axis_object_snap_with_strict_ortho() {
+    let ctx = Context::default();
+    let mut view = polyline_in_progress();
+    view.set_ortho(crate::Ortho {
+        enabled: true,
+        strict: true,
+    });
+    let at = p(50.5, 50.5);
+    let held = frame(&mut view, &ctx, 0.0, at);
+    assert_eq!(held.preview_cursor, Some(p(50.0, 150.0)));
+
+    view.point_prompt.as_mut().unwrap().no_ortho = true;
+    let corner = frame(&mut view, &ctx, 0.1, at);
+    assert_eq!(corner.preview_cursor, Some(p(50.0, 50.0)));
+    assert_eq!(corner.snapped.unwrap().kind, crate::SnapKind::Endpoint);
 }
 
 #[test]

@@ -58,7 +58,7 @@ fn trim_extend_fillet_offset_break_join_and_explode_do_not_apply() {
 }
 
 #[test]
-fn the_document_checks_a_hatch_and_refuses_one_in_a_block() {
+fn the_document_validates_hatches_in_model_space_and_blocks() {
     let mut doc = Document::default();
     let id = doc.add(filled());
     assert_eq!(doc.validate(), Ok(()));
@@ -68,15 +68,16 @@ fn the_document_checks_a_hatch_and_refuses_one_in_a_block() {
     broken.elevation = f64::NAN;
     doc.replace(id, Entity::Hatch(broken));
     assert!(matches!(doc.validate(), Err(DocumentError::BadHatch(i, _)) if i == id));
-    // A block definition cannot hold one.
-    let doc = Document::default();
+    let mut doc = Document::default();
     let def = crate::BlockDef::from_objects(
         crate::BlockId(doc.next_block_id()),
         "B",
         p(0.0, 0.0),
         Document::from_entities([filled()]).objects(),
     );
-    assert!(doc.redefined_blocks(def).is_err());
+    let change = doc.redefined_blocks(def).unwrap();
+    doc.set_blocks(change.blocks);
+    assert_eq!(doc.validate(), Ok(()));
 }
 
 /// A drawing with `entity` in model space and a 1:1 layout whose viewport

@@ -22,7 +22,10 @@ impl LoriCADApp {
     /// The dialogs and managers that open over the drawing, each of which
     /// shows itself only while its flag is set.
     pub(super) fn tool_windows(&mut self, ctx: &egui::Context) {
-        widgets::set_dialogs_in_windows(ctx, self.state.settings.popout_windows);
+        widgets::set_dialogs_in_windows(
+            ctx,
+            crate::session::pops_out(self.state.settings.popout_windows),
+        );
         self.settings_window(ctx);
         self.units_window(ctx);
         self.properties_window(ctx);
@@ -88,11 +91,11 @@ impl LoriCADApp {
         let mut request = None;
         // As a window of its own the dialog is as big as the monitor allows,
         // not the main window; inside the main window, as that allows.
-        let room = match self.state.settings.popout_windows {
+        let room = match crate::session::pops_out(self.state.settings.popout_windows) {
             true => ctx.input(|i| i.viewport().monitor_size),
             false => None,
         }
-        .unwrap_or_else(|| ctx.screen_rect().size());
+        .unwrap_or_else(|| ctx.content_rect().size());
         // Fixed, so the dialog does not change size between tabs: tall enough
         // for Display and Drafting, the longest pages, and smaller on short
         // screens.

@@ -12,6 +12,7 @@ use loricad_dwg::{Drawing, DwgColor, DwgEntity, DwgHandle, DwgLinetype, DwgLinew
 
 use super::attribute;
 use super::text::{self, Styles};
+use super::warnings::Notes;
 use crate::block_import::{self, ImportedBlocks, Item, PendingBlock, PendingInsert};
 use crate::native::spline::MAX_FILE_SPLINE_POINTS;
 use crate::FileError;
@@ -45,7 +46,7 @@ fn point(p: [f64; 2]) -> Point {
 }
 
 /// Why a shape the reader passed does not become an object.
-enum Refused {
+pub(super) enum Refused {
     /// An ellipse the drawing cannot hold (one that turns more than once).
     Ellipse,
     /// A spline whose knots, weights or flags make none, or with more points
@@ -56,6 +57,7 @@ enum Refused {
     FitSpline,
     /// Text whose values make none (a box or height the text model refuses).
     Text,
+    Hatch,
 }
 
 /// A spline from its control frame, checked as a file's would be.
@@ -143,6 +145,9 @@ fn item_with(
             start: point(*start),
             end: point(*end),
         },
+        Shape::Hatch(h) => Entity::Hatch(Box::new(
+            super::hatch::entity(h).map_err(|_| Refused::Hatch)?,
+        )),
         Shape::Point { at } => Entity::Point { at: point(*at) },
         Shape::Circle { center, radius } => Entity::Circle {
             center: point(*center),
@@ -226,36 +231,6 @@ fn item_with(
             attribute::definition(shape, styles).ok_or(Refused::Text)?
         }
     }))
-}
-
-/// What the conversion noted that the reader's report does not cover.
-#[derive(Default)]
-pub(super) struct Notes {
-    /// Layers renamed because another had the same name (compared ignoring case).
-    pub renamed_layers: usize,
-    /// What reading the linetype definitions has to report.
-    pub linetypes: crate::linetype_import::Imported,
-    /// What building the blocks left out, worded.
-    pub blocks: Vec<String>,
-    /// Ellipses whose values make none (an arc turning more than once).
-    pub bad_ellipses: usize,
-    /// Splines whose values make none.
-    pub bad_splines: usize,
-    /// Splines stored by their fit points alone that could not be fitted.
-    pub fit_splines: usize,
-    /// Text whose values make none.
-    pub bad_text: usize,
-}
-
-impl Notes {
-    fn refused(&mut self, why: Refused) {
-        match why {
-            Refused::Ellipse => self.bad_ellipses += 1,
-            Refused::Spline => self.bad_splines += 1,
-            Refused::FitSpline => self.fit_splines += 1,
-            Refused::Text => self.bad_text += 1,
-        }
-    }
 }
 
 /// An entity's layer and properties in the document.

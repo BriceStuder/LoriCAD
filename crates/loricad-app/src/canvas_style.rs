@@ -99,29 +99,29 @@ fn custom_model(colors: &Colors, background: Color32) -> CanvasStyle {
     }
 }
 
-/// Model background is edited as part of the Display draft.
+/// Model background row, shown under the colour themes it belongs with.
 pub fn settings_group(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
-    widgets::group_box(ui, theme, &t!("Model space background"), |ui| {
-        let [r, g, b, _] = Theme::with_palette(draft.palette)
-            .colors
-            .canvas_bg
-            .to_array();
-        let mut rgb = draft.model_background.unwrap_or([r, g, b]);
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .color_edit_button_srgb(&mut rgb)
-                .on_hover_text(t!("Choose model space background colour"))
-                .changed()
-            {
-                draft.model_background = Some(rgb);
+    ui.add_space(4.0);
+    ui.label(t!("Model space background"));
+    let [r, g, b, _] = Theme::with_palette(draft.palette)
+        .colors
+        .canvas_bg
+        .to_array();
+    let mut rgb = draft.model_background.unwrap_or([r, g, b]);
+    ui.horizontal_wrapped(|ui| {
+        if ui
+            .color_edit_button_srgb(&mut rgb)
+            .on_hover_text(t!("Choose model space background colour"))
+            .changed()
+        {
+            draft.model_background = Some(rgb);
+        }
+        let [r, g, b] = rgb;
+        ui.label(format!("#{r:02X}{g:02X}{b:02X}"));
+        ui.add_enabled_ui(draft.model_background.is_some(), |ui| {
+            if widgets::secondary_button(ui, theme, &t!("Reset to theme")).clicked() {
+                draft.model_background = None;
             }
-            let [r, g, b] = rgb;
-            ui.label(format!("#{r:02X}{g:02X}{b:02X}"));
-            ui.add_enabled_ui(draft.model_background.is_some(), |ui| {
-                if widgets::secondary_button(ui, theme, &t!("Reset to theme")).clicked() {
-                    draft.model_background = None;
-                }
-            });
         });
     });
 }

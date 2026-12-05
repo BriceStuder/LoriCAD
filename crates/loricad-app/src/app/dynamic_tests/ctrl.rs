@@ -10,19 +10,21 @@ use super::*;
 fn ctrl_frame(app: &mut LoriCADApp, ctx: &egui::Context, down: bool, events: Vec<Event>, t: f64) {
     let raw = RawInput {
         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 800.0))),
-        modifiers: Modifiers {
+        events: std::iter::once(Event::ModifiersChanged(Modifiers {
             ctrl: down,
             command: down,
             ..Modifiers::NONE
-        },
-        events,
+        }))
+        .chain(events)
+        .collect(),
         time: Some(t),
         ..Default::default()
     };
-    let _ = ctx.run(raw, |ctx| {
+    ctx.run_pass(raw, |ctx| {
         app.state.pump_command();
         app.route_typing_to_command_line(ctx);
-    });
+    })
+    .drop_without_applying_deltas();
     app.state.settle_command();
 }
 
@@ -86,4 +88,46 @@ fn a_tap_of_ctrl_cycles_but_ctrl_with_a_key_does_not() {
     ctrl_frame(&mut app, &ctx, true, Vec::new(), 0.6);
     ctrl_frame(&mut app, &ctx, false, Vec::new(), 0.7);
     assert!(asking(&mut app).starts_with("Specify stretch point"));
+}
+
+/// Delete, in a frame as the app runs it, removes the vertex being edited.
+#[test]
+fn delete_removes_the_vertex_of_the_grip_being_edited() {
+    let (mut app, ctx) = (app(), egui::Context::default());
+    app.state.add_entity(Entity::Polyline {
+        points: vec![
+            Point::new(0.0, 0.0),
+            Point::new(10.0, 0.0),
+            Point::new(10.0, 10.0),
+        ],
+        closed: false,
+        bulges: Vec::new(),
+        widths: Vec::new(),
+    });
+    let id = app.state.session().document().objects()[0].id;
+    app.state.select_ids([id], false);
+    app.state.start_grip_edit(vec![GripHit { id, index: 1 }]);
+    app.state.settle_command();
+    let delete = Event::Key {
+        key: Key::Delete,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    let raw = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 800.0))),
+        events: vec![delete],
+        ..Default::default()
+    };
+    ctx.run_pass(raw, |ctx| app.watch_keys(ctx))
+        .drop_without_applying_deltas();
+    app.state.settle_command();
+    assert!(!app.state.command_running());
+    let objects = app.state.session().document().objects();
+    let Entity::Polyline { points, .. } = &objects[0].entity else {
+        panic!("a polyline")
+    };
+    assert_eq!(points.len(), 2);
+    assert_eq!(objects.len(), 1, "the polyline is not erased");
 }

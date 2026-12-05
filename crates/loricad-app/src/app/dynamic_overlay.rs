@@ -40,7 +40,7 @@ impl PanelViewer<'_> {
         };
         let prompt = self.state.cmd_prompt();
         let units = self.state.reading();
-        let readonly = ui.ctx().wants_keyboard_input() && !owns_focus(ui.ctx(), self.state);
+        let readonly = ui.ctx().egui_wants_keyboard_input() && !owns_focus(ui.ctx(), self.state);
         let colors = &self.theme.colors;
         let light = colors.text;
         let look = Look {
@@ -52,12 +52,19 @@ impl PanelViewer<'_> {
             on_accent: colors.text_on_accent,
         };
         let show_prompt = settings.dynamic_prompts && !idle;
-        let text = prompt_text(&prompt);
-        let text_width = if show_prompt {
+        let tip = ask
+            .tip
+            .as_deref()
+            .map(|t| loricad_ui::i18n::tr(t).into_owned());
+        let text = prompt_text(&prompt, tip.as_deref());
+        let width = |s: &str| {
             ui.painter()
-                .layout_no_wrap(text.clone(), look.font.clone(), look.ink)
+                .layout_no_wrap(s.to_owned(), look.font.clone(), look.ink)
                 .size()
                 .x
+        };
+        let text_width = if show_prompt {
+            width(&text).max(tip.as_deref().map_or(0.0, width))
         } else {
             0.0
         };
@@ -81,6 +88,7 @@ impl PanelViewer<'_> {
             clearance,
             show_prompt,
             text_width,
+            tip: tip.is_some(),
         };
         let camera = &doc.view.camera;
         let to_screen = |p: Point| camera.world_to_screen(p, canvas);
@@ -107,7 +115,8 @@ impl PanelViewer<'_> {
         input.hit_rects.extend(rects.iter().map(|(_, r)| *r));
         let ctx = ui.ctx().clone();
         if show_prompt {
-            prompt_box(&ctx, uid, input, &look, &prompt, &text, prompt_rect);
+            let lines = (text.as_str(), tip.as_deref());
+            prompt_box(&ctx, uid, input, &look, &prompt, lines, prompt_rect);
         }
         let first = fields.first().copied();
         for (field, rect) in rects {

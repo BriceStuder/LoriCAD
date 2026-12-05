@@ -3,7 +3,7 @@
 
 use egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke};
 use loricad_core::hatch::{HatchEntity, HatchFill, HatchLimits};
-use loricad_core::{EntityId, Point};
+use loricad_core::Point;
 
 use super::{View, HIGHLIGHT_WIDTH};
 use crate::hatch_cache::{Outcome, SolidMesh};
@@ -68,7 +68,7 @@ impl View {
         &self,
         painter: &Painter,
         rect: Rect,
-        id: Option<EntityId>,
+        id: Option<crate::hatch_cache::HatchKey>,
         hatch: &HatchEntity,
         color: Color32,
         highlight: Option<Highlight>,
@@ -82,7 +82,7 @@ impl View {
         let outcome = self
             .hatch_cache
             .borrow_mut()
-            .get(id, hatch, tolerance, &limits);
+            .get_keyed(id, hatch, tolerance, &limits);
         let visible = self.camera.visible_world(rect);
         match &*outcome {
             Outcome::Worked(w) => {

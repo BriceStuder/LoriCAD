@@ -16,7 +16,7 @@ use crate::state::AppState;
 /// Under which the panel keeps its state (selection, menu, rows). Fixed,
 /// so the panel is the same docked or in a window of its own.
 pub fn panel_id() -> egui::Id {
-    egui::Id::new("layers_panel")
+    egui::Id::unique("layers_panel")
 }
 
 fn renaming(id: LayerId) -> egui::Id {

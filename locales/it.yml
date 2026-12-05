@@ -627,6 +627,13 @@
 "Specify stretch point (copy)": "Specifica il punto di stiramento (copia)"
 "Specify new end point": "Specifica il nuovo punto finale"
 "Specify new end point (copy)": "Specifica il nuovo punto finale (copia)"
+"Ctrl: lengthen": "Ctrl: allunga"
+"Ctrl: add vertex": "Ctrl: aggiungi vertice"
+"Ctrl: stretch": "Ctrl: stira"
+"Ctrl/Del: add/remove vertex": "Ctrl/Canc: aggiungi/rimuovi vertice"
+"Ctrl/Del: lengthen/remove vertex": "Ctrl/Canc: allunga/rimuovi vertice"
+"Ctrl/Del: add vertex/straighten": "Ctrl/Canc: aggiungi vertice/raddrizza"
+"Ctrl/Del: stretch/remove vertex": "Ctrl/Canc: stira/rimuovi vertice"
 "Specify move point": "Specifica il punto di spostamento"
 "Specify move point (copy)": "Specifica il punto di spostamento (copia)"
 "Specify rotation angle (copy)": "Specifica l'angolo di rotazione (copia)"
@@ -1774,7 +1781,6 @@
 "A block name cannot be empty.": "Un nome di blocco non può essere vuoto."
 "A block name can be at most 255 characters long.": "Un nome di blocco può essere lungo al massimo 255 caratteri."
 "A block name cannot contain < > / \\ \" : ; ? * | , = or `.": "Un nome di blocco non può contenere < > / \\ \" : ; ? * | , = o `."
-"A block cannot hold a hatch yet.": "Un blocco non può ancora contenere un tratteggio."
 "A block cannot hold a construction line or a ray.": "Un blocco non può contenere una linea di costruzione o un raggio."
 "A block cannot contain an insert of itself.": "Un blocco non può contenere un inserimento di se stesso."
 "The Block Editor is already open.": "L'editor blocchi è già aperto."
@@ -2355,3 +2361,6 @@
 "Choose model space background colour": "Scegli il colore di sfondo dello spazio modello"
 "Reset to theme": "Ripristina il colore del tema"
 "Dark paper": "Carta scura"
+
+# Command Alias Editor
+"$ALIASES": "ALIASES"

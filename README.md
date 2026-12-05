@@ -86,7 +86,7 @@ If that looks familiar, you are home.
 **🖥️ Interface**
 - Ribbon interface, quick access toolbar, document tabs and status bar
 - Dockable panels (layers, properties, command line) with a saved layout and remembered window state
-- Command line with familiar aliases (`L`, `C`, `PL`, `TR`, ...) and system variables via `SETVAR`
+- Command line with familiar aliases (`L`, `C`, `PL`, `TR`, ...) and system variables via `SETVAR`. Type `ALIASES` to search, add, edit, disable or restore command aliases. Save applies them immediately and keeps them in your LoriCAD profile.
 - Layers (on/off, freeze, lock, colour, linetype, lineweight) with layer tools such as `LAYFRZ` and `LAYMCUR`, a linetype manager, and current colour, linetype and lineweight
 - A Lucide-based icon library exported as SVG, and a dark flat theme
 

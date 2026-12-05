@@ -9,6 +9,7 @@
 // A text with no translation is shown in English, as written in the code.
 rust_i18n::i18n!("../../locales");
 
+mod alias_settings;
 mod align_cmd;
 mod app;
 mod arc_cmd;
@@ -233,6 +234,7 @@ mod schema_rows;
 mod schema_value_set;
 mod selected_objects;
 mod selection;
+mod session;
 mod settings;
 mod settings_tracking;
 mod settings_ui;

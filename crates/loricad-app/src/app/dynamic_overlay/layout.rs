@@ -10,6 +10,8 @@ use crate::dynamic_settings::DynamicInputSettings;
 
 pub(super) const HEIGHT: f32 = 24.0;
 pub(super) const GAP: f32 = 4.0;
+/// What a tip (see `loricad_commands::Options::tip`) adds under the prompt.
+pub(super) const TIP_LINE: f32 = 15.0;
 
 /// What the placement depends on besides the input state itself.
 #[derive(Clone, Copy)]
@@ -28,6 +30,8 @@ pub(super) struct Inputs<'a> {
     pub show_prompt: bool,
     /// The width of the prompt text; unused when the prompt is not shown.
     pub text_width: f32,
+    /// The prompt has a tip, on a second line.
+    pub tip: bool,
 }
 
 /// The boxes to draw and where each goes.
@@ -41,12 +45,17 @@ pub(super) struct Plan {
     pub rects: Vec<(Field, Rect)>,
 }
 
-/// The words of the prompt box: the command, then what it asks.
-pub(super) fn prompt_text(prompt: &Prompt) -> String {
+/// The words of the prompt box: the command, then what it asks, without the
+/// tip, which has a line of its own.
+pub(super) fn prompt_text(prompt: &Prompt, tip: Option<&str>) -> String {
+    let text = match tip {
+        Some(tip) => prompt.text.replacen(&format!(" ({tip})"), "", 1),
+        None => prompt.text.to_string(),
+    };
     if prompt.command.is_empty() {
-        prompt.text.to_string()
+        text
     } else {
-        format!("{} {}", prompt.command, prompt.text)
+        format!("{} {}", prompt.command, text)
     }
 }
 
@@ -186,6 +195,7 @@ pub(super) fn plan(
         clearance,
         show_prompt,
         text_width,
+        tip,
         ..
     } = *cx;
     let fields = shown_fields(ask, settings, input);
@@ -210,18 +220,23 @@ pub(super) fn plan(
     } else {
         fields.iter().map(|f| field_width(*f) + GAP).sum()
     };
+    let prompt_height = if show_prompt && tip {
+        HEIGHT + TIP_LINE
+    } else {
+        HEIGHT
+    };
     let wrap = show_prompt && prompt_width + total_fields > canvas.width() - 16.0;
     let row_size = if wrap {
-        egui::vec2(prompt_width.max(total_fields), HEIGHT * 2.0 + GAP)
+        egui::vec2(prompt_width.max(total_fields), prompt_height + HEIGHT + GAP)
     } else {
-        egui::vec2(prompt_width + total_fields, HEIGHT)
+        egui::vec2(prompt_width + total_fields, prompt_height)
     };
     let row = avoid(
         input.prompt_placement.place(anchor, row_size, canvas),
         canvas,
         &[clearance],
     );
-    let prompt_rect = Rect::from_min_size(row.min, egui::vec2(prompt_width, HEIGHT));
+    let prompt_rect = Rect::from_min_size(row.min, egui::vec2(prompt_width, prompt_height));
     let mut rects: Vec<(Field, Rect)> = Vec::new();
     let mut x = if wrap || !show_prompt {
         row.left()
@@ -246,7 +261,7 @@ pub(super) fn plan(
             )
         } else {
             let rect = Rect::from_min_size(
-                egui::pos2(x, row.top() + if wrap { HEIGHT + GAP } else { 0.0 }),
+                egui::pos2(x, row.top() + if wrap { prompt_height + GAP } else { 0.0 }),
                 egui::vec2(field_width(*field), HEIGHT),
             );
             x += field_width(*field) + GAP;
@@ -310,7 +325,20 @@ mod tests {
             text: "Specify point:".into(),
             options: Vec::new(),
         };
-        assert_eq!(prompt_text(&prompt("")), "Specify point:");
-        assert_eq!(prompt_text(&prompt("LINE")), "LINE Specify point:");
+        assert_eq!(prompt_text(&prompt(""), None), "Specify point:");
+        assert_eq!(prompt_text(&prompt("LINE"), None), "LINE Specify point:");
+    }
+
+    #[test]
+    fn the_tip_leaves_the_first_line_for_a_line_of_its_own() {
+        let prompt = Prompt {
+            command: "STRETCH".into(),
+            text: "Specify stretch point (Ctrl: lengthen) or".into(),
+            options: Vec::new(),
+        };
+        assert_eq!(
+            prompt_text(&prompt, Some("Ctrl: lengthen")),
+            "STRETCH Specify stretch point or"
+        );
     }
 }

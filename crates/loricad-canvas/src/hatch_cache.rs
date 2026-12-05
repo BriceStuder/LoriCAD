@@ -12,7 +12,7 @@
 //! rebuilds a hatch only when it crosses one.
 
 use std::cell::OnceCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use loricad_core::hatch::{EvaluatedHatch, HatchEntity, HatchError, HatchFill, HatchLimits};
@@ -74,10 +74,24 @@ struct Entry {
     used: u64,
 }
 
-/// Hatches worked out so far, by object.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum HatchKey {
+    Object(EntityId),
+    BlockPiece(EntityId, usize),
+}
+
+impl HatchKey {
+    fn owner(self) -> EntityId {
+        match self {
+            Self::Object(id) | Self::BlockPiece(id, _) => id,
+        }
+    }
+}
+
+/// Hatches worked out so far, by object or block instance and piece.
 #[derive(Default)]
 pub struct HatchCache {
-    entries: HashMap<EntityId, Entry>,
+    entries: HashMap<HatchKey, Entry>,
     /// The one hatch that is not in the drawing yet (a command's preview).
     preview: Option<Entry>,
     strokes: usize,
@@ -161,11 +175,21 @@ fn bucket_of(tolerance: f64) -> i32 {
 }
 
 impl HatchCache {
-    /// What `hatch` draws, with curves followed to about `tolerance`. `id`
-    /// is the object it belongs to, or `None` for a preview.
+    /// What `hatch` draws for a model or layout object, or for a preview.
     pub fn get(
         &mut self,
         id: Option<EntityId>,
+        hatch: &HatchEntity,
+        tolerance: f64,
+        limits: &HatchLimits,
+    ) -> Rc<Outcome> {
+        self.get_keyed(id.map(HatchKey::Object), hatch, tolerance, limits)
+    }
+
+    /// What `hatch` draws for an object, a block piece, or a preview.
+    pub(crate) fn get_keyed(
+        &mut self,
+        id: Option<HatchKey>,
         hatch: &HatchEntity,
         tolerance: f64,
         limits: &HatchLimits,
@@ -205,17 +229,24 @@ impl HatchCache {
 
     /// Forget the objects with these ids (a command changed them).
     pub fn invalidate(&mut self, ids: impl IntoIterator<Item = EntityId>) {
-        for id in ids {
-            if let Some(old) = self.entries.remove(&id) {
-                self.strokes = self.strokes.saturating_sub(strokes_of(&old.outcome));
-            }
+        let ids: HashSet<_> = ids.into_iter().collect();
+        if ids.is_empty() {
+            return;
         }
+        self.entries.retain(|key, entry| {
+            if ids.contains(&key.owner()) {
+                self.strokes = self.strokes.saturating_sub(strokes_of(&entry.outcome));
+                false
+            } else {
+                true
+            }
+        });
     }
 
     /// Let the least recently used hatches go until a quarter of each limit
     /// is free.
     fn make_room(&mut self) {
-        let mut by_age: Vec<(u64, EntityId)> =
+        let mut by_age: Vec<(u64, HatchKey)> =
             self.entries.iter().map(|(id, e)| (e.used, *id)).collect();
         by_age.sort_unstable();
         for (_, id) in by_age {
@@ -223,7 +254,9 @@ impl HatchCache {
             {
                 break;
             }
-            self.invalidate([id]);
+            if let Some(old) = self.entries.remove(&id) {
+                self.strokes = self.strokes.saturating_sub(strokes_of(&old.outcome));
+            }
         }
     }
 
@@ -311,7 +344,21 @@ mod tests {
         let limits = HatchLimits::default();
         cache.get(Some(EntityId(1)), &striped(10.0), 0.01, &limits);
         cache.get(Some(EntityId(2)), &striped(10.0), 0.01, &limits);
-        assert_eq!(cache.len(), 2);
+        let hatch = striped(10.0);
+        let first = cache.get_keyed(
+            Some(HatchKey::BlockPiece(EntityId(1), 0)),
+            &hatch,
+            0.01,
+            &limits,
+        );
+        let second = cache.get_keyed(
+            Some(HatchKey::BlockPiece(EntityId(1), 1)),
+            &hatch,
+            0.01,
+            &limits,
+        );
+        assert!(!Rc::ptr_eq(&first, &second));
+        assert_eq!(cache.len(), 4);
         cache.invalidate([EntityId(1)]);
         assert_eq!(cache.len(), 1);
         cache.invalidate([EntityId(2), EntityId(9)]);

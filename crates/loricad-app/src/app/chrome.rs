@@ -27,7 +27,7 @@ impl LoriCADApp {
             doc.session.draw_token(),
             doc.session.document().active_layout(),
         );
-        let id = egui::Id::new("status_object_count");
+        let id = egui::Id::unique("status_object_count");
         let kept: Option<(CountKey, usize)> = ctx.data(|d| d.get_temp(id));
         if let Some((_, count)) = kept.filter(|(k, _)| *k == key) {
             return count;
@@ -40,7 +40,8 @@ impl LoriCADApp {
     /// The tab strip, which also holds the app menu button and the quick
     /// access toolbar before the tabs and the title notice at its right end,
     /// then the ribbon under it.
-    pub(super) fn ribbon(&mut self, ctx: &egui::Context) {
+    pub(super) fn ribbon(&mut self, root: &mut egui::Ui) {
+        let ctx = &root.ctx().clone();
         // The Block Editor and layouts bring a tab of their own.
         use crate::ribbon_def::{ribbon_for, tab_after_change, RibbonContext};
         let context = RibbonContext::of(&self.state);
@@ -61,9 +62,9 @@ impl LoriCADApp {
             self.state.settings.update_checks,
             crate::updates::now_secs(),
         );
-        egui::TopBottomPanel::top("ribbon")
+        egui::Panel::top("ribbon")
             .frame(egui::Frame::NONE)
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 let source = Source {
                     registry: &self.registry,
                     state: &self.state,
@@ -107,9 +108,9 @@ impl LoriCADApp {
         }
     }
 
-    pub(super) fn document_tabs(&mut self, ctx: &egui::Context) {
+    pub(super) fn document_tabs(&mut self, root: &mut egui::Ui) {
         let mut event = None;
-        egui::TopBottomPanel::top("document_tabs")
+        egui::Panel::top("document_tabs")
             .frame(
                 egui::Frame::new()
                     .fill(self.theme.colors.tab_strip())
@@ -120,7 +121,7 @@ impl LoriCADApp {
                         bottom: 0,
                     }),
             )
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 let titles: Vec<String> = self
                     .state
                     .docs
@@ -140,15 +141,15 @@ impl LoriCADApp {
         }
     }
 
-    pub(super) fn status_bar(&mut self, ctx: &egui::Context) {
+    pub(super) fn status_bar(&mut self, root: &mut egui::Ui) {
         let mut toggled = None;
-        egui::TopBottomPanel::bottom("status_bar")
+        egui::Panel::bottom("status_bar")
             .frame(
                 egui::Frame::new()
                     .fill(self.theme.colors.window_bg)
                     .inner_margin(egui::Margin::symmetric(8, 3)),
             )
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 ui.horizontal(|ui| {
                     self.status_message(ui);
                     if self.state.file_work_stalled()

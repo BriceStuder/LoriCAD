@@ -627,6 +627,13 @@
 "Specify stretch point (copy)": "Streckpunkt angeben (Kopie)"
 "Specify new end point": "Neuen Endpunkt angeben"
 "Specify new end point (copy)": "Neuen Endpunkt angeben (Kopie)"
+"Ctrl: lengthen": "Strg: Längen"
+"Ctrl: add vertex": "Strg: Scheitel hinzufügen"
+"Ctrl: stretch": "Strg: Strecken"
+"Ctrl/Del: add/remove vertex": "Strg/Entf: Scheitel hinzufügen/entfernen"
+"Ctrl/Del: lengthen/remove vertex": "Strg/Entf: Längen/Scheitel entfernen"
+"Ctrl/Del: add vertex/straighten": "Strg/Entf: Scheitel hinzufügen/begradigen"
+"Ctrl/Del: stretch/remove vertex": "Strg/Entf: Strecken/Scheitel entfernen"
 "Specify move point": "Verschiebepunkt angeben"
 "Specify move point (copy)": "Verschiebepunkt angeben (Kopie)"
 "Specify rotation angle (copy)": "Drehwinkel angeben (Kopie)"
@@ -1776,7 +1783,6 @@
 "A block name cannot be empty.": "Ein Blockname darf nicht leer sein."
 "A block name can be at most 255 characters long.": "Ein Blockname darf höchstens 255 Zeichen lang sein."
 "A block name cannot contain < > / \\ \" : ; ? * | , = or `.": "Ein Blockname darf keine < > / \\ \" : ; ? * | , = oder ` enthalten."
-"A block cannot hold a hatch yet.": "Ein Block kann noch keine Schraffur enthalten."
 "A block cannot hold a construction line or a ray.": "Ein Block kann keine Konstruktionslinie und keinen Strahl enthalten."
 "A block cannot contain an insert of itself.": "Ein Block kann keine Einfügung von sich selbst enthalten."
 "The Block Editor is already open.": "Der Blockeditor ist bereits geöffnet."
@@ -2357,3 +2363,6 @@
 "Choose model space background colour": "Hintergrundfarbe des Modellbereichs wählen"
 "Reset to theme": "Designfarbe wiederherstellen"
 "Dark paper": "Dunkles Papier"
+
+# Command Alias Editor
+"$ALIASES": "ALIASES"

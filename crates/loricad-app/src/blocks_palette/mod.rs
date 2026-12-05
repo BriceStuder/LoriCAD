@@ -171,29 +171,27 @@ impl Palette {
         let library = LibraryRead::take(env);
         let mut requests = Vec::new();
         let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(6, 4));
-        egui::TopBottomPanel::top("blocks_palette_top")
+        egui::Panel::top("blocks_palette_top")
             .frame(frame)
-            .show_inside(ui, |ui| self.top(ui, theme, kept, &mut requests));
-        egui::TopBottomPanel::bottom("blocks_palette_options")
+            .show(ui, |ui| self.top(ui, theme, kept, &mut requests));
+        egui::Panel::bottom("blocks_palette_options")
             .frame(frame)
-            .show_inside(ui, |ui| {
+            .show(ui, |ui| {
                 if !self.status.is_empty() {
                     ui.label(&self.status);
                 }
                 options_ui::show(ui, &mut kept.insert);
                 self.live(kept.insert);
             });
-        egui::CentralPanel::default()
-            .frame(frame)
-            .show_inside(ui, |ui| {
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        let tiles = self.tiles(ui, kept, env, &library, recents);
-                        let size = grid::Size::of(kept.large);
-                        grid::tiles(ui, theme, env, thumbs, &tiles, size, self, &mut requests);
-                    });
-            });
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let tiles = self.tiles(ui, kept, env, &library, recents);
+                    let size = grid::Size::of(kept.large);
+                    grid::tiles(ui, theme, env, thumbs, &tiles, size, self, &mut requests);
+                });
+        });
         requests
     }
 

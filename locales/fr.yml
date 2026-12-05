@@ -631,6 +631,13 @@
 "Specify stretch point (copy)": "Spécifiez le point cible de l'étirement (copie)"
 "Specify new end point": "Spécifiez la nouvelle extrémité"
 "Specify new end point (copy)": "Spécifiez la nouvelle extrémité (copie)"
+"Ctrl: lengthen": "Ctrl : alLonger"
+"Ctrl: add vertex": "Ctrl : ajout sommet"
+"Ctrl: stretch": "Ctrl : Étirer"
+"Ctrl/Del: add/remove vertex": "Ctrl/Suppr : ajout/suppression sommet"
+"Ctrl/Del: lengthen/remove vertex": "Ctrl/Suppr : alLonger/suppression sommet"
+"Ctrl/Del: add vertex/straighten": "Ctrl/Suppr : ajout sommet/redresser"
+"Ctrl/Del: stretch/remove vertex": "Ctrl/Suppr : Étirer/suppression sommet"
 "Specify move point": "Spécifiez le point cible du déplacement"
 "Specify move point (copy)": "Spécifiez le point cible du déplacement (copie)"
 "Specify rotation angle (copy)": "Spécifiez l'angle de rotation (copie)"
@@ -1782,7 +1789,6 @@
 "A block name cannot be empty.": "Un nom de bloc ne peut pas être vide."
 "A block name can be at most 255 characters long.": "Un nom de bloc ne doit pas dépasser 255 caractères."
 "A block name cannot contain < > / \\ \" : ; ? * | , = or `.": "Un nom de bloc ne peut pas contenir < > / \\ \" : ; ? * | , = ni `."
-"A block cannot hold a hatch yet.": "Un bloc ne peut pas encore contenir de hachure."
 "A block cannot hold a construction line or a ray.": "Un bloc ne peut pas contenir de droite ni de demi-droite."
 "A block cannot contain an insert of itself.": "Un bloc ne peut pas se contenir lui-même."
 "The Block Editor is already open.": "L'éditeur de blocs est déjà ouvert."
@@ -3636,3 +3642,6 @@
 "Choose model space background colour": "Choisir la couleur de fond de l'espace objet"
 "Reset to theme": "Rétablir la couleur du thème"
 "Dark paper": "Papier foncé"
+
+# Command Alias Editor
+"$ALIASES": "ALIASES"

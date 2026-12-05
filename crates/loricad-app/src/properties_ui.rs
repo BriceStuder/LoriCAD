@@ -144,7 +144,7 @@ fn body(ui: &mut Ui, theme: &Theme, document: &Document, selected: &[&Object]) -
     };
     if let Some(choice) = type_bar(ui, theme, &title(filter), &options, filter) {
         ui.data_mut(|d| match choice {
-            Some(k) => d.insert_temp(filter_id, k),
+            Some(k) => drop(d.insert_temp(filter_id, k)),
             None => d.remove::<EntityKind>(filter_id),
         });
     }
@@ -353,7 +353,7 @@ fn value_row(
     let (label_cell, cell) = row_frame(ui, theme, &label);
     ui.interact(
         label_cell,
-        ui.id().with(("label", row.field)),
+        ui.scope_id().with(("label", row.field)),
         Sense::hover(),
     )
     .on_hover_text(match row.unit.suffix(units) {
@@ -377,7 +377,7 @@ fn value_row(
         return None;
     }
 
-    let id = egui::Id::new(("property", row.field));
+    let id = egui::Id::unique(("property", row.field));
     let committed = text_cell(ui, theme, cell, id, &shown)?;
     properties::parse(units, row.unit, &committed)
 }
@@ -415,12 +415,12 @@ pub(crate) fn text_cell(
         cell.shrink2(egui::vec2(1.0, 1.0)),
         egui::TextEdit::singleline(&mut text)
             .id(id)
-            .frame(false)
+            .frame(egui::Frame::NONE)
             .hint_text(
                 egui::RichText::new(tr(crate::attr_rows::VARIES)).color(theme.colors.text_weak),
             )
             .margin(egui::Margin::symmetric(6, 3))
-            .vertical_align(egui::Align::Center)
+            .align(egui::Align2::LEFT_CENTER)
             .desired_width(cell.width()),
     );
     if response.gained_focus() {

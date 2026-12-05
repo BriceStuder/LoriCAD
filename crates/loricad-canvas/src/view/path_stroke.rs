@@ -8,7 +8,8 @@
 //! reversal (a polyline that runs out and straight back) and at points closer
 //! together than rounding can tell apart, whose direction is noise too. So
 //! points on top of the one before are dropped, and a path is cut where it
-//! turns back, each part stroked on its own.
+//! turns back, each part stroked on its own. Sharply turning loops use
+//! egui's open stroke around the full contour, which bevels the joins.
 
 use egui::{Painter, Pos2, Shape, Stroke};
 
@@ -18,9 +19,12 @@ const SAME_POINT: f32 = 0.05;
 /// Two segments whose directions' dot product is below this turn back on
 /// each other (within about a degree), and the path is cut between them.
 const TURNS_BACK: f32 = -0.9998;
+/// At this dot product a closed join extends four times the stroke radius:
+/// the miter multiplier is 1 / sqrt((1 + dot) / 2).
+const CLOSED_MITER_LIMIT: f32 = -0.875;
 
 /// Stroke `path` (closed back to its start if `closed`), as
-/// `Shape::line`/`Shape::closed_line` would, but cut where it turns back.
+/// `Shape::line`/`Shape::closed_line` would, with bounded corner joins.
 pub(super) fn stroke_path(painter: &Painter, path: Vec<Pos2>, closed: bool, stroke: Stroke) {
     for (part, closed) in parts(path, closed) {
         painter.add(if closed {
@@ -47,44 +51,47 @@ fn parts(path: Vec<Pos2>, closed: bool) -> Vec<(Vec<Pos2>, bool)> {
     if kept.len() < 3 {
         return vec![(kept, false)];
     }
-    // A closed path that turns back is stroked open, start to start again.
-    let open = if closed {
-        let mut round = kept.clone();
-        round.push(kept[0]);
-        let n = kept.len();
-        let at_start = turns_back(kept[n - 1], kept[0], kept[1]);
-        if turns(&round).is_empty() && !at_start {
+    let mut closing_turn = 1.0;
+    if closed {
+        closing_turn = turn_dot(kept[kept.len() - 1], kept[0], kept[1]);
+        kept.push(kept[0]);
+    }
+    let mut needs_bevel = closing_turn < CLOSED_MITER_LIMIT;
+    let mut cuts = Vec::new();
+    for (i, p) in kept.windows(3).enumerate() {
+        let dot = turn_dot(p[0], p[1], p[2]);
+        needs_bevel |= dot < CLOSED_MITER_LIMIT;
+        if dot < TURNS_BACK {
+            cuts.push(i + 1);
+        }
+    }
+    if closed && cuts.is_empty() && closing_turn >= TURNS_BACK {
+        if !needs_bevel {
+            kept.pop();
             return vec![(kept, true)];
         }
-        round
-    } else {
-        kept
-    };
-    let cuts = turns(&open);
+        // Close the contour through a seam on a straight segment, so egui
+        // can bevel every sharp corner using its open stroke.
+        let seam = kept[0].lerp(kept[1], 0.5);
+        kept[0] = seam;
+        kept.push(seam);
+    }
     if cuts.is_empty() {
-        return vec![(open, false)];
+        return vec![(kept, false)];
     }
     let mut out = Vec::with_capacity(cuts.len() + 1);
     let mut from = 0;
-    for at in cuts.into_iter().chain([open.len() - 1]) {
-        out.push((open[from..=at].to_vec(), false));
+    for at in cuts.into_iter().chain([kept.len() - 1]) {
+        out.push((kept[from..=at].to_vec(), false));
         from = at;
     }
     out
 }
 
-/// The points at which `path` turns back.
-fn turns(path: &[Pos2]) -> Vec<usize> {
-    let at = |i: usize| turns_back(path[i - 1], path[i], path[i + 1]);
-    (1..path.len().saturating_sub(1))
-        .filter(|&i| at(i))
-        .collect()
-}
-
-/// Whether the path `a` to `b` to `c` turns back at `b`.
-fn turns_back(a: Pos2, b: Pos2, c: Pos2) -> bool {
+/// The cosine of the turn from segment `ab` to `bc`.
+fn turn_dot(a: Pos2, b: Pos2, c: Pos2) -> f32 {
     let (d0, d1) = ((b - a).normalized(), (c - b).normalized());
-    d0.dot(d1) < TURNS_BACK
+    d0.dot(d1)
 }
 
 #[cfg(test)]
@@ -125,15 +132,18 @@ mod tests {
 
     /// The outline that showed the streak (`render_issue_1`): out along an
     /// arc, a hair across, straight back, and a hair across to the start.
-    /// Its hairs, whose direction is noise, are what threw the corner; without
-    /// them the turns at the ends are sharp but true, which egui joins well.
+    /// The hairs are dropped and the sharp corners use open joins.
     #[test]
     fn a_closed_sliver_that_runs_out_and_back_loses_its_hairs() {
         let arc = [pos2(0.0, 0.0), pos2(40.0, 60.0), pos2(100.0, 200.0)];
         let mut path = arc.to_vec();
         path.push(pos2(100.0, 200.000_02));
         path.push(pos2(0.0, 0.000_01));
-        assert_eq!(parts(path, true), vec![(arc.to_vec(), true)]);
+        let seam = arc[0].lerp(arc[1], 0.5);
+        assert_eq!(
+            parts(path, true),
+            vec![(vec![seam, arc[1], arc[2], arc[0], seam], false)]
+        );
     }
 
     #[test]

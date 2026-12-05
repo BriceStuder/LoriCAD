@@ -14,7 +14,8 @@
 //! polyline also offers Add vertex (a point on the segment) and, for a vertex,
 //! Remove vertex; the middle of a straight segment offers Convert to arc (a
 //! point on the arc) and that of an arc Convert to line. Ctrl switches between
-//! Stretch and Add vertex too.
+//! Stretch and Add vertex too, and Delete removes the vertex or straightens
+//! the arc (see `keys.rs`).
 
 use loricad_canvas::GripHit;
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions};
@@ -24,7 +25,10 @@ use loricad_ui::key;
 use crate::state::AppState;
 
 mod dimensions;
+mod keys;
+mod prompt;
 use dimensions::{has_dimension, point_dimensions};
+use prompt::{message, tip};
 
 /// Scale factors at or below this are refused.
 const MIN_FACTOR: f64 = 1e-9;
@@ -37,21 +41,6 @@ impl AppState {
             return;
         }
         self.start_command("Stretch", move |ed| edit_grips(ed, &hits));
-    }
-
-    /// Ctrl while editing an end grip: switch between Stretch and Lengthen.
-    /// Does nothing when the waiting prompt offers neither.
-    pub fn cycle_grip_option(&mut self) {
-        let label = self.waiting().and_then(|ask| {
-            ask.keywords
-                .iter()
-                .map(|k| k.label.as_str())
-                .find(|l| matches!(*l, "Lengthen" | "Stretch" | "Add vertex"))
-                .map(str::to_owned)
-        });
-        if let Some(label) = label {
-            self.answer_keyword(&label);
-        }
     }
 
     /// Esc with grips picked but not used: forget them.
@@ -213,22 +202,7 @@ fn ask(
             .filter_map(|h| result(mode, h, base, from_pointer(mode, base, at, zero)))
             .collect()
     };
-    let message = match (mode, copy) {
-        (Mode::Stretch, false) => key!("Specify stretch point"),
-        (Mode::Stretch, true) => key!("Specify stretch point (copy)"),
-        (Mode::Lengthen, false) => key!("Specify new end point"),
-        (Mode::Lengthen, true) => key!("Specify new end point (copy)"),
-        (Mode::AddVertex, _) => key!("Specify new vertex"),
-        (Mode::ToArc, _) => key!("Specify a point on the arc"),
-        (Mode::Move, false) => key!("Specify move point"),
-        (Mode::Move, true) => key!("Specify move point (copy)"),
-        (Mode::Rotate, false) => key!("Specify rotation angle"),
-        (Mode::Rotate, true) => key!("Specify rotation angle (copy)"),
-        (Mode::Scale, false) => key!("Specify scale factor"),
-        (Mode::Scale, true) => key!("Specify scale factor (copy)"),
-        (Mode::Mirror, false) => key!("Specify second point of mirror line"),
-        (Mode::Mirror, true) => key!("Specify second point of mirror line (copy)"),
-    };
+    let message = message(mode, copy);
     macro_rules! options {
         ($options:expr) => {{
             let mut options = $options
@@ -243,6 +217,9 @@ fn ask(
             }
             if has_dimension(hot) {
                 options = options.no_dynamic_input();
+            }
+            if let Some(tip) = tip(mode, &hot) {
+                options = options.tip(tip);
             }
             // Ctrl answers this one (see `AppState::cycle_grip_option`).
             if lengthenable(&hot) {
@@ -888,6 +865,53 @@ mod tests {
     }
 
     #[test]
+    fn the_prompt_says_what_a_tap_of_ctrl_leads_to() {
+        let hinted = |state: &mut AppState, hint: &str| {
+            let text = state.cmd_prompt().text.to_string();
+            assert!(text.contains(hint), "{text}");
+        };
+        let cycle = |state: &mut AppState| {
+            state.cycle_grip_option();
+            state.settle_command();
+        };
+        let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
+        hinted(&mut state, "(Ctrl: lengthen)");
+        cycle(&mut state);
+        hinted(&mut state, "(Ctrl: stretch)");
+        submit(&mut state, "c");
+        hinted(&mut state, "(copy) (Ctrl: stretch)");
+        cycle(&mut state);
+        hinted(&mut state, "(copy) (Ctrl: lengthen)");
+
+        // The end of an open polyline lengthens; its middle vertex adds one.
+        // Delete removes either; after a tap it still removes the end.
+        let mut state = begin(&[zigzag()], &[(0, 0)]);
+        hinted(&mut state, "(Ctrl/Del: lengthen/remove vertex)");
+        cycle(&mut state);
+        hinted(&mut state, "(Ctrl/Del: stretch/remove vertex)");
+        let mut state = begin(&[zigzag()], &[(0, 1)]);
+        hinted(&mut state, "(Ctrl/Del: add/remove vertex)");
+        cycle(&mut state);
+        hinted(&mut state, "(Ctrl: stretch)");
+        // The middle of a straight segment, then of an arc one.
+        let mut state = begin(&[zigzag()], &[(0, 3)]);
+        hinted(&mut state, "(Ctrl: add vertex)");
+        let mut bent = zigzag();
+        if let Entity::Polyline { bulges, .. } = &mut bent {
+            *bulges = vec![0.5, 0.0, 0.0];
+        }
+        let mut state = begin(&[bent], &[(0, 3)]);
+        hinted(&mut state, "(Ctrl/Del: add vertex/straighten)");
+
+        // Nothing to say where Ctrl does nothing.
+        let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 2)]);
+        assert!(!state.cmd_prompt().text.contains("Ctrl"));
+        let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
+        submit(&mut state, "");
+        assert!(!state.cmd_prompt().text.contains("Ctrl"), "moving");
+    }
+
+    #[test]
     fn lengthen_is_for_one_end_grip_only() {
         // The middle grip of a line, and two grips together, offer nothing.
         for hits in [vec![(0, 2)], vec![(0, 0), (0, 1)]] {
@@ -1111,6 +1135,40 @@ mod tests {
             panic!()
         };
         assert!(bulges.is_empty());
+    }
+
+    #[test]
+    fn delete_removes_a_vertex_or_straightens_an_arc_unless_typing() {
+        let mut state = begin(&[zigzag()], &[(0, 1)]);
+        state.cmdline.input = "1".into();
+        assert!(!state.delete_grip_vertex(), "Delete edits the typed text");
+        state.cmdline.input.clear();
+        assert!(state.delete_grip_vertex());
+        state.settle_command();
+        assert!(!state.command_running());
+        let Entity::Polyline { points, .. } = entity(&state) else {
+            panic!()
+        };
+        assert_eq!(points, [p(0.0, 0.0), p(10.0, 10.0)]);
+
+        let mut bent = zigzag();
+        if let Entity::Polyline { bulges, .. } = &mut bent {
+            *bulges = vec![0.5, 0.0, 0.0];
+        }
+        let mut state = begin(&[bent], &[(0, 3)]);
+        assert!(state.delete_grip_vertex());
+        state.settle_command();
+        let Entity::Polyline { bulges, .. } = entity(&state) else {
+            panic!()
+        };
+        assert!(bulges.iter().all(|b| *b == 0.0), "{bulges:?}");
+
+        // Nothing for a line's end or a straight segment's middle.
+        let mut state = begin(&[line(p(0.0, 0.0), p(10.0, 0.0))], &[(0, 1)]);
+        assert!(!state.delete_grip_vertex());
+        let mut state = begin(&[zigzag()], &[(0, 3)]);
+        assert!(!state.delete_grip_vertex());
+        assert!(state.command_running());
     }
 
     #[test]
