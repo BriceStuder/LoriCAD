@@ -7,7 +7,7 @@ use loricad_ui::{widgets, Theme};
 use crate::locations::Location;
 use crate::settings::{
     Settings, AUTOSAVE_CHOICES, CROSSHAIR_SIZE_RANGE, GRID_SPACING_RANGE, GRIP_LIMIT_RANGE,
-    GRIP_SIZE_RANGE, PICK_SIZE_RANGE, SNAP_APERTURE_RANGE, UI_SCALES, ZOOM_SPEED_RANGE,
+    GRIP_SIZE_RANGE, PICK_SIZE_RANGE, SNAP_APERTURE_RANGE, ZOOM_SPEED_RANGE,
 };
 use loricad_ui::key;
 use rust_i18n::t;
@@ -29,7 +29,7 @@ pub fn tabs() -> [std::borrow::Cow<'static, str>; 7] {
     use rust_i18n::t;
     [
         t!("Display"),
-        t!("Theme"),
+        t!("Appearance"),
         t!("Drafting"),
         t!("Files"),
         t!("Performance"),
@@ -117,28 +117,6 @@ fn display_right(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     });
     ui.add_space(6.0);
     selection(ui, theme, draft);
-    ui.add_space(6.0);
-    widgets::group_box(ui, theme, &t!("Interface scale"), |ui| {
-        ui.horizontal(|ui| {
-            widgets::field_label(ui, theme, &t!("Scale user interface elements to"));
-            widgets::dropdown(
-                ui,
-                theme,
-                "ui_scale",
-                &format!("{}%", draft.ui_scale_percent),
-                90.0,
-                |ui| {
-                    for percent in UI_SCALES {
-                        ui.selectable_value(
-                            &mut draft.ui_scale_percent,
-                            percent,
-                            format!("{percent}%"),
-                        );
-                    }
-                },
-            );
-        });
-    });
     ui.add_space(6.0);
     widgets::group_box(ui, theme, &t!("Windows"), |ui| {
         let can = crate::session::can_pop_out();

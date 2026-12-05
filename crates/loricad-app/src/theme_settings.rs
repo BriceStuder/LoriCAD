@@ -1,5 +1,5 @@
-//! The Theme page of the Settings dialog: the palette and the colours the
-//! canvas paints with. Edits the draft like the other pages.
+//! The Appearance page of the Settings dialog: the palette, the interface
+//! scale and the colours the canvas paints with. Edits the draft like the other pages.
 
 use eframe::egui;
 use loricad_canvas::{CanvasStyle, Crosshair, Space};
@@ -10,7 +10,7 @@ use rust_i18n::t;
 use crate::canvas_style::{canvas_style, contrast};
 use crate::colour_row;
 use crate::mark_colours::{Mark, MarkColours};
-use crate::settings::Settings;
+use crate::settings::{Settings, UI_SCALES};
 use crate::theme_preview::preview;
 
 /// What the canvas does with a colour that is hard to see.
@@ -67,6 +67,28 @@ pub fn page(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
                     loricad_ui::i18n::tr(palette.label()),
                 );
             }
+        });
+        cols[1].add_space(6.0);
+        widgets::group_box(&mut cols[1], theme, &t!("Interface scale"), |ui| {
+            ui.horizontal(|ui| {
+                widgets::field_label(ui, theme, &t!("Scale user interface elements to"));
+                widgets::dropdown(
+                    ui,
+                    theme,
+                    "ui_scale",
+                    &format!("{}%", draft.ui_scale_percent),
+                    90.0,
+                    |ui| {
+                        for percent in UI_SCALES {
+                            ui.selectable_value(
+                                &mut draft.ui_scale_percent,
+                                percent,
+                                format!("{percent}%"),
+                            );
+                        }
+                    },
+                );
+            });
         });
         cols[1].add_space(6.0);
         widgets::group_box(&mut cols[1], theme, &t!("Crosshair colour"), |ui| {

@@ -1,4 +1,4 @@
-//! The sample of the canvas on the Theme page: the draft's colours painted
+//! The sample of the canvas on the Appearance page: the draft's colours painted
 //! the way the canvas paints them, so a choice is seen before Apply.
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2};
