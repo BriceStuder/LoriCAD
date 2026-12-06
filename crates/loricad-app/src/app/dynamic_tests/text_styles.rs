@@ -17,7 +17,7 @@ fn run(app: &mut LoriCADApp, ctx: &egui::Context, events: Vec<Event>, time: f64)
 fn the_dialog_works_on_a_draft_and_escape_drops_it() {
     let (mut app, ctx) = (app(), egui::Context::default());
     app.theme.apply(&ctx);
-    app.state.show_text_styles = true;
+    app.state.command_dialogs.text_styles = true;
     run(&mut app, &ctx, Vec::new(), 0.0);
     assert!(app.text_style_draft.is_some());
     // Edits stay in the draft until Apply.
@@ -27,7 +27,7 @@ fn the_dialog_works_on_a_draft_and_escape_drops_it() {
     run(&mut app, &ctx, Vec::new(), 0.05);
     assert_eq!(app.state.session().document().text_styles().len(), 1);
     run(&mut app, &ctx, key(Key::Escape), 0.1);
-    assert!(!app.state.show_text_styles);
+    assert!(!app.state.command_dialogs.text_styles);
     run(&mut app, &ctx, Vec::new(), 0.2);
     assert!(app.text_style_draft.is_none());
     assert_eq!(app.state.session().document().text_styles().len(), 1);
@@ -37,7 +37,7 @@ fn the_dialog_works_on_a_draft_and_escape_drops_it() {
 fn a_style_with_every_kind_of_font_and_value_draws_without_trouble() {
     let (mut app, ctx) = (app(), egui::Context::default());
     app.theme.apply(&ctx);
-    app.state.show_text_styles = true;
+    app.state.command_dialogs.text_styles = true;
     run(&mut app, &ctx, Vec::new(), 0.0);
     for (i, name) in ["romans.shx", "Arial", "DejaVu Sans"].iter().enumerate() {
         if let Some(draft) = app.text_style_draft.as_mut() {
@@ -57,10 +57,10 @@ fn a_style_with_every_kind_of_font_and_value_draws_without_trouble() {
 fn the_command_and_its_aliases_open_it() {
     let mut app = app();
     for alias in ["STYLE", "ST", "ddstyle"] {
-        app.state.show_text_styles = false;
+        app.state.command_dialogs.text_styles = false;
         let id = app.state.cmd_submit(alias).expect(alias);
         let _ = app.registry.execute(id, &mut app.state);
-        assert!(app.state.show_text_styles, "{alias}");
+        assert!(app.state.command_dialogs.text_styles, "{alias}");
     }
 }
 
@@ -68,7 +68,7 @@ fn the_command_and_its_aliases_open_it() {
 fn an_lc_roman_style_keeps_its_font_and_weight_through_the_dialog() {
     let (mut app, ctx) = (app(), egui::Context::default());
     app.theme.apply(&ctx);
-    app.state.show_text_styles = true;
+    app.state.command_dialogs.text_styles = true;
     run(&mut app, &ctx, Vec::new(), 0.0);
     if let Some(draft) = app.text_style_draft.as_mut() {
         draft.add("Drafting").unwrap();

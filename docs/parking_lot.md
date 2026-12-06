@@ -231,6 +231,7 @@ Open: whether the palette and the window share one thumbnail cache; whether a `.
 
 ## Code
 
+- The dialogs that were flags and fields of `AppState` (Settings, Linetype Manager, Text Style, Dimension Style and Manager, Modify Dimension Style, multileader styles, Page Setup, Power Select, Purge, OVERKILL) are now in `CommandDialogs`, but the Settings, Linetype, Text Style and Dimension dialogs are still a `bool` beside their state, not an `Option<Draft>` that is open when `Some`.
 - The Editor-only command files live in `loricad-app/src/cmd/` (checked by `tests/module_boundaries.rs`). Not done: moving `src/cmd/` into its own crate (`loricad-modify`, depending on `core` and `commands` only), and splitting the `MIXED` files (command registration or dialog code beside the Editor function) so they can join it.
 - Document mutators (`push`, `insert`, `push_layer`, `replace_attrs`) return `Result`, so release builds also reject a bad edit at the call.
 - Performance detail settings (planned in the entity layer cache work, phases 2.6 and 2.7): the skip-tiny-objects threshold (`MIN_DRAW_PX` is a constant), curve smoothness, anti-aliasing, small-text and dense-hatch thresholds; a margin around the kept picture so a fast pan shows no blank strip.

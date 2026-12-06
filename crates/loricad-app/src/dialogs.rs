@@ -23,6 +23,28 @@ pub struct CommandDialogs {
     /// Where paper plots go; the printers of this machine unless a test says otherwise.
     pub print: PrintHandle,
     pub aliases: Option<crate::app::alias_editor::Editor>,
+    /// The Settings window is open.
+    pub settings_open: bool,
+    /// The Power Select dialog.
+    pub power_select: crate::power_select::Dialog,
+    /// The Purge dialog.
+    pub purge: crate::app::purge_dialog::Dialog,
+    /// The OVERKILL dialog while it is open: the settings as edited.
+    pub overkill: Option<loricad_core::overkill::Settings>,
+    /// The Linetype Manager is open.
+    pub linetypes: bool,
+    /// The Text Style dialog is open.
+    pub text_styles: bool,
+    /// The Dimension Style dialog is open.
+    pub dim_style: bool,
+    /// The Dimension Style Manager is open.
+    pub dim_manager: bool,
+    /// What the Modify Dimension Style dialog edits.
+    pub dim_edit: crate::dim_style_table::DimEdit,
+    /// Which multileader-style dialogs are open.
+    pub mleader: crate::mleader_style_table::Dialogs,
+    /// The Page Setup dialog's working copy while it is open.
+    pub page_setup: Option<crate::layouts::PageDraft>,
     /// The Units dialog's working copy, while it is open.
     pub units: Option<loricad_core::Units>,
     /// The Point Style dialog's working copy, while it is open.
@@ -68,15 +90,15 @@ impl AppState {
 
     /// A dialog is open and owns the keyboard.
     pub fn modal_open(&self) -> bool {
-        self.show_settings
+        self.command_dialogs.settings_open
             || self.command_dialogs.aliases.is_some()
             || !self.opens.large.is_empty()
             || self.read_only_open().is_some()
             || self.command_dialogs.units.is_some()
             || self.command_dialogs.properties.is_some()
             || self.command_dialogs.point_style.is_some()
-            || self.power_select.open
-            || self.overkill_draft.is_some()
+            || self.command_dialogs.power_select.open
+            || self.command_dialogs.overkill.is_some()
             || self.command_dialogs.definition.is_some()
             || self.command_dialogs.editor.is_some()
             || self.command_dialogs.values.is_some()
@@ -86,14 +108,14 @@ impl AppState {
             || self.command_dialogs.image_attach.is_some()
             || self.command_dialogs.image_adjust.is_some()
             || self.command_dialogs.image_manager.is_some()
-            || (self.purge.open && !self.command_running())
-            || self.show_linetypes
-            || self.show_text_styles
-            || self.show_dim_style
-            || self.show_dim_manager
-            || self.mleader_dialogs.style
-            || self.mleader_dialogs.manager
-            || self.page_setup.is_some()
+            || (self.command_dialogs.purge.open && !self.command_running())
+            || self.command_dialogs.linetypes
+            || self.command_dialogs.text_styles
+            || self.command_dialogs.dim_style
+            || self.command_dialogs.dim_manager
+            || self.command_dialogs.mleader.style
+            || self.command_dialogs.mleader.manager
+            || self.command_dialogs.page_setup.is_some()
             || self
                 .command_dialogs
                 .plot

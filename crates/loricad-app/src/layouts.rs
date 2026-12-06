@@ -233,7 +233,7 @@ impl AppState {
             .space()
             .layout()
             .map_or(PlotSpace::Model, PlotSpace::Layout);
-        self.page_setup = PageDraft::of(self.session().document(), space);
+        self.command_dialogs.page_setup = PageDraft::of(self.session().document(), space);
     }
 
     /// Rename a layout and resize its sheet as one undo step. Viewports keep
@@ -583,7 +583,7 @@ mod tests {
     fn page_setup_renames_and_resizes_in_one_undo_step_and_refuses_nonsense() {
         let (mut state, id) = state_with_layout();
         state.open_page_setup();
-        let mut draft = state.page_setup.clone().unwrap();
+        let mut draft = state.command_dialogs.page_setup.clone().unwrap();
         assert_eq!((draft.width, draft.height), (297.0, 210.0));
         draft.name = "Plan".into();
         draft.width = 420.0;
@@ -641,6 +641,7 @@ mod tests {
         let mut state = AppState::new();
         state.open_page_setup();
         let mut draft = state
+            .command_dialogs
             .page_setup
             .clone()
             .expect("the Model tab has a page setup");

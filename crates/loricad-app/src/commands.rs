@@ -306,17 +306,19 @@ fn all() -> Vec<Command<AppState>> {
             s.command_dialogs.properties = Some(s.drawing_properties());
         }),
         cmd("select.power", "Power Select", |s| {
-            s.power_select.open = true
+            s.command_dialogs.power_select.open = true
         }),
-        cmd("format.linetype", "Linetypes", |s| s.show_linetypes = true),
+        cmd("format.linetype", "Linetypes", |s| {
+            s.command_dialogs.linetypes = true
+        }),
         cmd("annotate.textstyle", "Text Style", |s| {
-            s.show_text_styles = true
+            s.command_dialogs.text_styles = true
         }),
         cmd("dim.style", "Dimension Style", |s| {
-            s.show_dim_manager = true
+            s.command_dialogs.dim_manager = true
         }),
         cmd("annotate.mleaderstyle", "Multileader Style", |s| {
-            s.mleader_dialogs.manager = true
+            s.command_dialogs.mleader.manager = true
         }),
         cmd("edit.select_all", "Select All", |s| s.select_all())
             .key("Ctrl+A")
@@ -432,9 +434,11 @@ fn all() -> Vec<Command<AppState>> {
         })
         .transparent(),
         cmd("layer.show", "Show", |s| s.show_all_layers()).when(|s| s.any_layer_hidden()),
-        cmd("manage.settings", "Settings", |s| s.show_settings = true)
-            .transparent()
-            .global(),
+        cmd("manage.settings", "Settings", |s| {
+            s.command_dialogs.settings_open = true
+        })
+        .transparent()
+        .global(),
         cmd("manage.aliases", "Aliases", AppState::open_alias_editor)
             .global()
             .when(|s| !s.modal_open()),

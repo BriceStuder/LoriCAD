@@ -29,23 +29,23 @@ fn scope_name(scope: Scope) -> String {
 impl LoriCADApp {
     /// The window opened by `select.power`.
     pub(super) fn power_select_window(&mut self, ctx: &egui::Context) {
-        if self.state.power_select.picking {
+        if self.state.command_dialogs.power_select.picking {
             // Back from picking the objects to search.
             if !self.state.command_running() {
-                self.state.power_select.picking = false;
-                self.state.power_select.open = true;
+                self.state.command_dialogs.power_select.picking = false;
+                self.state.command_dialogs.power_select.open = true;
                 if !self.state.selection().is_empty() {
-                    self.state.power_select.draft.scope = Scope::Selection;
+                    self.state.command_dialogs.power_select.draft.scope = Scope::Selection;
                 }
             }
             return;
         }
-        if !self.state.power_select.open {
+        if !self.state.command_dialogs.power_select.open {
             return;
         }
         let units = self.state.units();
         let selection: BTreeSet<EntityId> = self.state.selection().clone();
-        let mut dialog = std::mem::take(&mut self.state.power_select);
+        let mut dialog = std::mem::take(&mut self.state.command_dialogs.power_select);
         let document = self.state.session().document();
         let draft = &mut dialog.draft;
         if selection.is_empty() {
@@ -213,6 +213,6 @@ impl LoriCADApp {
         } else {
             dialog.open = open;
         }
-        self.state.power_select = dialog;
+        self.state.command_dialogs.power_select = dialog;
     }
 }

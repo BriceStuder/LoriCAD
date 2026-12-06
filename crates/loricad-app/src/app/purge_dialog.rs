@@ -99,7 +99,7 @@ fn options(ui: &mut egui::Ui, theme: &loricad_ui::Theme, o: &mut Memory, dialog:
 
 impl LoriCADApp {
     pub(super) fn purge_window(&mut self, ctx: &egui::Context) {
-        if !self.state.purge.open {
+        if !self.state.command_dialogs.purge.open {
             return;
         }
         // While a purge runs (and may be asking about each item on the
@@ -107,10 +107,10 @@ impl LoriCADApp {
         if self.state.command_running() {
             return;
         }
-        if self.state.purge.stale {
+        if self.state.command_dialogs.purge.stale {
             self.state.refresh_purge();
         }
-        let mut dialog = std::mem::take(&mut self.state.purge);
+        let mut dialog = std::mem::take(&mut self.state.command_dialogs.purge);
         let mut o = self.state.defaults().purge.get();
         let (mut open, mut clicks) = (true, Clicks::default());
         let mut picked = None;
@@ -221,7 +221,7 @@ impl LoriCADApp {
             dialog.stale = true;
         }
         dialog.open = open;
-        self.state.purge = dialog;
+        self.state.command_dialogs.purge = dialog;
     }
 
     /// Select `item` in the tree and picture it (blocks only).

@@ -113,29 +113,8 @@ pub struct AppState {
     pub message_wording: Option<loricad_commands::Wording>,
     /// Where the pointer is and what it snaps to (`pointer_state.rs`).
     pub pointer: crate::pointer_state::PointerState,
-    /// Whether the Settings window is open.
-    pub show_settings: bool,
-    /// The Power Select dialog.
-    pub power_select: crate::power_select::Dialog,
-    /// The OVERKILL dialog while it is open: the settings as edited.
-    pub purge: crate::app::purge_dialog::Dialog,
-    pub overkill_draft: Option<loricad_core::overkill::Settings>,
     /// The dialogs commands open, while they are open: what they hold.
     pub command_dialogs: crate::dialogs::CommandDialogs,
-    /// The Linetype Manager is open.
-    pub show_linetypes: bool,
-    /// The Text Style dialog is open.
-    pub show_text_styles: bool,
-    /// The Dimension Style dialog is open.
-    pub show_dim_style: bool,
-    /// The Dimension Style Manager is open.
-    pub show_dim_manager: bool,
-    /// What the Modify Dimension Style dialog edits.
-    pub dim_edit: crate::dim_style_table::DimEdit,
-    /// Which multileader-style dialogs are open.
-    pub mleader_dialogs: crate::mleader_style_table::Dialogs,
-    /// The Page Setup dialog's working copy while it is open.
-    pub page_setup: Option<crate::layouts::PageDraft>,
     /// Panel layout change asked for by a command; the app applies it.
     pub layout_request: Option<LayoutRequest>,
     pub cmdline: CommandLine,
@@ -194,18 +173,7 @@ impl AppState {
             message: String::new(),
             message_wording: None,
             pointer: Default::default(),
-            show_settings: false,
-            power_select: Default::default(),
-            purge: Default::default(),
-            overkill_draft: None,
             command_dialogs: Default::default(),
-            show_linetypes: false,
-            show_text_styles: false,
-            show_dim_style: false,
-            show_dim_manager: false,
-            dim_edit: Default::default(),
-            mleader_dialogs: Default::default(),
-            page_setup: None,
             layout_request: None,
             cmdline: CommandLine::default(),
             runner: None,

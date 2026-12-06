@@ -36,9 +36,9 @@ pub struct Dialog {
 impl crate::state::AppState {
     /// Open the Purge dialog on what can go now, nothing ticked.
     pub fn open_purge(&mut self) {
-        self.purge.items.clear();
+        self.command_dialogs.purge.items.clear();
         self.refresh_purge();
-        self.purge.open = true;
+        self.command_dialogs.purge.open = true;
     }
 
     /// List what can go and what stays again, keeping the ticks of what is
@@ -47,20 +47,20 @@ impl crate::state::AppState {
         let doc = self.session().document();
         let (found, blocked) = (purgeable(doc), blocked(doc));
         let loose = unnamed(doc);
-        let old = std::mem::take(&mut self.purge.items);
-        self.purge.items = found
+        let old = std::mem::take(&mut self.command_dialogs.purge.items);
+        self.command_dialogs.purge.items = found
             .into_iter()
             .map(|p| {
                 let ticked = old.iter().any(|(o, on)| o.item == p.item && *on);
                 (p, ticked)
             })
             .collect();
-        self.purge.blocked = blocked;
-        self.purge.detail = None;
-        self.purge.selected = None;
-        self.purge.preview = None;
-        self.purge.zero_length = loose.zero_length.len();
-        self.purge.empty_text = loose.empty_text.len();
-        self.purge.stale = false;
+        self.command_dialogs.purge.blocked = blocked;
+        self.command_dialogs.purge.detail = None;
+        self.command_dialogs.purge.selected = None;
+        self.command_dialogs.purge.preview = None;
+        self.command_dialogs.purge.zero_length = loose.zero_length.len();
+        self.command_dialogs.purge.empty_text = loose.empty_text.len();
+        self.command_dialogs.purge.stale = false;
     }
 }

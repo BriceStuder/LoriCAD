@@ -184,18 +184,32 @@ fn the_command_line_without_verifying_takes_one_level_and_all_takes_names_only()
 fn the_dialog_opens_with_nothing_ticked_and_keeps_ticks_when_it_refreshes() {
     let mut state = AppState::new();
     state.open_purge();
-    assert!(!state.purge.items.is_empty());
-    assert!(state.purge.items.iter().all(|(_, on)| !on));
+    assert!(!state.command_dialogs.purge.items.is_empty());
+    assert!(state.command_dialogs.purge.items.iter().all(|(_, on)| !on));
     assert!(
-        !state.purge.blocked.is_empty(),
+        !state.command_dialogs.purge.blocked.is_empty(),
         "layer 0 stays, with a reason"
     );
-    state.purge.items[0].1 = true;
-    let ticked = state.purge.items[0].0.item.clone();
+    state.command_dialogs.purge.items[0].1 = true;
+    let ticked = state.command_dialogs.purge.items[0].0.item.clone();
     state.refresh_purge();
-    let again = state.purge.items.iter().find(|(p, _)| p.item == ticked);
+    let again = state
+        .command_dialogs
+        .purge
+        .items
+        .iter()
+        .find(|(p, _)| p.item == ticked);
     assert!(again.is_some_and(|(_, on)| *on));
-    assert_eq!(state.purge.items.iter().filter(|(_, on)| *on).count(), 1);
+    assert_eq!(
+        state
+            .command_dialogs
+            .purge
+            .items
+            .iter()
+            .filter(|(_, on)| *on)
+            .count(),
+        1
+    );
 }
 
 #[test]

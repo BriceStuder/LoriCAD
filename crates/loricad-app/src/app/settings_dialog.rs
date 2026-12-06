@@ -55,7 +55,7 @@ impl LoriCADApp {
     /// Settings dialog, opened by `manage.settings`. Edits a draft copy;
     /// OK / Apply commit it, Cancel / Escape / X discard it.
     pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
-        if !self.state.show_settings {
+        if !self.state.command_dialogs.settings_open {
             self.settings_draft = None;
             return;
         }
@@ -190,11 +190,11 @@ impl LoriCADApp {
             }
             Some(DialogAction::Ok) => {
                 self.apply_settings(ctx, draft.sanitized());
-                self.state.show_settings = false;
+                self.state.command_dialogs.settings_open = false;
                 self.settings_draft = None;
             }
             Some(DialogAction::Cancel) => {
-                self.state.show_settings = false;
+                self.state.command_dialogs.settings_open = false;
                 self.settings_draft = None;
             }
             None => self.settings_draft = Some(draft),

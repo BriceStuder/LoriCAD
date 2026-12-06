@@ -25,13 +25,13 @@ impl LoriCADApp {
             .filter(|ask| ask.wants == Wants::OverkillDialog)
             .map(|ask| ask.overkill);
         let Some(start) = wanted else {
-            self.state.overkill_draft = None;
+            self.state.command_dialogs.overkill = None;
             return;
         };
-        if self.state.overkill_draft.is_none() {
-            self.state.overkill_draft = start;
+        if self.state.command_dialogs.overkill.is_none() {
+            self.state.command_dialogs.overkill = start;
         }
-        let Some(mut draft) = self.state.overkill_draft else {
+        let Some(mut draft) = self.state.command_dialogs.overkill else {
             return;
         };
         let (mut open, mut ok, mut cancel) = (true, false, false);
@@ -109,13 +109,13 @@ impl LoriCADApp {
         );
         open &= !cancel;
         if ok {
-            self.state.overkill_draft = None;
+            self.state.command_dialogs.overkill = None;
             self.state.reply(Reply::Overkill(draft));
         } else if !open {
-            self.state.overkill_draft = None;
+            self.state.command_dialogs.overkill = None;
             self.state.cancel_command();
         } else {
-            self.state.overkill_draft = Some(draft);
+            self.state.command_dialogs.overkill = Some(draft);
         }
     }
 }

@@ -76,12 +76,12 @@ fn it_never_cuts_in_on_the_user_nor_acts_on_a_drawing_they_are_not_looking_at() 
     );
     state.cancel_command();
 
-    state.show_settings = true;
+    state.command_dialogs.settings_open = true;
     assert_eq!(
         request(&mut state, json!({})).unwrap_err().code,
         ErrorCode::OperationBusy
     );
-    state.show_settings = false;
+    state.command_dialogs.settings_open = false;
 
     let first = document_id(INSTANCE, state.docs[0].uid);
     state.new_document();

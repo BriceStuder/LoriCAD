@@ -30,14 +30,14 @@ fn the_command_and_its_name_open_the_manager() {
     let mut app = app();
     let id = app.state.cmd_submit("MLEADERSTYLE").expect("alias");
     let _ = app.registry.execute(id, &mut app.state);
-    assert!(app.state.mleader_dialogs.manager);
+    assert!(app.state.command_dialogs.mleader.manager);
 }
 
 #[test]
 fn every_tab_draws_and_escape_drops_the_draft_without_changing_the_style() {
     let (mut app, ctx) = (app(), egui::Context::default());
     app.theme.apply(&ctx);
-    app.state.mleader_dialogs.style = true;
+    app.state.command_dialogs.mleader.style = true;
     frame(&mut app, &ctx, Vec::new(), 0.0);
     for tab in 0..3 {
         if let Some(draft) = app.mleader_windows.draft.as_mut() {
@@ -50,7 +50,7 @@ fn every_tab_draws_and_escape_drops_the_draft_without_changing_the_style() {
     }
     assert!(app.mleader_windows.draft.is_some());
     frame(&mut app, &ctx, key(Key::Escape), 1.0);
-    assert!(!app.state.mleader_dialogs.style);
+    assert!(!app.state.command_dialogs.mleader.style);
     frame(&mut app, &ctx, Vec::new(), 1.1);
     assert!(app.mleader_windows.draft.is_none());
     assert_eq!(app.state.mleader_style(), MLeaderStyle::standard());
@@ -61,13 +61,13 @@ fn the_manager_draws_with_several_styles_and_escape_closes_it() {
     let (mut app, ctx) = (app(), egui::Context::default());
     app.theme.apply(&ctx);
     app.state.add_mleader_style(notes()).unwrap();
-    app.state.mleader_dialogs.manager = true;
+    app.state.command_dialogs.mleader.manager = true;
     for i in 0..3 {
         frame(&mut app, &ctx, Vec::new(), 0.05 * f64::from(i));
     }
     assert!(app.mleader_windows.manager.is_some());
     frame(&mut app, &ctx, key(Key::Escape), 1.0);
-    assert!(!app.state.mleader_dialogs.manager);
+    assert!(!app.state.command_dialogs.mleader.manager);
 }
 
 #[test]
@@ -75,9 +75,9 @@ fn modify_opens_for_the_selected_style_and_a_new_style_starts_from_a_copy() {
     let (mut app, ctx) = (app(), egui::Context::default());
     app.theme.apply(&ctx);
     app.state.add_mleader_style(notes()).unwrap();
-    app.state.mleader_dialogs.edit =
+    app.state.command_dialogs.mleader.edit =
         crate::mleader_style_table::MLeaderEdit::Named(MLeaderStyleId(1));
-    app.state.mleader_dialogs.style = true;
+    app.state.command_dialogs.mleader.style = true;
     frame(&mut app, &ctx, Vec::new(), 0.0);
     let draft = app.mleader_windows.draft.as_ref().expect("a draft");
     assert_eq!(draft.style.name, "Notes");
