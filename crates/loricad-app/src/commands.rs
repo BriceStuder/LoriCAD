@@ -143,7 +143,7 @@ fn all() -> Vec<Command<AppState>> {
         cmd("file.close", "Close Drawing", |s| s.request_close(s.active))
             .key("Ctrl+W")
             .when(AppState::has_drawings),
-        cmd("file.exit", "Exit", |s| s.exit_requested = true)
+        cmd("file.exit", "Exit", |s| s.quit.exit_requested = true)
             .key("Ctrl+Q")
             .transparent()
             .global(),
@@ -611,13 +611,16 @@ mod tests {
         assert!(state.docs[0].is_modified());
         registry.execute("file.open", &mut state).unwrap();
         registry.execute("file.exit", &mut state).unwrap();
-        assert!(state.exit_requested);
+        assert!(state.quit.exit_requested);
         // Closing a drawing with changes asks first.
         assert!(registry.is_enabled("file.close", &state));
         registry.execute("file.new", &mut state).unwrap();
         state.active = 0;
         registry.execute("file.close", &mut state).unwrap();
-        assert!(state.confirm.is_some(), "unsaved changes are asked about");
+        assert!(
+            state.quit.confirm.is_some(),
+            "unsaved changes are asked about"
+        );
         assert_eq!(state.docs.len(), 2);
     }
 

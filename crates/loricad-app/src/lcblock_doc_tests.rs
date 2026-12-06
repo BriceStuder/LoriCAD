@@ -167,7 +167,10 @@ fn bclose_closes_the_tab_and_asks_first_when_there_are_changes() {
         end: p(3.0, 3.0),
     });
     state.bclose();
-    assert!(state.confirm.is_some(), "asked about the unsaved change");
+    assert!(
+        state.quit.confirm.is_some(),
+        "asked about the unsaved change"
+    );
     assert!(state.docs.iter().any(|d| d.lcblock.is_some()), "still open");
     state.answer_confirm(Choice::Save);
     assert!(

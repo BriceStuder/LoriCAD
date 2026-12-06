@@ -229,7 +229,7 @@ impl LoriCADApp {
         let unfocused = ctx.input(|i| i.viewport().focused == Some(false));
         if self.state.command_running()
             || self.state.modal_open()
-            || self.state.confirm.is_some()
+            || self.state.quit.confirm.is_some()
             || unfocused
         {
             self.state.pointer.context_menu = None;

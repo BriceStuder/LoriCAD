@@ -187,7 +187,7 @@ fn only_commands_marked_for_the_user_to_finish_can_be_started() {
     assert!(start(&mut state, "modify.move").is_ok());
     state.cancel();
     assert!(!state.command_running());
-    assert!(!state.exit_requested);
+    assert!(!state.quit.exit_requested);
 }
 
 #[test]

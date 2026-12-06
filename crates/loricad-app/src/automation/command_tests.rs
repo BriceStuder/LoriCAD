@@ -202,7 +202,7 @@ fn commands_that_are_interactive_or_denied_do_not_run() {
         assert_eq!(error.code, ErrorCode::CommandNotAutomatable, "{id}");
         assert_eq!(error.details["policy"], policy, "{id}");
     }
-    assert!(!state.exit_requested && !state.show_settings && !state.command_running());
+    assert!(!state.quit.exit_requested && !state.show_settings && !state.command_running());
     assert_eq!(state.session().document().len(), objects);
     assert!(state.session().history().can_undo(), "undo was not run");
 }

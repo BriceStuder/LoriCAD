@@ -21,7 +21,7 @@ impl PanelViewer<'_> {
         if !settings.enabled()
             || self.dynamic_suppressed
             || self.state.modal_open()
-            || self.state.confirm.is_some()
+            || self.state.quit.confirm.is_some()
             || self.state.mtext_editing()
         {
             self.state.docs[self.state.active]
