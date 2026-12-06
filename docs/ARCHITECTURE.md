@@ -62,8 +62,11 @@ This table is a test: `loricad-app/tests/crate_rules.rs` reads each crate's decl
    `impl` block.
 6. **No `unwrap`, `todo!`, `dbg!` or prints in production code** (clippy warns).
    Unwrap is fine in tests. `unsafe` is forbidden.
-7. **Wording helpers** (`text::plural`) are shared; do not repeat inline
-   `if n == 1` pluralisation.
+7. **Wording helpers** are shared by every crate: `loricad_core::plural` (re-exported
+   as `text::plural` in the app) for text that is not translated; do not repeat
+   inline `if n == 1` pluralisation. A message that is translated by matching its
+   template (`why_language.rs`) keeps its own `%{plural}` wording, and
+   `loricad-mcp`, which may not depend on the core, has its own one-line copy.
 8. **An edit that touches many objects is one pass, never a loop of single
    edits.** `Document` keeps a lookup from id to position, so taking an object
    out or putting one in costs a pass over every object after it. Use

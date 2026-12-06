@@ -329,16 +329,14 @@ impl Spaces {
             .collect();
         if self.unsupported_views > 0 {
             warnings.push(format!(
-                "Skipped {} viewport{} that show a perspective or 3D view.",
-                self.unsupported_views,
-                if self.unsupported_views == 1 { "" } else { "s" }
+                "Skipped {} that show a perspective or 3D view.",
+                loricad_core::plural(self.unsupported_views, "viewport")
             ));
         }
         if self.clipped > 0 {
             warnings.push(format!(
-                "{} viewport{} with a non-rectangular outline came in as rectangles.",
-                self.clipped,
-                if self.clipped == 1 { "" } else { "s" }
+                "{} with a non-rectangular outline came in as rectangles.",
+                loricad_core::plural(self.clipped, "viewport")
             ));
         }
         if self.unsupported_plot_settings > 0 {

@@ -33,6 +33,8 @@ pub mod divide;
 mod document;
 mod groups;
 pub use groups::{group_key, ObjectGroup};
+mod wording;
+pub use wording::plural;
 pub mod donut;
 pub mod drawing_properties;
 pub mod ellipse;

@@ -13,10 +13,9 @@ pub fn items(count: usize) -> Wording {
     Wording::count(count, key!("%{count} item"), key!("%{count} items"))
 }
 
-/// "1 object", "3 objects".
-pub fn plural(count: usize, noun: &str) -> String {
-    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
-}
+/// "1 object", "3 objects", for text that is not translated. One copy for
+/// every crate: `loricad_core::plural`.
+pub use loricad_core::plural;
 
 /// "1 drawing", "3 drawings", translated where it is shown.
 pub fn drawings(count: usize) -> Wording {
@@ -54,7 +53,7 @@ pub fn age_text(age: std::time::Duration) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{age_text, plural};
+    use super::age_text;
 
     #[test]
     fn ages_read_naturally() {
@@ -65,12 +64,5 @@ mod tests {
         assert_eq!(age_text(secs(60 * 60)), "1 hour ago");
         assert_eq!(age_text(secs(3 * 3600 + 100)), "3 hours ago");
         assert_eq!(age_text(secs(2 * 86400)), "2 days ago");
-    }
-
-    #[test]
-    fn plural_adds_s_except_for_one() {
-        assert_eq!(plural(0, "object"), "0 objects");
-        assert_eq!(plural(1, "object"), "1 object");
-        assert_eq!(plural(2, "object"), "2 objects");
     }
 }

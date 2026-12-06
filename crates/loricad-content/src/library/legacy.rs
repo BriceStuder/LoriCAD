@@ -159,14 +159,14 @@ pub(super) fn migrate(
         }
     }
     let mut said = format!(
-        "Your block library moved into {} ({moved} block{}). The old files are kept with the ending .migrated.",
+        "Your block library moved into {} ({}). The old files are kept with the ending .migrated.",
         db::FILE,
-        if moved == 1 { "" } else { "s" }
+        loricad_core::plural(moved, "block")
     );
     if lost > 0 {
         said.push_str(&format!(
-            " {lost} item{} could not be moved and stays in the old files.",
-            if lost == 1 { "" } else { "s" }
+            " {} could not be moved and stays in the old files.",
+            loricad_core::plural(lost, "item")
         ));
     }
     notices.push(said);

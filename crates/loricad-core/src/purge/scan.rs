@@ -14,10 +14,6 @@ struct Entry {
     reasons: Vec<String>,
 }
 
-fn counted(n: usize, noun: &str) -> String {
-    format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
-}
-
 /// The blocks nothing uses, after removing others that only they used, in
 /// table order.
 pub fn unused_blocks(doc: &Document) -> Vec<Arc<BlockDef>> {
@@ -54,7 +50,7 @@ fn block_entries(doc: &Document, out: &mut Vec<Entry>) {
         if !gone(block.id) {
             let refs = doc.block_references(block.id).len();
             if refs > 0 {
-                reasons.push(format!("Inserted {}", counted(refs, "time")));
+                reasons.push(format!("Inserted {}", crate::plural(refs, "time")));
             }
             for outer in doc.blocks() {
                 if outer.id != block.id
@@ -118,7 +114,7 @@ fn layer_entries(doc: &Document, out: &mut Vec<Entry>) {
             .filter(|o| o.attrs.layer == layer.id)
             .count();
         if on > 0 {
-            reasons.push(format!("{} on it", counted(on, "object")));
+            reasons.push(format!("{} on it", crate::plural(on, "object")));
         } else if doc.layer_in_use(layer.id) {
             reasons.push("Used inside a block".to_owned());
         }
