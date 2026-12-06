@@ -25,8 +25,8 @@ fn purge_keeps_to_its_width_on_both_tabs() {
     let mut app = app();
     run_command(&mut app, "PURGE");
     for tab in [
-        crate::purge_cmd::Tab::Purgeable,
-        crate::purge_cmd::Tab::NonPurgeable,
+        crate::app::purge_dialog::Tab::Purgeable,
+        crate::app::purge_dialog::Tab::NonPurgeable,
     ] {
         app.state.purge.tab = tab;
         let spill = spill_of(&mut app, "Purge");

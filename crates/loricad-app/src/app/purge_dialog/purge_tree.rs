@@ -5,7 +5,7 @@
 use eframe::egui;
 use loricad_core::purge::{Category, Item};
 
-use crate::purge_cmd::Dialog;
+use super::Dialog;
 use loricad_ui::i18n::tr;
 use loricad_ui::key;
 use rust_i18n::t;

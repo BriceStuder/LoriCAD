@@ -2,7 +2,7 @@
 //! named items on the left; a preview and the options on the right; Purge
 //! Checked Items, Purge All and Close underneath. A second page says why the
 //! rest has to stay. The lists are `loricad_core::purge`; deleting is
-//! `purge_cmd.rs`; the tree is `purge_tree.rs`.
+//! `purge_cmd.rs`; its state is `purge_state.rs` and the tree is `purge_tree.rs`.
 
 use std::collections::BTreeSet;
 
@@ -10,12 +10,14 @@ use eframe::egui;
 use loricad_core::purge::{users_of, Item};
 use loricad_ui::widgets;
 
+mod purge_state;
 mod purge_tree;
 
+pub(crate) use purge_state::{Dialog, Tab};
 use purge_tree::{blocked_list, purgeable_tree};
 
 use super::LoriCADApp;
-use crate::purge_cmd::{block_picture, purge_run, Dialog, Purge, Tab};
+use crate::purge_cmd::{block_picture, purge_run, Purge};
 use crate::purge_memory::Memory;
 use loricad_ui::i18n::tr;
 use loricad_ui::key;
