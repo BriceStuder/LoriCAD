@@ -177,6 +177,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 
 ## Assistant and automation
 
+- Assistant providers: Mistral (`loricad-agent/src/mistral/`, over `ureq`) is the only one and lives in the harness crate, so `ureq` is allowed there. When a second provider is added, move the providers into their own crate (or one each) that depends on `loricad-agent`, take `ureq` out of the harness, and update `crate_rules.rs` and the `loricad-agent` row of the ARCHITECTURE crate table.
 - The assistant: measurements beside the picture after a change, reference data and skills as files, fillet and chamfer construction steps, tidying its own stray shapes within a plan, streaming replies, chats saved between runs, a benchmark of tasks. Plans and decisions: `private_material/mcp_harness_roadmap.md`.
 - MCP: elicitation for scalar and choice prompts, subscriptions or a long poll instead of polling, view-change events, entity-level change lists, the assistant's own name in Settings, Streamable HTTP (deliberately left: needs OAuth, TLS and a threat model).
 - Drawing audit: standards beyond layer names (linetype, colour, text style and height), a "show me" action that selects findings.

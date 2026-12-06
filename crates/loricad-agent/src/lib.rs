@@ -1,7 +1,7 @@
 //! The in-app assistant's harness: the loop between a model and the tools
 //! of the drawing.
 //!
-//! This crate knows no model vendor and no drawing. It is given a
+//! The loop knows no model vendor and no drawing. It is given a
 //! [`Provider`] (the model) and a [`Host`] (the app), and runs a task:
 //! offer the tools of a [`Workflow`], pass the model's calls to the host,
 //! shape the answers, and stop at a limit, a failure or the user's Stop.
@@ -9,6 +9,11 @@
 //! holds it to that), so it can reach a drawing only through the operations
 //! outside programs use, with the same grants, revisions and limits. It
 //! cannot approve a change itself: the host asks the user.
+//!
+//! The one provider built so far, Mistral (`mistral/`, over `ureq`), lives in
+//! this crate. Split it into a crate of its own when a second provider is
+//! added; until then `ureq` is allowed here and nowhere else of ours but the
+//! app (`crate_rules.rs`).
 
 mod budget;
 mod dispatch;
