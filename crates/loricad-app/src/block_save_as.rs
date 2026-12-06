@@ -53,7 +53,9 @@ impl AppState {
         let name = name.trim();
         let doc = &self.docs[self.active];
         let Some(edit) = doc.block_edit.as_ref() else {
-            return SaveAsName::Refused(key!("The Block Editor is not open."));
+            return SaveAsName::Refused(key!(
+                "The block being edited is no longer in the drawing."
+            ));
         };
         if let Some(problem) = loricad_core::block::block_name_problem(name) {
             return SaveAsName::Refused(problem);

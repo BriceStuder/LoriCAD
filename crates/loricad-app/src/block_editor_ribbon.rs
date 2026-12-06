@@ -84,11 +84,11 @@ impl AppState {
     pub fn rename_edited_block(&mut self, name: &str) -> Result<(), &'static str> {
         let name = name.trim();
         if !self.can_rename_edited_block() {
-            return Err(key!("The Block Editor is not open."));
+            return Err(key!("The block being edited is no longer in the drawing."));
         }
         let doc = &self.docs[self.active];
         let Some(edit) = doc.block_edit.as_ref() else {
-            return Err(key!("The Block Editor is not open."));
+            return Err(key!("The block being edited is no longer in the drawing."));
         };
         if let Some(problem) = block_name_problem(name) {
             return Err(problem);

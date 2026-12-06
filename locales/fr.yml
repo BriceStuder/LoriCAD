@@ -2417,7 +2417,6 @@
 "Unit:": "Unité :"
 "Rename the block (saved with Save Block)": "Renommer le bloc (enregistré avec Enregistrer le bloc)"
 "Another block of the drawing already has that name.": "Un autre bloc du dessin porte déjà ce nom."
-"The Block Editor is not open.": "L'éditeur de blocs n'est pas ouvert."
 "An external reference cannot be replaced by a block.": "Une référence externe ne peut pas être remplacée par un bloc."
 "Now editing block \"%{name}\".": "Modification du bloc « %{name} » en cours."
 "Saving...": "Enregistrement..."
