@@ -289,7 +289,12 @@ impl View {
     ) {
         let half = self.sizes.grip as f32 / 2.0;
         for object in gripped(document, selection) {
-            for (index, grip) in object.entity.grips().iter().enumerate() {
+            for (index, grip) in object
+                .entity
+                .grips_at(1.0 / self.camera.zoom)
+                .iter()
+                .enumerate()
+            {
                 let at = self.camera.world_to_screen(grip.at, rect);
                 if !rect.expand(half).contains(at) {
                     continue;

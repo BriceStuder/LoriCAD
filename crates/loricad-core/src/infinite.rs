@@ -8,8 +8,6 @@
 //! Where a finite stand-in is needed (intersections, selection edges) a long
 //! [`segment`] serves.
 
-use std::sync::atomic::{AtomicU64, Ordering};
-
 use crate::{Bounds, Entity, Grip, GripKind, Point};
 
 /// How far along the line [`segment`] reaches from the base point.
@@ -18,23 +16,16 @@ pub const REACH: f64 = 1e7;
 /// How far from the base point the direction grips sit, in screen pixels.
 const ARM_PIXELS: f64 = 80.0;
 
-/// The size of a screen pixel in drawing units, as the bits of an `f64`; zero
-/// until a view sets it.
-static PIXEL: AtomicU64 = AtomicU64::new(0);
-
-/// Tell the grips how big a screen pixel is (drawing units) in the view being
-/// edited, so a direction grip can sit a fixed number of pixels from its base
-/// point. The canvas sets it every frame; a grip, picked or dragged on any
-/// thread, is then where it was drawn.
-pub fn set_pixel_size(units_per_pixel: f64) {
-    if units_per_pixel.is_finite() && units_per_pixel > 0.0 {
-        PIXEL.store(units_per_pixel.to_bits(), Ordering::Relaxed);
-    }
-}
-
-fn arm() -> f64 {
-    let pixel = f64::from_bits(PIXEL.load(Ordering::Relaxed));
-    ARM_PIXELS * if pixel > 0.0 { pixel } else { 1.0 }
+/// How far from the base point the direction grips sit, in drawing units,
+/// for a view where a screen pixel is `units_per_pixel` drawing units. A pixel
+/// size that is not a positive number counts as one unit.
+fn arm(units_per_pixel: f64) -> f64 {
+    let pixel = if units_per_pixel.is_finite() && units_per_pixel > 0.0 {
+        units_per_pixel
+    } else {
+        1.0
+    };
+    ARM_PIXELS * pixel
 }
 
 /// A construction line or ray (as `Entity::infinite_line` gives it) cut to
@@ -208,7 +199,9 @@ impl Entity {
     /// The grips of a construction line or ray: the base point (moves it) and
     /// a point on the line a fixed distance from the screen along it (turns
     /// it), with a second one behind the base for a construction line.
-    pub(crate) fn line_grips(&self) -> Vec<Grip> {
+    /// `units_per_pixel` is the view's: the turning grips stay the same number
+    /// of screen pixels from the base whatever the zoom.
+    pub(crate) fn line_grips(&self, units_per_pixel: f64) -> Vec<Grip> {
         let Some((origin, direction, ray)) = self.infinite_line() else {
             return Vec::new();
         };
@@ -219,13 +212,13 @@ impl Entity {
                 kind: GripKind::Move,
             },
             Grip {
-                at: at(arm()),
+                at: at(arm(units_per_pixel)),
                 kind: GripKind::Stretch,
             },
         ];
         if !ray {
             grips.push(Grip {
-                at: at(-arm()),
+                at: at(-arm(units_per_pixel)),
                 kind: GripKind::Stretch,
             });
         }
@@ -360,6 +353,25 @@ mod tests {
         let behind = line.with_grip_moved(2, Point::new(1.0, -9.0)).unwrap();
         assert!((behind.infinite_line().unwrap().1.y - 1.0).abs() < 1e-12);
         assert_eq!(line.with_grip_moved(1, Point::new(1.0, 1.0)), None);
+    }
+
+    #[test]
+    fn the_turning_grips_sit_a_fixed_number_of_pixels_out_at_any_zoom() {
+        let line = Entity::Xline {
+            origin: Point::new(1.0, 1.0),
+            direction: Point::new(1.0, 0.0),
+        };
+        for units_per_pixel in [0.25, 1.0, 40.0] {
+            let grips = line.grips_at(units_per_pixel);
+            let out = (grips[1].at.x - 1.0) / units_per_pixel;
+            let back = (1.0 - grips[2].at.x) / units_per_pixel;
+            assert!((out - ARM_PIXELS).abs() < 1e-9, "{out} pixels out");
+            assert!((back - ARM_PIXELS).abs() < 1e-9, "{back} pixels back");
+        }
+        // No usable pixel size: one unit to the pixel, as `grips()` says.
+        for bad in [0.0, -2.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(line.grips_at(bad), line.grips());
+        }
     }
 
     #[test]

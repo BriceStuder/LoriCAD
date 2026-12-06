@@ -63,7 +63,18 @@ impl Entity {
     /// - hatch: one grip at the middle of its extent, which moves it;
     /// - construction line or ray: its base point, then a point on the line
     ///   (two for a construction line) that turns it ([`crate::infinite`]).
+    ///
+    /// Only the turning grips of a construction line or ray depend on the
+    /// view; this places them as for a view where a pixel is one drawing unit.
+    /// A view that draws or picks grips uses [`Entity::grips_at`].
     pub fn grips(&self) -> Vec<Grip> {
+        self.grips_at(1.0)
+    }
+
+    /// [`Entity::grips`] for a view where a screen pixel is `units_per_pixel`
+    /// drawing units (`1.0 / zoom`): the turning grips of a construction line
+    /// or ray sit a fixed number of pixels from the base point.
+    pub fn grips_at(&self, units_per_pixel: f64) -> Vec<Grip> {
         use GripKind::{Move, Resize, Stretch};
         match self {
             Entity::Insert(i) => std::iter::once(grip(i.insertion, Move))
@@ -79,7 +90,7 @@ impl Entity {
                 |a| vec![grip(t.position(), Stretch), grip(a.second, Stretch)],
             ),
             Entity::Point { at } => vec![grip(*at, Move)],
-            Entity::Xline { .. } | Entity::Ray { .. } => self.line_grips(),
+            Entity::Xline { .. } | Entity::Ray { .. } => self.line_grips(units_per_pixel),
             Entity::Hatch(_) => {
                 let b = self.bounds();
                 vec![grip(mid(b.min, b.max), Move)]
