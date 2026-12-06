@@ -25,3 +25,18 @@ allow = [
     "Ubuntu-font-1.0",
 ]
 confidence-threshold = 0.8
+
+# One HTTP client (`ureq`, in `loricad-agent`) and no second async runtime or
+# TLS stack: a network feature reuses what is there.
+[bans]
+multiple-versions = "allow"
+deny = [
+    { name = "reqwest" },
+    { name = "hyper" },
+    { name = "isahc" },
+    { name = "surf" },
+    { name = "attohttpc" },
+    { name = "async-std" },
+    { name = "openssl" },
+    { name = "native-tls" },
+]
