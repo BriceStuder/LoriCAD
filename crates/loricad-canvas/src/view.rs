@@ -184,7 +184,6 @@ impl View {
         self.slice_spent.set(std::time::Duration::ZERO);
         self.point_style = document.point_style();
         self.ccs = document.ccs();
-        loricad_core::infinite::set_pixel_size(1.0 / self.camera.zoom);
         let response = ui.allocate_rect(rect, Sense::click_and_drag());
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, style.background);
@@ -300,12 +299,13 @@ impl View {
         let placed = placed_at.map(|(p, _)| p);
         self.snap_acquire.clear_if(placed.is_some());
         // A press on a grip of a selected object takes it instead of selecting.
+        let (zoom, pixel) = (self.camera.zoom, 1.0 / self.camera.zoom);
         let grip_pick = pressed_at
             .filter(|_| grips_on && self.pending.is_none())
-            .and_then(|at| grip_at(document, selection, at, self.sizes.grip / self.camera.zoom));
+            .and_then(|at| grip_at(document, selection, at, self.sizes.grip / zoom, pixel));
         let grip_hover = cursor
             .filter(|_| grips_on && self.drag.is_none())
-            .and_then(|c| grip_at(document, selection, c, self.sizes.grip / self.camera.zoom));
+            .and_then(|c| grip_at(document, selection, c, self.sizes.grip / zoom, pixel));
         let handle_pick = pressed_at
             .filter(|_| selecting && self.pending.is_none())
             .and_then(|at| self.schema_handle_at(document, rect, at));
@@ -320,7 +320,7 @@ impl View {
         }
         let grips = grip_pick
             .and_then(|pick| press_grip(&mut self.warm, pick, shift))
-            .map(|hot| with_shared(document, selection, hot))
+            .map(|hot| with_shared(document, selection, hot, pixel))
             .unwrap_or_default();
         let mut prompted = None;
         let mut picked = None;

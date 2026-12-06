@@ -23,17 +23,19 @@ pub fn gripped<'a>(
         .filter(|o| document.is_selectable(o))
 }
 
-/// The grip nearest `at` within `tolerance` drawing units. Where grips
-/// coincide (two objects sharing an end) the later object's wins.
+/// The grip nearest `at` within `tolerance` drawing units, in a view where a
+/// screen pixel is `units_per_pixel` drawing units. Where grips coincide (two
+/// objects sharing an end) the later object's wins.
 pub fn grip_at(
     document: &Document,
     selection: &BTreeSet<EntityId>,
     at: Point,
     tolerance: f64,
+    units_per_pixel: f64,
 ) -> Option<GripHit> {
     let mut best: Option<(f64, GripHit)> = None;
     for object in gripped(document, selection) {
-        for (index, grip) in object.entity.grips().iter().enumerate() {
+        for (index, grip) in object.entity.grips_at(units_per_pixel).iter().enumerate() {
             let d = (grip.at.x - at.x).hypot(grip.at.y - at.y);
             if d <= tolerance && best.is_none_or(|(b, _)| d <= b) {
                 best = Some((
@@ -58,12 +60,13 @@ pub fn with_shared(
     document: &Document,
     selection: &BTreeSet<EntityId>,
     hot: Vec<GripHit>,
+    units_per_pixel: f64,
 ) -> Vec<GripHit> {
     let stretch_at = |hit: &GripHit| {
         let grip = document
             .object(hit.id)?
             .entity
-            .grips()
+            .grips_at(units_per_pixel)
             .get(hit.index)
             .copied()?;
         (grip.kind == GripKind::Stretch).then_some(grip.at)
@@ -71,7 +74,7 @@ pub fn with_shared(
     let mut all = hot.clone();
     for at in hot.iter().filter_map(stretch_at) {
         for object in gripped(document, selection) {
-            for (index, grip) in object.entity.grips().iter().enumerate() {
+            for (index, grip) in object.entity.grips_at(units_per_pixel).iter().enumerate() {
                 let hit = GripHit {
                     id: object.id,
                     index,
@@ -145,18 +148,22 @@ mod tests {
     fn only_selected_objects_offer_grips() {
         let (doc, a, _) = drawing();
         let none = BTreeSet::new();
-        assert_eq!(grip_at(&doc, &none, p(0.0, 0.0), 1.0), None);
+        assert_eq!(grip_at(&doc, &none, p(0.0, 0.0), 1.0, 1.0), None);
         let selected: BTreeSet<_> = [a].into();
         assert_eq!(
-            grip_at(&doc, &selected, p(0.2, 0.1), 1.0),
+            grip_at(&doc, &selected, p(0.2, 0.1), 1.0, 1.0),
             Some(GripHit { id: a, index: 0 })
         );
         assert_eq!(
-            grip_at(&doc, &selected, p(5.0, 0.3), 1.0),
+            grip_at(&doc, &selected, p(5.0, 0.3), 1.0, 1.0),
             Some(GripHit { id: a, index: 2 }),
             "the middle"
         );
-        assert_eq!(grip_at(&doc, &selected, p(5.0, 3.0), 1.0), None, "too far");
+        assert_eq!(
+            grip_at(&doc, &selected, p(5.0, 3.0), 1.0, 1.0),
+            None,
+            "too far"
+        );
     }
 
     #[test]
@@ -165,12 +172,12 @@ mod tests {
         let both: BTreeSet<_> = [a, b].into();
         // Nearer the first line's end than the second's other grips.
         assert_eq!(
-            grip_at(&doc, &both, p(9.0, 0.0), 2.0),
+            grip_at(&doc, &both, p(9.0, 0.0), 2.0, 1.0),
             Some(GripHit { id: b, index: 0 }),
             "(10, 0) is both objects' end; the later one wins"
         );
         assert_eq!(
-            grip_at(&doc, &both, p(10.0, 9.5), 1.0),
+            grip_at(&doc, &both, p(10.0, 9.5), 1.0, 1.0),
             Some(GripHit { id: b, index: 1 })
         );
     }
@@ -181,13 +188,16 @@ mod tests {
         let both: BTreeSet<_> = [a, b].into();
         let pressed = GripHit { id: b, index: 0 };
         assert_eq!(
-            with_shared(&doc, &both, vec![pressed]),
+            with_shared(&doc, &both, vec![pressed], 1.0),
             vec![pressed, GripHit { id: a, index: 1 }]
         );
         let only_b: BTreeSet<_> = [b].into();
-        assert_eq!(with_shared(&doc, &only_b, vec![pressed]), vec![pressed]);
+        assert_eq!(
+            with_shared(&doc, &only_b, vec![pressed], 1.0),
+            vec![pressed]
+        );
         let far = GripHit { id: b, index: 1 };
-        assert_eq!(with_shared(&doc, &both, vec![far]), vec![far]);
+        assert_eq!(with_shared(&doc, &both, vec![far], 1.0), vec![far]);
     }
 
     #[test]
@@ -256,6 +266,6 @@ mod tests {
             loricad_core::Attributes::on_layer(layer),
         );
         let selected: BTreeSet<_> = [id].into();
-        assert_eq!(grip_at(&doc, &selected, p(0.0, 0.0), 1.0), None);
+        assert_eq!(grip_at(&doc, &selected, p(0.0, 0.0), 1.0, 1.0), None);
     }
 }

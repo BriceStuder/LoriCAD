@@ -35,12 +35,15 @@ const MIN_FACTOR: f64 = 1e-9;
 
 impl AppState {
     /// Start editing the grips that were pressed on the canvas, the first one
-    /// being the base point.
+    /// being the base point. The turning grips of a construction line sit a
+    /// fixed number of pixels from its base, so the command takes the view's
+    /// pixel size now, as the press saw it, to find the grip that was drawn.
     pub fn start_grip_edit(&mut self, hits: Vec<GripHit>) {
         if hits.is_empty() {
             return;
         }
-        self.start_command("Stretch", move |ed| edit_grips(ed, &hits));
+        let units_per_pixel = 1.0 / self.docs[self.active].view.camera.zoom;
+        self.start_command("Stretch", move |ed| edit_grips(ed, &hits, units_per_pixel));
     }
 
     /// Esc with grips picked but not used: forget them.
@@ -99,6 +102,8 @@ struct Hot {
     entity: Entity,
     attrs: Attributes,
     grips: Vec<usize>,
+    /// The view's screen pixel in drawing units, to place the grips as drawn.
+    units_per_pixel: f64,
 }
 
 /// What the user gave for the current mode.
@@ -117,7 +122,7 @@ fn result(mode: Mode, hot: &Hot, base: Point, given: Given) -> Option<Entity> {
     match (mode, given) {
         (Mode::Stretch, Given::At(at)) => {
             let (dx, dy) = (at.x - base.x, at.y - base.y);
-            let original = hot.entity.grips();
+            let original = hot.entity.grips_at(hot.units_per_pixel);
             let mut made = hot.entity.clone();
             for &index in &hot.grips {
                 let from = original.get(index)?.at;
@@ -279,7 +284,7 @@ fn ask(
 }
 
 /// Read the objects the hot grips belong to, one entry per object.
-fn read_hot(ed: &Editor, hits: &[GripHit]) -> Result<Vec<Hot>, Cancelled> {
+fn read_hot(ed: &Editor, hits: &[GripHit], units_per_pixel: f64) -> Result<Vec<Hot>, Cancelled> {
     let hits = hits.to_vec();
     ed.read(move |doc| {
         let mut found: Vec<Hot> = Vec::new();
@@ -292,6 +297,7 @@ fn read_hot(ed: &Editor, hits: &[GripHit]) -> Result<Vec<Hot>, Cancelled> {
                     entity: object.entity.clone(),
                     attrs: object.attrs.clone(),
                     grips: vec![hit.index],
+                    units_per_pixel,
                 });
             }
         }
@@ -323,13 +329,13 @@ fn remove_or_straighten(ed: &Editor, hot: &[Hot]) -> Result<(), Cancelled> {
 
 /// The command: edit the hot grips until the user places the result, or, in
 /// Copy mode, until they exit.
-fn edit_grips(ed: &mut Editor, hits: &[GripHit]) -> Result<(), Cancelled> {
-    let hot = read_hot(ed, hits)?;
+fn edit_grips(ed: &mut Editor, hits: &[GripHit], units_per_pixel: f64) -> Result<(), Cancelled> {
+    let hot = read_hot(ed, hits, units_per_pixel)?;
     let Some(base_grip) = hits.first().and_then(|h| {
         hot.iter()
             .find(|o| o.id == h.id)?
             .entity
-            .grips()
+            .grips_at(units_per_pixel)
             .get(h.index)
             .copied()
     }) else {

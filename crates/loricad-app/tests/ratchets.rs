@@ -93,7 +93,6 @@ const MUTABLE_STATE: &[(&str, usize)] = &[
     ("crates/loricad-canvas/src/view/text_raster.rs", 1),
     ("crates/loricad-commands/src/session.rs", 1),
     ("crates/loricad-core/src/dimension.rs", 1),
-    ("crates/loricad-core/src/infinite.rs", 1),
     ("crates/loricad-core/src/text/memo.rs", 1),
     ("crates/loricad-files/src/lib.rs", 1),
     ("crates/loricad-files/src/plot_picture.rs", 1),
