@@ -59,6 +59,9 @@ This table is a test: `loricad-app/tests/crate_rules.rs` reads each crate's decl
    fall but not rise: files over 400 lines, functions over 150 and 200 lines,
    single-line `Result<_, String>` signatures per crate, and mutable process-wide
    statics (listed by file). Lower the number in the same change that improves it.
+   `clippy.toml` sets `too-many-lines-threshold` and `cognitive-complexity-threshold`
+   just above today's longest function (a flat table builder) and most tangled one;
+   clippy fails a longer or more tangled one, and the thresholds are only lowered.
    A check that refuses returns `loricad_core::ValidationError` (it carries the sentence
    the user reads), not a `String`; `loricad-core` has no `Result<_, String>` left.
    `loricad-app/tests/module_boundaries.rs` keeps command logic out of the UI inside
