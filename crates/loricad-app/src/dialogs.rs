@@ -70,7 +70,7 @@ impl AppState {
     pub fn modal_open(&self) -> bool {
         self.show_settings
             || self.command_dialogs.aliases.is_some()
-            || !self.large_opens.is_empty()
+            || !self.opens.large.is_empty()
             || self.read_only_open().is_some()
             || self.command_dialogs.units.is_some()
             || self.command_dialogs.properties.is_some()
