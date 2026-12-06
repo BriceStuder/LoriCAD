@@ -316,7 +316,7 @@ fn long_functions_do_not_increase() {
 /// state goes in an area struct (`CommandDialogs` for a dialog a command opens,
 /// `CommandDefaults` for what a command remembers), not a new field. Lower
 /// the number when fields move out.
-const APP_STATE_FIELDS: usize = 63;
+const APP_STATE_FIELDS: usize = 60;
 
 /// The fields of `pub struct AppState`: lines indented four spaces that start
 /// a `name:` (with or without `pub`).

@@ -92,8 +92,6 @@ pub struct LoriCADApp {
     /// Working copy edited by the Settings dialog while it is open.
     settings_draft: Option<Settings>,
     settings_tab: usize,
-    /// Working copy edited by the Units dialog while it is open.
-    units_draft: Option<loricad_core::Units>,
     /// While Direction Control is open: the base angle to restore on Cancel.
     units_direction: Option<f64>,
     /// Working copy edited by the Linetype Manager while it is open.
@@ -198,7 +196,6 @@ impl LoriCADApp {
             theme,
             settings_draft: None,
             settings_tab: 0,
-            units_draft: None,
             units_direction: None,
             linetype_draft: None,
             text_style_draft: None,

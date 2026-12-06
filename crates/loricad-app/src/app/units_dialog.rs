@@ -13,7 +13,6 @@ use loricad_core::{
 use loricad_ui::{widgets, Theme};
 
 use super::LoriCADApp;
-use crate::point_vars::Draft;
 use loricad_ui::i18n::tr;
 use loricad_ui::key;
 use rust_i18n::t;
@@ -38,15 +37,10 @@ enum Choice {
 impl LoriCADApp {
     /// The window opened by `format.units`.
     pub(super) fn units_window(&mut self, ctx: &egui::Context) {
-        if !self.state.show_units {
-            self.units_draft = None;
+        let Some(mut draft) = self.state.command_dialogs.units.take() else {
             self.units_direction = None;
             return;
-        }
-        let mut draft = self
-            .units_draft
-            .take()
-            .unwrap_or_else(|| self.state.units());
+        };
         let (mut open, mut choice) = (true, None);
         let direction_open = self.units_direction.is_some();
         widgets::dialog(
@@ -91,16 +85,13 @@ impl LoriCADApp {
             choice = Some(Choice::Cancel);
         }
         match choice {
-            Some(Choice::Ok) => {
-                self.state.set_units(draft);
-                self.state.show_units = false;
-            }
-            Some(Choice::Cancel) => self.state.show_units = false,
+            Some(Choice::Ok) => self.state.set_units(draft),
+            Some(Choice::Cancel) => {}
             Some(Choice::Direction) => {
                 self.units_direction = Some(draft.base_angle);
-                self.units_draft = Some(draft);
+                self.state.command_dialogs.units = Some(draft);
             }
-            None => self.units_draft = Some(draft),
+            None => self.state.command_dialogs.units = Some(draft),
         }
     }
 
@@ -236,15 +227,9 @@ const MODES: [[i32; 5]; 4] = [
 impl LoriCADApp {
     /// The window opened by `format.point_style`.
     pub(super) fn point_style_window(&mut self, ctx: &egui::Context) {
-        if !self.state.show_point_style {
-            self.state.point_style_draft = None;
+        let Some(mut draft) = self.state.command_dialogs.point_style.take() else {
             return;
-        }
-        let mut draft = self
-            .state
-            .point_style_draft
-            .take()
-            .unwrap_or_else(|| Draft::of(self.state.point_style()));
+        };
         let (mut open, mut ok, mut cancel) = (true, false, false);
         widgets::dialog(
             ctx,
@@ -281,11 +266,8 @@ impl LoriCADApp {
         if ok {
             self.state.set_point_style(draft.style());
         }
-        if ok || cancel || !open {
-            self.state.show_point_style = false;
-            self.state.point_style_draft = None;
-        } else {
-            self.state.point_style_draft = Some(draft);
+        if !(ok || cancel || !open) {
+            self.state.command_dialogs.point_style = Some(draft);
         }
     }
 }

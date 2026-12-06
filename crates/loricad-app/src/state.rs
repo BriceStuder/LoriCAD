@@ -117,12 +117,6 @@ pub struct AppState {
     pub cursor: Option<Point>,
     /// Whether the Settings window is open.
     pub show_settings: bool,
-    /// Whether the Units dialog is open.
-    pub show_units: bool,
-    /// Whether the Point Style dialog is open.
-    pub show_point_style: bool,
-    /// The Point Style dialog's working copy while it is open.
-    pub point_style_draft: Option<crate::point_vars::Draft>,
     /// The Power Select dialog.
     pub power_select: crate::power_select::Dialog,
     /// The OVERKILL dialog while it is open: the settings as edited.
@@ -237,9 +231,6 @@ impl AppState {
             message_wording: None,
             cursor: None,
             show_settings: false,
-            show_units: false,
-            show_point_style: false,
-            point_style_draft: None,
             power_select: Default::default(),
             purge: Default::default(),
             overkill_draft: None,

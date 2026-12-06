@@ -299,7 +299,9 @@ fn all() -> Vec<Command<AppState>> {
         cmd("layout.page_setup", "Page Setup", |s| s.open_page_setup())
             .when(AppState::has_drawings),
         cmd("tools.setvar", "Set Variable", |s| s.begin_setvar()),
-        cmd("format.units", "Units", |s| s.show_units = true),
+        cmd("format.units", "Units", |s| {
+            s.command_dialogs.units = Some(s.units());
+        }),
         cmd("format.properties", "Drawing Properties", |s| {
             s.command_dialogs.properties = Some(s.drawing_properties());
         }),
