@@ -59,6 +59,8 @@ This table is a test: `loricad-app/tests/crate_rules.rs` reads each crate's decl
    fall but not rise: files over 400 lines, functions over 150 and 200 lines,
    single-line `Result<_, String>` signatures per crate, and mutable process-wide
    statics (listed by file). Lower the number in the same change that improves it.
+   A check that refuses returns `loricad_core::ValidationError` (it carries the sentence
+   the user reads), not a `String`; `loricad-core` has no `Result<_, String>` left.
    `loricad-app/tests/module_boundaries.rs` keeps command logic out of the UI inside
    `loricad-app`: a file that takes an `Editor` is listed as `EDITOR_ONLY` (no egui,
    `AppState` or UI modules) and lives in `loricad-app/src/cmd/`, or is listed as

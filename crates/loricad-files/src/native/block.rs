@@ -302,7 +302,7 @@ pub(super) fn insert_entity(
     if let Some(state) = insert.dynamic.as_deref() {
         let held = match &def.dynamic {
             Some(schema) => schema.check_state(state),
-            None => Err("the block has no parameters".to_owned()),
+            None => Err("the block has no parameters".into()),
         };
         if let Err(why) = held {
             return invalid(format!("an insert of block {block}: {why}"));

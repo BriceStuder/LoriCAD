@@ -199,7 +199,7 @@ impl AttributeDefinition {
         self.text.projection(&self.default_value.display())
     }
 
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), crate::ValidationError> {
         if let Some(why) = tag_problem(&self.tag) {
             return Err(why.into());
         }
@@ -207,7 +207,7 @@ impl AttributeDefinition {
             return Err("the prompt is too long or holds NUL".into());
         }
         self.default_value.validate()?;
-        self.text.validate().map_err(String::from)
+        self.text.validate().map_err(crate::ValidationError::from)
     }
 
     /// A reference to this definition holding `value`.
@@ -249,7 +249,7 @@ impl AttributeReference {
         self.text.projection(&self.value.display())
     }
 
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), crate::ValidationError> {
         if let Some(why) = tag_problem(&self.tag) {
             return Err(why.into());
         }
@@ -257,7 +257,7 @@ impl AttributeReference {
             return Err("an insert cannot hold a constant attribute".into());
         }
         self.value.validate()?;
-        self.text.validate().map_err(String::from)
+        self.text.validate().map_err(crate::ValidationError::from)
     }
 }
 

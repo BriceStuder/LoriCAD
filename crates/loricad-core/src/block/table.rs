@@ -139,23 +139,28 @@ impl Document {
     /// name a block cannot have (an anonymous `*` name among them), and a
     /// name another block has, ignoring case; changing only the case is
     /// allowed.
-    pub fn renamed_block(&self, id: BlockId, name: &str) -> Result<Redefinition, String> {
+    pub fn renamed_block(
+        &self,
+        id: BlockId,
+        name: &str,
+    ) -> Result<Redefinition, crate::ValidationError> {
         let name = name.trim();
         let Some(old) = self.block(id) else {
-            return Err("That block is no longer in the drawing.".to_owned());
+            return Err("That block is no longer in the drawing.".to_owned().into());
         };
         if self.is_xref_block(id) {
-            return Err(XREF_BLOCK_FIXED.to_owned());
+            return Err(XREF_BLOCK_FIXED.to_owned().into());
         }
         if let Some(problem) = block_name_problem(name) {
-            return Err(problem.to_owned());
+            return Err(problem.to_owned().into());
         }
         if let Some(other) = self.block_named(name).filter(|b| b.id != id) {
-            return Err(format!("A block called \"{}\" already exists.", other.name));
+            return Err(format!("A block called \"{}\" already exists.", other.name).into());
         }
         let mut def = (**old).clone();
         def.name = name.to_owned();
-        self.redefined_blocks(def).map_err(str::to_owned)
+        self.redefined_blocks(def)
+            .map_err(crate::ValidationError::from)
     }
 
     /// The table with block `id` in `unit`, and every insert of it pointing
@@ -166,16 +171,17 @@ impl Document {
         &self,
         id: BlockId,
         unit: crate::InsertUnits,
-    ) -> Result<Redefinition, String> {
+    ) -> Result<Redefinition, crate::ValidationError> {
         let Some(old) = self.block(id) else {
-            return Err("That block is no longer in the drawing.".to_owned());
+            return Err("That block is no longer in the drawing.".to_owned().into());
         };
         if self.is_xref_block(id) {
-            return Err(XREF_BLOCK_FIXED.to_owned());
+            return Err(XREF_BLOCK_FIXED.to_owned().into());
         }
         let mut def = (**old).clone();
         def.unit = unit;
-        self.redefined_blocks(def).map_err(str::to_owned)
+        self.redefined_blocks(def)
+            .map_err(crate::ValidationError::from)
     }
 
     /// `def` rebuilt so that every insert of `target` inside it, at any
@@ -262,9 +268,9 @@ impl Document {
                 }
             }
             if let Some(schema) = &block.dynamic {
-                schema
-                    .check(&object_ids)
-                    .map_err(|why| DocumentError::BadDynamicBlock(block.name.clone(), why))?;
+                schema.check(&object_ids).map_err(|why| {
+                    DocumentError::BadDynamicBlock(block.name.clone(), why.into())
+                })?;
             }
         }
         for object in self.objects() {
@@ -275,9 +281,9 @@ impl Document {
                 if let Some(state) = &i.dynamic {
                     let checked = match &i.block.dynamic {
                         Some(schema) => schema.check_state(state),
-                        None => Err("the block has no parameters".to_owned()),
+                        None => Err("the block has no parameters".into()),
                     };
-                    checked.map_err(|why| DocumentError::BadDynamicState(object.id, why))?;
+                    checked.map_err(|why| DocumentError::BadDynamicState(object.id, why.into()))?;
                 }
             }
         }

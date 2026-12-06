@@ -179,7 +179,6 @@ const STRING_ERRORS: &[(&str, usize)] = &[
     ("loricad-app", 63),
     ("loricad-commands", 5),
     ("loricad-content", 4),
-    ("loricad-core", 12),
     ("loricad-dwg", 1),
     ("loricad-files", 1),
     ("loricad-ui", 4),

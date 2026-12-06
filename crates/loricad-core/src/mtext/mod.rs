@@ -300,7 +300,7 @@ impl MText {
         text::parse(&self.contents).map_err(MTextError::Contents)?;
         self.fields_as_text()
             .validate()
-            .map_err(MTextError::Fields)?;
+            .map_err(|why| MTextError::Fields(why.into()))?;
         Ok(())
     }
 

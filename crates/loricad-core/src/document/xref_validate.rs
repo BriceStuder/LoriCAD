@@ -235,15 +235,15 @@ impl Document {
         depth: usize,
         stack: &mut Vec<BlockId>,
         memo: &mut HashMap<BlockId, u64>,
-    ) -> Result<u64, String> {
+    ) -> Result<u64, crate::ValidationError> {
         if let Some(size) = memo.get(&def.id) {
             return Ok(*size);
         }
         if depth > MAX_NESTING {
-            return Err("its blocks nest too deep".to_owned());
+            return Err("its blocks nest too deep".to_owned().into());
         }
         if stack.contains(&def.id) {
-            return Err(format!("block \"{}\" contains itself", def.name));
+            return Err(format!("block \"{}\" contains itself", def.name).into());
         }
         stack.push(def.id);
         let mut total = def.entities.len() as u64;
@@ -262,7 +262,8 @@ impl Document {
                         return Err(format!(
                             "an insert points at block {}, which is not part of the reference",
                             i.block.id.0
-                        ));
+                        )
+                        .into());
                     }
                 },
             };
@@ -271,7 +272,7 @@ impl Document {
         }
         stack.pop();
         if total > MAX_EXPANSION as u64 {
-            return Err("its content expands past the limit".to_owned());
+            return Err("its content expands past the limit".to_owned().into());
         }
         memo.insert(def.id, total);
         Ok(total)

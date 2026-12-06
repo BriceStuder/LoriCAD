@@ -139,7 +139,7 @@ fn the_schema_check_names_each_structural_fault() {
     let fault = |edit: &dyn Fn(&mut DynamicBlock)| {
         let mut schema = sample_schema();
         edit(&mut schema);
-        schema.check(&objects).unwrap_err()
+        schema.check(&objects).unwrap_err().to_string()
     };
     assert!(fault(&|s| s.version = 2).contains("version"));
     assert!(fault(&|s| s.parameters[0].id = ParameterId(0)).contains("parameter id 0"));

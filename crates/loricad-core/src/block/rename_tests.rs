@@ -57,7 +57,7 @@ fn renaming_a_block_renames_every_insert_of_it_nested_or_not() {
 fn a_name_another_block_has_is_refused_whatever_its_case() {
     let (doc, inner, _) = nested_doc();
     let why = doc.renamed_block(inner.id, "PAIR").expect_err("taken");
-    assert_eq!(why, "A block called \"Pair\" already exists.");
+    assert_eq!(why, "A block called \"Pair\" already exists.".into());
 }
 
 #[test]
