@@ -7,7 +7,7 @@
 use crate::{Chamfer, CornerError, Entity, Joined, Point};
 
 /// Round the corner of `a` and `b` with an arc of `radius`; see
-/// [`crate::fillet::fillet`]. Either may be a construction line or ray. Two
+/// `crate::fillet::fillet`. Either may be a construction line or ray. Two
 /// parallel lines are joined by a half circle whatever the radius (see
 /// `fillet_parallel`).
 pub fn fillet(
@@ -26,7 +26,7 @@ pub fn fillet(
 }
 
 /// Cut the corner of `a` and `b` with a straight line; see
-/// [`crate::corner::chamfer_lines`]. Either may be a construction line or ray.
+/// `crate::corner::chamfer_lines`. Either may be a construction line or ray.
 pub fn chamfer_lines(
     a: &Entity,
     b: &Entity,

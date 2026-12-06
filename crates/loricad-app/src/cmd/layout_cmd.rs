@@ -81,7 +81,7 @@ pub fn layout_command(ed: &mut Editor, current: Option<LayoutId>) -> Result<(), 
     }
 }
 
-/// The question "Enter name of layout to delete <Layout1>".
+/// The question "Enter name of layout to delete `<Layout1>`".
 fn named_layout(
     option: &str,
     current: Option<LayoutId>,

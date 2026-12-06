@@ -3,7 +3,7 @@
 //! not its narrow counterpart).
 //!
 //! Only what AutoCAD-made files have confirmed is decoded from the contents
-//! (see [`decode`]): first-line indent, left indent, left tab stops, space
+//! (see `decode`): first-line indent, left indent, left tab stops, space
 //! before and after and a line-spacing multiple, as in `\pxi-4,l4;`,
 //! `\pxt2;` or `\pxb1,a1.5,sm1.1;`. Autodesk does not publish the rest of the
 //! grammar, so a `\p...;` control with anything else in it stays opaque and
@@ -188,7 +188,7 @@ pub(super) fn decode(payload: &str) -> Option<ParagraphStyle> {
     Some(style)
 }
 
-/// The `\p` control for `style`, with only what [`decode`] understands.
+/// The `\p` control for `style`, with only what `decode` understands.
 pub fn encode(style: &ParagraphStyle) -> String {
     let mut keys = Vec::new();
     if style.first_indent != 0.0 {

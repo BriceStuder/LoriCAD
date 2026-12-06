@@ -56,7 +56,7 @@ pub(super) fn free_name(prefix: &str, taken: &[&str]) -> String {
 }
 
 /// A line where Enter takes `default`. `message` is a `key!` ending in
-/// `<%{default}>`, which shows "<none>" for an empty default.
+/// `<%{default}>`, which shows "`<none>`" for an empty default.
 pub(super) fn ask_line(
     ed: &Editor,
     message: impl Into<Wording>,

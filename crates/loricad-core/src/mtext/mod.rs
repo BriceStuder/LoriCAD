@@ -201,7 +201,7 @@ pub struct MText {
     pub style: TextStyleId,
     /// The format-code stream, exactly as written. See [`text`].
     pub contents: String,
-    /// The data fields that markers in `contents` point at; see [`fields`].
+    /// The data fields that markers in `contents` point at; see `fields`.
     pub fields: Vec<DataField>,
     pub line_spacing: EntityLineSpacing,
     pub background: Option<MTextBackground>,

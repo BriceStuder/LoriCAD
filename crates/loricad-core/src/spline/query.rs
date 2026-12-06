@@ -162,7 +162,7 @@ impl Spline {
 
     /// The point of the curve nearest `p`, and its parameter. The outline
     /// at a fraction of the curve's size picks the stretches that can hold
-    /// the answer (at most [`NEAREST_CANDIDATES`]); a golden-section search
+    /// the answer (at most `NEAREST_CANDIDATES`); a golden-section search
     /// along each finds it. Equal distances go to the lower parameter.
     pub fn nearest(&self, p: Point) -> (Point, f64) {
         let (a, b) = self.domain();

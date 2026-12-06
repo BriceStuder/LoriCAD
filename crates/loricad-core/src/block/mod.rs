@@ -13,7 +13,7 @@
 //! the contents without the drawing. Nesting is therefore a graph that
 //! cannot loop in memory: a definition can only hold inserts of blocks that
 //! existed before it. Redefining a block builds new records and repoints
-//! every insert in one action ([`Document::redefined_blocks`]).
+//! every insert in one action (`Document::redefined_blocks`).
 //!
 //! Other systems see an insert through its picture ([`Insert::picture`]):
 //! its contents mapped into the drawing, nested blocks expanded.

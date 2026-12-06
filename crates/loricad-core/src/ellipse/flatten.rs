@@ -38,7 +38,7 @@ impl Ellipse {
     /// two of them strays more than `tolerance` from the curve. A tolerance
     /// that is not a positive number means the smallest the coordinates can
     /// tell. `ResourceLimit` when that would take more than
-    /// [`MAX_POINTS`] points.
+    /// `MAX_POINTS` points.
     ///
     /// The steps are even in the parameter, sized from a bound rather than
     /// by trial: the curve's second derivative is never longer than the

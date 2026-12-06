@@ -3,7 +3,7 @@
 //! A text written in the code is wrapped in `rust_i18n::t!("…")`. A text
 //! that is also data, compared or stored in English (a table of menu rows,
 //! a property's name, an entity kind's title), stays English where it is
-//! defined, marked with [`key!`], and is translated with [`tr`] where it is
+//! defined, marked with `key!`, and is translated with [`tr`] where it is
 //! drawn.
 
 use std::borrow::Cow;
@@ -30,7 +30,7 @@ pub fn tr(text: &str) -> Cow<'_, str> {
 }
 
 /// A word that means something else elsewhere ("Open" a file, a drawing
-/// that is "Open"): `key` is "context: English", marked with [`key!`]. It
+/// that is "Open"): `key` is "context: English", marked with `key!`. It
 /// gives the translation of `key`, or the English after the context when
 /// the language has none.
 pub fn tr_in(key: &str) -> Cow<'_, str> {
