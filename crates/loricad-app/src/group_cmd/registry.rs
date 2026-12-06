@@ -1,4 +1,5 @@
 use loricad_commands::Command;
+use loricad_ui::key;
 
 use crate::state::AppState;
 
@@ -36,6 +37,11 @@ pub(crate) fn commands() -> Vec<Command<AppState>> {
             "Group Selection On/Off",
             |s: &mut AppState| {
                 s.settings.select_groups = !s.settings.select_groups;
+                s.tell(if s.settings.select_groups {
+                    key!("Group selection: on")
+                } else {
+                    key!("Group selection: off")
+                });
             },
         )
         .checked(|s| s.settings.select_groups)

@@ -40,6 +40,7 @@ fn group_makes_an_unnamed_group_in_one_undo_step() {
     state.start_command("GROUP", group);
     state.settle_command();
     assert_eq!(groups(&state), vec![("*A1".to_owned(), 3, 0)]);
+    assert!(said(&state, "Group *A1 created with 3 objects"));
     state.undo();
     assert!(groups(&state).is_empty());
 }
@@ -122,4 +123,14 @@ fn removing_a_member_of_a_child_group_is_reported_not_ignored() {
     state.settle_command();
     assert!(said(&state, "direct member"));
     assert_eq!(groups(&state), before);
+}
+
+#[test]
+fn group_selection_toggle_says_which_way_it_went() {
+    let registry = crate::commands::build_registry();
+    let mut state = AppState::new();
+    let before = state.settings.select_groups;
+    registry.execute("group.selection", &mut state).unwrap();
+    let word = if before { "off" } else { "on" };
+    assert!(said(&state, &format!("Group selection: {word}")));
 }

@@ -1,6 +1,6 @@
 //! GROUPMANAGER and GROUPEDIT: pick a group by name, then act on it.
 
-use loricad_commands::{Answer, Cancelled, Editor, Options, SetGroups};
+use loricad_commands::{Answer, Cancelled, Editor, Options, SetGroups, Wording};
 use loricad_core::{group_key, Document, EntityId};
 use loricad_ui::key;
 
@@ -118,6 +118,7 @@ fn edit_named(ed: &mut Editor, name: String) -> Result<(), Cancelled> {
             .position(|g| group_key(&g.name) == key)
             .ok_or(Cancelled)?;
         let group = &mut groups[i];
+        let mut note = None;
         match op.as_str() {
             "Add" => {
                 let space = doc
@@ -129,17 +130,36 @@ fn edit_named(ed: &mut Editor, name: String) -> Result<(), Cancelled> {
                     .iter()
                     .any(|&id| doc.object(id).map(|o| o.layout) != space)
                 {
-                    return Ok(Some(key!("Group members must be in the same space.")));
+                    return Ok(Some(
+                        key!("Group members must be in the same space.").into(),
+                    ));
                 }
+                let added = ids.len();
                 group.entities.extend(ids);
+                note = Some(
+                    Wording::new(
+                        key!("%{objects} added to group %{name}."),
+                        &[("name", &name)],
+                    )
+                    .part("objects", crate::text::objects(added)),
+                );
             }
             "Remove" => {
                 let before = group.entities.len();
                 group.entities.retain(|id| !ids.contains(id));
-                if group.entities.len() == before {
-                    return Ok(Some(key!(
-                        "None of the selected objects is a direct member of this group."
-                    )));
+                let removed = before - group.entities.len();
+                note = Some(
+                    Wording::new(
+                        key!("%{objects} removed from group %{name}."),
+                        &[("name", &name)],
+                    )
+                    .part("objects", crate::text::objects(removed)),
+                );
+                if removed == 0 {
+                    return Ok(Some(
+                        key!("None of the selected objects is a direct member of this group.")
+                            .into(),
+                    ));
                 }
             }
             "Selectable" => group.selectable = !group.selectable,
@@ -147,9 +167,9 @@ fn edit_named(ed: &mut Editor, name: String) -> Result<(), Cancelled> {
             "Rename" => {
                 let renamed = group_key(&text);
                 if !valid_name(text.trim()) || (renamed != key && doc.group(&text).is_some()) {
-                    return Ok(Some(key!(
-                        "Invalid group name or a group with that name already exists."
-                    )));
+                    return Ok(Some(
+                        key!("Invalid group name or a group with that name already exists.").into(),
+                    ));
                 }
                 group.name = text.trim().to_owned();
                 group.unnamed = false;
@@ -163,14 +183,16 @@ fn edit_named(ed: &mut Editor, name: String) -> Result<(), Cancelled> {
             }
             "AddGroup" => {
                 let Some(child) = doc.group(&text) else {
-                    return Ok(Some(key!("Group not found.")));
+                    return Ok(Some(key!("Group not found.").into()));
                 };
                 if group_key(&child.name) == key
                     || doc
                         .group_descendants(&child.name)
                         .any(|g| group_key(&g.name) == key)
                 {
-                    return Ok(Some(key!("A group cannot contain itself or an ancestor.")));
+                    return Ok(Some(
+                        key!("A group cannot contain itself or an ancestor.").into(),
+                    ));
                 }
                 let space = |name: &str| {
                     doc.group_entities(name)
@@ -179,7 +201,9 @@ fn edit_named(ed: &mut Editor, name: String) -> Result<(), Cancelled> {
                         .map(|o| o.layout)
                 };
                 if space(&name) != space(&child.name) {
-                    return Ok(Some(key!("Group members must be in the same space.")));
+                    return Ok(Some(
+                        key!("Group members must be in the same space.").into(),
+                    ));
                 }
                 if !group
                     .children
@@ -197,7 +221,7 @@ fn edit_named(ed: &mut Editor, name: String) -> Result<(), Cancelled> {
         if groups != doc.groups() {
             tx.perform(SetGroups::new(groups));
         }
-        Ok(None)
+        Ok(note)
     })?;
     if let Some(error) = error {
         ed.say(error);

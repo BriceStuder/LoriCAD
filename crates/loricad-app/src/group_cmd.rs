@@ -7,7 +7,7 @@ pub use edit::{group_edit, group_manager};
 
 use std::collections::HashSet;
 
-use loricad_commands::{Answer, Cancelled, Editor, Options, SetGroups};
+use loricad_commands::{Answer, Cancelled, Editor, Options, SetGroups, Wording};
 use loricad_core::{group_key, EntityId, ObjectGroup};
 use loricad_ui::key;
 
@@ -71,9 +71,9 @@ fn create(
         let name = match name {
             Some(name) if valid_name(name.trim()) && doc.group(&name).is_none() => name,
             Some(_) => {
-                return Ok(Some(key!(
-                    "Invalid group name or a group with that name already exists."
-                )))
+                return Ok(Some(
+                    key!("Invalid group name or a group with that name already exists.").into(),
+                ))
             }
             None => (1..)
                 .map(|n| format!("*A{n}"))
@@ -89,10 +89,18 @@ fn create(
         group.description = description;
         group.children = children.iter().map(|g| g.name.clone()).collect();
         group.entities = ids.into_iter().filter(|id| !nested.contains(id)).collect();
+        let said = Wording::new(
+            key!("Group %{name} created with %{objects}."),
+            &[("name", &group.name)],
+        )
+        .part(
+            "objects",
+            crate::text::objects(group.entities.len() + nested.len()),
+        );
         let mut groups = doc.groups().to_vec();
         groups.push(group);
         tx.perform(SetGroups::new(groups));
-        Ok(None)
+        Ok(Some(said))
     })?;
     if let Some(error) = error {
         ed.say(error);
