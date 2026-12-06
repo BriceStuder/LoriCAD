@@ -496,11 +496,11 @@ mod tests {
         state.start_recovery(&root.0);
         draw(&mut state);
         state.autosave();
-        assert!(state.autosaving);
+        assert!(state.autosave.running);
         draw(&mut state);
         state.autosave(); // skipped, not queued
         state.finish_io();
-        assert!(!state.autosaving);
+        assert!(!state.autosave.running);
         assert_ne!(
             state.docs[0].autosaved,
             Some(state.session().history().position())
@@ -523,7 +523,7 @@ mod tests {
         state.autosave();
         state.close_document(1); // removal is queued behind the write
         state.finish_io();
-        let copies = std::fs::read_dir(state.recovery.as_ref().unwrap().dir())
+        let copies = std::fs::read_dir(state.autosave.session.as_ref().unwrap().dir())
             .unwrap()
             .flatten()
             .filter(|e| e.path().extension().is_some_and(|x| x == "lcad"))

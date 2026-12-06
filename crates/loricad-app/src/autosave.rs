@@ -18,8 +18,8 @@ impl AppState {
     pub fn start_recovery(&mut self, root: &Path) {
         match Recovery::open(root) {
             Ok(recovery) => {
-                self.pending_recovery = Recovery::find_orphans(root, recovery.dir());
-                self.recovery = Some(std::sync::Arc::new(recovery));
+                self.autosave.pending = Recovery::find_orphans(root, recovery.dir());
+                self.autosave.session = Some(std::sync::Arc::new(recovery));
             }
             Err(error) => self.cmdline.say(Wording::new(
                 key!("Autosave is off: %{error}"),
@@ -33,10 +33,10 @@ impl AppState {
     /// in the background from copies taken now; if the last pass has not
     /// finished this one is skipped, so a slow disk never queues them up.
     pub fn autosave(&mut self) {
-        if self.autosaving {
+        if self.autosave.running {
             return;
         }
-        let Some(recovery) = self.recovery.clone() else {
+        let Some(recovery) = self.autosave.session.clone() else {
             return;
         };
         let mut writes = Vec::new();
@@ -62,7 +62,7 @@ impl AppState {
         if writes.is_empty() && removals.is_empty() {
             return;
         }
-        self.autosaving = true;
+        self.autosave.running = true;
         self.submit(move || {
             for uid in removals {
                 recovery.remove(uid);
@@ -81,7 +81,7 @@ impl AppState {
 
     /// A pass of recovery copies finished.
     pub(crate) fn finish_autosave(&mut self, results: Vec<(u64, u64, std::io::Result<()>)>) {
-        self.autosaving = false;
+        self.autosave.running = false;
         for (uid, position, result) in results {
             match result {
                 Ok(()) => {
@@ -104,7 +104,7 @@ impl AppState {
     /// Drawing `uid` no longer needs a recovery copy (saved or closed). The
     /// file is deleted by the worker, after any copy still being written.
     pub(crate) fn forget_recovery(&mut self, uid: u64) {
-        if let Some(recovery) = self.recovery.clone() {
+        if let Some(recovery) = self.autosave.session.clone() {
             self.submit(move || {
                 recovery.remove(uid);
                 Done::Finished
@@ -122,10 +122,10 @@ impl AppState {
     /// drawing that could not be read is noted in `recovery_report` (and
     /// said on the command line), since its copy is gone too.
     pub fn recover_session(&mut self, index: usize) {
-        if index >= self.pending_recovery.len() {
+        if index >= self.autosave.pending.len() {
             return;
         }
-        let orphan = self.pending_recovery.remove(index);
+        let orphan = self.autosave.pending.remove(index);
         let (mut recovered, mut failed) = (0, 0);
         for item in &orphan.items {
             match loricad_files::load(&item.file) {
@@ -141,7 +141,8 @@ impl AppState {
                         key!("Could not recover %{name}: %{error}"),
                         &[("name", &item.title), ("error", &error.to_string())],
                     ));
-                    self.recovery_report
+                    self.autosave
+                        .report
                         .failed
                         .push((item.title.clone(), error.to_string()));
                     failed += 1;
@@ -149,7 +150,7 @@ impl AppState {
             }
         }
         orphan.discard();
-        self.recovery_report.recovered += recovered;
+        self.autosave.report.recovered += recovered;
         let drawings = Wording::count(
             recovered,
             key!("%{count} unsaved drawing"),
@@ -168,15 +169,29 @@ impl AppState {
 
     /// Delete the recovery copies of session `index` for good.
     pub fn discard_session(&mut self, index: usize) {
-        if index < self.pending_recovery.len() {
-            self.pending_recovery.remove(index).discard();
+        if index < self.autosave.pending.len() {
+            self.autosave.pending.remove(index).discard();
         }
     }
 
     /// Decide later: stop offering this run, keep the copies for the next.
     pub fn defer_recovery(&mut self) {
-        self.pending_recovery.clear();
+        self.autosave.pending.clear();
     }
+}
+
+/// Autosave and crash recovery while the program runs.
+#[derive(Default)]
+pub struct AutosaveState {
+    /// This run's autosave session (none if the folder could not be made).
+    pub(crate) session: Option<std::sync::Arc<Recovery>>,
+    /// Drawings a crashed run left, waiting for the user to recover or
+    /// discard them.
+    pub pending: Vec<crate::recovery::Orphan>,
+    /// What this run's recoveries came to, for Home to say.
+    pub report: RecoveryReport,
+    /// A pass of recovery copies is being written; the next one waits.
+    pub(crate) running: bool,
 }
 
 /// What this run's recoveries came to.
@@ -222,7 +237,7 @@ mod tests {
     }
 
     fn autosaved_files(state: &AppState) -> usize {
-        let Some(recovery) = &state.recovery else {
+        let Some(recovery) = &state.autosave.session else {
             return 0;
         };
         fs::read_dir(recovery.dir())
@@ -313,7 +328,7 @@ mod tests {
             draw(&mut crashed);
             crashed.autosave();
             // The process dies: the lock goes, the files stay.
-            let recovery = crashed.recovery.take().unwrap();
+            let recovery = crashed.autosave.session.take().unwrap();
             recovery_crash(recovery);
         }
         let mut state = AppState::new();
@@ -326,23 +341,23 @@ mod tests {
         let root = Scratch::new("recover");
         let original = root.0.join("plan.lcad");
         let mut state = crashed_session(&root, &original);
-        assert_eq!(state.pending_recovery.len(), 1);
-        assert_eq!(state.pending_recovery[0].items.len(), 2);
+        assert_eq!(state.autosave.pending.len(), 1);
+        assert_eq!(state.autosave.pending[0].items.len(), 2);
         state.recover_session(0);
-        assert!(state.pending_recovery.is_empty());
+        assert!(state.autosave.pending.is_empty());
         // The blank drawing makes way for the first; the second is a new tab.
         let plan = state.docs.iter().find(|d| d.title == "plan").unwrap();
         assert_eq!(plan.path, None, "Save must not go to the original");
         assert_eq!(plan.recovery_origin, Some(original));
         assert_eq!(plan.session.document().len(), 2);
         assert!(plan.is_modified(), "it is not in any file yet");
-        assert_eq!(state.recovery_report.recovered, 2);
-        assert!(state.recovery_report.failed.is_empty());
+        assert_eq!(state.autosave.report.recovered, 2);
+        assert!(state.autosave.report.failed.is_empty());
         assert!(state.message.contains("Recovered 2 unsaved drawings"));
         // And the old session's files are gone.
         let mut other = AppState::new();
         other.start_recovery(&root.0);
-        assert!(other.pending_recovery.is_empty());
+        assert!(other.autosave.pending.is_empty());
     }
 
     #[test]
@@ -378,11 +393,11 @@ mod tests {
         let mut state = crashed_session(&root, &original);
         state.recover_session(0);
         state.autosave();
-        let again = std::sync::Arc::into_inner(state.recovery.take().unwrap()).unwrap();
+        let again = std::sync::Arc::into_inner(state.autosave.session.take().unwrap()).unwrap();
         again.abandon();
         let mut next = AppState::new();
         next.start_recovery(&root.0);
-        let items = &next.pending_recovery[0].items;
+        let items = &next.autosave.pending[0].items;
         assert!(items
             .iter()
             .any(|i| i.original.as_deref() == Some(original.as_path())));
@@ -392,16 +407,16 @@ mod tests {
     fn a_damaged_copy_is_reported_and_the_rest_still_recovers() {
         let root = Scratch::new("damaged");
         let mut state = crashed_session(&root, &root.0.join("plan.lcad"));
-        let bad = state.pending_recovery[0].items[0].file.clone();
+        let bad = state.autosave.pending[0].items[0].file.clone();
         fs::write(&bad, "not a drawing").unwrap();
-        let bad_title = state.pending_recovery[0].items[0].title.clone();
+        let bad_title = state.autosave.pending[0].items[0].title.clone();
         state.recover_session(0);
-        assert_eq!(state.recovery_report.recovered, 1);
-        assert_eq!(state.recovery_report.failed.len(), 1);
-        assert_eq!(state.recovery_report.failed[0].0, bad_title);
-        assert!(!state.recovery_report.failed[0].1.is_empty());
+        assert_eq!(state.autosave.report.recovered, 1);
+        assert_eq!(state.autosave.report.failed.len(), 1);
+        assert_eq!(state.autosave.report.failed[0].0, bad_title);
+        assert!(!state.autosave.report.failed[0].1.is_empty());
         assert!(state.message.contains("1 could not be read"));
-        assert!(state.pending_recovery.is_empty());
+        assert!(state.autosave.pending.is_empty());
     }
 
     /// Leave the session folder behind, as a crash would.
@@ -419,16 +434,16 @@ mod tests {
             crashed.start_recovery(&root.0);
             draw(&mut crashed);
             crashed.autosave();
-            recovery_crash(crashed.recovery.take().unwrap());
+            recovery_crash(crashed.autosave.session.take().unwrap());
         }
         let mut state = AppState::new();
         state.start_recovery(&root.0);
-        assert_eq!(state.pending_recovery.len(), 1);
+        assert_eq!(state.autosave.pending.len(), 1);
         state.discard_session(0);
-        assert!(state.pending_recovery.is_empty());
+        assert!(state.autosave.pending.is_empty());
         let mut next = AppState::new();
         next.start_recovery(&root.0);
-        assert!(next.pending_recovery.is_empty());
+        assert!(next.autosave.pending.is_empty());
     }
 
     #[test]
@@ -439,16 +454,16 @@ mod tests {
             crashed.start_recovery(&root.0);
             draw(&mut crashed);
             crashed.autosave();
-            recovery_crash(crashed.recovery.take().unwrap());
+            recovery_crash(crashed.autosave.session.take().unwrap());
         }
         let mut state = AppState::new();
         state.start_recovery(&root.0);
         state.defer_recovery();
-        assert!(state.pending_recovery.is_empty());
+        assert!(state.autosave.pending.is_empty());
         drop(state);
         let mut next = AppState::new();
         next.start_recovery(&root.0);
-        assert_eq!(next.pending_recovery.len(), 1);
+        assert_eq!(next.autosave.pending.len(), 1);
     }
 
     #[test]

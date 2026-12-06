@@ -84,8 +84,8 @@ impl LoriCADApp {
                         recovery_section(
                             ui,
                             theme,
-                            &self.state.pending_recovery,
-                            &self.state.recovery_report,
+                            &self.state.autosave.pending,
+                            &self.state.autosave.report,
                             pick,
                         )
                     });

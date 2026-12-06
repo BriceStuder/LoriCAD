@@ -60,7 +60,8 @@ fn recovery_offers_and_missing_files_lay_out_without_trouble() {
     let (_, height) = run_at(&mut app, Vec2::new(800.0, 600.0), 1.0);
     assert!(height > 100.0);
     app.state
-        .recovery_report
+        .autosave
+        .report
         .failed
         .push(("plan".to_owned(), "a very long reason ".repeat(20)));
     let (used, _) = run_at(&mut app, Vec2::new(400.0, 600.0), 1.0);
