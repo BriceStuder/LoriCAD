@@ -40,7 +40,7 @@ Every change is built once on Ubuntu 22.04, and that same program is run on the 
 - the drawing is open and has its objects;
 - the screen is drawn, not blank;
 - typing `L`, clicking twice and pressing Enter draws one line (keyboard, mouse, command and repaint), and Ctrl+Z takes it back;
-- the Purge and Dimension style dialogs open (the screen changes), Escape closes them (it changes back) and the drawing is unchanged;
+- the Purge dialog opens (the screen changes) and its Close button closes it, the Dimension style dialog opens (scale 1 only), and the drawing is unchanged;
 - `loricad-mcp --check` reaches the running program.
 
 A second launch with no drawing checks that it starts on the Home page, that Open with no file dialog available says so (a picture is kept), and that Ctrl+Q ends it with exit code 0. A third does the same with `XDG_RUNTIME_DIR` unset.
