@@ -40,7 +40,7 @@ impl RasterResolutionUnits {
     }
 }
 
-/// A non-graphical image definition, reached from an [`ImageEntity`]
+/// A non-graphical image definition, reached from an `ImageEntity`
 /// ([`crate::ImageEntity`]) by [`RasterImageDefId`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct RasterImageDef {

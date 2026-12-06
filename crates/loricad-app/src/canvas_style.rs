@@ -4,7 +4,7 @@
 //! light paper with black lines unless the user chose dark paper
 //! ([`LayoutPaper`]), as AutoCAD shows layouts: a preview of the printed
 //! sheet. The paper is white unless the user chose another light preset
-//! ([`PaperColour`]). The model seen through the sheet's viewports is on that
+//! (`PaperColour`). The model seen through the sheet's viewports is on that
 //! paper too. The area around the sheet stays dark either way.
 //!
 //! On light paper the marks drawn over the drawing change with it, each

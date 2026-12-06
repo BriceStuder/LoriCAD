@@ -11,7 +11,7 @@
 //! stays, so a highlight is drawn over nothing and hovering rebuilds one small
 //! chunk, not the layer.
 //!
-//! What they depend on is the [`LayerKey`]: the drawing (its session and
+//! What they depend on is the `LayerKey`: the drawing (its session and
 //! revision, see `Session::draw_token`), the space, the layers frozen in the
 //! viewport, the camera, the canvas, the colours and the settings that change
 //! the picture. The cache is reused only while the key is equal, and is only
@@ -22,7 +22,7 @@
 //! the document (token), `camera` (key), `hidden` (key), `point_style` (key),
 //! `CanvasStyle::entity` (key), the painter's clip (key), the hatch cache
 //! (checks its own entries by content) and the picture cache of small text
-//! (kept alive by [`LayerCache`], see `text_raster::hold_textures`).
+//! (kept alive by `LayerCache`, see `text_raster::hold_textures`).
 //! Nothing else is read: pointer sizes and the other style colours are only
 //! used for grips, snaps and highlights, which are drawn live (or, for a
 //! large selection, kept by `selected.rs` under a key of its own).

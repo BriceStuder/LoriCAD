@@ -9,7 +9,7 @@ impl Editor {
     /// Ask the user to select objects, like
     /// [`ask_selection`](Self::ask_selection), but `options`' keywords
     /// answer too, and `default` is shown as the prompt's default
-    /// ("<select all>").
+    /// ("`<select all>`").
     pub fn ask_selection_or_keyword(
         &self,
         options: impl Into<Options<()>>,

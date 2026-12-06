@@ -3,7 +3,7 @@
 //! row of options. It looks like the command line's log (small, quiet text on
 //! the panel's own colour) with a chat's composer at the bottom.
 //!
-//! All state is in [`Assistant`](super::Assistant); this only draws it and
+//! All state is in [`Assistant`]; this only draws it and
 //! turns clicks into calls on it.
 
 mod composer;
