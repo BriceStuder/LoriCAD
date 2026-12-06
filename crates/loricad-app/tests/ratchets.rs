@@ -7,6 +7,7 @@
 //! 1. Mutable process-wide state (docs/ARCHITECTURE.md, "What commands remember").
 //! 2. `Result<_, String>` errors, per crate.
 //! 3. Long functions.
+//! 4. The number of top-level fields of `AppState`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -304,5 +305,56 @@ fn long_functions_do_not_increase() {
         "\n{}\nover 150 lines:\n{}",
         problems.join("\n"),
         over_150.join("\n")
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 4. `AppState` fields
+// ---------------------------------------------------------------------------
+
+/// Most top-level fields `AppState` may have. It is the app's god object: new
+/// state goes in an area struct (`CommandDialogs` for a dialog a command opens,
+/// `CommandDefaults` for what a command remembers), not a new field. Lower
+/// the number when fields move out.
+const APP_STATE_FIELDS: usize = 63;
+
+/// The fields of `pub struct AppState`: lines indented four spaces that start
+/// a `name:` (with or without `pub`).
+fn app_state_fields(text: &str) -> usize {
+    text.lines()
+        .skip_while(|line| !line.starts_with("pub struct AppState {"))
+        .skip(1)
+        .take_while(|line| *line != "}")
+        .filter(|line| {
+            let Some(rest) = line.strip_prefix("    ") else {
+                return false;
+            };
+            let rest = rest
+                .strip_prefix("pub(crate) ")
+                .or_else(|| rest.strip_prefix("pub "))
+                .unwrap_or(rest);
+            let name = rest.split(':').next().unwrap_or("");
+            rest.contains(':')
+                && !name.is_empty()
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        })
+        .count()
+}
+
+#[test]
+fn app_state_does_not_gain_fields() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/state.rs");
+    let text = fs::read_to_string(path).expect("state.rs");
+    let n = app_state_fields(&text);
+    assert!(
+        n <= APP_STATE_FIELDS,
+        "AppState has {n} fields (allowed {APP_STATE_FIELDS}): put new state in CommandDialogs, \
+         CommandDefaults or another area struct"
+    );
+    assert!(
+        n >= APP_STATE_FIELDS,
+        "AppState has only {n} fields: lower APP_STATE_FIELDS from {APP_STATE_FIELDS}"
     );
 }
