@@ -15,7 +15,7 @@ Naming: the project was called OpenDraft until 1-12-2026 (other projects already
 | `loricad-raster` | Safe, bounded raster image probing and decoding (PNG, JPEG, BMP, TIFF) to straight-alpha RGBA, with byte and pixel budgets; resolution (DPI) and bit-depth hints read from the container. No workspace dependencies; only `image` | everything else in the workspace, egui |
 | `loricad-api` | The automation wire contract for out-of-process callers: decimal-string ids, framed JSON messages and the token handshake, the instance descriptor file, request/response envelopes, stable error codes, scopes, limits, version negotiation, the read operations' arguments (with JSON Schema) and results, and read-side entity DTOs. Depends only on `loricad-core` | egui, MCP SDKs, the app |
 | `loricad-mcp` | The `loricad-mcp` binary: MCP over stdio (official `rmcp`, pinned) in front of a blocking client for the app's automation socket. Never owns a drawing | `loricad-app`, egui, `loricad-core` internals |
-| `loricad-agent` | The in-app assistant's harness: provider-neutral conversation types, the model, tool, result loop, workflows, budgets and cancellation. Knows no model vendor and no drawing; reaches the app only through a `Host` the app implements | everything of ours but `loricad-api`, `rmcp`, `interprocess`, egui |
+| `loricad-agent` | The in-app assistant's harness: provider-neutral conversation types, the model, tool, result loop, workflows, budgets and cancellation, plus the one provider built so far (`mistral/`, over `ureq`). The loop knows no model vendor and no drawing; reaches the app only through a `Host` the app implements | everything of ours but `loricad-api`, `rmcp`, `interprocess`, egui (`ureq` is allowed for the provider only) |
 | `loricad-content` | The Content Manager's data side (work in progress): the `.lcpack` envelope (`envelope/`: strict JSON reader refusing duplicate keys, deep or huge files; header rules; plain-text, semver, licence and thumbnail checks; SHA-256 of the file's bytes; a writer that reads back what it wrote). The envelope holds no LoriCAD types and never reads a payload. `blocks_payload/`: the `loricad.blocks` payload at `kind_version` 0, an embedded `.lcad` drawing holding the block definitions plus one entry per block (stable id, folder, tags, component flag), validated on every read. `lcblock/`: the `.lcblock` file (`BlockFile`), exactly one block with the blocks it nests and the layers, linetypes and text styles they use, as `{format: "lcblock", format_version: 0, package: <that payload>}`: the library's own payload with exactly one entry that is not a component, so the library and the file hold a block in one form (development phase: version 0, changed in place; read with the strict reader, 32 MB cap, written atomically and read back first). `library/`: the user's own blocks in one SQLite file in a folder (`library.sqlite`, through `rusqlite` with SQLite compiled in; the default rollback journal, not WAL, so a synced folder never sees a sidecar). A row for each block holds its `.lcblock` bytes (the block with the blocks it nests, so a block is read, exported or deleted alone and a part is private to its block) and the columns the window lists and searches (name, description, tags, folder, unit, dynamic, attributes, components, favourite order); beside them the folders the user made, the recents and the Trash (a row with the block's bytes, its folder and the date). Block names are unique among top-level blocks, ignoring case. Every change is one transaction, and the in-memory index (everything but the bytes) is read again only once it is committed, so a failed write leaves file and memory as they were; `Library::source` and `block_file` read a block's bytes on demand and keep none in memory. On opening, `PRAGMA quick_check` and the application and schema ids are checked: a damaged file is moved aside as `library.sqlite.damaged` and `library.sqlite.bak` (a copy made at an opening when the library had changed since) takes its place; when neither is usable, or the file is another version or not a library (`LibraryError::Unsupported`, never replaced), nothing is touched. `legacy.rs` reads a library in the first format (`personal.lcpack`, `library.json`, `trash/`) once, when there is no database, and keeps its files as `*.migrated`. Capture, rename, describe, tag, move, folders, favourites, recents, search, delete and restore are as before. The hub client is not built. Depends only on `loricad-core` and `loricad-files` | egui, the app, `loricad-commands` |
 | `loricad-canvas` | Camera, drawing view, hit-testing, snapping, selection | the app |
 | `loricad-ui` | Theme, widgets, ribbon, icons, shortcuts | the document |
@@ -28,7 +28,9 @@ This table is a test: `loricad-app/tests/crate_rules.rs` reads each crate's decl
 
 ## Rules
 
-1. **Every user action is a command** in `loricad-app/src/commands.rs`, built with
+1. **Every user action is a command**, registered through `loricad-app/src/commands.rs`
+   (it collects each module's `commands()` and holds the `editor_command!` and
+   `toggle_command!` macros; a module may also register its own), built with
    `Command::new(..).key(..).when(..).checked(..)`. Ribbon, quick access, status
    bar, shortcuts and the command line refer to commands by id and read enabled
    and checked state from the registry. Never match on command ids in UI code
@@ -339,8 +341,15 @@ hands it to each command it starts as a `loricad_commands::Context` (a typed bag
 `AppState::defaults()`. Two `AppState`s therefore never share defaults, and
 tests need no turn-taking locks. A new remembered value is a `Memory` struct
 with `load(storage)` and `save(&memory, storage)` in its own `*_memory.rs`,
-plus a field on `CommandDefaults`. The one remaining global is
-`window_memory.rs`, the window size, which is the shell's, not a command's.
+plus a field on `CommandDefaults`. Globals: read-only tables and caches built once
+(`OnceLock`) are fine. Mutable process-wide state is not, apart from the shell's
+own: `window_memory.rs` (the window size, not a command's), `recovery.rs` (session
+counter), `hatch_thumbs.rs` and `files/src/plot_picture.rs` (memo caches),
+`clipboard/autocad.rs` (one-time prune), the `NEXT_UID` and `SAVES` counters in
+`loricad-commands/src/session.rs` and `loricad-files/src/lib.rs`, the
+`thread_local!` paint and text caches in `loricad-canvas` and `loricad-core`, and
+the pixel-size global in `loricad-core/src/infinite.rs`. A new one
+needs a reason here.
 
 **Status.** Every interactive command is written this way: Move, Copy, Rotate,
 Mirror (`loricad-app/src/modify.rs`), Scale and Rotate with Copy and Reference
