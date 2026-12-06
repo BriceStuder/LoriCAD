@@ -64,3 +64,28 @@ fn files_stay_within_the_size_rule() {
     }
     assert!(problems.is_empty(), "too long:\n{}", problems.join("\n"));
 }
+
+/// Most files allowed over 400 production lines, the rule's "about" size.
+/// The hard limit above is 450, so without this the real limit is 450 and 400
+/// is a fiction. Lower it as files are split; it may not rise.
+const OVER_400: usize = 95;
+
+#[test]
+fn files_over_the_soft_limit_do_not_increase() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    sources(&root.join("crates"), &mut files);
+    let over = files
+        .iter()
+        .filter_map(|path| fs::read_to_string(path).ok())
+        .filter(|text| production_lines(text) > 400)
+        .count();
+    assert!(
+        over <= OVER_400,
+        "{over} files are over 400 production lines (allowed {OVER_400}): split one instead of growing it"
+    );
+    assert!(
+        over >= OVER_400,
+        "only {over} files are over 400 production lines: lower OVER_400 from {OVER_400}"
+    );
+}

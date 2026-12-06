@@ -49,7 +49,11 @@ This table is a test: `loricad-app/tests/crate_rules.rs` reads each crate's decl
    count). `loricad-app/tests/file_sizes.rs` enforces it at 450, and keeps a
    list of files allowed to stay over, which may not grow (empty now: `view.rs`
    moved its painting to `view/paint.rs`, and `dxf/read.rs` is 401 lines). A file
-   over the limit is split, or listed there with its size until it is. Split by
+   over the limit is split, or listed there with its size until it is.
+   `loricad-app/tests/ratchets.rs` and `file_sizes.rs` also hold counts that may
+   fall but not rise: files over 400 lines, functions over 150 and 200 lines,
+   single-line `Result<_, String>` signatures per crate, and mutable process-wide
+   statics (listed by file). Lower the number in the same change that improves it. Split by
    responsibility, not by layer. `loricad-app/src/app/` shows the pattern: `app.rs`
    owns the struct and the frame loop, and each submodule adds one area as an
    `impl` block.
