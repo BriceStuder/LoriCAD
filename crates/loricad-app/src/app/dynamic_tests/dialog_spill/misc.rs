@@ -49,7 +49,7 @@ fn the_unsaved_changes_question_keeps_to_its_width() {
 #[test]
 fn the_large_drawing_question_keeps_to_its_width() {
     let mut app = app();
-    app.state.large_opens.push(crate::large_file::LargeOpen {
+    app.state.opens.large.push(crate::large_file::LargeOpen {
         path: PathBuf::from("C:/plans/A very large drawing of a whole town.dxf"),
         bytes: 400_000_000,
     });

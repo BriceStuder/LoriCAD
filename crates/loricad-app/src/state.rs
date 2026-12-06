@@ -1,6 +1,6 @@
 //! Application state that commands operate on. No UI code here.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -174,15 +174,9 @@ pub struct AppState {
     /// The external-reference read under way for the running command: its
     /// job and the request it answers.
     pub(crate) xref_job: Option<(u64, loricad_core::XrefLoadRequest)>,
-    /// Drawings (by uid) being written right now.
-    pub(crate) saving: Vec<u64>,
-    /// Files being read right now.
-    pub(crate) opening: Vec<PathBuf>,
-    pub(crate) read_only_opens: VecDeque<PathBuf>,
-    /// Who holds the drawing the read-only question is about, read once.
-    pub(crate) read_only_holder: Option<(PathBuf, Option<String>)>,
-    /// Large files waiting for the user to say whether to open them.
-    pub(crate) large_opens: Vec<crate::large_file::LargeOpen>,
+    /// Drawings being written, files being read, and the questions asked
+    /// before opening one (`file_open.rs`).
+    pub(crate) opens: crate::file_open::FileOpens,
     /// Block Editor requests from commands (see `block_editor.rs`).
     pub(crate) block_requests: crate::block_editor::BlockEditRequests,
     /// `settings.select_groups` as a running command sees it.
@@ -254,11 +248,7 @@ impl AppState {
             autosave: Default::default(),
             io: crate::files::default_io(),
             xref_job: None,
-            saving: Vec::new(),
-            opening: Vec::new(),
-            read_only_opens: VecDeque::new(),
-            read_only_holder: None,
-            large_opens: Vec::new(),
+            opens: Default::default(),
             block_requests: Default::default(),
             group_selection: Default::default(),
             file_ops: Default::default(),

@@ -40,8 +40,8 @@ impl AppState {
         if bytes <= WARN_BYTES {
             return false;
         }
-        if !self.large_opens.iter().any(|l| l.path == path) {
-            self.large_opens.push(LargeOpen {
+        if !self.opens.large.iter().any(|l| l.path == path) {
+            self.opens.large.push(LargeOpen {
                 path: path.to_owned(),
                 bytes,
             });
@@ -51,16 +51,16 @@ impl AppState {
 
     /// The file the large-file question is about.
     pub fn large_open(&self) -> Option<&LargeOpen> {
-        self.large_opens.first()
+        self.opens.large.first()
     }
 
     /// Apply the answer to the large-file question: open the file anyway, or
     /// leave it. The next file waiting, if any, is asked about after.
     pub fn answer_large_open(&mut self, open: bool) {
-        if self.large_opens.is_empty() {
+        if self.opens.large.is_empty() {
             return;
         }
-        let held = self.large_opens.remove(0);
+        let held = self.opens.large.remove(0);
         if open {
             self.begin_open(&held.path);
         } else {
@@ -143,7 +143,7 @@ mod tests {
         let second = sized(&dir, "b.dwg", WARN_BYTES + 1);
         let mut state = state();
         state.open_paths(&[first.clone(), second.clone(), first.clone()]);
-        assert_eq!(state.large_opens.len(), 2, "each file is asked about once");
+        assert_eq!(state.opens.large.len(), 2, "each file is asked about once");
         state.answer_large_open(true);
         assert_eq!(state.large_open().map(|l| l.path.clone()), Some(second));
         // The zero-filled file is not a DWG: the read was tried and failed.

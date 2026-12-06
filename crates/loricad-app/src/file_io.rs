@@ -61,9 +61,9 @@ impl AppState {
         if self.io.cancel_all() == 0 {
             return;
         }
-        self.opening.clear();
+        self.opens.opening.clear();
         self.io.open_progress.clear();
-        self.saving.clear();
+        self.opens.saving.clear();
         if let Some(confirm) = self.confirm.as_mut() {
             confirm.set_saving(None);
         }
@@ -160,7 +160,7 @@ impl AppState {
     /// As `begin_save`, returning the worker's job id.
     pub(crate) fn begin_save_job(&mut self, index: usize, path: &Path) -> Option<u64> {
         let doc = &self.docs[index];
-        if self.saving.contains(&doc.uid) {
+        if self.opens.saving.contains(&doc.uid) {
             let said = Wording::new(
                 key!("%{name} is already being saved"),
                 &[("name", &doc.title)],
@@ -174,7 +174,7 @@ impl AppState {
         let (uid, position) = (doc.uid, doc.drawing().history().position());
         let lock = doc.lock_for_save(path);
         let copy = doc.drawing().document().clone();
-        self.saving.push(uid);
+        self.opens.saving.push(uid);
         self.set_message(Wording::new(
             key!("Saving %{name}..."),
             &[("name", &display_name(path))],
@@ -203,7 +203,7 @@ impl AppState {
         position: u64,
         result: Result<(Vec<String>, Arc<DrawingLock>), loricad_files::FileError>,
     ) {
-        self.saving.retain(|&u| u != uid);
+        self.opens.saving.retain(|&u| u != uid);
         let asked = self.confirm.as_ref().and_then(|c| c.saving()) == Some(uid);
         let (_, lock) = match result {
             Ok(saved) => saved,
@@ -548,14 +548,14 @@ mod tests {
         draw(&mut state);
         let uid = state.docs[0].uid;
         let _release = stuck(&mut state);
-        state.saving.push(uid);
-        state.opening.push(PathBuf::from("x.lcad"));
+        state.opens.saving.push(uid);
+        state.opens.opening.push(PathBuf::from("x.lcad"));
         state.exit_ok = true;
         assert!(!state.can_quit());
 
         state.cancel_file_work();
         assert!(!state.io_busy(), "no longer waited for");
-        assert!(state.saving.is_empty() && state.opening.is_empty());
+        assert!(state.opens.saving.is_empty() && state.opens.opening.is_empty());
         assert!(!state.exit_ok, "the quit that waited for it is off");
         assert!(state.message.starts_with("Cancelled"));
         assert!(state.docs[0].is_modified(), "still unsaved");
@@ -572,7 +572,7 @@ mod tests {
         let (mut state, script) = threaded();
         draw(&mut state);
         let _release = stuck(&mut state);
-        state.saving.push(state.docs[0].uid);
+        state.opens.saving.push(state.docs[0].uid);
         state.cancel_file_work();
         script.will_save_to(Some(dir.0.join("plan.lcad")));
         assert!(state.save_active(), "not blocked by the abandoned one");

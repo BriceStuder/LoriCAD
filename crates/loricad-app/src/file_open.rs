@@ -12,6 +12,22 @@ use crate::files::{display_name, same_file};
 use crate::io::Done;
 use crate::state::AppState;
 
+/// What is being written or read now, and the files waiting on a question
+/// before they open.
+#[derive(Default)]
+pub struct FileOpens {
+    /// Drawings (by uid) being written right now.
+    pub(crate) saving: Vec<u64>,
+    /// Files being read right now.
+    pub(crate) opening: Vec<PathBuf>,
+    /// Files waiting for the answer to the read-only question.
+    pub(crate) read_only: std::collections::VecDeque<PathBuf>,
+    /// Who holds the drawing the read-only question is about, read once.
+    pub(crate) holder: Option<(PathBuf, Option<String>)>,
+    /// Large files waiting for the user to say whether to open them.
+    pub(crate) large: Vec<crate::large_file::LargeOpen>,
+}
+
 impl AppState {
     /// File > New: a new drawing, and the message that says so.
     pub(crate) fn new_drawing(&mut self) {
@@ -30,14 +46,15 @@ impl AppState {
 
     fn begin_open_with_mode(&mut self, path: &Path, mode: OpenMode) -> Option<u64> {
         if self
+            .opens
             .opening
             .iter()
-            .chain(&self.read_only_opens)
+            .chain(&self.opens.read_only)
             .any(|p| same_file(p, path))
         {
             return None;
         }
-        self.opening.push(path.to_owned());
+        self.opens.opening.push(path.to_owned());
         let read = self.io.track_open(path);
         self.set_message(Wording::new(
             key!("Opening %{name}..."),
@@ -69,36 +86,34 @@ impl AppState {
     }
 
     pub(crate) fn forget_open(&mut self, path: &Path) {
-        self.opening.retain(|p| p != path);
+        self.opens.opening.retain(|p| p != path);
         self.io.open_progress.remove(path);
     }
 
     pub(crate) fn queue_read_only(&mut self, path: PathBuf) {
-        if !self.read_only_opens.iter().any(|p| same_file(p, &path)) {
-            self.read_only_opens.push_back(path);
+        if !self.opens.read_only.iter().any(|p| same_file(p, &path)) {
+            self.opens.read_only.push_back(path);
         }
     }
 
     pub(crate) fn read_only_open(&self) -> Option<&Path> {
-        self.read_only_opens.front().map(PathBuf::as_path)
+        self.opens.read_only.front().map(PathBuf::as_path)
     }
 
     /// Who the lock file says holds the drawing in the read-only question.
     pub(crate) fn read_only_holder(&mut self) -> Option<String> {
-        let path = self.read_only_opens.front()?;
-        if self.read_only_holder.as_ref().map(|(p, _)| p) != Some(path) {
+        let path = self.opens.read_only.front()?;
+        if self.opens.holder.as_ref().map(|(p, _)| p) != Some(path) {
             let who = crate::sidecar::holder_of(path)
                 .map(|h| h.describe())
                 .filter(|who| !who.is_empty());
-            self.read_only_holder = Some((path.clone(), who));
+            self.opens.holder = Some((path.clone(), who));
         }
-        self.read_only_holder
-            .as_ref()
-            .and_then(|(_, who)| who.clone())
+        self.opens.holder.as_ref().and_then(|(_, who)| who.clone())
     }
 
     pub(crate) fn answer_read_only_open(&mut self, open: bool) {
-        let Some(path) = self.read_only_opens.pop_front() else {
+        let Some(path) = self.opens.read_only.pop_front() else {
             return;
         };
         if !open {

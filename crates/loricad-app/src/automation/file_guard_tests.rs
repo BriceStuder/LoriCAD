@@ -236,14 +236,14 @@ fn cancelling_a_running_operation_stops_only_that_job() {
         None,
     );
     state.file_ops.get_mut(id).unwrap().job = Some(stuck);
-    state.opening.push(area.path("approved/plan.lcad"));
+    state.opens.opening.push(area.path("approved/plan.lcad"));
     let cancelled = ok(
         &mut state,
         "operations.cancel",
         json!({"operation_id": format!("op_{id}")}),
     );
     assert_eq!(cancelled["state"], "cancelled");
-    assert!(state.opening.is_empty(), "it can be opened again");
+    assert!(state.opens.opening.is_empty(), "it can be opened again");
     assert!(state.io.busy(), "the user's own job is still running");
     assert!(!state.io.cancel_job(stuck), "already given up on");
     assert!(state.io.cancel_job(users));

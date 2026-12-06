@@ -160,7 +160,7 @@ impl LoriCADApp {
             )
             .show(root, |ui| {
                 ui.horizontal(|ui| {
-                    let opening = self.state.opening.first();
+                    let opening = self.state.opens.opening.first();
                     self.status_message(ui, opening.map(|path| path.as_path()));
                     if let Some(path) = opening {
                         let stage = self

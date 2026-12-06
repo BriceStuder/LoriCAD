@@ -406,7 +406,7 @@ pub fn cancel(
 fn forget(state: &mut AppState, plan: Plan, path: &Path) {
     match plan {
         Plan::Open => state.forget_open(path),
-        Plan::Save { uid } | Plan::SaveAs { uid } => state.saving.retain(|u| *u != uid),
+        Plan::Save { uid } | Plan::SaveAs { uid } => state.opens.saving.retain(|u| *u != uid),
         Plan::ExportDxf { .. } | Plan::ExportSheet { .. } | Plan::Command { .. } => {}
     }
 }
