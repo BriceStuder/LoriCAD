@@ -7,7 +7,6 @@ use std::sync::Arc;
 use crate::cmdline::CommandLine;
 use crate::defaults::CommandDefaults;
 use crate::dock::LayoutRequest;
-use crate::files::Confirm;
 use crate::io::Io;
 use crate::picker::FilePicker;
 use crate::properties::{self, Field};
@@ -161,12 +160,8 @@ pub struct AppState {
     /// Where the user's templates are kept.
     pub templates_dir: Option<std::path::PathBuf>,
     pub(crate) picker: Box<dyn FilePicker>,
-    /// A question about unsaved changes waiting for the user's answer.
-    pub confirm: Option<Confirm>,
-    /// The user asked to quit (Exit command); the app acts on it.
-    pub exit_requested: bool,
-    /// Every unsaved change has been dealt with: the window may close.
-    pub exit_ok: bool,
+    /// Unsaved changes at the close (`quit_state.rs`).
+    pub quit: crate::quit_state::QuitState,
     /// Autosave and crash recovery for this run (`autosave.rs`).
     pub(crate) autosave: crate::autosave::AutosaveState,
     /// The worker that reads and writes files off the UI thread.
@@ -225,9 +220,7 @@ impl AppState {
             raster_features: Default::default(),
             templates_dir: None,
             picker: crate::files::default_picker(),
-            confirm: None,
-            exit_requested: false,
-            exit_ok: false,
+            quit: Default::default(),
             autosave: Default::default(),
             io: crate::files::default_io(),
             xref_job: None,

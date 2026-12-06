@@ -177,7 +177,7 @@ fn a_drawing_with_unsaved_block_changes_does_not_close() {
     });
     state.request_close(0);
     assert_eq!(state.docs.len(), 2);
-    assert!(state.confirm.is_none());
+    assert!(state.quit.confirm.is_none());
     assert!(state.docs[0].block_edit.as_ref().unwrap().closing);
     assert!(!state.try_exit());
 }

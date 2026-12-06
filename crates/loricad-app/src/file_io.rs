@@ -64,10 +64,10 @@ impl AppState {
         self.opens.opening.clear();
         self.io.open_progress.clear();
         self.opens.saving.clear();
-        if let Some(confirm) = self.confirm.as_mut() {
+        if let Some(confirm) = self.quit.confirm.as_mut() {
             confirm.set_saving(None);
         }
-        self.exit_ok = false;
+        self.quit.exit_ok = false;
         self.automation.file_ops.cancel_running();
         self.tell(key!("Cancelled. Nothing was changed on disk.").to_owned());
     }
@@ -136,7 +136,7 @@ impl AppState {
     /// The window may close: every question is answered and no file is still
     /// being written (closing then would lose it).
     pub fn can_quit(&self) -> bool {
-        self.exit_ok && self.confirm.is_none() && !self.io.busy()
+        self.quit.exit_ok && self.quit.confirm.is_none() && !self.io.busy()
     }
 
     /// Wait for all file work to finish and apply it (tests).
@@ -205,7 +205,7 @@ impl AppState {
         result: Result<(Vec<String>, Arc<DrawingLock>), loricad_files::FileError>,
     ) {
         self.opens.saving.retain(|&u| u != uid);
-        let asked = self.confirm.as_ref().and_then(|c| c.saving()) == Some(uid);
+        let asked = self.quit.confirm.as_ref().and_then(|c| c.saving()) == Some(uid);
         let (_, lock) = match result {
             Ok(saved) => saved,
             Err(error) => {
@@ -218,7 +218,7 @@ impl AppState {
                 ));
                 if asked {
                     // Stay on the question so the user can try again or give up.
-                    if let Some(confirm) = self.confirm.as_mut() {
+                    if let Some(confirm) = self.quit.confirm.as_mut() {
                         confirm.set_saving(None);
                     }
                 }
@@ -464,7 +464,7 @@ mod tests {
         draw(&mut state);
         script.will_save_to(Some(dir.0.join("plan.lcad")));
         state.save_active();
-        state.exit_ok = true;
+        state.quit.exit_ok = true;
         assert!(!state.can_quit(), "still writing");
         state.finish_io();
         assert!(state.can_quit());
@@ -478,15 +478,19 @@ mod tests {
         draw(&mut state);
         script.will_save_to(Some(dir.0.join("plan.lcad")));
         state.request_close(1);
-        assert!(state.confirm.is_some());
+        assert!(state.quit.confirm.is_some());
         state.answer_confirm(Choice::Save);
         assert!(
-            state.confirm.as_ref().is_some_and(|c| c.saving().is_some()),
+            state
+                .quit
+                .confirm
+                .as_ref()
+                .is_some_and(|c| c.saving().is_some()),
             "asks no more, but stays up while writing"
         );
         assert_eq!(state.docs.len(), 2);
         state.finish_io();
-        assert!(state.confirm.is_none());
+        assert!(state.quit.confirm.is_none());
         assert_eq!(state.docs.len(), 1, "closed once written");
     }
 
@@ -551,13 +555,13 @@ mod tests {
         let _release = stuck(&mut state);
         state.opens.saving.push(uid);
         state.opens.opening.push(PathBuf::from("x.lcad"));
-        state.exit_ok = true;
+        state.quit.exit_ok = true;
         assert!(!state.can_quit());
 
         state.cancel_file_work();
         assert!(!state.io_busy(), "no longer waited for");
         assert!(state.opens.saving.is_empty() && state.opens.opening.is_empty());
-        assert!(!state.exit_ok, "the quit that waited for it is off");
+        assert!(!state.quit.exit_ok, "the quit that waited for it is off");
         assert!(state.message.starts_with("Cancelled"));
         assert!(state.docs[0].is_modified(), "still unsaved");
 

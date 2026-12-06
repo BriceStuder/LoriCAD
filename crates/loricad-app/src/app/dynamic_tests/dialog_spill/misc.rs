@@ -42,7 +42,7 @@ fn the_unsaved_changes_question_keeps_to_its_width() {
         end: loricad_core::Point::new(10.0, 0.0),
     });
     app.state.request_close(0);
-    assert!(app.state.confirm.is_some(), "the question is up");
+    assert!(app.state.quit.confirm.is_some(), "the question is up");
     keeps_to_its_width(&mut app, "Unsaved changes");
 }
 

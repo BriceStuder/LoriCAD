@@ -293,7 +293,7 @@ impl AppState {
         }
         let doc = &self.docs[index];
         if doc.is_modified() {
-            self.confirm = Some(Confirm {
+            self.quit.confirm = Some(Confirm {
                 pending: vec![doc.uid],
                 after: After::Close,
                 saving: None,
@@ -318,10 +318,10 @@ impl AppState {
             .map(|d| d.uid)
             .collect();
         if pending.is_empty() {
-            self.exit_ok = true;
+            self.quit.exit_ok = true;
             return true;
         }
-        self.confirm = Some(Confirm {
+        self.quit.confirm = Some(Confirm {
             pending,
             after: After::Exit,
             saving: None,
@@ -332,22 +332,22 @@ impl AppState {
 
     /// The drawing the open question is about.
     pub fn confirm_subject(&self) -> Option<&crate::state::Doc> {
-        let uid = *self.confirm.as_ref()?.pending.first()?;
+        let uid = *self.quit.confirm.as_ref()?.pending.first()?;
         self.docs.iter().find(|d| d.uid == uid)
     }
 
     /// Apply the user's answer to the open question.
     pub fn answer_confirm(&mut self, choice: Choice) {
-        let Some(confirm) = self.confirm.as_ref() else {
+        let Some(confirm) = self.quit.confirm.as_ref() else {
             return;
         };
         let Some(&uid) = confirm.pending.first() else {
-            self.confirm = None;
+            self.quit.confirm = None;
             return;
         };
         let index = self.docs.iter().position(|d| d.uid == uid);
         match (choice, index) {
-            (Choice::Cancel, _) => self.confirm = None,
+            (Choice::Cancel, _) => self.quit.confirm = None,
             // A save that is cancelled or fails keeps the question open.
             // The question stays up, showing "Saving...", until the file is
             // written (`finish_save` moves on).
@@ -355,11 +355,11 @@ impl AppState {
                 if confirm.saving().is_some() {
                     return; // already waiting for a save
                 }
-                if let Some(confirm) = self.confirm.as_mut() {
+                if let Some(confirm) = self.quit.confirm.as_mut() {
                     confirm.set_saving(Some(uid));
                 }
                 if !self.save_doc(i) {
-                    if let Some(confirm) = self.confirm.as_mut() {
+                    if let Some(confirm) = self.quit.confirm.as_mut() {
                         confirm.set_saving(None);
                     }
                 }
@@ -374,14 +374,12 @@ impl AppState {
     /// shows the last frame it drew while that is open: that frame must be one
     /// without the question, or the question sits over the dialog.
     pub fn answer_confirm_later(&mut self, choice: Choice) {
-        let uid = self
-            .confirm
-            .as_ref()
-            .and_then(|c| c.pending.first().copied());
-        let waiting = self.confirm.as_ref().is_some_and(|c| c.saving.is_some());
+        let open = self.quit.confirm.as_ref();
+        let uid = open.and_then(|c| c.pending.first().copied());
+        let waiting = open.is_some_and(|c| c.saving.is_some());
         match (choice, uid) {
             (Choice::Save, Some(uid)) if !waiting && self.docs.iter().any(|d| d.uid == uid) => {
-                if let Some(confirm) = self.confirm.as_mut() {
+                if let Some(confirm) = self.quit.confirm.as_mut() {
                     confirm.set_saving(Some(uid));
                     confirm.start_in = 2;
                 }
@@ -393,7 +391,7 @@ impl AppState {
     /// Count down to a save begun by `answer_confirm_later`, starting it when
     /// the time comes. True while the question should not be drawn.
     pub(crate) fn hold_confirm(&mut self) -> bool {
-        let Some(confirm) = self.confirm.as_mut() else {
+        let Some(confirm) = self.quit.confirm.as_mut() else {
             return false;
         };
         if confirm.start_in == 0 {
@@ -406,7 +404,7 @@ impl AppState {
         let uid = confirm.pending.first().copied();
         if let Some(i) = self.docs.iter().position(|d| Some(d.uid) == uid) {
             if !self.save_doc(i) {
-                if let Some(confirm) = self.confirm.as_mut() {
+                if let Some(confirm) = self.quit.confirm.as_mut() {
                     confirm.set_saving(None);
                 }
             }
@@ -416,7 +414,7 @@ impl AppState {
 
     /// The front drawing is settled: ask about the next, or finish.
     pub(crate) fn next_pending(&mut self) {
-        let Some(confirm) = self.confirm.as_mut() else {
+        let Some(confirm) = self.quit.confirm.as_mut() else {
             return;
         };
         let settled = confirm.pending.remove(0);
@@ -424,14 +422,14 @@ impl AppState {
             return;
         }
         let after = confirm.after;
-        self.confirm = None;
+        self.quit.confirm = None;
         match after {
             After::Close => {
                 if let Some(i) = self.docs.iter().position(|d| d.uid == settled) {
                     self.close_document(i);
                 }
             }
-            After::Exit => self.exit_ok = true,
+            After::Exit => self.quit.exit_ok = true,
         }
     }
 
@@ -863,7 +861,7 @@ mod tests {
         state.new_document();
         state.request_close(1);
         assert_eq!(state.docs.len(), 1);
-        assert!(state.confirm.is_none());
+        assert!(state.quit.confirm.is_none());
     }
 
     #[test]
@@ -876,13 +874,13 @@ mod tests {
         assert_eq!(state.confirm_subject().unwrap().title, "Drawing2");
 
         state.answer_confirm(Choice::Cancel);
-        assert!(state.confirm.is_none());
+        assert!(state.quit.confirm.is_none());
         assert_eq!(state.docs.len(), 2);
 
         state.request_close(1);
         state.answer_confirm(Choice::Discard);
         assert_eq!(state.docs.len(), 1);
-        assert!(state.confirm.is_none());
+        assert!(state.quit.confirm.is_none());
     }
 
     #[test]
@@ -924,7 +922,7 @@ mod tests {
         state.request_close(1);
         state.answer_confirm(Choice::Save); // the dialog says cancel
         assert_eq!(state.docs.len(), 2);
-        assert!(state.confirm.is_some());
+        assert!(state.quit.confirm.is_some());
     }
 
     #[test]
@@ -932,11 +930,11 @@ mod tests {
         let (mut state, _) = state();
         draw(&mut state);
         state.request_close(0);
-        assert!(state.confirm.is_some());
+        assert!(state.quit.confirm.is_some());
         state.answer_confirm(Choice::Discard);
         assert!(!state.has_drawings());
         assert!(state.home);
-        assert!(state.confirm.is_none());
+        assert!(state.quit.confirm.is_none());
     }
 
     #[test]
@@ -944,7 +942,7 @@ mod tests {
         let (mut state, _) = state();
         state.start_on_home();
         state.request_close(0);
-        assert!(state.confirm.is_none());
+        assert!(state.quit.confirm.is_none());
         assert!(state.try_exit());
     }
 
@@ -952,7 +950,7 @@ mod tests {
     fn exit_with_nothing_unsaved_goes_ahead() {
         let (mut state, _) = state();
         assert!(state.try_exit());
-        assert!(state.exit_ok);
+        assert!(state.quit.exit_ok);
     }
 
     #[test]
@@ -964,16 +962,16 @@ mod tests {
         state.new_document();
         draw(&mut state);
         assert!(!state.try_exit());
-        assert!(!state.exit_ok);
+        assert!(!state.quit.exit_ok);
         assert_eq!(state.confirm_subject().unwrap().title, "Drawing1");
 
         script.will_save_to(Some(dir.path("one.lcad")));
         state.answer_confirm(Choice::Save);
         assert_eq!(state.confirm_subject().unwrap().title, "Drawing3");
-        assert!(!state.exit_ok);
+        assert!(!state.quit.exit_ok);
         state.answer_confirm(Choice::Discard);
-        assert!(state.exit_ok);
-        assert!(state.confirm.is_none());
+        assert!(state.quit.exit_ok);
+        assert!(state.quit.confirm.is_none());
     }
 
     #[test]
@@ -985,8 +983,8 @@ mod tests {
         state.try_exit();
         state.answer_confirm(Choice::Discard);
         state.answer_confirm(Choice::Cancel);
-        assert!(!state.exit_ok);
-        assert!(state.confirm.is_none());
+        assert!(!state.quit.exit_ok);
+        assert!(state.quit.confirm.is_none());
         assert!(
             state.docs.iter().all(|d| d.is_modified()),
             "nothing was discarded"

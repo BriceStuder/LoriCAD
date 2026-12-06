@@ -24,7 +24,7 @@ impl LoriCADApp {
         let free = !self.state.home
             && !self.state.mtext_editing()
             && !self.state.modal_open()
-            && self.state.confirm.is_none();
+            && self.state.quit.confirm.is_none();
         let pressed = ctx.input(|i| i.key_pressed(egui::Key::Delete) && i.modifiers.is_none());
         if free && pressed && self.state.delete_grip_vertex() {
             ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete));
@@ -52,7 +52,7 @@ impl LoriCADApp {
         let free = !self.state.home
             && !self.state.mtext_editing()
             && !self.state.modal_open()
-            && self.state.confirm.is_none();
+            && self.state.quit.confirm.is_none();
         if !down && self.ctrl_down && self.ctrl_alone && free {
             self.state.cycle_grip_option();
         }

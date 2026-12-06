@@ -331,10 +331,10 @@ impl LoriCADApp {
             self.state.open_paths(&dropped);
         }
         let closing = ctx.input(|i| i.viewport().close_requested());
-        if closing && !self.state.exit_ok {
+        if closing && !self.state.quit.exit_ok {
             self.state.try_exit();
         }
-        if std::mem::take(&mut self.state.exit_requested) {
+        if std::mem::take(&mut self.state.quit.exit_requested) {
             self.state.try_exit();
         }
         // The window goes once every question is answered and no file is
@@ -345,7 +345,7 @@ impl LoriCADApp {
             }
         } else if closing {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            if self.state.exit_ok && self.state.io_busy() {
+            if self.state.quit.exit_ok && self.state.io_busy() {
                 self.state.say_closing_later();
             }
         }

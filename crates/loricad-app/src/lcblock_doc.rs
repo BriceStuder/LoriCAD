@@ -174,7 +174,7 @@ impl AppState {
     /// Save the block file in tab `index`: BSAVE, which writes the file too.
     pub(crate) fn save_lcblock(&mut self, index: usize) -> bool {
         let uid = self.docs[index].uid;
-        let asked = self.confirm.as_ref().and_then(|c| c.saving()) == Some(uid);
+        let asked = self.quit.confirm.as_ref().and_then(|c| c.saving()) == Some(uid);
         let saved = self.bsave_at(index);
         if saved && asked {
             self.next_pending();

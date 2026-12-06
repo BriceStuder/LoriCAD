@@ -144,7 +144,7 @@ impl LoriCADApp {
             && !self.state.mtext_editing()
             && !self.state.modal_open()
             && !self.file_menu_open
-            && self.state.confirm.is_none()
+            && self.state.quit.confirm.is_none()
             && (!ctx.egui_wants_keyboard_input()
                 || ctx.memory(|m| m.has_focus(egui::Id::unique("command_line_input"))))
         {
@@ -164,7 +164,7 @@ impl LoriCADApp {
             || self.state.dynamic_ask().is_none()
             || self.state.modal_open()
             || self.file_menu_open
-            || self.state.confirm.is_some()
+            || self.state.quit.confirm.is_some()
             || self.state.cmdline.focus
             || !self.state.cmdline.input.is_empty()
             || (ctx.egui_wants_keyboard_input() && !owns_focus(ctx, &self.state))
@@ -208,7 +208,7 @@ impl LoriCADApp {
         let own_focus = owns_focus(ctx, &self.state);
         let unavailable = self.state.mtext_editing()
             || self.state.modal_open()
-            || self.state.confirm.is_some()
+            || self.state.quit.confirm.is_some()
             || !self.state.settings.dynamic_input.enabled()
             || self.state.cmdline.focus
             || !self.state.cmdline.input.is_empty()
@@ -396,7 +396,7 @@ impl PanelViewer<'_> {
     pub(super) fn prepare_dynamic_canvas(&mut self, ctx: &egui::Context) {
         let blocked = self.dynamic_suppressed
             || self.state.modal_open()
-            || self.state.confirm.is_some()
+            || self.state.quit.confirm.is_some()
             || !self.state.settings.dynamic_input.enabled()
             || (ctx.egui_wants_keyboard_input() && !owns_focus(ctx, self.state));
         let ask = self.state.dynamic_ask();

@@ -173,7 +173,7 @@ impl LoriCADApp {
     /// Asks what to do with a drawing's unsaved changes: Save, Don't Save or
     /// Cancel. Escape and the close button mean Cancel.
     pub(super) fn confirm_dialog(&mut self, ctx: &egui::Context) {
-        let Some(after) = self.state.confirm.as_ref().map(|c| c.after()) else {
+        let Some(after) = self.state.quit.confirm.as_ref().map(|c| c.after()) else {
             return;
         };
         if self.state.hold_confirm() {
@@ -187,6 +187,7 @@ impl LoriCADApp {
         };
         let saving = self
             .state
+            .quit
             .confirm
             .as_ref()
             .is_some_and(|c| c.saving().is_some());

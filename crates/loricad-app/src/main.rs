@@ -231,6 +231,7 @@ mod purge_cmd;
 mod purge_delete;
 mod purge_line;
 mod purge_memory;
+mod quit_state;
 mod raster_cache;
 mod raster_features;
 mod raster_manage;
