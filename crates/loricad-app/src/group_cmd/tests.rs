@@ -84,6 +84,22 @@ fn ungroup_with_no_group_in_the_selection_says_so() {
 }
 
 #[test]
+fn clicks_pick_single_objects_while_groupedit_asks_for_members() {
+    let (mut state, ids) = drawing(3);
+    state.select_ids(ids[..2].iter().copied(), false);
+    state.start_command("GROUP", group);
+    state.settle_command();
+    state.select_ids(ids.iter().copied(), true);
+    state.select_ids([ids[0]], false);
+    state.start_command("GROUPEDIT", group_edit);
+    state.settle_command();
+    state.answer_keyword("Add");
+    state.settle_command();
+    state.click_select(Some(ids[1]), false);
+    assert_eq!(state.selection().len(), 1, "one object, not its group");
+}
+
+#[test]
 fn removing_a_member_of_a_child_group_is_reported_not_ignored() {
     let (mut state, ids) = drawing(3);
     state.select_ids(ids[..2].iter().copied(), false);

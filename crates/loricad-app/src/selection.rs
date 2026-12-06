@@ -26,6 +26,11 @@ impl GroupSelection {
         self.enabled.load(Ordering::Relaxed) && !self.single.load(Ordering::Relaxed)
     }
 
+    /// Whether a command is picking single objects just now.
+    pub(crate) fn is_single(&self) -> bool {
+        self.single.load(Ordering::Relaxed)
+    }
+
     /// Pick one object at a time while `pick` runs.
     pub(crate) fn single<T>(&self, pick: impl FnOnce() -> T) -> T {
         self.single.store(true, Ordering::Relaxed);
@@ -202,7 +207,7 @@ impl crate::state::AppState {
         &self,
         ids: Vec<loricad_core::EntityId>,
     ) -> Vec<loricad_core::EntityId> {
-        if self.settings.select_groups {
+        if self.settings.select_groups && !self.group_selection.is_single() {
             return self.session().document().expand_group_selection(ids);
         }
         ids
