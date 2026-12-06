@@ -2,7 +2,7 @@
 //! `Editor`) must not reach into the UI. `crate_rules.rs` polices crate edges
 //! only, so this test polices the top level of `loricad-app/src`.
 //!
-//! Every top-level source file that mentions `Editor` is in exactly one list:
+//! Every source file in `src` and `src/cmd` that mentions `Editor` is in exactly one list:
 //!
 //! - `EDITOR_ONLY` may not mention `egui`, `eframe`, `AppState`,
 //!   `crate::state`, `crate::app` or `crate::dialogs` outside comments and the
@@ -10,9 +10,9 @@
 //! - `MIXED` still does. It may only shrink: when a file is cleaned, move it to
 //!   `EDITOR_ONLY` (the test tells you).
 //!
-//! A new file that takes an `Editor` has to be put in one of them, so it is
-//! decided on purpose. Splitting `AppState` and moving `EDITOR_ONLY` into its
-//! own crate both start from this list.
+//! `EDITOR_ONLY` files live in `src/cmd/`; the rest stay in `src/`. A new file
+//! that takes an `Editor` has to be put in one of them, so it is decided on
+//! purpose. Moving `src/cmd/` into its own crate starts from this list.
 
 use std::fs;
 use std::path::Path;
@@ -174,10 +174,16 @@ fn reaches_into_the_ui(code: &str) -> bool {
 fn command_files_do_not_reach_into_the_ui() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut names = Vec::new();
-    for entry in fs::read_dir(&src).expect("src folder").flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.ends_with(".rs") && !name.ends_with("tests.rs") {
-            names.push(name);
+    let mut in_cmd = Vec::new();
+    for (dir, is_cmd) in [(src.clone(), false), (src.join("cmd"), true)] {
+        for entry in fs::read_dir(&dir).expect("src folder").flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.ends_with(".rs") && !name.ends_with("tests.rs") && name != "mod.rs" {
+                if is_cmd {
+                    in_cmd.push(name.clone());
+                }
+                names.push(name);
+            }
         }
     }
     names.sort();
@@ -185,7 +191,12 @@ fn command_files_do_not_reach_into_the_ui() {
 
     let mut problems = Vec::new();
     for name in &names {
-        let Ok(text) = fs::read_to_string(src.join(name)) else {
+        let dir = if in_cmd.contains(name) {
+            src.join("cmd")
+        } else {
+            src.clone()
+        };
+        let Ok(text) = fs::read_to_string(dir.join(name)) else {
             continue;
         };
         let code = code(&text);
@@ -209,6 +220,11 @@ fn command_files_do_not_reach_into_the_ui() {
                 "{name}: no longer reaches into the UI: move it from MIXED to EDITOR_ONLY"
             )),
             _ => {}
+        }
+        if only != in_cmd.contains(name) {
+            problems.push(format!(
+                "{name}: EDITOR_ONLY files live in src/cmd/ and no others do"
+            ));
         }
     }
     for name in EDITOR_ONLY.iter().chain(MIXED) {

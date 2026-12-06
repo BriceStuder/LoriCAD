@@ -109,7 +109,9 @@ fn the_marked_dialogs_show_no_unmarked_text() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut unmarked = Vec::new();
     for name in MARKED {
-        let text = std::fs::read_to_string(src.join(format!("{name}.rs"))).unwrap();
+        let text = std::fs::read_to_string(src.join(format!("{name}.rs")))
+            .or_else(|_| std::fs::read_to_string(src.join("cmd").join(format!("{name}.rs"))))
+            .unwrap();
         let production = text.split("mod tests {").next().unwrap_or_default();
         for (no, line) in production.lines().enumerate() {
             let squeezed: String = line.split_whitespace().collect();
