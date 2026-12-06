@@ -45,13 +45,10 @@ pub use xref::{
     XrefPathError, XrefPlanError, XrefSource,
 };
 
-/// "1 object", "2 objects": a count and a noun for a warning.
+/// "1 object", "2 objects": a count and a noun for a warning
+/// (`loricad_core::plural`, for counts that arrive as `u64`).
 pub(crate) fn plural(count: u64, noun: &str) -> String {
-    if count == 1 {
-        format!("{count} {noun}")
-    } else {
-        format!("{count} {noun}s")
-    }
+    loricad_core::plural(usize::try_from(count).unwrap_or(usize::MAX), noun)
 }
 
 /// A drawing read from a file, with what the user should know about it.

@@ -15,8 +15,8 @@ impl Importer {
                 .map(|(k, n)| format!("{n} {k}"))
                 .collect();
             warnings.push(format!(
-                "Skipped {total} unsupported object{}: {}.",
-                if total == 1 { "" } else { "s" },
+                "Skipped {}: {}.",
+                loricad_core::plural(total, "unsupported object"),
                 kinds.join(", ")
             ));
         }

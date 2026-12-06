@@ -156,8 +156,8 @@ fn call(name: &str, args: &[Expr], known: &[(String, f64)]) -> Result<f64, CalcE
     match arity {
         Some(n) if args.len() != *n => {
             return Err(CalcError(format!(
-                "{name} takes {n} argument{}, not {}",
-                if *n == 1 { "" } else { "s" },
+                "{name} takes {}, not {}",
+                crate::plural(*n, "argument"),
                 args.len()
             )));
         }
