@@ -95,7 +95,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             "loricad-canvas",
             Rule {
                 level: 2,
-                only: None,
+                only: Some(&["loricad-core"]),
                 never: &["loricad-app", "ureq"],
             },
         ),
@@ -114,7 +114,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             "loricad-ui",
             Rule {
                 level: 2,
-                only: None,
+                only: Some(&[]),
                 never: &["loricad-core", "loricad-app", "ureq"],
             },
         ),

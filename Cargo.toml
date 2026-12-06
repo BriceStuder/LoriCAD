@@ -24,6 +24,8 @@ todo = "warn"
 unwrap_used = "warn"
 print_stdout = "warn"
 print_stderr = "warn"
+too_many_lines = "warn"
+cognitive_complexity = "warn"
 
 [workspace.package]
 version = "0.5.0"
