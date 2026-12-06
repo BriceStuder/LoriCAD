@@ -23,6 +23,10 @@ pub struct CommandDialogs {
     /// Where paper plots go; the printers of this machine unless a test says otherwise.
     pub print: PrintHandle,
     pub aliases: Option<crate::app::alias_editor::Editor>,
+    /// The Units dialog's working copy, while it is open.
+    pub units: Option<loricad_core::Units>,
+    /// The Point Style dialog's working copy, while it is open.
+    pub point_style: Option<crate::point_vars::Draft>,
     pub definition: Option<DefinitionDraft>,
     pub editor: Option<EditorDraft>,
     /// The attribute values of a block being inserted (`ATTDIA` 1).
@@ -68,9 +72,9 @@ impl AppState {
             || self.command_dialogs.aliases.is_some()
             || !self.large_opens.is_empty()
             || self.read_only_open().is_some()
-            || self.show_units
+            || self.command_dialogs.units.is_some()
             || self.command_dialogs.properties.is_some()
-            || self.show_point_style
+            || self.command_dialogs.point_style.is_some()
             || self.power_select.open
             || self.overkill_draft.is_some()
             || self.command_dialogs.definition.is_some()

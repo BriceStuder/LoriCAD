@@ -45,6 +45,11 @@ This table is a test: `loricad-app/tests/crate_rules.rs` reads each crate's decl
 4. **UI state that belongs to a widget** (open menu, typed text) lives in egui
    temp memory; **state that belongs to the user** (settings, layout) is
    persisted; **state that belongs to the drawing** lives in `Doc`.
+   A dialog a command opens keeps its working copy in `CommandDialogs`
+   (`dialogs.rs`) as an `Option<Draft>`, open while it is `Some`; do not add a
+   `show_*` flag and a draft to `AppState` (`tests/ratchets.rs` holds its field
+   count down). Still on flags: Settings, Linetypes, Text Styles, Dimension
+   Style, Dimension Manager and the MLEADER dialogs; move them when touched.
 5. **Files stay under about 400 lines of production code** (tests do not
    count). `loricad-app/tests/file_sizes.rs` enforces it at 450, and keeps a
    list of files allowed to stay over, which may not grow (empty now: `view.rs`

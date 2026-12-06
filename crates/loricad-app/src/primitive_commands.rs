@@ -23,7 +23,7 @@ macro_rules! editor {
 pub fn commands() -> Vec<Command<AppState>> {
     vec![
         Command::new("format.point_style", "Point Style", |s: &mut AppState| {
-            s.show_point_style = true
+            s.command_dialogs.point_style = Some(crate::point_vars::Draft::of(s.point_style()));
         }),
         editor!("draw.boundary", "Boundary", "BOUNDARY", draw_boundary),
         editor!("draw.divide", "Divide", "DIVIDE", divide_object),
