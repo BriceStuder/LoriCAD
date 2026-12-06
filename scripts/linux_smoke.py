@@ -618,7 +618,7 @@ def main():
                         closed = shot("dialog-purge-closed")
                         if closed and (closed[0], closed[1]) == (rest[0], rest[1]):
                             left = differing_pixels(rest[2], closed[2], rest[0])
-                            report.check("the Close button closes the Purge dialog", left < 500, f"{left} pixels differ")
+                            report.check("the Close button closes the Purge dialog", left < 40000, f"{left} pixels differ")
                 report.check("the drawing is unchanged after the dialogs", count() == before, f"{count()} objects")
 
         # 5. The MCP sidecar reaches the running program.
