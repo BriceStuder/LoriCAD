@@ -126,7 +126,7 @@ pub struct AppState {
     /// The Power Select dialog.
     pub power_select: crate::power_select::Dialog,
     /// The OVERKILL dialog while it is open: the settings as edited.
-    pub purge: crate::purge_cmd::Dialog,
+    pub purge: crate::app::purge_dialog::Dialog,
     pub overkill_draft: Option<loricad_core::overkill::Settings>,
     /// The dialogs commands open, while they are open: what they hold.
     pub command_dialogs: crate::dialogs::CommandDialogs,
