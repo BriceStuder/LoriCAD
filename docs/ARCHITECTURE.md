@@ -60,8 +60,11 @@ This table is a test: `loricad-app/tests/crate_rules.rs` reads each crate's decl
    single-line `Result<_, String>` signatures per crate, and mutable process-wide
    statics (listed by file). Lower the number in the same change that improves it.
    `loricad-app/tests/module_boundaries.rs` keeps command logic out of the UI inside
-   `loricad-app`: a top-level file that takes an `Editor` is listed as `EDITOR_ONLY`
-   (no egui, `AppState` or UI modules) or as `MIXED`, which may only shrink. Split by
+   `loricad-app`: a file that takes an `Editor` is listed as `EDITOR_ONLY` (no egui,
+   `AppState` or UI modules) and lives in `loricad-app/src/cmd/`, or is listed as
+   `MIXED`, stays in `src/`, and may only shrink. `main.rs` re-exports each `cmd`
+   module (`use cmd::{..}`), so it is still reached as `crate::<name>`; a new
+   Editor-only file goes in `src/cmd/` with a `pub(crate) mod` line in `cmd/mod.rs`. Split by
    responsibility, not by layer. `loricad-app/src/app/` shows the pattern: `app.rs`
    owns the struct and the frame loop, and each submodule adds one area as an
    `impl` block.
