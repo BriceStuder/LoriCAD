@@ -28,8 +28,8 @@ pub(super) fn encode(value: &impl serde::Serialize) -> Result<serde_json::Value,
 /// wherever operations are read.
 pub(super) fn sync(state: &mut AppState) {
     super::selection_request::expire(state);
-    for (id, serial, uid) in state.file_ops.running_commands() {
-        let running = state.command_serial == serial && state.command_running();
+    for (id, serial, uid) in state.automation.file_ops.running_commands() {
+        let running = state.automation.command_serial == serial && state.command_running();
         if running {
             let prompt = state.waiting().map(|ask| {
                 ask.message
@@ -38,7 +38,7 @@ pub(super) fn sync(state: &mut AppState) {
                     .take(PROMPT_MAX)
                     .collect::<String>()
             });
-            if let Some(op) = state.file_ops.get_mut(id) {
+            if let Some(op) = state.automation.file_ops.get_mut(id) {
                 op.waiting_for = prompt;
             }
             continue;
@@ -49,24 +49,25 @@ pub(super) fn sync(state: &mut AppState) {
             .find(|d| d.uid == uid)
             .map(|d| d.session.revision());
         let outcome = state.command_end(serial);
-        if let Some(op) = state.file_ops.get_mut(id) {
+        if let Some(op) = state.automation.file_ops.get_mut(id) {
             op.waiting_for = None;
             op.revision = revision;
         }
         let selection = state
+            .automation
             .file_ops
             .get(id)
             .is_some_and(|op| op.kind == Kind::Selection);
         match outcome {
             Some(Outcome::Completed) if selection => super::selection_request::settle(state, id),
-            Some(Outcome::Completed) => state.file_ops.succeed(id, Vec::new()),
-            Some(Outcome::Crashed) => state.file_ops.fail(
+            Some(Outcome::Completed) => state.automation.file_ops.succeed(id, Vec::new()),
+            Some(Outcome::Crashed) => state.automation.file_ops.fail(
                 id,
                 ErrorCode::OperationFailed,
                 "The command stopped unexpectedly.",
             ),
             // Cancelled by the user, or replaced by another command.
-            Some(Outcome::Cancelled) | None => state.file_ops.cancel(id),
+            Some(Outcome::Cancelled) | None => state.automation.file_ops.cancel(id),
         }
     }
 }
@@ -141,12 +142,16 @@ pub fn start(
     // Let it ask its first question, so the answer can say what it is.
     state.pump_command_for(FIRST_PROMPT_WAIT);
     let uid = state.docs[index].uid;
-    let serial = state.command_serial;
-    let id = state
-        .file_ops
-        .add_command(caller.grant_id, caller.client, command.id, uid, serial);
+    let serial = state.automation.command_serial;
+    let id = state.automation.file_ops.add_command(
+        caller.grant_id,
+        caller.client,
+        command.id,
+        uid,
+        serial,
+    );
     sync(state);
-    match state.file_ops.get(id) {
+    match state.automation.file_ops.get(id) {
         Some(op) => encode(&op.status(instance)),
         None => Err(ApiError::new(
             ErrorCode::InternalError,
@@ -163,7 +168,7 @@ pub fn poll_events(
 ) -> Result<serde_json::Value, ApiError> {
     let args: loricad_api::event_ops::EventsArgs = parse(arguments)?;
     state.observe_events();
-    let result = state.events.since(
+    let result = state.automation.events.since(
         instance,
         args.since.map(|s| s.0),
         args.limit

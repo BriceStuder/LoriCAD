@@ -234,7 +234,7 @@ fn a_repeated_save_as_is_one_operation() {
         again["operation_id"], first["operation_id"],
         "one operation, not two"
     );
-    assert_eq!(state.file_ops.unfinished(ME.grant_id), 0);
+    assert_eq!(state.automation.file_ops.unfinished(ME.grant_id), 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

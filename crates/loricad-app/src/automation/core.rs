@@ -319,7 +319,7 @@ impl AutomationCore {
     /// Answer the queued requests, as many as fit in this frame's budget.
     /// Call once per frame from the UI thread.
     pub fn poll(&self, state: &mut AppState, registry: &Registry<AppState>) {
-        state.file_ops.expire();
+        state.automation.file_ops.expire();
         state.observe_events();
         super::command_runs::sync(state);
         self.withdraw_orphaned_requests(state);

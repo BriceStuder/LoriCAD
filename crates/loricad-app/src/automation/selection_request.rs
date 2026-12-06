@@ -326,15 +326,15 @@ pub fn start(
     state.pump_command_for(FIRST_PROMPT_WAIT);
     let uid = state.docs[index].uid;
     let deadline = Instant::now() + Duration::from_secs(u64::from(wait));
-    let id = state.file_ops.add_selection(
+    let id = state.automation.file_ops.add_selection(
         caller.grant_id,
         caller.client,
-        (uid, state.command_serial),
+        (uid, state.automation.command_serial),
         deadline,
         answer,
     );
     sync(state);
-    match state.file_ops.get(id) {
+    match state.automation.file_ops.get(id) {
         Some(op) => encode(&op.status(instance)),
         None => Err(ApiError::new(
             ErrorCode::InternalError,
@@ -347,19 +347,20 @@ pub fn start(
 /// operation with it.
 pub(super) fn settle(state: &mut AppState, id: u64) {
     let picked = state
+        .automation
         .file_ops
         .get(id)
         .and_then(|op| op.answer.as_ref())
         .and_then(|slot| slot.lock().ok()?.take());
     match picked {
         Some(picked) => {
-            if let Some(op) = state.file_ops.get_mut(id) {
+            if let Some(op) = state.automation.file_ops.get_mut(id) {
                 op.revision = Some(picked.revision);
                 op.selected = Some(picked.ids);
             }
-            state.file_ops.succeed(id, Vec::new());
+            state.automation.file_ops.succeed(id, Vec::new());
         }
-        None => state.file_ops.fail(
+        None => state.automation.file_ops.fail(
             id,
             ErrorCode::OperationFailed,
             "The selection was lost before it could be passed on.",
@@ -371,6 +372,7 @@ pub(super) fn settle(state: &mut AppState, id: u64) {
 /// reason given: the prompt leaves the screen, and the user is told.
 pub(crate) fn withdraw(state: &mut AppState, unwanted: impl Fn(u64) -> bool, reason: &str) {
     let mine: Vec<(u64, u64)> = state
+        .automation
         .file_ops
         .running_selections()
         .into_iter()
@@ -378,8 +380,8 @@ pub(crate) fn withdraw(state: &mut AppState, unwanted: impl Fn(u64) -> bool, rea
         .map(|(id, _, serial)| (id, serial))
         .collect();
     for (id, serial) in mine {
-        state.file_ops.cancel(id);
-        if state.command_serial == serial && state.command_running() {
+        state.automation.file_ops.cancel(id);
+        if state.automation.command_serial == serial && state.command_running() {
             state.cancel_command();
             state.tell(reason.to_owned());
         }
@@ -388,14 +390,14 @@ pub(crate) fn withdraw(state: &mut AppState, unwanted: impl Fn(u64) -> bool, rea
 
 /// End the requests whose time is up.
 pub(super) fn expire(state: &mut AppState) {
-    let late = state.file_ops.overdue_selections();
+    let late = state.automation.file_ops.overdue_selections();
     for (id, serial) in late {
-        state.file_ops.fail(
+        state.automation.file_ops.fail(
             id,
             ErrorCode::DeadlineExceeded,
             "The user did not finish selecting in time.",
         );
-        if state.command_serial == serial && state.command_running() {
+        if state.automation.command_serial == serial && state.command_running() {
             state.cancel_command();
             state.tell("The assistant's request timed out.".to_owned());
         }

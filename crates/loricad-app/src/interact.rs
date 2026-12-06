@@ -40,7 +40,7 @@ impl AppState {
     ) {
         self.abort_command();
         self.end_sysvar_prompt();
-        self.command_serial += 1;
+        self.automation.command_serial += 1;
         let pickset = self.docs[self.active].selection.iter().copied().collect();
         let context = Context::default()
             .with(Arc::clone(self.defaults()))

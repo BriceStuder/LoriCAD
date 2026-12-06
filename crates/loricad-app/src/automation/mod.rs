@@ -15,6 +15,7 @@ mod command_runs;
 #[cfg(test)]
 mod command_tests;
 mod connection;
+mod consent;
 #[cfg(test)]
 pub(crate) mod consent_support;
 mod construct;
@@ -78,6 +79,7 @@ mod settings_page;
 mod setup;
 #[cfg(test)]
 mod socket_tests;
+mod state;
 mod summary;
 #[cfg(test)]
 mod summary_tests;
@@ -89,8 +91,8 @@ mod ui_tests;
 
 pub use self::core::{fresh_instance_id, AutomationCore, InProcess};
 pub use self::grants::Coverage;
+pub use consent::{answer_consent, consent_text};
 pub use events::EventLog;
-pub use file_ops::{answer_consent, consent_text};
 pub use file_state::FileOps;
 pub use guard::Caller;
 pub use host::SocketServer;
@@ -100,6 +102,7 @@ pub use policy::classified;
 pub use read::handle_read;
 pub(crate) use selection_request::withdraw as withdraw_selection_requests;
 pub use settings_page::{page as settings_page, ConnectionRow};
+pub use state::AutomationState;
 
 use loricad_api::{ops, ApiError};
 use loricad_commands::Registry;
@@ -123,6 +126,7 @@ pub fn dispatch(
         return route(state, registry, instance, caller, operation, arguments);
     };
     match state
+        .automation
         .replays
         .look(caller.grant_id, operation, &key, &arguments)
     {
@@ -140,6 +144,7 @@ pub fn dispatch(
     );
     if let Ok(answer) = &result {
         state
+            .automation
             .replays
             .keep(caller.grant_id, operation, &key, &arguments, answer);
     }
