@@ -5,35 +5,35 @@ use super::*;
 #[test]
 fn text_styles_keep_to_their_width() {
     let mut app = app();
-    app.state.show_text_styles = true;
+    app.state.command_dialogs.text_styles = true;
     keeps_to_its_width(&mut app, "Text Style");
 }
 
 #[test]
 fn dimension_styles_keep_to_their_width() {
     let mut app = app();
-    app.state.show_dim_manager = true;
+    app.state.command_dialogs.dim_manager = true;
     keeps_to_its_width(&mut app, "Dimension Style Manager");
 }
 
 #[test]
 fn multileader_styles_keep_to_their_width() {
     let mut app = app();
-    app.state.mleader_dialogs.manager = true;
+    app.state.command_dialogs.mleader.manager = true;
     keeps_to_its_width(&mut app, "Multileader Style Manager");
 }
 
 #[test]
 fn linetypes_keep_to_their_width() {
     let mut app = app();
-    app.state.show_linetypes = true;
+    app.state.command_dialogs.linetypes = true;
     keeps_to_its_width(&mut app, "Linetype Manager");
 }
 
 #[test]
 fn new_text_style_keeps_to_its_width() {
     let mut app = app();
-    app.state.show_text_styles = true;
+    app.state.command_dialogs.text_styles = true;
     app.text_style_new = Some("Style1".into());
     keeps_to_its_width(&mut app, "New Text Style");
 }
@@ -53,7 +53,7 @@ fn dimension_style_prompts_keep_to_their_width() {
 #[test]
 fn dimension_style_keeps_to_its_width_on_every_tab() {
     let mut app = app();
-    app.state.show_dim_style = true;
+    app.state.command_dialogs.dim_style = true;
     let title = format!("Modify Dimension Style: {}", app.state.dim_style().name);
     keeps_to_its_width(&mut app, &title);
     for tab in 0..7 {
@@ -81,7 +81,7 @@ fn multileader_style_prompts_keep_to_their_width() {
 #[test]
 fn multileader_style_keeps_to_its_width_on_every_tab() {
     let mut app = app();
-    app.state.mleader_dialogs.style = true;
+    app.state.command_dialogs.mleader.style = true;
     let title = format!(
         "Modify Multileader Style: {}",
         app.state.mleader_style().name

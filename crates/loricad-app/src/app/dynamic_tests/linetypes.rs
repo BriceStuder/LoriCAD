@@ -19,11 +19,11 @@ fn run(app: &mut LoriCADApp, ctx: &egui::Context, events: Vec<Event>, time: f64)
 fn the_manager_works_on_a_draft_and_escape_drops_it() {
     let (mut app, ctx) = (app(), egui::Context::default());
     app.theme.apply(&ctx);
-    app.state.show_linetypes = true;
+    app.state.command_dialogs.linetypes = true;
     run(&mut app, &ctx, Vec::new(), 0.0);
     assert!(app.linetype_draft.is_some(), "the dialog works on a draft");
     run(&mut app, &ctx, key(Key::Escape), 0.1);
-    assert!(!app.state.show_linetypes);
+    assert!(!app.state.command_dialogs.linetypes);
     assert!(app.linetype_draft.is_none());
     assert!(app.state.session().document().linetypes().is_stock());
 }
@@ -32,10 +32,10 @@ fn the_manager_works_on_a_draft_and_escape_drops_it() {
 fn the_command_and_its_aliases_open_it() {
     let mut app = app();
     for alias in ["LINETYPE", "LT", "ltype", "DDLTYPE"] {
-        app.state.show_linetypes = false;
+        app.state.command_dialogs.linetypes = false;
         let id = app.state.cmd_submit(alias).expect(alias);
         let _ = app.registry.execute(id, &mut app.state);
-        assert!(app.state.show_linetypes, "{alias}");
+        assert!(app.state.command_dialogs.linetypes, "{alias}");
     }
 }
 

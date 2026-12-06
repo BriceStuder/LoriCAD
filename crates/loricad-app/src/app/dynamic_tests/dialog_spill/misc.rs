@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn settings_keep_to_their_width_on_every_tab() {
     let mut app = app();
-    app.state.show_settings = true;
+    app.state.command_dialogs.settings_open = true;
     for tab in 0..crate::settings_ui::tabs().len() {
         app.settings_tab = tab;
         let spill = spill_of(&mut app, "Settings");
@@ -28,7 +28,7 @@ fn purge_keeps_to_its_width_on_both_tabs() {
         crate::app::purge_dialog::Tab::Purgeable,
         crate::app::purge_dialog::Tab::NonPurgeable,
     ] {
-        app.state.purge.tab = tab;
+        app.state.command_dialogs.purge.tab = tab;
         let spill = spill_of(&mut app, "Purge");
         assert!(spill < 0.5, "a tab spilled {spill}");
     }

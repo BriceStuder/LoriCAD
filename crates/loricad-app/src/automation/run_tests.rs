@@ -150,7 +150,7 @@ fn it_never_cuts_in_on_what_the_user_is_doing() {
     );
 
     let mut state = AppState::new();
-    state.show_settings = true;
+    state.command_dialogs.settings_open = true;
     assert_eq!(
         start(&mut state, "draw.circle").unwrap_err().code,
         ErrorCode::OperationBusy

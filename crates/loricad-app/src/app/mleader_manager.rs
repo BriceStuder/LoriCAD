@@ -61,7 +61,7 @@ impl LoriCADApp {
 
     /// The window opened by `annotate.mleaderstyle`.
     pub(super) fn mleader_manager_window(&mut self, ctx: &egui::Context) {
-        if !self.state.mleader_dialogs.manager {
+        if !self.state.command_dialogs.mleader.manager {
             self.mleader_windows.manager = None;
             return;
         }
@@ -76,7 +76,7 @@ impl LoriCADApp {
             ui_state.selected = current.id;
         }
         let (mut open, mut choice) = (true, None);
-        let covered = ui_state.prompt.is_some() || self.state.mleader_dialogs.style;
+        let covered = ui_state.prompt.is_some() || self.state.command_dialogs.mleader.style;
         let can_delete = self.state.can_delete_mleader_style(ui_state.selected);
         let shown = styles
             .iter()
@@ -177,7 +177,7 @@ impl LoriCADApp {
         ui.problem = None;
         match choice {
             Some(Choice::Close) => {
-                self.state.mleader_dialogs.manager = false;
+                self.state.command_dialogs.mleader.manager = false;
                 return;
             }
             Some(Choice::SetCurrent) => self.state.set_current_mleader_style(ui.selected),
@@ -188,8 +188,8 @@ impl LoriCADApp {
                 });
             }
             Some(Choice::Modify) => {
-                self.state.mleader_dialogs.edit = MLeaderEdit::Named(ui.selected);
-                self.state.mleader_dialogs.style = true;
+                self.state.command_dialogs.mleader.edit = MLeaderEdit::Named(ui.selected);
+                self.state.command_dialogs.mleader.style = true;
             }
             Some(Choice::Rename) => {
                 let name = styles
@@ -214,9 +214,9 @@ impl LoriCADApp {
                         .cloned()
                         .unwrap_or_else(MLeaderStyle::standard);
                     let name = name.trim().to_owned();
-                    self.state.mleader_dialogs.edit =
+                    self.state.command_dialogs.mleader.edit =
                         MLeaderEdit::New(Box::new(MLeaderStyle { name, ..base }));
-                    self.state.mleader_dialogs.style = true;
+                    self.state.command_dialogs.mleader.style = true;
                 }
                 Some(Prompt::Rename { id, name }) => {
                     if let Err(problem) = self.state.rename_mleader_style(id, &name) {
@@ -361,7 +361,7 @@ impl LoriCADApp {
                 start: id,
             }
         };
-        self.state.mleader_dialogs.manager = true;
+        self.state.command_dialogs.mleader.manager = true;
         self.mleader_windows.manager = Some(Ui {
             selected: id,
             prompt: Some(prompt),

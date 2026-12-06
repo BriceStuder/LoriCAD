@@ -202,7 +202,11 @@ fn commands_that_are_interactive_or_denied_do_not_run() {
         assert_eq!(error.code, ErrorCode::CommandNotAutomatable, "{id}");
         assert_eq!(error.details["policy"], policy, "{id}");
     }
-    assert!(!state.quit.exit_requested && !state.show_settings && !state.command_running());
+    assert!(
+        !state.quit.exit_requested
+            && !state.command_dialogs.settings_open
+            && !state.command_running()
+    );
     assert_eq!(state.session().document().len(), objects);
     assert!(state.session().history().can_undo(), "undo was not run");
 }
@@ -263,11 +267,11 @@ fn the_scopes_keep_listing_apart_from_running() {
 #[test]
 fn a_command_waits_while_a_dialog_is_open() {
     let mut state = AppState::new();
-    state.show_settings = true;
+    state.command_dialogs.settings_open = true;
     let args = json!({"command_id": "view.grid", "document_id": "active"});
     let error = call(&mut state, "commands.invoke", args.clone()).unwrap_err();
     assert_eq!(error.code, ErrorCode::OperationBusy);
     assert!(error.retryable && state.settings.show_grid);
-    state.show_settings = false;
+    state.command_dialogs.settings_open = false;
     assert!(call(&mut state, "commands.invoke", args).is_ok());
 }

@@ -50,7 +50,7 @@ enum Choice {
 impl LoriCADApp {
     /// The window opened by `format.linetype`.
     pub(super) fn linetype_window(&mut self, ctx: &egui::Context) {
-        if !self.state.show_linetypes {
+        if !self.state.command_dialogs.linetypes {
             self.linetype_draft = None;
             return;
         }
@@ -123,9 +123,9 @@ impl LoriCADApp {
         match choice {
             Some(Choice::Ok) => {
                 self.state.set_linetypes(draft.table, draft.scale);
-                self.state.show_linetypes = false;
+                self.state.command_dialogs.linetypes = false;
             }
-            Some(Choice::Cancel) => self.state.show_linetypes = false,
+            Some(Choice::Cancel) => self.state.command_dialogs.linetypes = false,
             Some(Choice::Load) => {
                 draft.load = Some(LoadState::stock());
                 self.linetype_draft = Some(draft);
@@ -258,7 +258,7 @@ impl LoriCADApp {
             selected: None,
             load: Some(LoadState::stock()),
         };
-        self.state.show_linetypes = true;
+        self.state.command_dialogs.linetypes = true;
         self.linetype_draft = Some(draft);
     }
 }

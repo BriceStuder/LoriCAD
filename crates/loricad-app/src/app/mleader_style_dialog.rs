@@ -34,11 +34,11 @@ enum Choice {
 impl LoriCADApp {
     /// The window opened from the Multileader Style Manager.
     pub(super) fn mleader_style_window(&mut self, ctx: &egui::Context) {
-        if !self.state.mleader_dialogs.style {
+        if !self.state.command_dialogs.mleader.style {
             self.mleader_windows.draft = None;
             return;
         }
-        let edit = self.state.mleader_dialogs.edit.clone();
+        let edit = self.state.command_dialogs.mleader.edit.clone();
         let mut draft = self.mleader_windows.draft.take().unwrap_or_else(|| {
             let doc = self.state.session().document();
             let style = match &edit {
@@ -99,7 +99,7 @@ impl LoriCADApp {
             choice = Some(Choice::Cancel);
         }
         if std::mem::take(&mut draft.want_text_styles) {
-            self.state.show_text_styles = true;
+            self.state.command_dialogs.text_styles = true;
         }
         match choice {
             Some(Choice::Ok) => {
@@ -123,7 +123,7 @@ impl LoriCADApp {
     }
 
     fn close_mleader_style(&mut self) {
-        self.state.mleader_dialogs.style = false;
-        self.state.mleader_dialogs.edit = MLeaderEdit::Current;
+        self.state.command_dialogs.mleader.style = false;
+        self.state.command_dialogs.mleader.edit = MLeaderEdit::Current;
     }
 }

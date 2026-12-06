@@ -49,7 +49,7 @@ enum Choice {
 impl LoriCADApp {
     /// The window opened by `dim.style`.
     pub(super) fn dim_manager_window(&mut self, ctx: &egui::Context) {
-        if !self.state.show_dim_manager {
+        if !self.state.command_dialogs.dim_manager {
             self.dim_manager = None;
             return;
         }
@@ -65,7 +65,7 @@ impl LoriCADApp {
             ui_state.selected = current.clone();
         }
         let (mut open, mut choice) = (true, None);
-        let covered = ui_state.prompt.is_some() || self.state.show_dim_style;
+        let covered = ui_state.prompt.is_some() || self.state.command_dialogs.dim_style;
         let can_delete = self.state.can_delete_dim_style(&ui_state.selected);
         let doc = self.state.session().document();
         let in_use: Vec<String> = styles
@@ -191,7 +191,7 @@ impl LoriCADApp {
         ui.problem = None;
         match choice {
             Some(Choice::Close) => {
-                self.state.show_dim_manager = false;
+                self.state.command_dialogs.dim_manager = false;
                 return;
             }
             Some(Choice::SetCurrent) => self.state.set_current_dim_style(&ui.selected),
@@ -202,8 +202,8 @@ impl LoriCADApp {
                 });
             }
             Some(Choice::Modify) => {
-                self.state.dim_edit = DimEdit::Named(ui.selected.clone());
-                self.state.show_dim_style = true;
+                self.state.command_dialogs.dim_edit = DimEdit::Named(ui.selected.clone());
+                self.state.command_dialogs.dim_style = true;
             }
             Some(Choice::Rename) => {
                 ui.prompt = Some(Prompt::Rename {
@@ -224,8 +224,9 @@ impl LoriCADApp {
                         .unwrap_or_default();
                     let name = name.trim().to_owned();
                     ui.selected = name.clone();
-                    self.state.dim_edit = DimEdit::New(Box::new(DimStyle { name, ..base }));
-                    self.state.show_dim_style = true;
+                    self.state.command_dialogs.dim_edit =
+                        DimEdit::New(Box::new(DimStyle { name, ..base }));
+                    self.state.command_dialogs.dim_style = true;
                 }
                 Some(Prompt::Rename { from, name }) => {
                     match self.state.rename_dim_style(&from, &name) {
@@ -378,7 +379,7 @@ impl LoriCADApp {
                 start: name.clone(),
             }
         };
-        self.state.show_dim_manager = true;
+        self.state.command_dialogs.dim_manager = true;
         self.dim_manager = Some(Ui {
             selected: name,
             in_use_only: false,

@@ -28,11 +28,11 @@ enum Choice {
 impl LoriCADApp {
     /// The window opened by `dim.style`.
     pub(super) fn dim_style_window(&mut self, ctx: &egui::Context) {
-        if !self.state.show_dim_style {
+        if !self.state.command_dialogs.dim_style {
             self.dim_style_draft = None;
             return;
         }
-        let edit = self.state.dim_edit.clone();
+        let edit = self.state.command_dialogs.dim_edit.clone();
         let mut draft = self.dim_style_draft.take().unwrap_or_else(|| {
             let doc = self.state.session().document();
             Draft::new(&match &edit {
@@ -95,7 +95,7 @@ impl LoriCADApp {
             choice = Some(Choice::Cancel);
         }
         if std::mem::take(&mut draft.want_text_styles) {
-            self.state.show_text_styles = true;
+            self.state.command_dialogs.text_styles = true;
         }
         match choice {
             Some(Choice::Ok) => {
@@ -111,12 +111,12 @@ impl LoriCADApp {
                         }
                     }
                 }
-                self.state.show_dim_style = false;
-                self.state.dim_edit = DimEdit::Current;
+                self.state.command_dialogs.dim_style = false;
+                self.state.command_dialogs.dim_edit = DimEdit::Current;
             }
             Some(Choice::Cancel) => {
-                self.state.show_dim_style = false;
-                self.state.dim_edit = DimEdit::Current;
+                self.state.command_dialogs.dim_style = false;
+                self.state.command_dialogs.dim_edit = DimEdit::Current;
             }
             None => self.dim_style_draft = Some(draft),
         }

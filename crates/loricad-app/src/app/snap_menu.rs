@@ -88,7 +88,7 @@ impl LoriCADApp {
         }
         if settings {
             self.settings_tab = crate::settings_ui::DRAFTING_TAB;
-            self.state.show_settings = true;
+            self.state.command_dialogs.settings_open = true;
         }
         if word.is_some() || settings || outside {
             self.state.pointer.snap_menu = None;

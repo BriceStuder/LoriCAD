@@ -245,7 +245,7 @@ impl LoriCADApp {
                             ui.separator();
                             if ui.button(t!("Object Snap Settings...")).clicked() {
                                 self.settings_tab = crate::settings_ui::DRAFTING_TAB;
-                                self.state.show_settings = true;
+                                self.state.command_dialogs.settings_open = true;
                                 done = true;
                             }
                         });
@@ -299,7 +299,7 @@ impl LoriCADApp {
         match pick {
             Some("") => {
                 self.settings_tab = crate::settings_ui::DRAFTING_TAB;
-                self.state.show_settings = true;
+                self.state.command_dialogs.settings_open = true;
             }
             Some(id) => *clicked = Some(id),
             None => {}

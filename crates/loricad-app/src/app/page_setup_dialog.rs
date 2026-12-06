@@ -21,7 +21,7 @@ enum Choice {
 
 impl LoriCADApp {
     pub(super) fn page_setup_window(&mut self, ctx: &egui::Context) {
-        let Some(mut draft) = self.state.page_setup.take() else {
+        let Some(mut draft) = self.state.command_dialogs.page_setup.take() else {
             return;
         };
         let theme = &self.theme;
@@ -85,13 +85,13 @@ impl LoriCADApp {
                 }
                 Err(why) => {
                     ctx.data_mut(|d| d.insert_temp(error_id, why));
-                    self.state.page_setup = Some(draft);
+                    self.state.command_dialogs.page_setup = Some(draft);
                 }
             },
             Some(Choice::Cancel) => {
                 ctx.data_mut(|d| d.remove_temp::<String>(error_id));
             }
-            None => self.state.page_setup = Some(draft),
+            None => self.state.command_dialogs.page_setup = Some(draft),
         }
     }
 }

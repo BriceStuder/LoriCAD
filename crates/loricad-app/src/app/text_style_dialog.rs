@@ -60,7 +60,7 @@ enum Choice {
 impl LoriCADApp {
     /// The window opened by `annotate.textstyle`.
     pub(super) fn text_style_window(&mut self, ctx: &egui::Context) {
-        if !self.state.show_text_styles {
+        if !self.state.command_dialogs.text_styles {
             self.text_style_draft = None;
             self.text_style_new = None;
             return;
@@ -185,7 +185,7 @@ impl LoriCADApp {
                 draft.selected = draft.current;
                 self.text_style_draft = Some(draft);
             }
-            Some(Choice::Cancel) => self.state.show_text_styles = false,
+            Some(Choice::Cancel) => self.state.command_dialogs.text_styles = false,
             Some(Choice::SetCurrent) => {
                 draft.current = draft.selected;
                 self.text_style_draft = Some(draft);
