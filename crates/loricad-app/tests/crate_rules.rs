@@ -13,6 +13,10 @@
 //! `loricad-api` and nothing else of ours, so the assistant can reach a drawing
 //! only through the operations that outside programs use, with the same
 //! scopes, checks and limits.
+//!
+//! HTTP (`ureq`) is allowed in two crates only: `loricad-agent`, for the
+//! model provider it carries (`mistral/`), and `loricad-app`, for the update
+//! check. Every other crate lists it under `never`.
 
 use std::collections::HashMap;
 use std::process::Command;
@@ -28,8 +32,6 @@ struct Rule {
     never: &'static [&'static str],
 }
 
-const UI: &[&str] = &["egui", "eframe"];
-
 /// Every crate of the workspace, with its rule. A crate missing here fails,
 /// so a new one gets a rule when it is added.
 fn rules() -> HashMap<&'static str, Rule> {
@@ -39,7 +41,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             Rule {
                 level: 0,
                 only: Some(&[]),
-                never: &["egui", "eframe", "rmcp", "interprocess"],
+                never: &["egui", "eframe", "rmcp", "interprocess", "ureq"],
             },
         ),
         (
@@ -47,7 +49,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             Rule {
                 level: 0,
                 only: Some(&[]),
-                never: UI,
+                never: &["egui", "eframe", "ureq"],
             },
         ),
         (
@@ -55,7 +57,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             Rule {
                 level: 0,
                 only: Some(&[]),
-                never: UI,
+                never: &["egui", "eframe", "ureq"],
             },
         ),
         (
@@ -63,7 +65,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             Rule {
                 level: 1,
                 only: Some(&["loricad-core"]),
-                never: UI,
+                never: &["egui", "eframe", "ureq"],
             },
         ),
         (
@@ -71,7 +73,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             Rule {
                 level: 1,
                 only: Some(&["loricad-core", "loricad-dwg", "loricad-raster"]),
-                never: &["egui", "eframe", "loricad-app"],
+                never: &["egui", "eframe", "loricad-app", "ureq"],
             },
         ),
         (
@@ -79,7 +81,14 @@ fn rules() -> HashMap<&'static str, Rule> {
             Rule {
                 level: 1,
                 only: Some(&["loricad-core"]),
-                never: &["egui", "eframe", "rmcp", "interprocess", "loricad-app"],
+                never: &[
+                    "egui",
+                    "eframe",
+                    "rmcp",
+                    "interprocess",
+                    "loricad-app",
+                    "ureq",
+                ],
             },
         ),
         (
@@ -87,7 +96,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             Rule {
                 level: 2,
                 only: None,
-                never: &["loricad-app"],
+                never: &["loricad-app", "ureq"],
             },
         ),
         (
@@ -106,7 +115,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             Rule {
                 level: 2,
                 only: None,
-                never: &["loricad-core", "loricad-app"],
+                never: &["loricad-core", "loricad-app", "ureq"],
             },
         ),
         (
@@ -114,7 +123,7 @@ fn rules() -> HashMap<&'static str, Rule> {
             Rule {
                 level: 2,
                 only: Some(&["loricad-api"]),
-                never: &["loricad-app", "loricad-core", "egui", "eframe"],
+                never: &["loricad-app", "loricad-core", "egui", "eframe", "ureq"],
             },
         ),
         (
