@@ -116,8 +116,8 @@ pub struct View {
     point_prompt: Option<PointPrompt>,
     /// Set while a running command waits for objects to be selected.
     selecting_objects: bool,
-    show_group_frames: bool,
-    group_frames: Option<group_paint::Frames>,
+    group_frames: group_paint::Frames,
+    /// Tab cycling between the snap points under the pointer.
     snap_cycle: snap_choice::Cycle,
     /// What the pointer paused over (Extension and Parallel).
     snap_acquire: acquire::Acquire,
@@ -377,6 +377,7 @@ impl View {
             self.paint_xref_markers(&painter, rect, style, document);
             self.paint_clip_frames(&painter, rect, style, document);
         }
+        // Inside a viewport the model is only drawn within its window.
         let painter = match self.clip {
             Some(clip) => painter.with_clip_rect(clip.intersect(rect)),
             None => painter,
@@ -416,7 +417,6 @@ impl View {
             };
             self.paint_cursor(ui, rect, at, shape, over, document.ccs());
         }
-
         let double_click = (selecting
             && !in_layout
             && !on_grip

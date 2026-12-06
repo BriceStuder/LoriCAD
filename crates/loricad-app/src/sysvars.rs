@@ -63,11 +63,11 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "PICKSTYLE",
-            key!("Group selection: 0 off, 1 on"),
-            (0, 1),
+            key!("Pick style: 1 selects whole groups, 2 selects associative hatches with their boundaries, 3 both"),
+            (0, 3),
             |s| flag(s.settings.select_groups),
             |s, v| {
-                s.settings.select_groups = int(v) == 1;
+                s.settings.select_groups = int(v) & 1 == 1;
                 Ok(())
             },
         ),

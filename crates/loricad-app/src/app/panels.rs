@@ -297,6 +297,7 @@ impl PanelViewer<'_> {
         if !matches!(self.command_line_strip, Some((dock::Strip::Below, _))) {
             self.layout_tabs(ui);
         }
+        // After the layout tabs, which may have changed the space this frame.
         let (space, settings) = (self.state.space(), &self.state.settings);
         self.style = canvas_style::canvas_style(&self.theme.colors, space, settings);
         let crosshair = self.state.settings.crosshair();

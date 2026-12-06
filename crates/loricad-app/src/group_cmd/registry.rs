@@ -39,7 +39,8 @@ pub(crate) fn commands() -> Vec<Command<AppState>> {
             },
         )
         .checked(|s| s.settings.select_groups)
-        .key("Ctrl+H"),
+        .key("Ctrl+H")
+        .transparent(),
         Command::new(
             "group.bounding_box",
             "Group Bounding Box",

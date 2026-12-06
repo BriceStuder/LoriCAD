@@ -1,6 +1,9 @@
 //! Selection commands written against the `Editor`: pick a region by its
 //! points, and the objects it covers join (or leave) the selection.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
 use loricad_canvas::Region;
 use loricad_commands::{Answer, Cancelled, Editor, GhostStyle, PointOptions};
 use loricad_core::{Entity, Point};
@@ -9,8 +12,28 @@ use loricad_ui::key;
 use crate::text::plural;
 use loricad_commands::Wording;
 
-#[derive(Clone, Copy)]
-pub(crate) struct GroupSelection(pub bool);
+/// Whether picking an object selects its whole group. Shared with the
+/// application, so Ctrl+H changes a running command's next pick.
+#[derive(Clone, Default)]
+pub(crate) struct GroupSelection {
+    pub(crate) enabled: Arc<AtomicBool>,
+    /// Held by a command that must pick single objects whatever the setting.
+    single: Arc<AtomicBool>,
+}
+
+impl GroupSelection {
+    pub(crate) fn on(&self) -> bool {
+        self.enabled.load(Ordering::Relaxed) && !self.single.load(Ordering::Relaxed)
+    }
+
+    /// Pick one object at a time while `pick` runs.
+    pub(crate) fn single<T>(&self, pick: impl FnOnce() -> T) -> T {
+        self.single.store(true, Ordering::Relaxed);
+        let result = pick();
+        self.single.store(false, Ordering::Relaxed);
+        result
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -114,7 +137,7 @@ fn select_by_points(ed: &mut Editor, kind: Kind) -> Result<(), Cancelled> {
                 let groups = ed
                     .context()
                     .get::<GroupSelection>()
-                    .is_some_and(|setting| setting.0);
+                    .is_some_and(|setting| setting.on());
                 let ids = ed.read(move |doc| {
                     let ids = loricad_canvas::select_in(doc, &region);
                     if groups {

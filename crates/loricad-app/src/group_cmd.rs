@@ -1,11 +1,14 @@
 //! Group commands work on membership records, leaving object geometry alone.
 
+mod edit;
 pub(crate) mod registry;
+
+pub use edit::{group_edit, group_manager};
 
 use std::collections::HashSet;
 
 use loricad_commands::{Answer, Cancelled, Editor, Options, SetGroups};
-use loricad_core::{group_key, Document, EntityId, ObjectGroup};
+use loricad_core::{group_key, EntityId, ObjectGroup};
 use loricad_ui::key;
 
 pub fn group(ed: &mut Editor) -> Result<(), Cancelled> {
@@ -41,14 +44,14 @@ pub fn named_group(ed: &mut Editor) -> Result<(), Cancelled> {
     create(ed, name, description, ids)
 }
 
-fn description_prompt(ed: &Editor) -> Result<String, Cancelled> {
+pub(super) fn description_prompt(ed: &Editor) -> Result<String, Cancelled> {
     match ed.ask_string(key!("Enter a group description"))? {
         Answer::Value(value) => Ok(value),
         _ => Ok(String::new()),
     }
 }
 
-fn valid_name(name: &str) -> bool {
+pub(super) fn valid_name(name: &str) -> bool {
     !name.trim().is_empty()
         && !name.starts_with('*')
         && !name
@@ -160,7 +163,7 @@ pub fn ungroup(ed: &mut Editor) -> Result<(), Cancelled> {
     Ok(())
 }
 
-fn read_name(ed: &Editor) -> Result<String, Cancelled> {
+pub(super) fn read_name(ed: &Editor) -> Result<String, Cancelled> {
     loop {
         let name = ed.get_string(key!("Enter a group name or ? to list groups"))?;
         if name != "?" {
@@ -170,7 +173,7 @@ fn read_name(ed: &Editor) -> Result<String, Cancelled> {
     }
 }
 
-fn list(ed: &Editor) -> Result<(), Cancelled> {
+pub(super) fn list(ed: &Editor) -> Result<(), Cancelled> {
     let groups = ed.read(|doc| {
         doc.groups()
             .iter()
@@ -190,7 +193,7 @@ fn list(ed: &Editor) -> Result<(), Cancelled> {
     Ok(())
 }
 
-fn dissolve(ed: &mut Editor, names: Vec<String>) -> Result<(), Cancelled> {
+pub(super) fn dissolve(ed: &mut Editor, names: Vec<String>) -> Result<(), Cancelled> {
     let found = ed.transaction("Ungroup", move |tx| {
         let mut groups = tx.document().groups().to_vec();
         let mut changed = false;
@@ -225,189 +228,5 @@ fn dissolve(ed: &mut Editor, names: Vec<String>) -> Result<(), Cancelled> {
     Ok(())
 }
 
-pub fn group_manager(ed: &mut Editor) -> Result<(), Cancelled> {
-    list(ed)?;
-    let name = read_name(ed)?;
-    match ed
-        .get_keyword(
-            Options::new(key!("Group action"))
-                .keyword("Select", "S")
-                .keyword("Edit", "E")
-                .keyword("Ungroup", "U")
-                .default("Select".to_owned()),
-        )?
-        .as_str()
-    {
-        "Edit" => edit_named(ed, name),
-        "Ungroup" => dissolve(ed, vec![name]),
-        _ => {
-            let ids = ed.read(move |doc| {
-                doc.group_entities(&name)
-                    .into_iter()
-                    .filter(|&id| {
-                        doc.object(id).is_some_and(|o| {
-                            o.layout == doc.active_layout() && doc.is_selectable(o)
-                        })
-                    })
-                    .collect::<Vec<_>>()
-            })?;
-            if ids.is_empty() {
-                ed.say(key!("No selectable members in the current space."));
-            } else {
-                ed.select(ids);
-            }
-            Ok(())
-        }
-    }
-}
-
-pub fn group_edit(ed: &mut Editor) -> Result<(), Cancelled> {
-    let names = ed.read({
-        let ids = ed.pickset().to_vec();
-        move |doc| names_for(doc, &ids)
-    })?;
-    let name = if names.len() == 1 {
-        names[0].clone()
-    } else {
-        match ed.ask_object(Options::new(key!("Select a group to edit")).keyword("Name", "N"))? {
-            Answer::Value(object) => {
-                let names = ed.read(move |doc| names_for(doc, &[object.id]))?;
-                let Some(first) = names.first() else {
-                    ed.say(key!("The selection contains no group."));
-                    return Ok(());
-                };
-                first.clone()
-            }
-            Answer::Keyword(_) => read_name(ed)?,
-            Answer::Enter => return Ok(()),
-        }
-    };
-    edit_named(ed, name)
-}
-
-fn names_for(doc: &Document, ids: &[EntityId]) -> Vec<String> {
-    doc.outer_groups(doc.groups_containing(ids))
-        .iter()
-        .map(|g| g.name.clone())
-        .collect()
-}
-
-fn edit_named(ed: &mut Editor, name: String) -> Result<(), Cancelled> {
-    if !ed.read({
-        let name = name.clone();
-        move |doc| doc.group(&name).is_some()
-    })? {
-        ed.say(key!("Group not found."));
-        return Ok(());
-    }
-    let op = ed.get_keyword(
-        Options::new(key!("Edit group"))
-            .keyword("Add", "A")
-            .keyword("Remove", "R")
-            .keyword("AddGroup", "AG")
-            .keyword("RemoveGroup", "RG")
-            .keyword("Rename", "N")
-            .keyword("Description", "D")
-            .keyword("Selectable", "S"),
-    )?;
-    let mut ids = Vec::new();
-    let mut text = String::new();
-    match op.as_str() {
-        "Add" | "Remove" => {
-            ed.deselect(ed.pickset().to_vec());
-            ids = ed.get_selection(key!(
-                "Select individual objects (turn group selection off to pick members separately)"
-            ))?;
-        }
-        "Rename" => text = ed.get_string(key!("Enter a new group name"))?,
-        "Description" => text = description_prompt(ed)?,
-        "AddGroup" | "RemoveGroup" => text = read_name(ed)?,
-        _ => {}
-    }
-    let error = ed.transaction("Edit group", move |tx| {
-        let doc = tx.document();
-        let key = group_key(&name);
-        let mut groups = doc.groups().to_vec();
-        let i = groups
-            .iter()
-            .position(|g| group_key(&g.name) == key)
-            .ok_or(Cancelled)?;
-        let group = &mut groups[i];
-        match op.as_str() {
-            "Add" => {
-                let space = doc
-                    .group_entities(&name)
-                    .first()
-                    .and_then(|&id| doc.object(id))
-                    .map(|o| o.layout);
-                if ids
-                    .iter()
-                    .any(|&id| doc.object(id).map(|o| o.layout) != space)
-                {
-                    return Ok(Some(key!("Group members must be in the same space.")));
-                }
-                group.entities.extend(ids);
-            }
-            "Remove" => group.entities.retain(|id| !ids.contains(id)),
-            "Selectable" => group.selectable = !group.selectable,
-            "Description" => group.description = text,
-            "Rename" => {
-                let renamed = group_key(&text);
-                if !valid_name(text.trim()) || (renamed != key && doc.group(&text).is_some()) {
-                    return Ok(Some(key!(
-                        "Invalid group name or a group with that name already exists."
-                    )));
-                }
-                group.name = text.trim().to_owned();
-                group.unnamed = false;
-                for group in &mut groups {
-                    for child in &mut group.children {
-                        if group_key(child) == key {
-                            *child = text.trim().to_owned();
-                        }
-                    }
-                }
-            }
-            "AddGroup" => {
-                let Some(child) = doc.group(&text) else {
-                    return Ok(Some(key!("Group not found.")));
-                };
-                if group_key(&child.name) == key
-                    || doc
-                        .group_descendants(&child.name)
-                        .any(|g| group_key(&g.name) == key)
-                {
-                    return Ok(Some(key!("A group cannot contain itself or an ancestor.")));
-                }
-                let space = |name: &str| {
-                    doc.group_entities(name)
-                        .first()
-                        .and_then(|&id| doc.object(id))
-                        .map(|o| o.layout)
-                };
-                if space(&name) != space(&child.name) {
-                    return Ok(Some(key!("Group members must be in the same space.")));
-                }
-                if !group
-                    .children
-                    .iter()
-                    .any(|name| group_key(name) == group_key(&child.name))
-                {
-                    group.children.push(child.name.clone());
-                }
-            }
-            "RemoveGroup" => group
-                .children
-                .retain(|child| group_key(child) != group_key(&text)),
-            _ => {}
-        }
-        if groups != doc.groups() {
-            tx.perform(SetGroups::new(groups));
-        }
-        Ok(None)
-    })?;
-    if let Some(error) = error {
-        ed.say(error);
-    }
-    Ok(())
-}
+#[cfg(test)]
+mod tests;

@@ -146,8 +146,11 @@ pub(crate) fn visit(
             if header.named_objects.is_some()
                 && v.refs.as_ref().and_then(|refs| refs.owner) == header.named_objects =>
         {
-            if let Ok(Some(links)) = tree::read(v.streams, limits) {
-                pass.group_trees.insert(v.handle, links);
+            match tree::read(v.streams, limits) {
+                Ok(Some(links)) => {
+                    pass.group_trees.insert(v.handle, links);
+                }
+                _ => return false,
             }
         }
         _ => return false,

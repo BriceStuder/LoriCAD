@@ -5,6 +5,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use crate::{Document, EntityId, LayoutId};
 
 mod selection_bounds;
+#[cfg(test)]
+mod tests;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ObjectGroup {

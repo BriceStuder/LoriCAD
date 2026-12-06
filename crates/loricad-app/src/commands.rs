@@ -1,5 +1,6 @@
 //! The application's commands. Ribbon items, the quick access toolbar and
 //! shortcuts all refer to these by id.
+//!
 //! Interactive commands (draw, modify, select) are functions that take an
 //! `Editor` and ask the user as they go; see `draw.rs`, `modify.rs` and
 //! `selection.rs`.
@@ -106,16 +107,9 @@ macro_rules! toggle_command {
 
 fn all() -> Vec<Command<AppState>> {
     vec![
-        cmd("file.new", "New", |s| {
-            s.new_document();
-            let title = s.docs[s.active].title.clone();
-            s.set_message(loricad_commands::Wording::new(
-                loricad_ui::key!("Created %{name}"),
-                &[("name", &title)],
-            ));
-        })
-        .key("Ctrl+N")
-        .global(),
+        cmd("file.new", "New", AppState::new_drawing)
+            .key("Ctrl+N")
+            .global(),
         cmd("file.open", "Open", |s| s.open_dialog())
             .key("Ctrl+O")
             .global(),

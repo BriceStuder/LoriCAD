@@ -7,7 +7,14 @@ use loricad_core::{Bounds, Document, EntityId, Point};
 
 use super::{CanvasStyle, Space, View};
 
+/// Whether to draw the frames, and the bounds kept from the last paint.
+#[derive(Default)]
 pub(super) struct Frames {
+    show: bool,
+    cache: Option<Cache>,
+}
+
+struct Cache {
     token: Option<(u64, u64)>,
     space: Space,
     selection: BTreeSet<EntityId>,
@@ -16,9 +23,9 @@ pub(super) struct Frames {
 
 impl View {
     pub fn set_show_group_frames(&mut self, show: bool) {
-        self.show_group_frames = show;
+        self.group_frames.show = show;
         if !show {
-            self.group_frames = None;
+            self.group_frames.cache = None;
         }
     }
 
@@ -30,20 +37,20 @@ impl View {
         document: &Document,
         selection: &BTreeSet<EntityId>,
     ) {
-        if !self.show_group_frames || selection.is_empty() || document.groups().is_empty() {
-            self.group_frames = None;
+        if !self.group_frames.show || selection.is_empty() || document.groups().is_empty() {
+            self.group_frames.cache = None;
             return;
         }
 
         let token = self.document_token;
-        let valid = self.group_frames.as_ref().is_some_and(|cached| {
+        let valid = self.group_frames.cache.as_ref().is_some_and(|cached| {
             token.is_some()
                 && cached.token == token
                 && cached.space == self.space
                 && &cached.selection == selection
         });
         if !valid {
-            self.group_frames = Some(Frames {
+            self.group_frames.cache = Some(Cache {
                 token,
                 space: self.space,
                 selection: selection.clone(),
@@ -51,7 +58,7 @@ impl View {
             });
         }
 
-        let Some(frames) = &self.group_frames else {
+        let Some(frames) = &self.group_frames.cache else {
             return;
         };
         for Bounds { min, max } in &frames.bounds {

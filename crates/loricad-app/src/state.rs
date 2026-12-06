@@ -199,6 +199,8 @@ pub struct AppState {
     pub(crate) autosaving: bool,
     /// Block Editor requests from commands (see `block_editor.rs`).
     pub(crate) block_requests: crate::block_editor::BlockEditRequests,
+    /// `settings.select_groups` as a running command sees it.
+    pub(crate) group_selection: crate::selection::GroupSelection,
     /// File operations automation has asked for (see `automation/file_ops.rs`).
     pub(crate) file_ops: crate::automation::FileOps,
     /// Counts the commands started with `start_command`, so something can
@@ -278,6 +280,7 @@ impl AppState {
             large_opens: Vec::new(),
             autosaving: false,
             block_requests: Default::default(),
+            group_selection: Default::default(),
             file_ops: Default::default(),
             command_serial: 0,
             once: Default::default(),
