@@ -34,7 +34,7 @@ impl DrawingProperties {
     }
 
     /// Whether every value is within the limits: not too long, no NUL.
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), crate::ValidationError> {
         if self
             .values()
             .iter()

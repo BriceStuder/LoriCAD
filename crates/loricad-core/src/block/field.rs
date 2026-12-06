@@ -139,7 +139,7 @@ impl DataField {
             .unwrap_or(0)
     }
 
-    fn check(&self) -> Result<(), String> {
+    fn check(&self) -> Result<(), crate::ValidationError> {
         if self.evaluator.len() > MAX_EVALUATOR_BYTES
             || self.code.len() > MAX_CODE_BYTES
             || self.format.len() > MAX_FORMAT_BYTES
@@ -235,7 +235,7 @@ impl FieldText {
     }
 
     /// Whether the text is within every limit.
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), crate::ValidationError> {
         let literal_ok = |s: &str| s.len() <= MAX_TEXT_BYTES && !s.contains('\0');
         match self {
             Self::Literal(s) if !literal_ok(s) => Err("text is too long or holds NUL".into()),

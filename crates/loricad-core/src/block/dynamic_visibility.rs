@@ -84,18 +84,23 @@ impl DynamicBlock {
     /// have ids `objects`, or `Ok`: one at most, with at least one state,
     /// names that are not empty and not repeated, and hidden objects sorted
     /// and in the block.
-    pub(super) fn check_visibility(&self, objects: &HashSet<BlockObjectId>) -> Result<(), String> {
+    pub(super) fn check_visibility(
+        &self,
+        objects: &HashSet<BlockObjectId>,
+    ) -> Result<(), crate::ValidationError> {
         let mut all = self.parameters.iter().filter(|p| p.is_visibility());
         let (Some(p), None) = (all.next(), all.next()) else {
             return if self.visibility().is_none() {
                 Ok(())
             } else {
-                Err("it has more than one visibility parameter".to_owned())
+                Err("it has more than one visibility parameter"
+                    .to_owned()
+                    .into())
             };
         };
         let states = p.visibility_states().unwrap_or(&[]);
         if states.is_empty() || states.len() > Self::MAX_VISIBILITY_STATES {
-            return Err(format!("visibility parameter {} has no states", p.id.0));
+            return Err(format!("visibility parameter {} has no states", p.id.0).into());
         }
         let mut names = HashSet::new();
         for s in states {
@@ -103,19 +108,22 @@ impl DynamicBlock {
                 return Err(format!(
                     "visibility parameter {} has a state with no name or a name that repeats",
                     p.id.0
-                ));
+                )
+                .into());
             }
             if s.hidden.windows(2).any(|w| w[0] >= w[1]) {
                 return Err(format!(
                     "state \"{}\" lists its hidden objects unsorted or repeated",
                     s.name
-                ));
+                )
+                .into());
             }
             if let Some(o) = s.hidden.iter().find(|o| !objects.contains(o)) {
                 return Err(format!(
                     "state \"{}\" hides object {}, which the block lacks",
                     s.name, o.0
-                ));
+                )
+                .into());
             }
         }
         Ok(())

@@ -53,10 +53,10 @@ impl DynamicBlock {
     /// Why `state` could not be the values of an insert of this block, or
     /// `Ok`: every entry names a parameter, is a finite distance, and is a
     /// value its parameter's set holds.
-    pub fn check_state(&self, state: &DynamicInstanceState) -> Result<(), String> {
+    pub fn check_state(&self, state: &DynamicInstanceState) -> Result<(), crate::ValidationError> {
         for entry in &state.values {
             let Some(p) = self.parameters.iter().find(|p| p.id == entry.parameter) else {
-                return Err(format!("parameter {} does not exist", entry.parameter.0));
+                return Err(format!("parameter {} does not exist", entry.parameter.0).into());
             };
             let held = match &entry.value {
                 DynamicValue::Text(name) => p.visibility_value(name).as_ref() == Some(&entry.value),
@@ -73,7 +73,8 @@ impl DynamicBlock {
                 return Err(format!(
                     "the value of parameter {} is not one its value set allows",
                     p.id.0
-                ));
+                )
+                .into());
             }
         }
         Ok(())

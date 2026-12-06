@@ -37,10 +37,10 @@ impl DynamicBlock {
     /// with names (not empty, not repeated, not "Custom") and one value for
     /// each input that the input's value set holds, and no two rows give the
     /// inputs the same values (a reverse lookup could not tell them apart).
-    pub(super) fn check_lookups(&self) -> Result<(), String> {
+    pub(super) fn check_lookups(&self) -> Result<(), crate::ValidationError> {
         for p in self.parameters.iter().filter(|p| p.lookup().is_some()) {
             let (inputs, rows) = p.lookup().unwrap_or_default();
-            let bad = |why: &str| Err(format!("lookup parameter {} {why}", p.id.0));
+            let bad = |why: &str| Err(format!("lookup parameter {} {why}", p.id.0).into());
             if inputs.is_empty() || inputs.len() > MAX_LOOKUP_INPUTS {
                 return bad("has no inputs or too many");
             }
