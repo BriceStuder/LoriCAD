@@ -308,7 +308,7 @@ fn malformed_draft_blocks_click_and_escape_clears_before_cancel() {
         "draft {:?} focus {:?} cursor {:?} last {:?} canvas {:?}",
         app.state.docs[0].dynamic_input.draft,
         ctx.memory(|m| m.focused()),
-        app.state.cursor,
+        app.state.pointer.cursor,
         app.state.docs[0].view.last_point(),
         app.state.docs[0].dynamic_input.canvas
     );

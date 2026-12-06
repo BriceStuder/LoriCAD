@@ -651,7 +651,7 @@ mod tests {
             }),
             None,
         ];
-        state.snap_now = Some(snap);
+        state.pointer.snap_now = Some(snap);
         state.commit_dynamic_input();
         state.settle_command();
         state.answer_dynamic("10").unwrap();

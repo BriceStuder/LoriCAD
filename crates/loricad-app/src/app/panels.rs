@@ -152,13 +152,13 @@ impl LoriCADApp {
             self.state.refuse_one_shot();
         }
         if let Some(at) = snap_menu {
-            self.state.snap_menu = Some((at.x, at.y));
+            self.state.pointer.snap_menu = Some((at.x, at.y));
         }
         // While a command runs, a right-click on the drawing is Enter at every
         // prompt, "Select objects" included, as in AutoCAD; otherwise a menu.
         let running = self.state.command_running();
         if let Some(at) = context_menu.filter(|_| !running) {
-            self.state.context_menu = Some((at.x, at.y));
+            self.state.pointer.context_menu = Some((at.x, at.y));
         }
         if prompt_enter || (running && context_menu.is_some()) {
             let input = &self.state.docs[self.state.active].dynamic_input;
@@ -212,12 +212,12 @@ impl LoriCADApp {
                 self.run(command);
             }
         }
-        if cursor != self.state.cursor {
+        if cursor != self.state.pointer.cursor {
             // The status bar is drawn before the canvas, so show the new
             // position on the next frame.
             ctx.request_repaint();
         }
-        self.state.cursor = cursor;
+        self.state.pointer.cursor = cursor;
     }
 }
 
@@ -306,7 +306,7 @@ impl PanelViewer<'_> {
         let zoom_speed = self.state.settings.zoom_speed;
         let perf = self.state.settings.performance.clone();
         // `TK` holds each point to an axis from the one before.
-        let ortho = match self.state.once.tracking_chain() {
+        let ortho = match self.state.pointer.once.tracking_chain() {
             true => loricad_canvas::Ortho {
                 enabled: true,
                 strict: true,
@@ -347,8 +347,9 @@ impl PanelViewer<'_> {
         doc.view.set_ortho(ortho);
         doc.view.set_tracking(self.state.settings.tracking.clone());
         doc.view
-            .set_temp_tracking_points(self.state.once.temps().to_vec());
-        doc.view.set_snap_override(self.state.once.over().cloned());
+            .set_temp_tracking_points(self.state.pointer.once.temps().to_vec());
+        doc.view
+            .set_snap_override(self.state.pointer.once.over().cloned());
         let started = crate::frame_readout::Readout::start(perf.show_frame_time);
         let output = doc.view.show(
             ui,
@@ -390,7 +391,7 @@ impl PanelViewer<'_> {
         doc.dynamic_input.canvas = output.rect;
         doc.dynamic_input.cursor = output.preview_cursor.or(doc.dynamic_input.cursor);
         self.cursor = output.cursor;
-        self.state.snap_now = output.snapped;
+        self.state.pointer.snap_now = output.snapped;
         self.click = output.click;
         self.double_click = output.double_click;
         self.region = output.select;

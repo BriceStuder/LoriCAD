@@ -277,7 +277,7 @@ impl LoriCADApp {
             |ui| {
                 ui.set_min_width(READOUT_WIDTH);
                 // In the coordinate system in force, as AutoCAD shows it.
-                let text = match self.state.cursor {
+                let text = match self.state.pointer.cursor {
                     Some(p) => {
                         let reading = self.state.reading();
                         let (units, p) = (reading.units, reading.ccs.from_world(p));

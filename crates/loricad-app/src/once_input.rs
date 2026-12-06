@@ -37,8 +37,8 @@ impl AppState {
             }
             Wish::Chain(_) => Wording::default(),
         };
-        self.once.begin(wish);
-        let said = self.once.asking().map_or(said, Wording::plain);
+        self.pointer.once.begin(wish);
+        let said = self.pointer.once.asking().map_or(said, Wording::plain);
         self.cmdline.say(said);
     }
 
@@ -61,7 +61,7 @@ impl AppState {
             return true;
         }
         let kind = snap.kind;
-        self.once.defer(Deferred {
+        self.pointer.once.defer(Deferred {
             kind,
             object,
             near: snap.point,
@@ -77,7 +77,7 @@ impl AppState {
     /// Where a waiting deferred snap puts its point when the next point is
     /// `from`, for the rubber band to start at.
     pub(crate) fn deferred_point(&self, from: Point) -> Option<Point> {
-        let d = self.once.deferred()?;
+        let d = self.pointer.once.deferred()?;
         let entity = self
             .docs
             .get(self.run_doc)?
@@ -91,7 +91,7 @@ impl AppState {
     /// follows, from where the path starts, in the pointer's direction along
     /// it. `None` when it follows no single path.
     pub(crate) fn track_point_at(&self, n: f64) -> Option<Point> {
-        let snap = self.snap_now?;
+        let snap = self.pointer.snap_now?;
         let [Some(guide), None] = snap.guides else {
             return None;
         };
@@ -116,7 +116,7 @@ impl AppState {
     /// say so and let go of it, so the next click places a point as usual
     /// instead of leaving the prompt stuck.
     pub fn refuse_one_shot(&mut self) {
-        if let Some(over) = self.once.drop_override() {
+        if let Some(over) = self.pointer.once.drop_override() {
             let said = Wording::new(key!("No %{snap} snap found. Specify the point again."), &[]);
             self.cmdline.say(said.part("snap", snap_names(&over)));
         }
@@ -149,14 +149,18 @@ impl AppState {
     pub(crate) fn intercept(&mut self, reply: Reply) -> Option<Reply> {
         let Reply::Point(at) = reply else {
             // Enter ends `TK`, and its last point is the answer.
-            let last = self.once.finish_track().filter(|_| reply == Reply::Enter);
-            self.once.clear();
+            let last = self
+                .pointer
+                .once
+                .finish_track()
+                .filter(|_| reply == Reply::Enter);
+            self.pointer.once.clear();
             return Some(last.map_or(reply, Reply::Point));
         };
-        if let Some(d) = self.once.deferred() {
+        if let Some(d) = self.pointer.once.deferred() {
             return match self.deferred_point(at) {
                 Some(first) => {
-                    self.once.settle(first);
+                    self.pointer.once.settle(first);
                     Some(Reply::Point(at))
                 }
                 None => {
@@ -169,7 +173,7 @@ impl AppState {
                 }
             };
         }
-        match self.once.point(at) {
+        match self.pointer.once.point(at) {
             Step::Pass => Some(Reply::Point(at)),
             Step::Done(point) => Some(Reply::Point(point)),
             Step::Consumed(next) => {
@@ -240,7 +244,7 @@ mod tests {
     fn typing_a_snap_keeps_the_prompt_and_is_spent_by_the_next_point() {
         let mut state = start();
         submit(&mut state, "end");
-        assert!(state.once.over().is_some());
+        assert!(state.pointer.once.over().is_some());
         assert!(
             state.waiting().is_some(),
             "still asking for the first point"
@@ -248,7 +252,7 @@ mod tests {
         assert!(state.command_status().unwrap().ends_with("[Endpoint]"));
         state.answer_point(p(3.0, 4.0));
         state.settle_command();
-        assert!(state.once.over().is_none(), "one point only");
+        assert!(state.pointer.once.over().is_none(), "one point only");
         assert_eq!(state.waiting().and_then(|a| a.base), Some(p(3.0, 4.0)));
     }
 
@@ -257,9 +261,12 @@ mod tests {
         let mut state = start();
         submit(&mut state, "end");
         submit(&mut state, "mid,cen");
-        assert_eq!(state.once.status().as_deref(), Some("[Midpoint, Center]"));
+        assert_eq!(
+            state.pointer.once.status().as_deref(),
+            Some("[Midpoint, Center]")
+        );
         state.cancel();
-        assert!(state.once.over().is_none());
+        assert!(state.pointer.once.over().is_none());
     }
 
     #[test]
@@ -272,11 +279,11 @@ mod tests {
             state.waiting().and_then(|a| a.base).is_none(),
             "line not started"
         );
-        assert_eq!(state.once.rubber_base(), Some(p(10.0, 10.0)));
+        assert_eq!(state.pointer.once.rubber_base(), Some(p(10.0, 10.0)));
         // The offset measures from the base, so this is (15, 10).
         submit(&mut state, "@5,0");
         assert_eq!(state.waiting().and_then(|a| a.base), Some(p(15.0, 10.0)));
-        assert!(state.once.asking().is_none());
+        assert!(state.pointer.once.asking().is_none());
         submit(&mut state, "@0,5");
         assert_eq!(lines(&state), [(p(15.0, 10.0), p(15.0, 15.0))]);
     }
@@ -297,7 +304,7 @@ mod tests {
         let mut state = start();
         submit(&mut state, "end");
         state.refuse_one_shot();
-        assert!(state.once.over().is_none());
+        assert!(state.pointer.once.over().is_none());
         assert!(state
             .cmdline
             .log
@@ -316,7 +323,7 @@ mod tests {
         let mut state = start();
         submit(&mut state, "fro");
         submit(&mut state, "");
-        assert!(state.once.asking().is_none());
+        assert!(state.pointer.once.asking().is_none());
     }
 
     #[test]
@@ -325,17 +332,17 @@ mod tests {
         submit(&mut state, "5,5");
         // The Line prompt now offers Undo (and, with two segments, Close).
         submit(&mut state, "u");
-        assert!(state.once.over().is_none());
+        assert!(state.pointer.once.over().is_none());
         // "per" is not an option of Line, so it is a snap.
         submit(&mut state, "per");
-        assert!(state.once.over().is_some());
+        assert!(state.pointer.once.over().is_some());
     }
 
     #[test]
     fn coordinates_and_other_words_are_not_snaps() {
         let mut state = start();
         submit(&mut state, "1,2");
-        assert!(state.once.over().is_none());
+        assert!(state.pointer.once.over().is_none());
         assert!(state.waiting().and_then(|a| a.base) == Some(p(1.0, 2.0)));
     }
 
@@ -356,7 +363,7 @@ mod tests {
         state.answer_point(p(40.0, 25.0));
         state.settle_command();
         assert_eq!(state.waiting().and_then(|a| a.base), Some(p(40.0, 25.0)));
-        assert!(state.once.deferred().is_none());
+        assert!(state.pointer.once.deferred().is_none());
         submit(&mut state, "");
         let made = lines(&state);
         assert_eq!(made[1], (p(40.0, 0.0), p(40.0, 25.0)));
@@ -376,7 +383,10 @@ mod tests {
             .last()
             .unwrap()
             .contains("No perpendicular"));
-        assert!(state.once.deferred().is_some(), "still waiting for a point");
+        assert!(
+            state.pointer.once.deferred().is_some(),
+            "still waiting for a point"
+        );
         assert!(state.waiting().and_then(|a| a.base).is_none());
         state.answer_point(p(60.0, 20.0));
         state.settle_command();
@@ -388,7 +398,7 @@ mod tests {
         let mut state = start_over_a_line();
         assert!(state.defer_one_shot(deferred(SnapKind::Perpendicular, p(5.0, 0.0))));
         submit(&mut state, "");
-        assert!(state.once.deferred().is_none());
+        assert!(state.pointer.once.deferred().is_none());
     }
 
     #[test]
@@ -401,7 +411,7 @@ mod tests {
         // finds the real snap, so a deferred one is refused with a word.
         submit(&mut state, "10,10");
         assert!(state.defer_one_shot(deferred(SnapKind::Perpendicular, p(5.0, 0.0))));
-        assert!(state.once.deferred().is_none());
+        assert!(state.pointer.once.deferred().is_none());
         assert!(state.cmdline.log.last().unwrap().contains("needs a point"));
     }
 
@@ -424,11 +434,11 @@ mod tests {
         let mut state = start();
         submit(&mut state, "0,0");
         // Following the horizontal path from (100, 50), pointer to its right.
-        state.snap_now = Some(tracking_at(p(100.0, 50.0), p(1.0, 0.0), p(160.0, 50.0)));
+        state.pointer.snap_now = Some(tracking_at(p(100.0, 50.0), p(1.0, 0.0), p(160.0, 50.0)));
         submit(&mut state, "30");
         assert_eq!(lines(&state), [(p(0.0, 0.0), p(130.0, 50.0))]);
         // Pointer to its left: the distance runs that way.
-        state.snap_now = Some(tracking_at(p(100.0, 50.0), p(1.0, 0.0), p(40.0, 50.0)));
+        state.pointer.snap_now = Some(tracking_at(p(100.0, 50.0), p(1.0, 0.0), p(40.0, 50.0)));
         submit(&mut state, "30");
         assert_eq!(lines(&state)[1], (p(130.0, 50.0), p(70.0, 50.0)));
     }
@@ -440,8 +450,8 @@ mod tests {
         // Two paths (a crossing) or none: the distance follows the cursor.
         let mut cross = tracking_at(p(100.0, 50.0), p(1.0, 0.0), p(160.0, 50.0));
         cross.guides[1] = cross.guides[0];
-        state.snap_now = Some(cross);
-        state.cursor = Some(p(0.0, 100.0));
+        state.pointer.snap_now = Some(cross);
+        state.pointer.cursor = Some(p(0.0, 100.0));
         submit(&mut state, "5");
         assert_eq!(lines(&state), [(p(0.0, 0.0), p(0.0, 5.0))]);
     }
@@ -451,21 +461,24 @@ mod tests {
         let mut state = start();
         submit(&mut state, "tt");
         submit(&mut state, "10,10");
-        assert_eq!(state.once.temps(), [p(10.0, 10.0)]);
+        assert_eq!(state.pointer.once.temps(), [p(10.0, 10.0)]);
         assert!(
             state.waiting().and_then(|a| a.base).is_none(),
             "still the first point"
         );
         submit(&mut state, "50,50");
         assert_eq!(state.waiting().and_then(|a| a.base), Some(p(50.0, 50.0)));
-        assert!(state.once.temps().is_empty(), "spent with the point");
+        assert!(
+            state.pointer.once.temps().is_empty(),
+            "spent with the point"
+        );
     }
 
     #[test]
     fn tk_gives_the_last_tracking_point_on_enter() {
         let mut state = start();
         submit(&mut state, "tk");
-        assert!(state.once.tracking_chain());
+        assert!(state.pointer.once.tracking_chain());
         submit(&mut state, "0,0");
         submit(&mut state, "30,0");
         submit(&mut state, "30,20");
@@ -477,6 +490,6 @@ mod tests {
         submit(&mut state, "@5,0");
         submit(&mut state, "");
         assert_eq!(state.waiting().and_then(|a| a.base), Some(p(35.0, 20.0)));
-        assert!(!state.once.tracking_chain());
+        assert!(!state.pointer.once.tracking_chain());
     }
 }

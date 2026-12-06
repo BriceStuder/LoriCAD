@@ -40,11 +40,11 @@ impl LoriCADApp {
     /// is picked. It closes on a pick, a click elsewhere, or when no point is
     /// being asked for any more.
     pub(super) fn snap_menu(&mut self, ctx: &egui::Context) {
-        let Some((x, y)) = self.state.snap_menu else {
+        let Some((x, y)) = self.state.pointer.snap_menu else {
             return;
         };
         if self.state.waiting().is_none() {
-            self.state.snap_menu = None;
+            self.state.pointer.snap_menu = None;
             return;
         }
         let mut word = None;
@@ -91,7 +91,7 @@ impl LoriCADApp {
             self.state.show_settings = true;
         }
         if word.is_some() || settings || outside {
-            self.state.snap_menu = None;
+            self.state.pointer.snap_menu = None;
         }
     }
 }

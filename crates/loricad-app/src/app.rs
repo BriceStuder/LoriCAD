@@ -378,10 +378,10 @@ impl LoriCADApp {
             return;
         }
         // Escape closes an open context menu before it cancels anything else.
-        if self.state.context_menu.is_some()
+        if self.state.pointer.context_menu.is_some()
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
         {
-            self.state.context_menu = None;
+            self.state.pointer.context_menu = None;
             return;
         }
         let clipboard = crate::clipboard::shortcut(ctx);
