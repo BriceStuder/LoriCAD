@@ -12,7 +12,6 @@ use crate::io::Io;
 use crate::picker::FilePicker;
 use crate::properties::{self, Field};
 use crate::recent::RecentFiles;
-use crate::recovery::{Orphan, Recovery};
 use crate::settings::Settings;
 use loricad_canvas::View;
 use loricad_commands::Wording;
@@ -168,13 +167,8 @@ pub struct AppState {
     pub exit_requested: bool,
     /// Every unsaved change has been dealt with: the window may close.
     pub exit_ok: bool,
-    /// This run's autosave session (none if the folder could not be made).
-    pub(crate) recovery: Option<std::sync::Arc<Recovery>>,
-    /// Drawings a crashed run left, waiting for the user to recover or
-    /// discard them.
-    pub pending_recovery: Vec<Orphan>,
-    /// What this run's recoveries came to, for Home to say.
-    pub recovery_report: crate::autosave::RecoveryReport,
+    /// Autosave and crash recovery for this run (`autosave.rs`).
+    pub(crate) autosave: crate::autosave::AutosaveState,
     /// The worker that reads and writes files off the UI thread.
     pub(crate) io: Io,
     /// The external-reference read under way for the running command: its
@@ -189,8 +183,6 @@ pub struct AppState {
     pub(crate) read_only_holder: Option<(PathBuf, Option<String>)>,
     /// Large files waiting for the user to say whether to open them.
     pub(crate) large_opens: Vec<crate::large_file::LargeOpen>,
-    /// A pass of recovery copies is being written; the next one waits.
-    pub(crate) autosaving: bool,
     /// Block Editor requests from commands (see `block_editor.rs`).
     pub(crate) block_requests: crate::block_editor::BlockEditRequests,
     /// `settings.select_groups` as a running command sees it.
@@ -259,9 +251,7 @@ impl AppState {
             confirm: None,
             exit_requested: false,
             exit_ok: false,
-            recovery: None,
-            pending_recovery: Vec::new(),
-            recovery_report: Default::default(),
+            autosave: Default::default(),
             io: crate::files::default_io(),
             xref_job: None,
             saving: Vec::new(),
@@ -269,7 +259,6 @@ impl AppState {
             read_only_opens: VecDeque::new(),
             read_only_holder: None,
             large_opens: Vec::new(),
-            autosaving: false,
             block_requests: Default::default(),
             group_selection: Default::default(),
             file_ops: Default::default(),
