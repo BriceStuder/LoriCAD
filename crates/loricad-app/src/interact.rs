@@ -18,13 +18,9 @@ use loricad_core::Point;
 use rust_i18n::t;
 
 use crate::cmdline::Prompt;
-use crate::coordinates::CoordinateMode;
-use crate::prompt_reply::{
-    reply_for_point, takes_clicked_points, typed_reply, typed_reply_with_mode,
-};
+use crate::prompt_reply::{reply_for_point, takes_clicked_points};
 use crate::state::AppState;
 use crate::units_state::hint_text;
-use loricad_commands::Wording;
 use loricad_ui::key;
 
 /// How long to wait, right after an answer, for the command's next prompt.
@@ -76,8 +72,8 @@ impl AppState {
         if let Some(doc) = self.docs.get_mut(self.active) {
             doc.dynamic_input.clear();
         }
-        self.once.clear();
-        self.snap_menu = None;
+        self.pointer.once.clear();
+        self.pointer.snap_menu = None;
         if let Some(mut runner) = self.runner.take() {
             self.settle_cancelled(&mut runner);
             self.note_command_end(Outcome::Cancelled);
@@ -146,7 +142,7 @@ impl AppState {
                 doc.dynamic_input.clear();
                 doc.view.set_point_prompt(None);
                 doc.view.set_selecting_objects(false);
-                self.once.clear();
+                self.pointer.once.clear();
                 self.runner = None;
                 self.note_command_end(outcome);
                 match outcome {
@@ -159,7 +155,7 @@ impl AppState {
                 // A one-shot TK chain explicitly requests axis locking.
                 let mut prompt = runner
                     .prompt()
-                    .and_then(|ask| canvas_prompt(ask, self.once.tracking_chain()));
+                    .and_then(|ask| canvas_prompt(ask, self.pointer.once.tracking_chain()));
                 // Picking an object for a field while the text editor is open.
                 if prompt.is_none() && doc.mtext_editor.as_ref().is_some_and(|e| e.field_pick) {
                     prompt = Some(PointPrompt {
@@ -169,12 +165,12 @@ impl AppState {
                 }
                 // After the base of `FRO` or the first of `M2P` the rubber
                 // band starts there.
-                if let (Some(p), Some(base)) = (prompt.as_mut(), self.once.rubber_base()) {
+                if let (Some(p), Some(base)) = (prompt.as_mut(), self.pointer.once.rubber_base()) {
                     p.base = Some(base);
                 }
                 // A deferred perpendicular or tangent: the band starts at the
                 // point it would be if the pointer were the next point.
-                let deferred = self.once.deferred().zip(self.cursor);
+                let deferred = self.pointer.once.deferred().zip(self.pointer.cursor);
                 let at = deferred.and_then(|(d, cursor)| {
                     let entity = doc.session.document().get(d.object)?;
                     d.point(entity, cursor)
@@ -250,7 +246,7 @@ impl AppState {
     /// The instruction for the status bar while a command is waiting.
     pub fn command_status(&self) -> Option<String> {
         let message = crate::prompt_language::shown(self.waiting()?);
-        Some(match self.once.status() {
+        Some(match self.pointer.once.status() {
             Some(once) => format!("{message} {once}"),
             None => message,
         })
@@ -266,7 +262,7 @@ impl AppState {
         };
         // A deferred perpendicular or tangent is settled by this point: the
         // command gets the point it works out first, then this one.
-        if let Some(first) = self.once.take_first() {
+        if let Some(first) = self.pointer.once.take_first() {
             self.send(Reply::Point(first));
             if !self.waiting().is_some_and(takes_clicked_points) {
                 self.cmdline
@@ -294,7 +290,7 @@ impl AppState {
         let ccs = self.session().document().ccs();
         let Some(ask) = self.waiting() else { return };
         if let Some(reply) = reply_for_point(ask, ccs, at) {
-            if self.once.asking().is_none() {
+            if self.pointer.once.asking().is_none() {
                 self.docs[self.active].view.set_last_point(at);
             }
             self.reply(reply);
@@ -320,108 +316,6 @@ impl AppState {
     /// Pick one of the waiting prompt's keywords (typed or clicked).
     pub fn answer_keyword(&mut self, label: &str) {
         self.reply(Reply::Keyword(label.to_owned()));
-    }
-
-    /// Answer the waiting prompt with typed text. Returns whether it was
-    /// taken as an answer; if not, the text may be a command name.
-    pub(crate) fn answer_typed(&mut self, text: &str) -> bool {
-        let Some(ask) = self.waiting().cloned() else {
-            return false;
-        };
-        if self.take_one_shot(&ask, text) {
-            return true;
-        }
-        if let Some(point) = self.track_distance(&ask, text) {
-            let line = format!("{} {}", self.cmd_prompt().plain(), text.trim());
-            self.cmdline.say(line);
-            self.reply(Reply::Point(point));
-            return true;
-        }
-        let view = &self.docs[self.active].view;
-        let origin = self
-            .once
-            .origin()
-            .or(ask.base)
-            .or(view.last_point())
-            .unwrap_or(Point::new(0.0, 0.0));
-        let Some(answer) = typed_reply(&ask, text, origin, self.cursor, self.reading()) else {
-            return false;
-        };
-        let line = format!(
-            "{} {}",
-            self.runner_prompt().map(|p| p.plain()).unwrap_or_default(),
-            text.trim()
-        );
-        self.cmdline.say(line);
-        match answer {
-            Ok(reply) => self.reply(reply),
-            Err(why) => self.cmdline.say(why),
-        }
-        true
-    }
-
-    /// Cursor entry, answered as typed input; the command line shows `shown`.
-    pub(crate) fn answer_dynamic_as(&mut self, text: &str, shown: &str) -> Result<(), String> {
-        if self.cmdline.sysvar.is_some() {
-            let before = self.cmdline.sysvar.clone();
-            self.sysvar_submit(text);
-            if self.cmdline.sysvar.is_some() && self.cmdline.sysvar == before {
-                return Err(self.cmdline.log.last().cloned().unwrap_or_default());
-            }
-            return Ok(());
-        }
-        let ask = self
-            .waiting()
-            .cloned()
-            .ok_or("No input prompt is active.")?;
-        if self.take_one_shot(&ask, text) {
-            return Ok(());
-        }
-        if let Some(point) = self.track_distance(&ask, text) {
-            self.reply(Reply::Point(point));
-            return Ok(());
-        }
-        // Enter at the cursor, as anywhere else, accepts what is selected: a
-        // bare `Reply::Enter` would end a selection prompt as a cancel.
-        if text.trim().is_empty() && ask.wants == Wants::Selection {
-            self.answer_enter();
-            return Ok(());
-        }
-        let origin = self
-            .once
-            .origin()
-            .or(ask.base)
-            .or(self.docs[self.active].view.last_point())
-            .unwrap_or(Point::new(0.0, 0.0));
-        let mode = CoordinateMode::DynamicPointer {
-            default_relative: ask.base.is_some() && !self.settings.dynamic_input.pointer_absolute,
-        };
-        let reply = if text.trim().is_empty() {
-            Ok(Reply::Enter)
-        } else {
-            typed_reply_with_mode(
-                &ask,
-                text,
-                origin,
-                self.docs[self.active].dynamic_input.cursor.or(self.cursor),
-                mode,
-                self.reading(),
-            )
-            .unwrap_or(Err(key!("Invalid input for the current prompt.")))
-        };
-        let prompt = self.cmd_prompt().plain();
-        self.cmdline
-            .say(Wording::plain(format!("{prompt} {shown}")));
-        match reply {
-            Ok(reply) => {
-                self.reply(reply);
-                Ok(())
-            }
-            Err(why) => {
-                self.cmdline.say(why);
-                Err(why.to_owned())
-            }
-        }
     }
 }
 
@@ -456,6 +350,7 @@ mod tests {
     use loricad_core::{Entity, Units};
 
     use super::*;
+    use crate::prompt_reply::typed_reply;
 
     fn p(x: f64, y: f64) -> Point {
         Point::new(x, y)

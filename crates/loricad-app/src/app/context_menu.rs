@@ -223,7 +223,7 @@ impl LoriCADApp {
     /// Show the context menu where it was asked for and do what is picked.
     /// It closes on a pick, Esc, a press elsewhere, or when a command starts.
     pub(super) fn context_menu(&mut self, ctx: &egui::Context) {
-        let Some((x, y)) = self.state.context_menu else {
+        let Some((x, y)) = self.state.pointer.context_menu else {
             return;
         };
         let unfocused = ctx.input(|i| i.viewport().focused == Some(false));
@@ -232,7 +232,7 @@ impl LoriCADApp {
             || self.state.confirm.is_some()
             || unfocused
         {
-            self.state.context_menu = None;
+            self.state.pointer.context_menu = None;
             return;
         }
         let rows = self.context_rows();
@@ -267,7 +267,7 @@ impl LoriCADApp {
             }
         }
         if picked.is_some() || outside || escape {
-            self.state.context_menu = None;
+            self.state.pointer.context_menu = None;
             ctx.memory_mut(|m| m.data.remove::<Option<usize>>(open_id));
         }
     }

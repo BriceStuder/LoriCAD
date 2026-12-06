@@ -11,6 +11,7 @@ rust_i18n::i18n!("../../locales");
 
 mod alias_settings;
 mod align_cmd;
+mod answer_typed;
 mod app;
 mod arc_cmd;
 mod array_cmd;
@@ -211,6 +212,7 @@ mod plot_target;
 mod plot_zoom;
 mod point_cmd;
 mod point_vars;
+mod pointer_state;
 mod polygon_cmd;
 mod polyline_arc;
 mod polyline_cmd;

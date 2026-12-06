@@ -195,7 +195,7 @@ mod tests {
         let mut state = AppState::new();
         run(&mut state, draw_line, &["0,0", "5"]);
         assert!(state.cmdline.log.last().unwrap().contains("direction"));
-        state.cursor = Some(p(0.0, 100.0));
+        state.pointer.cursor = Some(p(0.0, 100.0));
         state.cmd_submit("5");
         state.settle_command();
         assert_eq!(entities(&state), [line(p(0.0, 0.0), p(0.0, 5.0))]);

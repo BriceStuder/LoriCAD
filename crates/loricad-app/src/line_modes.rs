@@ -138,7 +138,7 @@ mod tests {
     #[test]
     fn a_bare_distance_from_the_middle_is_half_the_line() {
         let mut state = run(draw_line_middle, &["0,0"]);
-        state.cursor = Some(p(100.0, 0.0));
+        state.pointer.cursor = Some(p(100.0, 0.0));
         state.cmd_submit("25");
         state.settle_command();
         assert_eq!(entities(&state), [line(p(-25.0, 0.0), p(25.0, 0.0))]);

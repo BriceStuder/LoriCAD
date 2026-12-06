@@ -16,7 +16,7 @@ use crate::settings::Settings;
 use loricad_canvas::View;
 use loricad_commands::Wording;
 use loricad_commands::{Action, ModifyEntities, Runner, Session};
-use loricad_core::{EntityId, EntityKind, Point};
+use loricad_core::{EntityId, EntityKind};
 use loricad_ui::key;
 
 /// One open drawing.
@@ -112,8 +112,8 @@ pub struct AppState {
     pub message: String,
     /// Its wording when it has values, to show it translated.
     pub message_wording: Option<loricad_commands::Wording>,
-    /// World position under the pointer on the last frame, if over the canvas.
-    pub cursor: Option<Point>,
+    /// Where the pointer is and what it snaps to (`pointer_state.rs`).
+    pub pointer: crate::pointer_state::PointerState,
     /// Whether the Settings window is open.
     pub show_settings: bool,
     /// The Power Select dialog.
@@ -183,16 +183,8 @@ pub struct AppState {
     pub(crate) group_selection: crate::selection::GroupSelection,
     /// What automation and the command history keep (`automation/state.rs`).
     pub(crate) automation: crate::automation::AutomationState,
-    /// The snap override or `FRO`/`M2P` chain waiting for the next point.
-    pub(crate) once: crate::snap_once::OneShot,
-    /// Where the snap override menu is open (screen position), if it is.
-    pub snap_menu: Option<(f32, f32)>,
-    /// Where the right-click context menu is open (screen position), if it is.
-    pub context_menu: Option<(f32, f32)>,
     /// What Copy and Cut last put aside.
     pub(crate) clipboard: crate::clipboard::ClipboardSlot,
-    /// The snap point in force at the pointer on the last frame.
-    pub snap_now: Option<loricad_canvas::SnapPoint>,
     /// The optional frame-time readout over the canvas.
     pub frame_readout: crate::frame_readout::Readout,
 }
@@ -206,7 +198,7 @@ impl AppState {
             home: false,
             message: String::new(),
             message_wording: None,
-            cursor: None,
+            pointer: Default::default(),
             show_settings: false,
             power_select: Default::default(),
             purge: Default::default(),
@@ -243,11 +235,7 @@ impl AppState {
             block_requests: Default::default(),
             group_selection: Default::default(),
             automation: Default::default(),
-            once: Default::default(),
-            snap_menu: None,
-            context_menu: None,
             clipboard: Default::default(),
-            snap_now: None,
             frame_readout: Default::default(),
         };
         state.new_document();
@@ -405,7 +393,7 @@ mod test_support {
 
 #[cfg(test)]
 mod tests {
-    use loricad_core::Entity;
+    use loricad_core::{Entity, Point};
 
     use super::*;
 
