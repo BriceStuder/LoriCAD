@@ -13,6 +13,13 @@ use crate::io::Done;
 use crate::state::AppState;
 
 impl AppState {
+    /// File > New: a new drawing, and the message that says so.
+    pub(crate) fn new_drawing(&mut self) {
+        self.new_document();
+        let title = self.docs[self.active].title.clone();
+        self.set_message(Wording::new(key!("Created %{name}"), &[("name", &title)]));
+    }
+
     pub(crate) fn begin_open(&mut self, path: &Path) -> Option<u64> {
         self.begin_open_with_mode(path, OpenMode::Ask)
     }

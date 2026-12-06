@@ -67,6 +67,7 @@ pub fn build_registry() -> Registry<AppState> {
         crate::xref_cmd::commands(),
         crate::image_cmd::commands(),
         crate::ribbon_def::hatch_commands(),
+        crate::group_cmd::registry::commands(),
     ];
     for command in all().into_iter().chain(tables.into_iter().flatten()) {
         registry
@@ -106,16 +107,9 @@ macro_rules! toggle_command {
 
 fn all() -> Vec<Command<AppState>> {
     vec![
-        cmd("file.new", "New", |s| {
-            s.new_document();
-            let title = s.docs[s.active].title.clone();
-            s.set_message(loricad_commands::Wording::new(
-                loricad_ui::key!("Created %{name}"),
-                &[("name", &title)],
-            ));
-        })
-        .key("Ctrl+N")
-        .global(),
+        cmd("file.new", "New", AppState::new_drawing)
+            .key("Ctrl+N")
+            .global(),
         cmd("file.open", "Open", |s| s.open_dialog())
             .key("Ctrl+O")
             .global(),

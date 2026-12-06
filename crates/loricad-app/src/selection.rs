@@ -1,6 +1,9 @@
 //! Selection commands written against the `Editor`: pick a region by its
 //! points, and the objects it covers join (or leave) the selection.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
 use loricad_canvas::Region;
 use loricad_commands::{Answer, Cancelled, Editor, GhostStyle, PointOptions};
 use loricad_core::{Entity, Point};
@@ -8,6 +11,34 @@ use loricad_ui::key;
 
 use crate::text::plural;
 use loricad_commands::Wording;
+
+/// Whether picking an object selects its whole group. Shared with the
+/// application, so Ctrl+H changes a running command's next pick.
+#[derive(Clone, Default)]
+pub(crate) struct GroupSelection {
+    pub(crate) enabled: Arc<AtomicBool>,
+    /// Held by a command that must pick single objects whatever the setting.
+    single: Arc<AtomicBool>,
+}
+
+impl GroupSelection {
+    pub(crate) fn on(&self) -> bool {
+        self.enabled.load(Ordering::Relaxed) && !self.single.load(Ordering::Relaxed)
+    }
+
+    /// Whether a command is picking single objects just now.
+    pub(crate) fn is_single(&self) -> bool {
+        self.single.load(Ordering::Relaxed)
+    }
+
+    /// Pick one object at a time while `pick` runs.
+    pub(crate) fn single<T>(&self, pick: impl FnOnce() -> T) -> T {
+        self.single.store(true, Ordering::Relaxed);
+        let result = pick();
+        self.single.store(false, Ordering::Relaxed);
+        result
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -108,7 +139,18 @@ fn select_by_points(ed: &mut Editor, kind: Kind) -> Result<(), Cancelled> {
                     ed.say(key!("Specify more points first."));
                     continue;
                 }
-                let ids = ed.read(move |doc| loricad_canvas::select_in(doc, &region))?;
+                let groups = ed
+                    .context()
+                    .get::<GroupSelection>()
+                    .is_some_and(|setting| setting.on());
+                let ids = ed.read(move |doc| {
+                    let ids = loricad_canvas::select_in(doc, &region);
+                    if groups {
+                        doc.expand_group_selection(ids)
+                    } else {
+                        ids
+                    }
+                })?;
                 let count = plural(ids.len(), "object");
                 if removing {
                     ed.deselect(ids);
@@ -138,15 +180,12 @@ impl crate::state::AppState {
     /// instead, and never arrives here.)
     pub fn click_select(&mut self, entity: Option<loricad_core::EntityId>, remove: bool) {
         let idle = !self.command_running();
-        let selection = &mut self.docs[self.active].selection;
         match (entity, remove) {
-            (Some(i), false) => {
-                selection.insert(i);
+            (Some(id), _) => {
+                let ids = self.group_selection_hits(vec![id]);
+                self.select_ids(ids, remove);
             }
-            (Some(i), true) => {
-                selection.remove(&i);
-            }
-            (None, false) if idle => selection.clear(),
+            (None, false) if idle => self.docs[self.active].selection.clear(),
             (None, _) => {}
         }
     }
@@ -154,6 +193,7 @@ impl crate::state::AppState {
     /// Select what a finished region (box, polygon or fence) covers.
     pub fn apply_region(&mut self, found: loricad_canvas::RegionSelect) {
         let hits = loricad_canvas::select_in(self.session().document(), &found.region);
+        let hits = self.group_selection_hits(hits);
         let text = if found.remove {
             key!("%{objects} deselected")
         } else {
@@ -161,6 +201,16 @@ impl crate::state::AppState {
         };
         self.tell(Wording::new(text, &[]).part("objects", crate::text::objects(hits.len())));
         self.select_ids(hits, found.remove);
+    }
+
+    pub(crate) fn group_selection_hits(
+        &self,
+        ids: Vec<loricad_core::EntityId>,
+    ) -> Vec<loricad_core::EntityId> {
+        if self.settings.select_groups && !self.group_selection.is_single() {
+            return self.session().document().expand_group_selection(ids);
+        }
+        ids
     }
 
     /// Select every selectable object of the same kind and layer as one that
@@ -179,7 +229,8 @@ impl crate::state::AppState {
             .filter(|o| kinds.contains(&(std::mem::discriminant(&o.entity), o.attrs.layer)))
             .map(|o| o.id)
             .collect();
-        doc.selection.extend(similar);
+        let similar = self.group_selection_hits(similar);
+        self.select_ids(similar, false);
     }
 }
 

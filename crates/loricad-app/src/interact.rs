@@ -6,6 +6,7 @@
 //! this is the UI side of that conversation.
 
 use std::borrow::Cow;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -43,6 +44,7 @@ impl AppState {
         let pickset = self.docs[self.active].selection.iter().copied().collect();
         let context = Context::default()
             .with(Arc::clone(self.defaults()))
+            .with(Arc::new(self.group_selection.clone()))
             .with(Arc::clone(&self.block_requests))
             .with(Arc::new(self.field_context()));
         let context = self.with_xref_context(context);
@@ -128,6 +130,9 @@ impl AppState {
         let Some(runner) = self.runner.as_mut() else {
             return;
         };
+        self.group_selection
+            .enabled
+            .store(self.settings.select_groups, Ordering::Relaxed);
         if self.run_doc != self.active || self.run_doc >= self.docs.len() {
             return self.cancel_command();
         }

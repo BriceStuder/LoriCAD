@@ -328,8 +328,11 @@ impl PanelViewer<'_> {
                 .set_input_exclusions(vec![ui.available_rect_before_wrap()]);
         }
         doc.view.set_pointer_sizes(sizes);
+        let settings = &self.state.settings;
         doc.view
             .set_selection_options(self.state.settings.selection);
+        doc.view
+            .set_show_group_frames(settings.select_groups && settings.show_group_frames);
         // The kept picture of the plain entities (see `layer_cache`).
         doc.view.set_document_token(Some(doc.session.draw_token()));
         // Shared so a picture is made off this thread; weak, so edits copy nothing.
