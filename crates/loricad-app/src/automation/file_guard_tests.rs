@@ -116,7 +116,7 @@ fn an_unanswered_question_expires_and_a_cancelled_one_goes_away() {
     );
     assert_eq!(cancelled["state"], "cancelled");
     assert_eq!(cancelled["cancellable"], false);
-    state.file_ops.expire_after(Duration::ZERO);
+    state.automation.file_ops.expire_after(Duration::ZERO);
     let late = ok(
         &mut state,
         "operations.get",
@@ -227,7 +227,7 @@ fn cancelling_a_running_operation_stops_only_that_job() {
         let _ = user_gate.recv_timeout(Duration::from_secs(20));
         crate::io::Done::Finished
     });
-    let id = state.file_ops.add(
+    let id = state.automation.file_ops.add(
         ME.grant_id,
         "test client",
         Kind::Open,
@@ -235,7 +235,7 @@ fn cancelling_a_running_operation_stops_only_that_job() {
         area.path("approved/plan.lcad"),
         None,
     );
-    state.file_ops.get_mut(id).unwrap().job = Some(stuck);
+    state.automation.file_ops.get_mut(id).unwrap().job = Some(stuck);
     state.opens.opening.push(area.path("approved/plan.lcad"));
     let cancelled = ok(
         &mut state,

@@ -10,7 +10,7 @@ use crate::state::AppState;
 
 /// Put a "wants to replace this file" question up.
 pub(crate) fn ask_consent(state: &mut AppState) {
-    let id = state.file_ops.add(
+    let id = state.automation.file_ops.add(
         1,
         "test client",
         Kind::SaveAs,
@@ -18,7 +18,7 @@ pub(crate) fn ask_consent(state: &mut AppState) {
         PathBuf::from("C:/plans/Ground floor.lcad"),
         None,
     );
-    if let Some(op) = state.file_ops.get_mut(id) {
+    if let Some(op) = state.automation.file_ops.get_mut(id) {
         op.state = OperationState::AwaitingConsent;
     }
 }

@@ -146,7 +146,8 @@ fn a_request_nobody_answers_in_time_fails_and_takes_the_prompt_away() {
         status(&mut state, &started["operation_id"])["state"],
         "running"
     );
-    state.file_ops.get_mut(id).unwrap().deadline = Some(Instant::now() - Duration::from_secs(1));
+    state.automation.file_ops.get_mut(id).unwrap().deadline =
+        Some(Instant::now() - Duration::from_secs(1));
     let late = status(&mut state, &started["operation_id"]);
     assert_eq!(late["state"], "failed", "{late}");
     assert_eq!(late["error"]["code"], "deadline_exceeded");
@@ -174,7 +175,7 @@ fn a_request_whose_owner_left_or_lost_the_right_is_withdrawn() {
 fn giving_up_on_file_work_does_not_abandon_a_selection_in_progress() {
     let (mut state, ids) = drawing();
     let started = request(&mut state, json!({})).unwrap();
-    state.file_ops.cancel_running();
+    state.automation.file_ops.cancel_running();
     assert_eq!(
         status(&mut state, &started["operation_id"])["state"],
         "running"
@@ -195,7 +196,7 @@ fn a_repeated_request_with_the_same_key_finds_its_own_prompt() {
     assert_eq!(again["operation_id"], first["operation_id"]);
     assert_eq!(again["replayed"], true);
     assert_eq!(
-        state.file_ops.unfinished(ME.grant_id),
+        state.automation.file_ops.unfinished(ME.grant_id),
         1,
         "one prompt, not two"
     );

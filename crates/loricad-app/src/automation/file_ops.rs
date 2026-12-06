@@ -37,14 +37,14 @@ fn encode(value: &impl serde::Serialize) -> Result<serde_json::Value, ApiError> 
 }
 
 fn status(state: &AppState, instance: &str, id: u64) -> Result<serde_json::Value, ApiError> {
-    match state.file_ops.get(id) {
+    match state.automation.file_ops.get(id) {
         Some(op) => encode(&op.status(instance)),
         None => Err(invalid("No such operation.")),
     }
 }
 
 pub(super) fn not_too_many(state: &AppState, caller: &Caller) -> Result<(), ApiError> {
-    if state.file_ops.unfinished(caller.grant_id) >= MAX_UNFINISHED {
+    if state.automation.file_ops.unfinished(caller.grant_id) >= MAX_UNFINISHED {
         return Err(ApiError::new(
             ErrorCode::OperationBusy,
             "This connection already has too many file operations going. Wait for some to finish.",
@@ -84,7 +84,7 @@ fn document_index(
 /// Start the operation's job, or fail it. Called at once for work that
 /// needs no question, and after the user says yes for the rest.
 pub(super) fn start(state: &mut AppState, id: u64) {
-    let Some(op) = state.file_ops.get_mut(id) else {
+    let Some(op) = state.automation.file_ops.get_mut(id) else {
         return;
     };
     op.state = OperationState::Running;
@@ -99,14 +99,16 @@ pub(super) fn start(state: &mut AppState, id: u64) {
     let mut index = None;
     if let Some(uid) = uid {
         let Some(found) = state.docs.iter().position(|d| d.uid == uid) else {
-            state
-                .file_ops
-                .fail(id, ErrorCode::DocumentClosed, "The drawing was closed.");
+            state.automation.file_ops.fail(
+                id,
+                ErrorCode::DocumentClosed,
+                "The drawing was closed.",
+            );
             return;
         };
         let actual = state.docs[found].session.revision();
         if expected.is_some_and(|e| e != actual) {
-            state.file_ops.fail(
+            state.automation.file_ops.fail(
                 id,
                 ErrorCode::StaleRevision,
                 "The drawing changed after it was read, so it was not written.",
@@ -123,7 +125,7 @@ pub(super) fn start(state: &mut AppState, id: u64) {
         (Plan::ExportDxf { .. }, Some(i)) => Some(state.begin_export_of(i, &path)),
         (Plan::ExportSheet { layout, .. }, Some(i)) => {
             if state.docs[i].session.document().layout(layout).is_none() {
-                state.file_ops.fail(
+                state.automation.file_ops.fail(
                     id,
                     ErrorCode::InvalidReference,
                     "That layout no longer exists.",
@@ -136,7 +138,7 @@ pub(super) fn start(state: &mut AppState, id: u64) {
     };
     match job {
         Some(job) => {
-            if let Some(op) = state.file_ops.get_mut(id) {
+            if let Some(op) = state.automation.file_ops.get_mut(id) {
                 // An inline (test) worker may already have finished it.
                 if op.state == OperationState::Running {
                     op.job = Some(job);
@@ -144,7 +146,7 @@ pub(super) fn start(state: &mut AppState, id: u64) {
                 op.revision = revision;
             }
         }
-        None => state.file_ops.fail(
+        None => state.automation.file_ops.fail(
             id,
             ErrorCode::OperationBusy,
             "That file or drawing is already being read or written.",
@@ -162,7 +164,7 @@ fn begin(
     expected: Option<u64>,
     needs_consent: bool,
 ) -> u64 {
-    let id = state.file_ops.add(
+    let id = state.automation.file_ops.add(
         caller.grant_id,
         caller.client,
         kind,
@@ -171,12 +173,12 @@ fn begin(
         expected,
     );
     if let (Some(op), Plan::Save { uid } | Plan::SaveAs { uid }) =
-        (state.file_ops.get_mut(id), plan)
+        (state.automation.file_ops.get_mut(id), plan)
     {
         op.document = Some(uid);
     }
     if needs_consent {
-        if let Some(op) = state.file_ops.get_mut(id) {
+        if let Some(op) = state.automation.file_ops.get_mut(id) {
             op.state = OperationState::AwaitingConsent;
         }
         state.message = "An assistant wants to replace a file: see the question.".to_owned();
@@ -195,7 +197,7 @@ pub fn open(
     let args: OpenArgs = parse(arguments)?;
     not_too_many(state, caller)?;
     let checked = check(&roots(state), &args.path, Access::Read, OPEN_EXTENSIONS)?;
-    let id = state.file_ops.add(
+    let id = state.automation.file_ops.add(
         caller.grant_id,
         caller.client,
         Kind::Open,
@@ -215,10 +217,11 @@ pub fn open(
     match already {
         // Reported as it is: the user's tab is not switched for them.
         Some(uid) => {
-            if let Some(op) = state.file_ops.get_mut(id) {
+            if let Some(op) = state.automation.file_ops.get_mut(id) {
                 op.document = Some(uid);
             }
             state
+                .automation
                 .file_ops
                 .succeed(id, vec!["It was already open.".to_owned()]);
         }
@@ -347,6 +350,7 @@ fn own_operation(
         .and_then(|n| n.parse::<u64>().ok())
         .filter(|id| {
             state
+                .automation
                 .file_ops
                 .get(*id)
                 .is_some_and(|o| o.grant_id == caller.grant_id)
@@ -373,7 +377,7 @@ pub fn cancel(
 ) -> Result<serde_json::Value, ApiError> {
     super::command_runs::sync(state);
     let id = own_operation(state, caller, arguments)?;
-    let Some(op) = state.file_ops.get(id) else {
+    let Some(op) = state.automation.file_ops.get(id) else {
         return Err(invalid("No such operation."));
     };
     let (job, plan, path, waiting) = (
@@ -384,19 +388,19 @@ pub fn cancel(
     );
     if let Plan::Command { serial, .. } = plan {
         // Esc, from outside: only if it is still this command.
-        if state.command_serial == serial && state.command_running() {
+        if state.automation.command_serial == serial && state.command_running() {
             state.cancel_command();
         }
         super::command_runs::sync(state);
     } else if waiting {
-        state.file_ops.cancel(id);
+        state.automation.file_ops.cancel(id);
     } else if op.state == OperationState::Running {
         if let Some(job) = job {
             // Only this operation's job; the user's own file work goes on.
             state.cancel_file_job(job);
             forget(state, plan, &path);
         }
-        state.file_ops.cancel(id);
+        state.automation.file_ops.cancel(id);
         state.tell("Cancelled. Nothing was changed on disk.".to_owned());
     }
     status(state, instance, id)
@@ -408,41 +412,5 @@ fn forget(state: &mut AppState, plan: Plan, path: &Path) {
         Plan::Open => state.forget_open(path),
         Plan::Save { uid } | Plan::SaveAs { uid } => state.opens.saving.retain(|u| *u != uid),
         Plan::ExportDxf { .. } | Plan::ExportSheet { .. } | Plan::Command { .. } => {}
-    }
-}
-
-/// What the question to the user says: built only from what the app knows,
-/// never from the drawing's text.
-pub fn consent_text(state: &AppState) -> Option<(u64, String)> {
-    let op = state.file_ops.awaiting()?;
-    Some((
-        op.id,
-        format!(
-            "\"{}\" wants to replace this file ({}):\n{}",
-            op.client,
-            op.kind.name().replace('_', " "),
-            op.path.display()
-        ),
-    ))
-}
-
-/// The user's answer to the question `consent_text` asked.
-pub fn answer_consent(state: &mut AppState, id: u64, allow: bool) {
-    let waiting = state
-        .file_ops
-        .get(id)
-        .is_some_and(|o| o.state == OperationState::AwaitingConsent);
-    if !waiting {
-        return;
-    }
-    if allow {
-        start(state, id);
-    } else {
-        state.file_ops.fail(
-            id,
-            ErrorCode::ConsentRequired,
-            "The user did not allow replacing that file.",
-        );
-        state.tell("Declined: the file was not replaced.".to_owned());
     }
 }

@@ -181,11 +181,8 @@ pub struct AppState {
     pub(crate) block_requests: crate::block_editor::BlockEditRequests,
     /// `settings.select_groups` as a running command sees it.
     pub(crate) group_selection: crate::selection::GroupSelection,
-    /// File operations automation has asked for (see `automation/file_ops.rs`).
-    pub(crate) file_ops: crate::automation::FileOps,
-    /// Counts the commands started with `start_command`, so something can
-    /// tell "this one" from the next.
-    pub(crate) command_serial: u64,
+    /// What automation and the command history keep (`automation/state.rs`).
+    pub(crate) automation: crate::automation::AutomationState,
     /// The snap override or `FRO`/`M2P` chain waiting for the next point.
     pub(crate) once: crate::snap_once::OneShot,
     /// Where the snap override menu is open (screen position), if it is.
@@ -196,12 +193,6 @@ pub struct AppState {
     pub(crate) clipboard: crate::clipboard::ClipboardSlot,
     /// The snap point in force at the pointer on the last frame.
     pub snap_now: Option<loricad_canvas::SnapPoint>,
-    /// How the last few commands ended, by serial.
-    pub(crate) command_ends: Vec<(u64, loricad_commands::Outcome)>,
-    /// What happened lately, for `events.poll`.
-    pub(crate) events: crate::automation::EventLog,
-    /// What keyed automation operations did, so a repeat does nothing.
-    pub(crate) replays: crate::automation::Replays,
     /// The optional frame-time readout over the canvas.
     pub frame_readout: crate::frame_readout::Readout,
 }
@@ -251,16 +242,12 @@ impl AppState {
             opens: Default::default(),
             block_requests: Default::default(),
             group_selection: Default::default(),
-            file_ops: Default::default(),
-            command_serial: 0,
+            automation: Default::default(),
             once: Default::default(),
             snap_menu: None,
             context_menu: None,
             clipboard: Default::default(),
             snap_now: None,
-            command_ends: Vec::new(),
-            events: Default::default(),
-            replays: Default::default(),
             frame_readout: Default::default(),
         };
         state.new_document();
@@ -270,8 +257,11 @@ impl AppState {
     /// Note what changed since the last look, for `events.poll`.
     pub(crate) fn observe_events(&mut self) {
         let running = self.runner.as_ref().map(|r| r.name().to_owned());
-        self.events
-            .observe(&self.docs, self.command_serial, running.as_deref());
+        self.automation.events.observe(
+            &self.docs,
+            self.automation.command_serial,
+            running.as_deref(),
+        );
     }
 
     pub fn session(&self) -> &Session {

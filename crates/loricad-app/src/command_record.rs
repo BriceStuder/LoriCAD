@@ -12,16 +12,19 @@ const KEPT: usize = 32;
 impl AppState {
     /// Remember how the current command ended.
     pub(crate) fn note_command_end(&mut self, outcome: Outcome) {
-        self.command_ends.push((self.command_serial, outcome));
-        if self.command_ends.len() > KEPT {
-            self.command_ends.remove(0);
+        self.automation
+            .command_ends
+            .push((self.automation.command_serial, outcome));
+        if self.automation.command_ends.len() > KEPT {
+            self.automation.command_ends.remove(0);
         }
     }
 
     /// How the command with this serial ended, if it has and is still
     /// remembered.
     pub(crate) fn command_end(&self, serial: u64) -> Option<Outcome> {
-        self.command_ends
+        self.automation
+            .command_ends
             .iter()
             .rev()
             .find(|(s, _)| *s == serial)

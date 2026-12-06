@@ -92,7 +92,7 @@ impl LoriCADApp {
                     .collect();
                 self.automation.socket = None;
                 // Nobody is left to use an answer.
-                self.state.file_ops.cancel_waiting();
+                self.state.automation.file_ops.cancel_waiting();
                 crate::automation::withdraw_selection_requests(
                     &mut self.state,
                     |grant| outside.contains(&grant),

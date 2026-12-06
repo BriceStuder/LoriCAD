@@ -68,7 +68,7 @@ impl AppState {
             confirm.set_saving(None);
         }
         self.exit_ok = false;
-        self.file_ops.cancel_running();
+        self.automation.file_ops.cancel_running();
         self.tell(key!("Cancelled. Nothing was changed on disk.").to_owned());
     }
 
@@ -92,7 +92,8 @@ impl AppState {
                 };
                 self.finish_open(&path, *result);
                 let uid = self.docs.get(self.active).map(|d| d.uid);
-                self.file_ops
+                self.automation
+                    .file_ops
                     .opened(&path, report.map(|notes| (uid, notes)));
             }
             Done::Saved {
@@ -106,7 +107,7 @@ impl AppState {
                     .map(|(notes, _)| notes.clone())
                     .map_err(ToString::to_string);
                 self.finish_save(uid, &path, position, result);
-                self.file_ops.saved(uid, report);
+                self.automation.file_ops.saved(uid, report);
             }
             Done::Exported { path, result, view } => {
                 let report = result
@@ -117,7 +118,7 @@ impl AppState {
                     self.command_dialogs.plots_to_view.push(path.clone());
                 }
                 self.finish_export(&path, result);
-                self.file_ops.exported(&path, report);
+                self.automation.file_ops.exported(&path, report);
             }
             Done::Printed { printer, result } => self.finish_print(&printer, result),
             Done::FromTemplate { name, result } => self.finish_template(&name, *result),
