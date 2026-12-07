@@ -45,6 +45,7 @@ struct Content {
     point_style: PointStyle,
     lineweights: bool,
     hidden: Option<EntityId>,
+    hidden_cell: Option<(usize, usize)>,
     pixels_per_point: u32,
     tessellation: TessellationOptions,
 }
@@ -77,6 +78,7 @@ pub(crate) struct Inputs<'a> {
     pub point_style: PointStyle,
     pub lineweights: bool,
     pub hidden: Option<EntityId>,
+    pub hidden_cell: Option<(usize, usize)>,
     pub pixels_per_point: f32,
     pub tessellation: TessellationOptions,
 }
@@ -93,6 +95,7 @@ impl LayerKey {
                 point_style: i.point_style,
                 lineweights: i.lineweights,
                 hidden: i.hidden,
+                hidden_cell: i.hidden_cell,
                 pixels_per_point: i.pixels_per_point.to_bits(),
                 tessellation: i.tessellation,
             },

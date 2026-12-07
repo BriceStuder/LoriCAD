@@ -1,6 +1,6 @@
 //! The read-only summaries of leaders and multileaders.
 
-use loricad_core::{Leader, MLeader};
+use loricad_core::{Leader, MLeader, Table};
 
 use crate::entity::{bounded, GeometryDto};
 
@@ -10,6 +10,17 @@ pub(crate) fn leader(l: &Leader) -> GeometryDto {
         arrow: l.arrow,
         hookline: l.hookline,
         annotation_id: l.annotation.map(|id| id.0.to_string()),
+    }
+}
+
+pub(crate) fn table(t: &Table) -> GeometryDto {
+    let cells = t.cells.iter().map(|c| bounded(c).0).collect();
+    GeometryDto::Table {
+        origin: t.origin.into(),
+        rotation: t.rotation,
+        column_widths: t.columns.clone(),
+        row_heights: t.rows.clone(),
+        cells,
     }
 }
 

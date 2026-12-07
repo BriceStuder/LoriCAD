@@ -134,6 +134,9 @@ pub struct Document {
     /// The associative arrays: what is needed to lay their items out again.
     arrays: Vec<crate::ArrayRecord>,
     pub(crate) groups: crate::groups::GroupTable,
+    /// Table styles (TABLESTYLE), `Standard` first, and the one new tables use.
+    pub(crate) table_styles: Vec<table_styles::TableStyle>,
+    pub(crate) current_table_style: String,
     /// Layer states saved by name (LAYERSTATE).
     pub(crate) layer_states: Vec<layer_states::LayerState>,
     /// The tangents and curve frames PEDIT keeps beside polylines.
@@ -184,6 +187,7 @@ mod spatial_probe;
 mod spatial_query;
 #[cfg(test)]
 mod spatial_tests;
+pub mod table_styles;
 mod text_styles;
 mod transplant;
 #[cfg(test)]

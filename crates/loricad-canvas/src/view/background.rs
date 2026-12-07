@@ -75,6 +75,7 @@ impl View {
             token,
             camera: self.camera,
             hidden: self.hidden,
+            hidden_cell: self.hidden_cell,
             point_style: self.point_style,
             lineweights: self.lineweights,
             style: frame.style.clone(),

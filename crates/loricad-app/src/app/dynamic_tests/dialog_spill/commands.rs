@@ -90,6 +90,20 @@ fn image_manager_keeps_to_its_width() {
 }
 
 #[test]
+fn table_style_manager_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "TABLESTYLE");
+    keeps_to_its_width(&mut app, "Table Style Manager");
+}
+
+#[test]
+fn table_style_form_keeps_to_its_width() {
+    let mut app = app();
+    app.open_table_style_form();
+    keeps_to_its_width(&mut app, "Table Style Manager");
+}
+
+#[test]
 fn layer_states_manager_keeps_to_its_width() {
     let mut app = app();
     run_command(&mut app, "LAYERSTATE");

@@ -94,6 +94,11 @@ mod spatial_index;
 pub mod spline;
 mod split;
 mod stretch;
+pub mod table;
+mod table_edit;
+mod table_merge;
+mod table_picture;
+mod table_shape;
 mod tangent;
 mod tangent_arc;
 mod tangent_spline;
@@ -121,6 +126,7 @@ pub use corner::{Chamfer, CornerError, Joined};
 pub use corner_infinite::{chamfer_lines, fillet};
 pub use corner_polyline::{join_apart_segments, join_to_end_segment, EndJoin};
 pub use dimension::{Arrow, DimKind, DimStyle, DimText, Dimension};
+pub use document::table_styles::{style_key as table_style_key, TableStyle};
 pub use document::{
     Absorbed, BlockClash, BlockNameClash, BringError, Brought, Document, EntityId,
     LibraryPlacement, LinetypeUse, Object, Placed, Placement, SpatialStats, TransferWarning,
@@ -159,6 +165,7 @@ pub use raster::{
 };
 pub use single_line_text::{SingleLineText, TextAlignment, TextAlignmentMode};
 pub use spline::{KnotParameterization, Spline, SplineError, SplineFitData};
+pub use table::Table;
 pub use tangent::tangent_circle;
 pub use tangent_three::{circle_tangent_to_three, touchable_by_tangent_circle};
 pub use text_style::{
@@ -262,6 +269,8 @@ pub enum Entity {
     MLeader(Box<MLeader>),
     /// The legacy leader (LEADER). See [`leader`].
     Leader(Box<Leader>),
+    /// A grid of cells with text (TABLE). See [`table`].
+    Table(Box<Table>),
     /// A single location (POINT). How it is drawn is the drawing's
     /// [`PointStyle`].
     Point {
@@ -279,32 +288,6 @@ pub enum Entity {
         origin: Point,
         direction: Point,
     },
-}
-
-impl Entity {
-    pub fn kind(&self) -> EntityKind {
-        match self {
-            Entity::Insert(_) => EntityKind::Insert,
-            Entity::AttributeDefinition(_) => EntityKind::AttributeDefinition,
-            Entity::Line { .. } => EntityKind::Line,
-            Entity::Circle { .. } => EntityKind::Circle,
-            Entity::Arc { .. } => EntityKind::Arc,
-            Entity::Ellipse(_) => EntityKind::Ellipse,
-            Entity::Spline(_) => EntityKind::Spline,
-            Entity::Rectangle { .. } => EntityKind::Rectangle,
-            Entity::Polyline { .. } => EntityKind::Polyline,
-            Entity::Dimension(_) => EntityKind::Dimension,
-            Entity::MText(_) => EntityKind::MText,
-            Entity::Text(_) => EntityKind::Text,
-            Entity::Hatch(_) => EntityKind::Hatch,
-            Entity::Image(_) => EntityKind::Image,
-            Entity::MLeader(_) => EntityKind::MLeader,
-            Entity::Leader(_) => EntityKind::Leader,
-            Entity::Point { .. } => EntityKind::Point,
-            Entity::Xline { .. } => EntityKind::Xline,
-            Entity::Ray { .. } => EntityKind::Ray,
-        }
-    }
 }
 
 /// Axis-aligned bounding box in drawing units.
@@ -386,6 +369,7 @@ impl Entity {
             Entity::AttributeDefinition(d) => d.tag_view().bounds(),
             Entity::MLeader(m) => m.bounds(),
             Entity::Leader(l) => l.bounds(),
+            Entity::Table(t) => t.bounds_of(&t.picture()),
             Entity::Point { at } => Bounds::from_points(*at, *at),
             Entity::Xline { origin, direction } => infinite::bounds(*origin, *direction, false),
             Entity::Ray { origin, direction } => infinite::bounds(*origin, *direction, true),

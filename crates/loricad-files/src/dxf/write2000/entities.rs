@@ -223,6 +223,8 @@ pub(super) fn write_object(
             head(out, h, "ATTDEF");
             super::insert::attribute_definition(out, document, d)?;
         }
+        // Tables are written as their pictures (see `dimensions::exploded`).
+        Entity::Table(_) => return Err(crate::dxf::write::unexploded()),
         Entity::Leader(l) => {
             head(out, h, "LEADER");
             super::leader::entity(out, ids, document, l)?;

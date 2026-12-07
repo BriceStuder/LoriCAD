@@ -192,29 +192,7 @@ impl LoriCADApp {
             self.state.click_select(click.entity, click.remove);
         }
         if let Some(id) = double_click {
-            // Double-clicking a text or a dimension edits its words, as
-            // TEXTEDIT would, and a block reference opens its block in the
-            // Block Editor, or its attribute editor when it carries
-            // attributes.
-            let doc = &mut self.state.docs[self.state.active];
-            let command = match doc.session.document().get(id) {
-                Some(
-                    loricad_core::Entity::MText(_)
-                    | loricad_core::Entity::Text(_)
-                    | loricad_core::Entity::Dimension(_),
-                ) => Some("annotate.textedit"),
-                Some(loricad_core::Entity::Insert(i)) if !i.attributes.is_empty() => {
-                    Some("block.attedit")
-                }
-                Some(loricad_core::Entity::Insert(_)) => Some("block.edit"),
-                _ => None,
-            };
-            if let Some(command) = command.filter(|_| !self.state.command_running()) {
-                let doc = &mut self.state.docs[self.state.active];
-                doc.selection.clear();
-                doc.selection.insert(id);
-                self.run(command);
-            }
+            self.edit_double_clicked(id);
         }
         if cursor != self.state.pointer.cursor {
             // The status bar is drawn before the canvas, so show the new
@@ -325,6 +303,8 @@ impl PanelViewer<'_> {
         doc.view.set_wheel_through_exclusions(editing);
         doc.view
             .set_hidden_entity(doc.mtext_editor.as_ref().and_then(|e| e.replaces));
+        doc.view
+            .set_hidden_cell(doc.mtext_editor.as_ref().and_then(|e| e.cell));
         let picking = doc.mtext_editor.as_ref().is_some_and(|e| e.field_pick);
         if editing && !picking {
             // The editor owns the pointer over the drawing, except while the

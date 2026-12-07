@@ -223,7 +223,7 @@ fn string_errors_do_not_increase() {
 /// Most functions allowed over 150 and over 200 lines. Lower them as long
 /// functions are split.
 const OVER_150: usize = 32;
-const OVER_200: usize = 13;
+const OVER_200: usize = 12;
 
 /// Length in lines of each function in `text`, found by indentation: a `fn`
 /// line that opens a body, closed by the next `}` at the same indent. This

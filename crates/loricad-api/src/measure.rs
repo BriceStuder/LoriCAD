@@ -209,6 +209,7 @@ pub fn measure(id: WireId, entity: &Entity) -> Measurement {
         | Entity::Dimension(_)
         | Entity::MLeader(_)
         | Entity::Leader(_)
+        | Entity::Table(_)
         | Entity::Hatch(_)
         | Entity::Image(_) => {
             m.exactness = Exactness::Unsupported;

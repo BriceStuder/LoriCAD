@@ -61,6 +61,8 @@ pub struct CommandDialogs {
     pub image_attach: Option<crate::app::image_attach_dialog::Attaching>,
     /// The Image Adjust dialog, while it is open.
     pub image_adjust: Option<crate::app::image_adjust_dialog::Adjusting>,
+    /// The Table Style Manager, while it is open.
+    pub table_styles: Option<crate::app::table_style_manager::Manager>,
     /// The Layer States Manager, while it is open.
     pub layer_states: Option<crate::app::layer_state_manager::Manager>,
     /// The Image Manager, while it is open.
@@ -110,6 +112,7 @@ impl AppState {
             || self.command_dialogs.image_attach.is_some()
             || self.command_dialogs.image_adjust.is_some()
             || self.command_dialogs.image_manager.is_some()
+            || self.command_dialogs.table_styles.is_some()
             || self.command_dialogs.layer_states.is_some()
             || (self.command_dialogs.purge.open && !self.command_running())
             || self.command_dialogs.linetypes

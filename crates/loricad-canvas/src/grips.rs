@@ -145,6 +145,29 @@ mod tests {
     }
 
     #[test]
+    fn a_table_offers_its_corner_column_and_row_grips() {
+        let mut doc = Document::default();
+        let table = loricad_core::Table::new(
+            p(0.0, 0.0),
+            2,
+            3,
+            8.0,
+            30.0,
+            2.5,
+            loricad_core::TextStyleId::STANDARD,
+        );
+        let id = doc.add(Entity::Table(Box::new(table)));
+        let selected: BTreeSet<_> = [id].into();
+        // The far corner, the first column's right edge, the first row's bottom.
+        for (at, index) in [(p(90.0, -16.0), 1), (p(30.0, 0.0), 2), (p(0.0, -8.0), 5)] {
+            assert_eq!(
+                grip_at(&doc, &selected, at, 1.0, 1.0),
+                Some(GripHit { id, index })
+            );
+        }
+    }
+
+    #[test]
     fn only_selected_objects_offer_grips() {
         let (doc, a, _) = drawing();
         let none = BTreeSet::new();

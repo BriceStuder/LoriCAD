@@ -19,6 +19,12 @@ pub fn candidates(entity: &Entity) -> Vec<SnapPoint> {
         // Every leader point and the landing's end, the middle of each
         // segment, and where the text is put.
         // Every vertex, and the middle of each segment.
+        // Where the grid lines cross.
+        Entity::Table(t) => t
+            .snap_points()
+            .into_iter()
+            .map(|p| at(p, SnapKind::Endpoint))
+            .collect(),
         Entity::Leader(l) => {
             let mut found: Vec<SnapPoint> = l
                 .vertices

@@ -12,6 +12,7 @@ use crate::array_edit::array_edit;
 use crate::array_path::array_path;
 use crate::break_cmd::{break_at_point, break_object};
 use crate::corners::{chamfer_objects, fillet_objects};
+use crate::dock::{LayoutRequest, PanelTab};
 use crate::draw::draw_line;
 use crate::edges::{extend_objects, trim_objects};
 use crate::ellipse_cmd::draw_ellipse;
@@ -35,11 +36,9 @@ use crate::rectangle::draw_rectangle;
 use crate::scale_rotate::{rotate_objects, scale_objects};
 use crate::selection::{crossing_polygon, fence, window_polygon};
 use crate::spline_cmd::draw_spline;
+use crate::state::AppState;
 use crate::stretch::stretch_objects;
 use crate::{hatch_cmd::hatch_objects, hatch_edit::hatch_edit};
-
-use crate::dock::{LayoutRequest, PanelTab};
-use crate::state::AppState;
 use loricad_ui::key;
 
 pub fn build_registry() -> Registry<AppState> {
@@ -52,6 +51,7 @@ pub fn build_registry() -> Registry<AppState> {
         crate::linetype_line::commands(),
         crate::draw_order::commands(),
         crate::isolate::commands(),
+        crate::table_commands::commands(),
         crate::text_commands::commands(),
         crate::clipboard::commands(),
         crate::layer_cmd::commands(),
@@ -519,6 +519,7 @@ mod tests {
             ("annotate.mtext", "MTEXT"),
             ("annotate.mleader", "MLEADER"),
             ("annotate.leader", "LEADER"),
+            ("annotate.table", "TABLE"),
         ] {
             assert!(registry.is_enabled(id, &state), "drawing needs no objects");
             registry.execute(id, &mut state).unwrap();

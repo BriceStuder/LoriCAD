@@ -2,7 +2,6 @@
 //! so a new core entity fails the build until its wire form is decided.
 
 use loricad_core::hatch::HatchFill;
-use loricad_core::mtext::MTextAttachment;
 use loricad_core::{Attr, Attributes, Color, Document, Entity, LayoutId, Object, Point};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -178,6 +177,14 @@ pub enum GeometryDto {
         hookline: bool,
         annotation_id: Option<String>,
     },
+    /// A table: its corner, shape and cell text row by row (untrusted).
+    Table {
+        origin: PointDto,
+        rotation: f64,
+        column_widths: Vec<f64>,
+        row_heights: Vec<f64>,
+        cells: Vec<String>,
+    },
     /// A summary: counts and modes, not the boundary geometry.
     Hatch {
         fill: String,
@@ -301,20 +308,6 @@ fn attributes_dto(document: &Document, a: &Attributes) -> AttributesDto {
     }
 }
 
-pub(crate) fn attachment_name(a: MTextAttachment) -> &'static str {
-    match a {
-        MTextAttachment::TopLeft => "top_left",
-        MTextAttachment::TopCenter => "top_center",
-        MTextAttachment::TopRight => "top_right",
-        MTextAttachment::MiddleLeft => "middle_left",
-        MTextAttachment::MiddleCenter => "middle_center",
-        MTextAttachment::MiddleRight => "middle_right",
-        MTextAttachment::BottomLeft => "bottom_left",
-        MTextAttachment::BottomCenter => "bottom_center",
-        MTextAttachment::BottomRight => "bottom_right",
-    }
-}
-
 /// `text` cut to the string limit on a character boundary, and whether it
 /// was cut.
 pub(crate) fn bounded(text: &str) -> (String, bool) {
@@ -410,6 +403,7 @@ pub fn geometry_dto(entity: &Entity) -> GeometryDto {
         Entity::Dimension(d) => entity_dimensions::geometry(d),
         Entity::Leader(l) => entity_leaders::leader(l),
         Entity::MLeader(m) => entity_leaders::multileader(m),
+        Entity::Table(t) => entity_leaders::table(t),
         Entity::Hatch(h) => GeometryDto::Hatch {
             fill: match h.fill {
                 HatchFill::Pattern(_) => "pattern",

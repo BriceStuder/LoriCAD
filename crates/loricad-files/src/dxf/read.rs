@@ -30,6 +30,7 @@ mod ltype;
 mod mleader;
 mod polyline;
 mod spline;
+mod table;
 mod text;
 mod ucs;
 mod warnings;
@@ -182,6 +183,7 @@ struct Importer {
     /// Round-trip MTEXT contents by the entity's extension dictionary handle.
     mtext_round_trip: HashMap<String, String>,
     leaders: leader::Leaders,
+    tables: table::Tables,
     dim_styles: dimension::Styles,
     /// Coordinate systems left out as 3D or mirrored.
     tilted_ccs: usize,
@@ -289,6 +291,7 @@ impl Importer {
             "MTEXT" => self.mtext(record),
             "TEXT" => self.text(record),
             "LEADER" => self.leader(record),
+            "ACAD_TABLE" => self.table(record),
             "MULTILEADER" => self.multileader(record),
             "DIMENSION" => self.dimension(record),
             "INSERT" => self.insert(record),
@@ -371,6 +374,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
     let mut spaces = layouts::Spaces::scan(&records, &mut importer.document);
     importer.scan_styles(&records);
     importer.scan_dynamic(&records);
+    importer.scan_tables(&records);
     let mut section = String::new();
     let mut table = String::new();
     // The block being read in BLOCKS (only a sheet's own is of interest).

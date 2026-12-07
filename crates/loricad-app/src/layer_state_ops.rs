@@ -34,11 +34,6 @@ impl AppState {
         self.session().document().layer_states().to_vec()
     }
 
-    fn say_done(&mut self, text: String) {
-        self.message = text.clone();
-        self.cmdline.say(text);
-    }
-
     /// Save the layers as they are under a new name.
     pub fn layer_state_new(&mut self, name: &str, description: &str) -> Result<(), StateError> {
         let name = name.trim();

@@ -13,6 +13,7 @@ use super::leader::LeaderDto;
 use super::mleader::MLeaderDto;
 use super::raster::ImageDto;
 use super::spline::SplineDto;
+use super::table::TableDto;
 use super::text::{MTextDto, SingleLineTextDto};
 use crate::FileError;
 
@@ -92,6 +93,7 @@ pub(super) enum EntityDto {
     #[serde(rename = "mleader")]
     MLeader(MLeaderDto),
     Leader(LeaderDto),
+    Table(TableDto),
     /// A block reference; `block` is the id of a definition in the
     /// drawing's `blocks` list.
     Insert {
@@ -210,6 +212,7 @@ impl EntityDto {
             Entity::Text(t) => EntityDto::Text(SingleLineTextDto::of(t)),
             Entity::MLeader(m) => EntityDto::MLeader(MLeaderDto::from_mleader(m)?),
             Entity::Leader(l) => EntityDto::Leader(LeaderDto::from_leader(l)?),
+            Entity::Table(t) => EntityDto::Table(TableDto::from_table(t)?),
             Entity::Hatch(h) => EntityDto::Hatch(HatchDto::from_hatch(h)?),
             Entity::Image(i) => EntityDto::Image(ImageDto::from_image(i)),
             Entity::AttributeDefinition(d) => {
@@ -344,6 +347,7 @@ impl EntityDto {
             EntityDto::Text(t) => Entity::Text(Box::new(t.text()?)),
             EntityDto::MLeader(m) => Entity::MLeader(Box::new(m.to_mleader()?)),
             EntityDto::Leader(l) => Entity::Leader(Box::new(l.to_leader()?)),
+            EntityDto::Table(t) => Entity::Table(Box::new(t.to_table()?)),
             EntityDto::Hatch(h) => Entity::Hatch(Box::new(h.to_hatch()?)),
             EntityDto::Image(i) => Entity::Image(Box::new(i.to_image()?)),
             EntityDto::Rectangle { min, max } => Entity::Rectangle {

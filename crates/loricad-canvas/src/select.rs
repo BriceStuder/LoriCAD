@@ -144,6 +144,7 @@ fn outline(entity: &Entity) -> Vec<Edge> {
         Entity::Insert(i) => i.picture().iter().flat_map(outline).collect(),
         Entity::MLeader(m) => m.picture().iter().flat_map(outline).collect(),
         Entity::Leader(l) => l.picture().iter().flat_map(outline).collect(),
+        Entity::Table(t) => t.picture().iter().flat_map(outline).collect(),
         Entity::MText(m) => closed_edges(&m.frame()),
         Entity::Text(t) => closed_edges(&t.projection().frame()),
         Entity::AttributeDefinition(d) => closed_edges(&d.tag_view().frame()),
@@ -232,6 +233,8 @@ fn sample_points(entity: &Entity) -> Vec<Point> {
             let b = l.bounds();
             Region::rect_corners(b.min, b.max)
         }
+        // A window must hold the whole table.
+        Entity::Table(t) => t.corners().to_vec(),
         // A window must hold the whole multileader, text included.
         Entity::MLeader(m) => {
             let b = m.bounds();
@@ -308,6 +311,7 @@ fn touches(entity: &Entity, edges: &[Edge]) -> bool {
         Entity::Insert(i) => i.picture().iter().any(|piece| touches(piece, edges)),
         Entity::MLeader(m) => m.picture().iter().any(|piece| touches(piece, edges)),
         Entity::Leader(l) => l.picture().iter().any(|piece| touches(piece, edges)),
+        Entity::Table(t) => t.picture().iter().any(|piece| touches(piece, edges)),
         _ => {
             let own = outline(entity);
             edges

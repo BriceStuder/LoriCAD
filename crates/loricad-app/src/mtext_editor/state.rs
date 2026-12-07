@@ -71,6 +71,8 @@ pub struct MTextEditor {
     /// One line of plain text (single-line TEXT): Enter accepts, there is no
     /// toolbar, ruler or formatting, and a line break cannot be typed.
     pub single_line: bool,
+    /// The cell of the table `replaces` that the draft is the text of.
+    pub cell: Option<(usize, usize)>,
     /// A format chosen at a bare caret, taken by the next typed text.
     pending: CharEdit,
     /// Just before the closing brace of the group that text made, so more
@@ -106,6 +108,7 @@ impl MTextEditor {
             field_context: FieldContext::default(),
             replaces: None,
             single_line: false,
+            cell: None,
             pending: CharEdit::default(),
             open_group: None,
             active_since: 0.0,

@@ -33,6 +33,9 @@ impl Entity {
             Entity::Leader(l) => l
                 .stretched(&inside, dx, dy)
                 .map(|l| Entity::Leader(Box::new(l))),
+            Entity::Table(t) => t
+                .stretched(&inside, dx, dy)
+                .map(|t| Entity::Table(Box::new(t))),
             // Only the insertion point moves the text; the width has its own grip.
             Entity::MText(m) => inside(m.insertion).then(|| self.translated(dx, dy)),
             Entity::Text(t) => match t.alignment {

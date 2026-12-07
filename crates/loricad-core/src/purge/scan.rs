@@ -313,6 +313,7 @@ pub fn users_of(doc: &Document, item: &Item) -> Vec<EntityId> {
         Entity::Text(t) => t.style() == id,
         Entity::MLeader(m) => m.text().is_some_and(|t| t.text.style == id),
         Entity::Dimension(d) => d.style.text_style == id,
+        Entity::Table(t) => t.text_style == id,
         _ => false,
     };
     let used = |o: &crate::Object| match item {

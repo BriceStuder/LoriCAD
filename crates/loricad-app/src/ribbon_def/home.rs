@@ -412,8 +412,6 @@ mod tests {
         "annotate.mleader_remove",
         "annotate.mleader_align",
         "annotate.mleader_collect",
-        "annotate.table",
-        "annotate.tablestyle",
         "block.eattedit",
         "inquiry.volume",
         "tools.quickcalc",

@@ -96,6 +96,11 @@ pub fn distance_to_entity(entity: &Entity, p: Point) -> f64 {
             .iter()
             .map(|piece| distance_to_entity(piece, p))
             .fold(f64::INFINITY, f64::min),
+        Entity::Table(t) => t
+            .picture()
+            .iter()
+            .map(|piece| distance_to_entity(piece, p))
+            .fold(f64::INFINITY, f64::min),
         // A block is picked by what it draws; an empty one (an unloaded
         // external reference, say) by its insertion point.
         Entity::Insert(i) => {
@@ -231,6 +236,9 @@ fn pick_in<'a>(
         }
         let d = match entity {
             Entity::Hatch(h) if h.contains(p, hatch_tolerance(h)) => tolerance * INSIDE_HATCH,
+            // A click in a cell picks the table, as clicking a cell does, so a cell can
+            // be picked without finding its line; a line or text nearer still wins.
+            Entity::Table(t) if t.cell_containing(p).is_some() => tolerance * INSIDE_HATCH,
             _ => distance_to_drawn(document, object, p),
         };
         if d <= tolerance && best.is_none_or(|(_, best_d)| d <= best_d) {
@@ -538,6 +546,30 @@ mod tests {
                 .position(|e| matches!(e, Entity::Line { .. }));
             assert_eq!(at_line, line_id.map(|i| EntityId(i as u64)));
         }
+    }
+
+    #[test]
+    fn a_click_in_a_table_cell_picks_the_table_but_a_nearer_line_wins() {
+        let table = Entity::Table(Box::new(loricad_core::Table::new(
+            Point::new(0.0, 0.0),
+            2,
+            2,
+            50.0,
+            50.0,
+            2.5,
+            loricad_core::TextStyleId(0),
+        )));
+        let alone = [table.clone()];
+        assert_eq!(
+            pick(&objs(&alone), Point::new(25.0, -25.0), 3.0),
+            Some(EntityId(0))
+        );
+        assert_eq!(pick(&objs(&alone), Point::new(150.0, -25.0), 3.0), None);
+        let with_line = [table, line(10.0, -25.0, 40.0, -25.0)];
+        assert_eq!(
+            pick(&objs(&with_line), Point::new(25.0, -26.0), 3.0),
+            Some(EntityId(1))
+        );
     }
 
     #[test]

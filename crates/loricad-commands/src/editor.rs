@@ -50,6 +50,7 @@ pub struct Editor {
     context: Context,
 }
 
+mod cell_edit;
 mod dialog_asks;
 mod group_selection;
 mod image_asks;
@@ -367,11 +368,11 @@ impl Editor {
     /// Like [`Self::edit_mtext`], for one line of plain text (the projection
     /// of a single-line text): Enter accepts, and nothing can be formatted.
     pub fn edit_line(&self, of: Option<EntityId>, text: MText) -> Result<Option<MText>, Cancelled> {
-        self.edit_mtext_prompt(of, text, true)
+        self.edit_mtext_prompt(of, text, true, None)
     }
 
     fn edit_mtext_of(&self, of: Option<EntityId>, text: MText) -> Result<Option<MText>, Cancelled> {
-        self.edit_mtext_prompt(of, text, false)
+        self.edit_mtext_prompt(of, text, false, None)
     }
 
     fn edit_mtext_prompt(
@@ -379,12 +380,14 @@ impl Editor {
         of: Option<EntityId>,
         text: MText,
         single_line: bool,
+        cell: Option<(usize, usize)>,
     ) -> Result<Option<MText>, Cancelled> {
         let options = Options::<()>::new(key!("Edit text"));
         let mut prompt = Prompt::new(Wants::MTextEditor, &options, None);
         prompt.mtext = Some(Box::new(text));
         prompt.mtext_of = of;
         prompt.single_line = single_line;
+        prompt.mtext_cell = cell;
         match self.ask(prompt)? {
             Reply::MText(text) => Ok(Some(*text)),
             Reply::Enter => Ok(None),

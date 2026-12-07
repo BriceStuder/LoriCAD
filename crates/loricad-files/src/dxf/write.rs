@@ -136,6 +136,7 @@ fn needs_r2000(document: &Document) -> bool {
                     | Entity::Dimension(_)
                     | Entity::MLeader(_)
                     | Entity::Leader(_)
+                    | Entity::Table(_)
                     | Entity::Insert(_)
                     | Entity::AttributeDefinition(_)
                     | Entity::Xline { .. }
@@ -269,6 +270,7 @@ pub(super) fn write_r12(document: &Document) -> Result<Encoded, FileError> {
             | Entity::Text(_)
             | Entity::Insert(_)
             | Entity::AttributeDefinition(_)
+            | Entity::Table(_)
             | Entity::MLeader(_) => return Err(unexploded()),
             Entity::Leader(_) => {
                 return Err(FileError::Unsupported(

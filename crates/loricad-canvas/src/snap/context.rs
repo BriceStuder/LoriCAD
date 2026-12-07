@@ -110,7 +110,7 @@ impl Drawn {
                     Some(Drawn::Block(i.picture()))
                 }
             }
-            Entity::Dimension(_) | Entity::MLeader(_) | Entity::Leader(_) => {
+            Entity::Dimension(_) | Entity::MLeader(_) | Entity::Leader(_) | Entity::Table(_) => {
                 object.dimension_picture().map(Drawn::Dimension)
             }
             _ => None,
