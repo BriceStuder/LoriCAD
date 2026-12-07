@@ -93,6 +93,7 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("LAYON", "LAYON", "layer.show"),
     ("LAYLCK", "LAYLCK", "layer.lock"),
     ("LAYFRZ", "LAYFRZ", "layer.freeze"),
+    ("LAYERSTATE", "LAYERSTATE", "layer.states"),
     ("LAYISO", "LAYISO", "layer.isolate"),
     ("LAYUNISO", "LAYUNISO", "layer.unisolate"),
     ("MA", "MATCHPROP", "modify.matchprop"),

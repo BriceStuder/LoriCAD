@@ -30,7 +30,7 @@ mod corner_polyline;
 mod curve_snap;
 pub mod dimension;
 pub mod divide;
-mod document;
+pub mod document;
 mod groups;
 pub use groups::{group_key, ObjectGroup};
 mod wording;

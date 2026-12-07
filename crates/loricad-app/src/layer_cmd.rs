@@ -52,6 +52,11 @@ pub fn commands() -> Vec<Command<AppState>> {
             make_current
         ),
         editor!("layer.match", "Match Layer", "LAYMCH", match_layer),
+        Command::new("layer.states", "Layer States", |s: &mut AppState| {
+            s.start_command("LAYERSTATE", crate::layer_state_cmd::layer_state)
+        })
+        .checked(|s: &AppState| s.is_running("LAYERSTATE"))
+        .transparent(),
         Command::new(
             "layer.thaw_all",
             "Thaw All Layers",

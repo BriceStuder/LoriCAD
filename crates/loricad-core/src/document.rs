@@ -134,6 +134,8 @@ pub struct Document {
     /// The associative arrays: what is needed to lay their items out again.
     arrays: Vec<crate::ArrayRecord>,
     pub(crate) groups: crate::groups::GroupTable,
+    /// Layer states saved by name (LAYERSTATE).
+    pub(crate) layer_states: Vec<layer_states::LayerState>,
     /// The tangents and curve frames PEDIT keeps beside polylines.
     polyline_curves: Vec<crate::PolylineCurve>,
     /// Image definitions, in table order; ids are permanent and never reused.
@@ -155,6 +157,7 @@ mod bind;
 mod blocks;
 mod ccs;
 mod defaults;
+pub mod layer_states;
 mod layer_table;
 mod layouts;
 mod leaders;
