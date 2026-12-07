@@ -2,7 +2,9 @@
 //! screen. Its panels follow AutoCAD 2020's Layout tab as far as the commands
 //! exist: Layout (New, Page Setup, and Plot, which AutoCAD keeps on its Output
 //! tab, a tab this ribbon does not have) and Layout Viewports (Rectangular,
-//! Lock, and the viewport scale and layers). Display is LoriCAD's own: the
+//! Polygonal and Object, which AutoCAD folds into one drop-down button and
+//! this tab shows side by side, Clip and Remove Clipping, Lock, and the viewport scale and
+//! layers). Display is LoriCAD's own: the
 //! Light Paper toggle (`canvas_style.rs`). It never takes the focus (see the
 //! module notes in `ribbon_def.rs`).
 
@@ -36,6 +38,26 @@ pub(super) fn layout() -> Tab {
                         "layout.mview",
                         "Rectangular",
                         icons::LAYOUT_MVIEW,
+                    )),
+                    Column::Large(Item::new(
+                        "layout.mview_polygonal",
+                        "Polygonal",
+                        icons::LAYOUT_MVIEW_POLYGONAL,
+                    )),
+                    Column::Large(Item::new(
+                        "layout.mview_object",
+                        "viewport: Object",
+                        icons::LAYOUT_MVIEW_OBJECT,
+                    )),
+                    Column::Large(Item::new(
+                        "layout.vpclip",
+                        "viewport: Clip",
+                        icons::LAYOUT_VPCLIP,
+                    )),
+                    Column::Large(Item::new(
+                        "layout.vpclip_delete",
+                        "Remove Clipping",
+                        icons::LAYOUT_VPCLIP_DELETE,
                     )),
                     Column::Stack(vec![
                         Item::new("layout.vplock", "Lock", icons::LAYOUT_VPLOCK),

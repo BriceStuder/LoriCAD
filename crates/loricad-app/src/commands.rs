@@ -18,7 +18,7 @@ use crate::edges::{extend_objects, trim_objects};
 use crate::ellipse_cmd::draw_ellipse;
 use crate::explode::explode_objects;
 use crate::join::join_objects;
-use crate::layout_cmd::{layout_command, mview, vplayer, vpscale};
+use crate::layout_cmd::{layout_command, vplayer, vpscale};
 use crate::leader_cmd::draw_leader;
 use crate::lengthen::lengthen_objects;
 use crate::match_props::match_properties;
@@ -68,6 +68,7 @@ pub fn build_registry() -> Registry<AppState> {
         crate::image_cmd::commands(),
         crate::ribbon_def::hatch_commands(),
         crate::group_cmd::registry::commands(),
+        crate::vpclip_commands::commands(),
     ];
     for command in all().into_iter().chain(tables.into_iter().flatten()) {
         registry
@@ -265,14 +266,6 @@ fn all() -> Vec<Command<AppState>> {
         })
         .checked(|s| s.is_running("LAYOUT"))
         .when(|s| !s.in_block_editor())
-        .transparent(),
-        cmd("layout.mview", "MVIEW", |s| match s.space() {
-            loricad_canvas::Space::Paper(layout) => {
-                s.start_command("MVIEW", move |ed| mview(ed, layout))
-            }
-            _ => s.message = key!("MVIEW works in a layout's paper space").to_owned(),
-        })
-        .checked(|s| s.is_running("MVIEW"))
         .transparent(),
         cmd("layout.vpscale", "VPSCALE", |s| match s.target_viewport() {
             Some((layout, viewport)) => {

@@ -128,6 +128,8 @@ struct Mode {
     arcs: bool,
     /// Start and end width of the segments drawn from now on.
     widths: (f64, f64),
+    /// Whether the Width and Halfwidth options are offered.
+    wide: bool,
 }
 
 impl Mode {
@@ -155,30 +157,61 @@ enum Flow {
 /// points draws nothing.
 pub fn draw_polyline(ed: &mut Editor) -> Result<(), Cancelled> {
     let first = ed.get_point(key!("Specify start point"))?;
+    // Esc keeps what was drawn, as LINE does.
+    let path = ask_path(ed, first, true);
+    if path.points() < 2 {
+        return Ok(());
+    }
+    add(ed, path.polyline(path.closed), "Polyline")
+}
+
+/// A chain of segments asked for as PLINE asks, and how it ended: by Close,
+/// or else by Enter or by Esc (`escaped`).
+pub(crate) struct Path {
+    chain: Chain,
+    pub(crate) closed: bool,
+    pub(crate) escaped: bool,
+}
+
+impl Path {
+    /// How many points were given, the first included.
+    pub(crate) fn points(&self) -> usize {
+        self.chain.points.len()
+    }
+
+    /// The polyline drawn, closed or not.
+    pub(crate) fn polyline(&self, closed: bool) -> Entity {
+        self.chain.entity(closed)
+    }
+}
+
+/// Ask for the segments after `first`, with PLINE's options, until Enter,
+/// Close or Esc ends them. `wide` offers Width and Halfwidth; without them
+/// every segment has no width (a viewport's outline, say).
+pub(crate) fn ask_path(ed: &Editor, first: Point, wide: bool) -> Path {
     let mut chain = Chain::new(first);
     let mut mode = Mode {
         arcs: false,
         widths: (0.0, 0.0),
+        wide,
     };
-    let mut closed = false;
-    loop {
-        // Esc keeps what was drawn, as LINE does.
+    let (closed, escaped) = loop {
         match step(ed, &mut chain, &mut mode) {
             Ok(Flow::Next) => {}
-            Ok(Flow::Finish) | Err(Cancelled) => break,
-            Ok(Flow::Close) => {
-                closed = true;
-                break;
-            }
+            Ok(Flow::Finish) => break (false, false),
+            Err(Cancelled) => break (false, true),
+            Ok(Flow::Close) => break (true, false),
         }
+    };
+    Path {
+        chain,
+        closed,
+        escaped,
     }
-    if chain.points.len() < 2 {
-        return Ok(());
-    }
-    add(ed, chain.entity(closed), "Polyline")
 }
 
-fn keywords(options: PointOptions, arcs: bool, points: usize) -> PointOptions {
+fn keywords(options: PointOptions, mode: &Mode, points: usize) -> PointOptions {
+    let arcs = mode.arcs;
     let names: &[(&str, &str)] = if arcs {
         &[
             ("Angle", "A"),
@@ -206,6 +239,7 @@ fn keywords(options: PointOptions, arcs: bool, points: usize) -> PointOptions {
         let allowed = match label {
             "Undo" => points > 1,
             "Close" | "CLose" => points > 2,
+            "Width" | "Halfwidth" => mode.wide,
             _ => true,
         };
         if allowed {
@@ -236,7 +270,7 @@ fn step(ed: &Editor, chain: &mut Chain, mode: &mut Mode) -> Result<Flow, Cancell
         };
         vec![shown.with_segment(at, curve, widths)]
     });
-    let options = keywords(options, arcs, chain.points.len());
+    let options = keywords(options, mode, chain.points.len());
     match ed.ask_point(options)? {
         Answer::Enter => Ok(Flow::Finish),
         Answer::Value(to) => {

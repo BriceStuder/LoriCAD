@@ -67,19 +67,27 @@ pub(super) const FLY_BTN: f32 = 26.0;
 /// `text` (a tab, panel or button label written in English) in the language
 /// of the interface. The ribbon's data stays in English, which the app
 /// matches on (tab titles, split picks); only what is drawn is translated, so
-/// sizes follow the translated text. The English text is the key (#138).
+/// sizes follow the translated text. The English text is the key (#138); a
+/// word another button also uses with another meaning carries a context
+/// ("viewport: Clip"), left off where it is shown in English.
 pub(super) fn tr(text: &'static str) -> Cow<'static, str> {
-    crate::i18n::tr(text)
+    crate::i18n::tr_in(text)
 }
 
 /// A large button's label, translated, in two lines: where the translation
-/// breaks it (a `\n`, for a long text), else at the first space.
+/// breaks it (a `\n`, for a long text), else at the first space. A label
+/// with a context ("viewport: Clip") shows without it where it is untranslated.
 pub(super) fn two_lines(text: &'static str) -> (String, String) {
-    let shown = rust_i18n::t!(text);
+    let translated = rust_i18n::t!(text);
+    let shown: &str = if translated == text {
+        text.split_once(": ").map_or(text, |(_, english)| english)
+    } else {
+        &translated
+    };
     let (line1, line2) = shown
         .split_once('\n')
         .or_else(|| shown.split_once(' '))
-        .unwrap_or((&shown, ""));
+        .unwrap_or((shown, ""));
     (line1.to_owned(), line2.to_owned())
 }
 

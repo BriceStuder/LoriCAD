@@ -275,11 +275,18 @@ icons! {
     LAYER_UNLOCK = '\u{e10f}';
     /// Rectangular viewport (MVIEW), on the Layout tab: a frame on a sheet.
     LAYOUT_MVIEW = '\u{e3b2}';
+    /// Viewport shaped by an object (MVIEW Object): a pointer clicking.
+    LAYOUT_MVIEW_OBJECT = '\u{e123}';
+    /// Polygonal viewport (MVIEW Polygonal): a pentagon.
+    LAYOUT_MVIEW_POLYGONAL = '\u{e52f}';
     LAYOUT_NEW = '\u{e0cd}';
     LAYOUT_PAGE_SETUP = '\u{e318}';
     LAYOUT_VPLAYER = '\u{e52d}';
     LAYOUT_VPLOCK = '\u{e10e}';
     LAYOUT_VPSCALE = '\u{e2eb}';
+    /// Clip a viewport (VPCLIP): crop marks, as for clipping an image.
+    LAYOUT_VPCLIP = '\u{e0af}';
+    LAYOUT_VPCLIP_DELETE = '\u{e178}';
     /// New layout, after the Model and layout tabs.
     LAYOUT_TABS_NEW = '\u{e140}';
     MANAGE_SETTINGS = '\u{e157}';
