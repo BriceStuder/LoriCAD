@@ -198,6 +198,7 @@ impl Importer {
             rows,
             text_height: height,
             text_style: TextStyleId::STANDARD,
+            style: loricad_core::TableStyle::standard().name,
         };
         let mut unplaced = 0;
         for piece in pieces.into_iter().flatten() {

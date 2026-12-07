@@ -1,6 +1,6 @@
 //! Changing the style of the selected objects from the Properties panel:
-//! the dimension style of dimensions and the text style of text, as one undo
-//! step.
+//! the dimension style of dimensions, the text style of text and the table
+//! style of tables, as one undo step.
 
 use loricad_commands::ModifyEntities;
 use loricad_core::Entity;
@@ -27,6 +27,10 @@ impl AppState {
                 "text style",
                 key!("Changed the text style of %{count} objects"),
             ),
+            StyleEdit::Table(_) => (
+                "table style",
+                key!("Changed the table style of %{count} objects"),
+            ),
         };
         let mut changes = Vec::new();
         for &id in &doc.selection {
@@ -49,6 +53,16 @@ impl AppState {
                     let mut changed = (**m).clone();
                     changed.style = *style;
                     Entity::MText(Box::new(changed))
+                }
+                (Some(Entity::Table(t)), StyleEdit::Table(name)) => {
+                    let Some(style) = document.table_style(name) else {
+                        continue;
+                    };
+                    let next = style.applied_to(t);
+                    if next == **t {
+                        continue;
+                    }
+                    Entity::Table(Box::new(next))
                 }
                 _ => continue,
             };
@@ -112,6 +126,41 @@ mod tests {
         assert_eq!(heights(&state), [4.0]);
         state.undo();
         assert_eq!(heights(&state), [2.5]);
+    }
+
+    #[test]
+    fn selected_tables_take_the_chosen_table_style_but_keep_their_sizes() {
+        use loricad_core::{Table, TableStyle};
+        let mut state = AppState::new();
+        state
+            .table_style_new(TableStyle {
+                name: "Parts".into(),
+                text_height: 4.0,
+                row_height: 20.0,
+                ..TableStyle::standard()
+            })
+            .unwrap();
+        state.add_entity(Entity::Table(Box::new(Table::new(
+            Point::new(0.0, 0.0),
+            1,
+            1,
+            8.0,
+            30.0,
+            2.5,
+            TextStyleId::STANDARD,
+        ))));
+        state.select_all();
+        state.set_object_style(&StyleEdit::Table("parts".to_owned()));
+        let table = |s: &AppState| match &s.session().document().objects()[0].entity {
+            Entity::Table(t) => (t.style.clone(), t.text_height, t.rows[0]),
+            _ => panic!("table expected"),
+        };
+        assert_eq!(table(&state), ("Parts".to_owned(), 4.0, 8.0));
+        state.undo();
+        assert_eq!(table(&state), ("Standard".to_owned(), 2.5, 8.0));
+        // A style that is not there changes nothing.
+        state.set_object_style(&StyleEdit::Table("Nope".to_owned()));
+        assert_eq!(table(&state).0, "Standard");
     }
 
     #[test]

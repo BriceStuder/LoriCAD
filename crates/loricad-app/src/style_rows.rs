@@ -4,7 +4,7 @@
 //! (as in AutoCAD, which lists the properties the selection has in common).
 
 use eframe::egui::Ui;
-use loricad_core::{Document, Entity, Object, TextStyleId};
+use loricad_core::{table_style_key, Document, Entity, Object, TextStyleId};
 use loricad_ui::i18n::tr;
 use loricad_ui::key;
 use loricad_ui::Theme;
@@ -19,6 +19,8 @@ pub enum StyleEdit {
     /// A dimension style, by name.
     Dimension(String),
     Text(TextStyleId),
+    /// A table style, by name.
+    Table(String),
 }
 
 /// Which style the shown objects have, when they are all of one kind that
@@ -27,6 +29,7 @@ pub enum StyleEdit {
 pub enum Kind {
     Dimension,
     Text,
+    Table,
 }
 
 impl Kind {
@@ -35,6 +38,7 @@ impl Kind {
         match self {
             Kind::Dimension => key!("Misc"),
             Kind::Text => key!("Text"),
+            Kind::Table => key!("Table"),
         }
     }
 }
@@ -49,6 +53,8 @@ pub fn kind(objects: &[&Object]) -> Option<Kind> {
         Some(Kind::Dimension)
     } else if objects.iter().all(|o| matches!(o.entity, Entity::MText(_))) {
         Some(Kind::Text)
+    } else if objects.iter().all(|o| matches!(o.entity, Entity::Table(_))) {
+        Some(Kind::Table)
     } else {
         None
     }
@@ -95,6 +101,24 @@ pub fn row(
             let id = ui.scope_id().with("style_text");
             let picked = cell_combo(ui, theme, id, cell, text, &names, current)?;
             Some(StyleEdit::Text(styles[picked].id))
+        }
+        Kind::Table => {
+            let (_, cell) = row_frame(ui, theme, &t!("Table style"));
+            let names: Vec<String> = document
+                .table_styles()
+                .iter()
+                .map(|s| s.name.clone())
+                .collect();
+            let name = shared(objects.iter().filter_map(|o| match &o.entity {
+                Entity::Table(t) => Some(table_style_key(&t.style)),
+                _ => None,
+            }));
+            let current = name.and_then(|n| names.iter().position(|s| table_style_key(s) == n));
+            let varies = tr(VARIES);
+            let text = current.map_or(&*varies, |i| names[i].as_str());
+            let id = ui.scope_id().with("style_table");
+            let picked = cell_combo(ui, theme, id, cell, text, &names, current)?;
+            Some(StyleEdit::Table(names[picked].clone()))
         }
     }
 }
