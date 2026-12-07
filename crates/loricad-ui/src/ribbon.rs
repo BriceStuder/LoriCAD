@@ -67,9 +67,11 @@ pub(super) const FLY_BTN: f32 = 26.0;
 /// `text` (a tab, panel or button label written in English) in the language
 /// of the interface. The ribbon's data stays in English, which the app
 /// matches on (tab titles, split picks); only what is drawn is translated, so
-/// sizes follow the translated text. The English text is the key (#138).
+/// sizes follow the translated text. The English text is the key (#138); a
+/// word another button also uses with another meaning carries a context
+/// ("viewport: Clip"), left off where it is shown in English.
 pub(super) fn tr(text: &'static str) -> Cow<'static, str> {
-    crate::i18n::tr(text)
+    crate::i18n::tr_in(text)
 }
 
 /// A large button's label, translated, in two lines: where the translation

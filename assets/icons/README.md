@@ -244,11 +244,14 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](layer-unisolate.svg) | `layer-unisolate.svg` | scan | Unisolate |
 | ![](layer-unlock.svg) | `layer-unlock.svg` | lock-open | Unlock, app/page_setup_dialog/boxes/margins.rs |
 | ![](layout-mview.svg) | `layout-mview.svg` | picture-in-picture-2 | Rectangular (Rectangular viewport (MVIEW), on the Layout tab: a frame on a sheet.) |
+| ![](layout-mview-object.svg) | `layout-mview-object.svg` | mouse-pointer-click | Object (Viewport shaped by an object picked on the sheet (MVIEW Object): a pointer clicking.) |
+| ![](layout-mview-polygonal.svg) | `layout-mview-polygonal.svg` | pentagon | Polygonal (Polygonal viewport (MVIEW Polygonal): a pentagon.) |
 | ![](layout-new.svg) | `layout-new.svg` | file-plus | New |
 | ![](layout-page-setup.svg) | `layout-page-setup.svg` | file-cog | Page Setup |
 | ![](layout-vplayer.svg) | `layout-vplayer.svg` | layers | Viewport Layers |
 | ![](layout-vplock.svg) | `layout-vplock.svg` | lock | Lock |
 | ![](layout-vpscale.svg) | `layout-vpscale.svg` | scaling | Viewport Scale |
+| ![](layout-vpclip.svg) | `layout-vpclip.svg` | crop | viewport: Clip (Clip a viewport (VPCLIP): crop marks, as for clipping an image.) |
 | ![](layout-tabs-new.svg) | `layout-tabs-new.svg` | plus | layout_tabs.rs (New layout, after the Model and layout tabs.) |
 | ![](manage-settings.svg) | `manage-settings.svg` | settings | Settings, app/file_menu/entries.rs |
 | ![](modify-array-path.svg) | `modify-array-path.svg` | waves | Path Array |

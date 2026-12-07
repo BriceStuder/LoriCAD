@@ -166,6 +166,7 @@ mod tests {
         "layer_switch",
         "layers",
         "layout_cmd",
+        "vpclip_cmd",
         "layouts",
         "leader_cmd",
         "linetype_vars",

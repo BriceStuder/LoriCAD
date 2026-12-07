@@ -10,6 +10,9 @@
 
 use std::f64::consts::TAU;
 
+mod edit;
+pub use edit::OutlineProblem;
+
 use crate::layout::{Layout, LayoutId, Viewport, ViewportId};
 use crate::xref_clip::inside;
 use crate::{arc, bulge, Bounds, Document, Entity, Point};

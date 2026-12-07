@@ -1,5 +1,6 @@
 //! Asking for an object, or a sweep across many: TRIM and EXTEND. And for
-//! their edges, with options.
+//! their edges, with options; and for an object or an option's default
+//! (VPCLIP).
 
 use loricad_core::EntityId;
 
@@ -24,6 +25,26 @@ impl Editor {
             Reply::Keyword(label) if options.keywords.iter().any(|k| k.label == label) => {
                 Ok(Answer::Keyword(label))
             }
+            _ => Err(Cancelled),
+        }
+    }
+
+    /// Ask for an object as [`ask_object`](Self::ask_object) does, with
+    /// `default` (an option's label) shown as the prompt's default
+    /// ("`<Polygonal>`"): a bare Enter comes back as [`Answer::Enter`].
+    pub fn ask_object_or_default(
+        &self,
+        options: impl Into<Options<Picked>>,
+        default: &str,
+    ) -> Result<Answer<Picked>, Cancelled> {
+        let options = options.into();
+        let hint = Some(Hint::Text(default.to_owned()));
+        match self.ask(Prompt::new(Wants::Object, &options, hint))? {
+            Reply::Enter => Ok(Answer::Enter),
+            Reply::Keyword(label) if options.keywords.iter().any(|k| k.label == label) => {
+                Ok(Answer::Keyword(label))
+            }
+            Reply::Object { id, at, shift } => Ok(Answer::Value(Picked { id, at, shift })),
             _ => Err(Cancelled),
         }
     }
