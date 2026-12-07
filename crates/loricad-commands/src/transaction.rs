@@ -133,6 +133,10 @@ impl<'a> Transaction<'a> {
         if !follow.is_empty() {
             self.perform(ModifyEntities::new("Update associations", follow));
         }
+        // A viewport whose clipping outline went goes with it.
+        if let Some(erase) = crate::viewport_outlines::follow(self.document, &changes) {
+            self.perform(erase);
+        }
         Some(Box::new(Batch {
             name: name.to_owned(),
             actions: self.done,

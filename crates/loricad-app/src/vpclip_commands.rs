@@ -1,6 +1,7 @@
 //! The command table's entries for MVIEW and VPCLIP, the commands that shape
 //! layout viewports (see `cmd/vpclip_cmd.rs`), with the ribbon's Polygonal
-//! and Object buttons: MVIEW with that option already chosen.
+//! and Object buttons (MVIEW with that option already chosen) and Remove
+//! Clipping (VPCLIP's Delete).
 
 use loricad_canvas::Space;
 use loricad_commands::Command;
@@ -8,7 +9,7 @@ use loricad_ui::key;
 
 use crate::layout_cmd::mview;
 use crate::state::AppState;
-use crate::vpclip_cmd::{mview_shaped, vpclip};
+use crate::vpclip_cmd::{mview_shaped, vpclip, vpclip_delete};
 
 /// MVIEW and VPCLIP, for the command table.
 pub fn commands() -> Vec<Command<AppState>> {
@@ -41,6 +42,18 @@ pub fn commands() -> Vec<Command<AppState>> {
             }
         })
         .checked(|s| s.is_running("VPCLIP"))
+        .transparent(),
+        Command::new(
+            "layout.vpclip_delete",
+            "VPCLIP",
+            |s: &mut AppState| match s.space() {
+                Space::Paper(layout) => {
+                    let picked = s.target_viewport().map(|(_, v)| v);
+                    s.start_command("VPCLIP", move |ed| vpclip_delete(ed, layout, picked));
+                }
+                _ => s.message = key!("VPCLIP works in a layout's paper space").to_owned(),
+            },
+        )
         .transparent(),
     ]
 }

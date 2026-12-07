@@ -31,7 +31,7 @@ pub(crate) fn vpclip(
 ) -> Result<(), Cancelled> {
     let viewport = match picked {
         Some(viewport) => viewport,
-        None => match ask_viewport(ed, layout)? {
+        None => match ask_viewport(ed, layout, false)? {
             Some(viewport) => viewport,
             None => return Ok(()),
         },
@@ -95,21 +95,70 @@ pub(crate) fn mview_shaped(
     }
 }
 
-/// Ask for the viewport to clip: a click inside it or near its edge.
-fn ask_viewport(ed: &Editor, layout: LayoutId) -> Result<Option<ViewportId>, Cancelled> {
-    let any = ed.read(move |doc| doc.layout(layout).is_some_and(|l| !l.viewports.is_empty()))?;
+/// The ribbon's Remove Clipping button: VPCLIP's Delete on a clipped
+/// viewport, `picked` before the command or asked for.
+pub(crate) fn vpclip_delete(
+    ed: &mut Editor,
+    layout: LayoutId,
+    picked: Option<ViewportId>,
+) -> Result<(), Cancelled> {
+    let viewport = match picked {
+        Some(viewport) => viewport,
+        None => match ask_viewport(ed, layout, true)? {
+            Some(viewport) => viewport,
+            None => return Ok(()),
+        },
+    };
+    if !is_clipped(ed, layout, viewport)? {
+        ed.say(key!("That viewport is not clipped."));
+        return Ok(());
+    }
+    unclip(ed, layout, viewport)
+}
+
+fn is_clipped(ed: &Editor, layout: LayoutId, viewport: ViewportId) -> Result<bool, Cancelled> {
+    ed.read(move |doc| {
+        doc.layout(layout)
+            .and_then(|l| l.viewport(viewport))
+            .is_some_and(|vp| vp.clip.is_some())
+    })
+}
+
+/// Ask for the viewport to clip (`clipped`: whose clipping to remove): a
+/// click inside it or near its edge.
+fn ask_viewport(
+    ed: &Editor,
+    layout: LayoutId,
+    clipped: bool,
+) -> Result<Option<ViewportId>, Cancelled> {
+    let any = ed.read(move |doc| {
+        doc.layout(layout)
+            .is_some_and(|l| l.viewports.iter().any(|v| !clipped || v.clip.is_some()))
+    })?;
     if !any {
-        ed.say(key!("This layout has no viewport to clip."));
+        ed.say(if clipped {
+            key!("This layout has no clipped viewport.")
+        } else {
+            key!("This layout has no viewport to clip.")
+        });
         return Ok(None);
     }
+    let prompt = if clipped {
+        key!("Select clipped viewport")
+    } else {
+        key!("Select viewport to clip")
+    };
     loop {
-        let at = ed.get_point(PointOptions::new(key!("Select viewport to clip")))?;
+        let at = ed.get_point(PointOptions::new(prompt))?;
         let found = ed.read(move |doc| {
             let sheet = doc.layout(layout)?;
             let margin = sheet.width.max(sheet.height) * EDGE_MARGIN;
             doc.viewport_designated(sheet, at, margin)
         })?;
         match found {
+            Some(viewport) if clipped && !is_clipped(ed, layout, viewport)? => {
+                ed.say(key!("That viewport is not clipped."))
+            }
             Some(viewport) => return Ok(Some(viewport)),
             None => ed.say(key!("There is no viewport there.")),
         }
@@ -563,10 +612,65 @@ mod tests {
     }
 
     #[test]
+    fn remove_clipping_asks_for_a_clipped_viewport() {
+        let (mut state, id) = sheet();
+        let vp = sheet_of(&state).viewports[0].clone();
+        state.start_command("VPCLIP", move |ed| vpclip_delete(ed, id, None));
+        state.settle_command();
+        assert!(said(&state, "This layout has no clipped viewport."));
+        assert!(!state.command_running());
+        let round = circle(&mut state, vp.center, 40.0);
+        start_vpclip(&mut state, id, Some(vp.id));
+        pick(&mut state, round, p(vp.center.x + 40.0, vp.center.y));
+        state.start_command("VPCLIP", move |ed| vpclip_delete(ed, id, None));
+        state.settle_command();
+        answer_point(&mut state, vp.center);
+        assert!(!state.command_running());
+        assert_eq!(sheet_of(&state).viewports[0].clip, None);
+        assert!(!exists(&state, round));
+        assert!(said(&state, "Viewport clipping removed."));
+    }
+
+    #[test]
+    fn erasing_a_clipped_viewport_or_its_outline_erases_both() {
+        let (mut state, id) = sheet();
+        let vp = sheet_of(&state).viewports[0].clone();
+        let round = circle(&mut state, vp.center, 40.0);
+        start_vpclip(&mut state, id, Some(vp.id));
+        pick(&mut state, round, p(vp.center.x + 40.0, vp.center.y));
+        // The viewport, picked on the sheet and erased: its outline goes.
+        state.docs[state.active].view.pick_viewport(vp.id);
+        (crate::erase::command().run)(&mut state);
+        state.settle_command();
+        assert!(sheet_of(&state).viewports.is_empty());
+        assert!(!exists(&state, round));
+        state.undo();
+        assert_eq!(sheet_of(&state).viewports[0].clip, Some(round));
+        assert!(exists(&state, round));
+        // The outline, erased by ERASE: the viewport goes.
+        let registry = crate::commands::build_registry();
+        registry.execute("modify.erase", &mut state).unwrap();
+        state.settle_command();
+        state.select_ids(vec![round], false);
+        state.answer_enter();
+        state.settle_command();
+        assert!(!exists(&state, round));
+        assert!(sheet_of(&state).viewports.is_empty());
+        state.undo();
+        assert_eq!(sheet_of(&state).viewports[0].clip, Some(round));
+    }
+
+    #[test]
     fn vpclip_and_mview_work_in_paper_space_only() {
         let mut state = AppState::new();
         let registry = crate::commands::build_registry();
-        for id in ["layout.vpclip", "layout.mview_object", "layout.mview"] {
+        let ids = [
+            "layout.vpclip",
+            "layout.vpclip_delete",
+            "layout.mview_object",
+            "layout.mview",
+        ];
+        for id in ids {
             registry.execute(id, &mut state).unwrap();
             assert!(!state.command_running());
             assert!(state.message.ends_with("works in a layout's paper space"));

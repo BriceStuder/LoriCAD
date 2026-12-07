@@ -224,6 +224,7 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     ("layout.layout", Denied, Mutation),
     ("layout.mview", Denied, Mutation),
     ("layout.vpclip", Denied, Mutation),
+    ("layout.vpclip_delete", Denied, Mutation),
     ("layout.mview_polygonal", Denied, Mutation),
     ("layout.mview_object", Denied, Mutation),
     ("layout.vpscale", Denied, Mutation),
