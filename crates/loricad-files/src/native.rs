@@ -71,6 +71,7 @@ mod properties;
 mod raster;
 pub(crate) mod spline;
 mod table;
+mod table_styles;
 mod text;
 mod units;
 mod xref;
@@ -276,6 +277,10 @@ struct DrawingDto {
     arrays: array::TableDto,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     groups: Vec<groups::GroupDto>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    table_styles: Vec<table_styles::TableStyleDto>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    current_table_style: String,
     /// What PEDIT keeps beside polylines.
     #[serde(flatten)]
     polyline_curves: polyline_curve::TableDto,
@@ -368,6 +373,7 @@ impl DrawingDto {
             .iter()
             .map(|x| xref::XrefDto::of(x, &known, &mut styles))
             .collect::<Result<Vec<_>, _>>()?;
+        let (table_styles, current_table_style) = table_styles::of(document);
         Ok(Self {
             next_object_id,
             next_layer_id,
@@ -413,6 +419,8 @@ impl DrawingDto {
                 .iter()
                 .map(groups::GroupDto::from)
                 .collect(),
+            table_styles,
+            current_table_style,
             polyline_curves: polyline_curve::TableDto::of(document),
             rasters: raster::TableDto::of(document),
         })

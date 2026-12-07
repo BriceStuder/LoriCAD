@@ -12,9 +12,6 @@ use crate::draw::add;
 
 const COLUMNS: usize = 4;
 const ROWS: usize = 4;
-const COLUMN_WIDTH: f64 = 30.0;
-const ROW_HEIGHT: f64 = 8.0;
-const TEXT_HEIGHT: f64 = 2.5;
 
 /// A whole number from `1` to `most`, asked until one is typed.
 fn ask_count(
@@ -48,15 +45,26 @@ fn ask_size(ed: &Editor, prompt: &'static str, default: f64) -> Result<f64, Canc
 }
 
 /// TABLE: the shape and size, then where it goes. Its text is in the current
-/// text style, at a fixed height.
+/// the current table style's text style, at its height, and its sizes are
+/// what the width and height prompts start with.
 pub fn draw_table(ed: &mut Editor) -> Result<(), Cancelled> {
+    let style = ed.read(|doc| doc.current_table_style().clone())?;
     let columns = ask_count(ed, key!("Enter number of columns"), COLUMNS, MAX_COLUMNS)?;
     let rows = ask_count(ed, key!("Enter number of rows"), ROWS, MAX_ROWS)?;
-    let width = ask_size(ed, key!("Specify column width"), COLUMN_WIDTH)?;
-    let height = ask_size(ed, key!("Specify row height"), ROW_HEIGHT)?;
-    let style = ed.read(|doc| doc.current_text_style())?;
-    let at =
-        move |origin: Point| Table::new(origin, rows, columns, height, width, TEXT_HEIGHT, style);
+    let width = ask_size(ed, key!("Specify column width"), style.column_width)?;
+    let height = ask_size(ed, key!("Specify row height"), style.row_height)?;
+    let (text_height, text_style) = (style.text_height, style.text_style);
+    let at = move |origin: Point| {
+        Table::new(
+            origin,
+            rows,
+            columns,
+            height,
+            width,
+            text_height,
+            text_style,
+        )
+    };
     let origin = ed.get_point(
         PointOptions::new(key!("Specify insertion point"))
             .ghost(move |origin| vec![Entity::Table(Box::new(at(origin)))]),
@@ -100,6 +108,38 @@ mod tests {
         assert_eq!(t.columns[0], 20.0);
         assert_eq!(t.rows[0], 5.0);
         assert_eq!(t.origin, Point::new(10.0, 40.0));
+    }
+
+    #[test]
+    fn a_table_takes_its_text_and_starting_sizes_from_the_current_style() {
+        let mut state = AppState::new();
+        let style = loricad_core::TableStyle {
+            name: "Parts".into(),
+            text_height: 5.0,
+            row_height: 12.0,
+            column_width: 45.0,
+            ..loricad_core::TableStyle::standard()
+        };
+        state.table_style_new(style).unwrap();
+        state.table_style_set_current("Parts");
+        state.start_command("TABLE", draw_table);
+        state.settle_command();
+        // Columns and rows typed, the sizes accepted as offered.
+        for answer in [
+            Reply::Number(2.0),
+            Reply::Number(2.0),
+            Reply::Enter,
+            Reply::Enter,
+            Reply::Point(Point::new(0.0, 0.0)),
+        ] {
+            state.reply(answer);
+            state.settle_command();
+        }
+        let objects = state.session().document().objects();
+        let Entity::Table(t) = &objects[0].entity else {
+            panic!("not a table");
+        };
+        assert_eq!((t.text_height, t.columns[0], t.rows[0]), (5.0, 45.0, 12.0));
     }
 
     #[test]
