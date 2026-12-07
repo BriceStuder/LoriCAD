@@ -3,9 +3,10 @@
 
 use loricad_canvas::Region;
 use loricad_commands::{Answer, Cancelled, Editor, GhostStyle, PointOptions};
-use loricad_core::{Entity, EntityId, Point};
+use loricad_core::{Entity, EntityId, LayoutId, Point, Viewport};
 use loricad_ui::key;
 
+use crate::viewport_frames::{outline, record_viewport};
 use loricad_commands::Wording;
 
 /// Ask for the region: two corners of a crossing window, or the CPolygon
@@ -69,9 +70,29 @@ fn ask_polygon(ed: &Editor) -> Result<Vec<Point>, Cancelled> {
 
 /// STRETCH: choose a crossing window (or CPolygon), then a base point and a
 /// second point. Whatever lies entirely inside moves; objects the window
-/// crosses have only their points inside it moved. One undo step.
+/// crosses have only their points inside it moved. On a layout's sheet the
+/// viewports' corners count too (`Viewport::stretched`). One undo step.
 pub fn stretch_objects(ed: &mut Editor) -> Result<(), Cancelled> {
     let region = Region::Crossing(ask_region(ed)?);
+    let sheet = {
+        let region = region.clone();
+        ed.read(move |doc| -> Option<(LayoutId, Vec<Viewport>)> {
+            let layout = doc.layout(doc.active_layout()?)?;
+            let caught = layout.viewports.iter().filter(|v| v.is_valid());
+            let caught = caught.filter(|v| v.stretched(|p| region.contains(p), 0.0, 0.0).is_some());
+            Some((layout.id, caught.cloned().collect()))
+        })?
+    };
+    let (layout, frames) = sheet.unwrap_or((LayoutId(0), Vec::new()));
+    let frames_to = {
+        let region = region.clone();
+        move |dx: f64, dy: f64| -> Vec<Viewport> {
+            frames
+                .iter()
+                .filter_map(|v| v.stretched(|p| region.contains(p), dx, dy))
+                .collect()
+        }
+    };
     let found = {
         let region = region.clone();
         ed.read(move |doc| -> Vec<(EntityId, Entity)> {
@@ -90,23 +111,23 @@ pub fn stretch_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             })
             .collect()
     };
-    if moves(0.0, 0.0).is_empty() {
+    if moves(0.0, 0.0).is_empty() && frames_to(0.0, 0.0).is_empty() {
         ed.say(key!(
             "Nothing to stretch: no object has a point inside the window."
         ));
         return Ok(());
     }
     let base = ed.get_point(key!("Specify base point"))?;
-    let (shown, inside) = (found.clone(), region.clone());
+    let (shown, inside, framed) = (found.clone(), region.clone(), frames_to.clone());
     let options = PointOptions::new(key!("Specify second point"))
         .base(base)
         .ghost_existing(move |at| {
-            shown
+            let (dx, dy) = (at.x - base.x, at.y - base.y);
+            let objects = shown
                 .iter()
-                .filter_map(|(_, e)| {
-                    e.stretched(|p| inside.contains(p), at.x - base.x, at.y - base.y)
-                })
-                .collect()
+                .filter_map(|(_, e)| e.stretched(|p| inside.contains(p), dx, dy));
+            let windows = framed(dx, dy).into_iter().map(|v| outline(&v));
+            objects.chain(windows).collect()
         });
     // Enter alone takes the base point as the displacement from the origin.
     let (dx, dy) = match ed.ask_point(options)? {
@@ -114,10 +135,14 @@ pub fn stretch_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         _ => (base.x, base.y),
     };
     let changes = moves(dx, dy);
-    let count = changes.len();
+    let windows = frames_to(dx, dy);
+    let count = changes.len() + windows.len();
     ed.transaction("Stretch", move |tx| {
         for (id, entity) in changes {
             tx.modify(id, move |_| entity);
+        }
+        for vp in windows {
+            record_viewport(tx, "Stretch", layout, vp);
         }
         Ok(())
     })?;

@@ -34,7 +34,10 @@ impl AppState {
 
     /// Something Esc would deselect: objects, or a parameter or action.
     pub(crate) fn has_selection_or_pick(&self) -> bool {
-        !self.docs[self.active].selection.is_empty() || self.schema_pick().is_some()
+        let doc = &self.docs[self.active];
+        !doc.selection.is_empty()
+            || self.schema_pick().is_some()
+            || !doc.view.selected_viewports().is_empty()
     }
 
     /// Esc with nothing running: nothing selected, nothing picked.
@@ -42,6 +45,7 @@ impl AppState {
         let doc = &mut self.docs[self.active];
         doc.selection.clear();
         doc.view.set_schema_pick(None);
+        doc.view.clear_selected_viewport();
     }
 
     /// A click in the Block Editor: it picks `item` (and leaves the objects

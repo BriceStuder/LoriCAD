@@ -225,6 +225,22 @@ impl Viewport {
         }
     }
 
+    /// The same view through the window `frame` of the sheet: model space
+    /// stays where it is on the sheet.
+    pub fn reframed(&self, frame: Bounds) -> Self {
+        let center = Point::new(
+            (frame.min.x + frame.max.x) / 2.0,
+            (frame.min.y + frame.max.y) / 2.0,
+        );
+        Viewport {
+            center,
+            width: frame.max.x - frame.min.x,
+            height: frame.max.y - frame.min.y,
+            view_center: self.paper_to_model(center),
+            ..self.clone()
+        }
+    }
+
     pub fn contains_paper(&self, p: Point) -> bool {
         let b = self.paper_bounds();
         p.x >= b.min.x && p.x <= b.max.x && p.y >= b.min.y && p.y <= b.max.y
@@ -412,6 +428,8 @@ impl Layout {
             && ids.len() == self.viewports.len()
     }
 }
+
+mod frame;
 
 /// Add `layers` to a sorted list without repeats, or take them out.
 fn set_in(list: &mut Vec<LayerId>, layers: &[LayerId], freeze: bool) {
