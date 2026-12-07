@@ -5,7 +5,14 @@
 # shown in English. Keep the %{name} placeholders of a key in its
 # translation. A test checks that every key here is still used in the code.
 
+"%{count} layer has been locked.": "%{count} calque a été verrouillé."
+"%{count} layer has been restored.": "%{count} calque a été rétabli."
+"%{count} layer has been turned off.": "%{count} calque a été désactivé."
+"%{count} layers have been locked.": "%{count} calques ont été verrouillés."
+"%{count} layers have been restored.": "%{count} calques ont été rétablis."
+"%{count} layers have been turned off.": "%{count} calques ont été désactivés."
 "Display": "Affichage"
+"Enter setting for other layers": "Saisir le paramètre des autres calques"
 "Language": "Langue"
 
 # Ribbon (step 2): tabs, panels, buttons and their tooltips. A big button's
@@ -16,6 +23,9 @@
 "Home": "Début"
 "Insert": "Insérer"
 "Annotate": "Annoter"
+"No layers are isolated.": "Aucun calque n'est isolé."
+"No other layers to isolate from.": "Aucun autre calque à isoler."
+"Select objects on the layers to be isolated": "Sélectionner des objets sur les calques à isoler"
 "View": "Vue"
 "Manage": "Gérer"
 "Layout": "Présentation"
@@ -1068,6 +1078,8 @@
 "[Extents]": "Étendue"
 "[Fence]": "Trajet"
 "[Crossing]": "Capture"
+"[Lock]": "VErrouiller"
+"[Off]": "DÉsactiver"
 "[Project]": "Projection"
 "[eRase]": "Effacer"
 "[Ucs]": "Scu"
@@ -1401,6 +1413,8 @@
 "$LAYULK": "CALQDEVER, DEVERCALQUE, DV, DVC"
 "$LAYMCUR": "CALQCOUR, RENDCALQUECOUR, CCO"
 "$LAYMCH": "CALQEGAL, CHANGCALQUEMULT, CC"
+"$LAYISO": "CALQISO, CISO"
+"$LAYUNISO": "CALQDESISO, CDISO"
 "$LINETYPE": "TYPELIGNE, TL, DDLTYPE"
 "$-LINETYPE": "-TYPELIGNE, -TL, -DDLTYPE"
 "$DIMLINEAR": "COTLIN, LI, HV, COTHOR, COTVERTICAL, COTROTATION"

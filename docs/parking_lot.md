@@ -6,7 +6,7 @@ Keep it current: when something here is built, delete its line in the same chang
 
 ## Drawing commands
 
-- Blend Curves, gradient hatches from the ribbon, Table and Table Style, Volume, Calculator, Isolate and Unisolate, Layer States: shown dimmed on the Home tab (`NOT_BUILT` in `loricad-app/src/ribbon_def/home.rs`, kept true by a test). The Arc split button lists only 3-Point and Start, Center, End; AutoCAD lists eleven forms (the ARC command reaches them through its options).
+- Blend Curves, gradient hatches from the ribbon, Table and Table Style, Volume, Calculator, Layer States: shown dimmed on the Home tab (`NOT_BUILT` in `loricad-app/src/ribbon_def/home.rs`, kept true by a test). The Arc split button lists only 3-Point and Start, Center, End; AutoCAD lists eleven forms (the ARC command reaches them through its options).
 - LINE SINGLE and LINE MIDDLE (SL, ML): within either one the way of drawing cannot be switched.
 - Ellipse: Isocircle (needs isometric snap) and `PELLIPSE`.
 - Spline: closed and periodic creation, end tangents, a fit tolerance above 0, the Object option, SPLINEDIT and multifunction grips.
@@ -117,6 +117,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 - External references, records and files: a cross-drawing clipboard of a reference (refused, not flattened); xref-dependent dimension and multileader style records as first-class tables; DWG layer xref flags. A reference opened from DXF or DWG shows "Not loaded" until it is reloaded.
 
 ## Layers, linetypes and properties
+- LAYISO and LAYUNISO (built 07-12-2026): the "lock and fade" mode is plain Lock (no fade), and Off is the default where AutoCAD's is lock and fade; no viewport mode (`LAYISOMODE`'s viewport freeze) and no fade level (`LAYLOCKFADECTL`); no Undo option inside LAYISO (use UNDO); the chosen mode and what LAYUNISO restores are kept for the session only (a restore after Undo of LAYISO, or after other layer edits, resets those layers' on and locked flags to what they were before the first LAYISO); in Lock mode a later LAYISO cannot select objects on the layers it locked. Tried by hand on Windows (dark theme, English): LAYISO with the Off and Lock settings, LAYUNISO and Undo. Checks still owed: the ribbon buttons (the commands were typed), Linux, a drawing with a frozen or already-locked layer, and AutoCAD's behaviour; German, French and Italian texts and command names are first drafts, and Turkish has none.
 - Ribbon collapse, checks still owed: tried on Windows (dark theme) on the Home page only, at 1700, 1250, 1000 and 760 px wide, and the Layers flyout opened; not tried with a drawing open (the layer and property lists in a flyout were seen dimmed, not used), on Linux, at a larger interface scale, or in French.
 
 - Current colour, linetype and lineweight: the `CECOLOR`, `CELTYPE` and `CELWEIGHT` names, ByBlock, saving them in DXF and DWG headers; pasting and inserting still use the layer only.

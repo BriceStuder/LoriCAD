@@ -5,7 +5,14 @@
 # shown in English. Keep the %{name} placeholders of a key in its
 # translation. A test checks that every key here is still used in the code.
 
+"%{count} layer has been locked.": "%{count} livello è stato bloccato."
+"%{count} layer has been restored.": "%{count} livello è stato ripristinato."
+"%{count} layer has been turned off.": "%{count} livello è stato spento."
+"%{count} layers have been locked.": "%{count} livelli sono stati bloccati."
+"%{count} layers have been restored.": "%{count} livelli sono stati ripristinati."
+"%{count} layers have been turned off.": "%{count} livelli sono stati spenti."
 "Display": "Visualizzazione"
+"Enter setting for other layers": "Immettere l'impostazione per gli altri livelli"
 "Language": "Lingua"
 
 # Ribbon (step 2): tabs, panels, buttons and their tooltips. A big button's
@@ -16,6 +23,9 @@
 "Home": "Inizio"
 "Insert": "Inserisci"
 "Annotate": "Annota"
+"No layers are isolated.": "Nessun livello è isolato."
+"No other layers to isolate from.": "Nessun altro livello da isolare."
+"Select objects on the layers to be isolated": "Selezionare gli oggetti sui livelli da isolare"
 "View": "Vista"
 "Manage": "Gestisci"
 "Layout": "Layout"
@@ -1043,6 +1053,8 @@
 "[Extents]": "Estensioni"
 "[Fence]": "Recinto"
 "[Crossing]": "Incrocio"
+"[Lock]": "BLocca"
+"[Off]": "SPento"
 "[Project]": "Proiezione"
 "[eRase]": "Elimina"
 "[Ucs]": "Ucs"
@@ -1374,6 +1386,8 @@
 "$LAYULK": "LIVSBLOCCA, LSB"
 "$LAYMCUR": "LIVCORRENTE, LCR"
 "$LAYMCH": "LIVUGUAGLIA, LUG"
+"$LAYISO": "LIVISOLA, LIS"
+"$LAYUNISO": "LIVNONISOLA, LNI"
 "$LINETYPE": "TIPOLINEA, TL, DDLTYPE"
 "$-LINETYPE": "-TIPOLINEA, -TL"
 "$DIMLINEAR": "QUOTALIN, QL"
