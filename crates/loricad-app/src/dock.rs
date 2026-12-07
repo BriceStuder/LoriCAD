@@ -387,8 +387,7 @@ pub fn panel_of(command: &str) -> Option<PanelTab> {
 
 /// The commands that show, hide and reset the panels.
 pub fn commands() -> Vec<Command<AppState>> {
-    // The Properties and Layers panels show the drawing's contents, so they wait
-    // for one; the others work with none.
+    // Panel commands act on the drawing on screen, so they wait for one.
     let toggle = |id, label, run: fn(&mut AppState)| Command::new(id, label, run).transparent();
     vec![
         toggle("view.panel_properties", "Properties Panel", |s| {
@@ -402,20 +401,16 @@ pub fn commands() -> Vec<Command<AppState>> {
         toggle("view.command_line", "Command Line", |s| {
             s.layout_request = Some(LayoutRequest::Toggle(PanelTab::CommandLine))
         })
-        .key("Ctrl+9")
-        .global(),
+        .key("Ctrl+9"),
         toggle("view.assistant", "Assistant", |s| {
             s.layout_request = Some(LayoutRequest::Toggle(PanelTab::Assistant))
-        })
-        .global(),
+        }),
         toggle("view.reset_layout", "Reset Layout", |s| {
             s.layout_request = Some(LayoutRequest::Reset)
-        })
-        .global(),
+        }),
         toggle("view.bring_windows_back", "Bring Windows Back", |s| {
             s.layout_request = Some(LayoutRequest::BringBack)
-        })
-        .global(),
+        }),
     ]
 }
 
