@@ -3,7 +3,9 @@
 //! (`viewport_grip_cmd.rs`); STRETCH finds them itself. The app keeps the
 //! picks and hands them to the running command through its `Context`
 //! (`ViewportPicks`, see `viewport_edit.rs`), so a command reads what was
-//! picked when it started or when it last got a selection.
+//! picked when it started or when it last got a selection. A clipped
+//! viewport is only erased: moved, copied or stretched alone, it would leave
+//! its outline behind, so MOVE, COPY, STRETCH and the grips leave it out.
 
 use std::sync::Mutex;
 
@@ -47,8 +49,9 @@ impl Picked {
     }
 }
 
-/// The viewports picked when the command last got its selection.
-fn picked_frames(ed: &Editor) -> Result<Option<Frames>, Cancelled> {
+/// The viewports picked when the command last got its selection; with
+/// `movable`, the clipped ones left out.
+fn picked_frames(ed: &Editor, movable: bool) -> Result<Option<Frames>, Cancelled> {
     let Some((layout, ids)) = ed.context().get::<ViewportPicks>().and_then(|p| p.get()) else {
         return Ok(None);
     };
@@ -57,22 +60,28 @@ fn picked_frames(ed: &Editor) -> Result<Option<Frames>, Cancelled> {
         let viewports: Vec<Viewport> = ids
             .iter()
             .filter_map(|id| sheet.viewport(*id).filter(|v| v.is_valid()).cloned())
+            .filter(|v| !movable || v.clip.is_none())
             .collect();
         (!viewports.is_empty()).then_some(Frames { layout, viewports })
     })
 }
 
 /// The objects and viewports picked before the command, or else those the
-/// user selects (Enter with nothing picked asks again; Esc cancels).
-pub(crate) fn pick_or_select(ed: &mut Editor, message: &str) -> Result<Picked, Cancelled> {
-    let frames = picked_frames(ed)?;
+/// user selects (Enter with nothing picked asks again; Esc cancels). With
+/// `movable` (MOVE, COPY), clipped viewports are left out.
+pub(crate) fn pick_or_select(
+    ed: &mut Editor,
+    message: &str,
+    movable: bool,
+) -> Result<Picked, Cancelled> {
+    let frames = picked_frames(ed, movable)?;
     if !ed.pickset().is_empty() || frames.is_some() {
         let ids = ed.pickset().to_vec();
         return Ok(Picked { ids, frames });
     }
     loop {
         let ids = ed.ask_selection(Options::<()>::new(message).allow_empty())?;
-        let frames = picked_frames(ed)?;
+        let frames = picked_frames(ed, movable)?;
         if !ids.is_empty() || frames.is_some() {
             return Ok(Picked { ids, frames });
         }
@@ -183,10 +192,11 @@ pub(crate) fn record_viewport(
     }
 }
 
-/// The picked viewports, read for a command that did not ask for them.
+/// The picked viewports that may move, read for a command that did not ask
+/// for them (the corner grips).
 pub(crate) fn picked(ed: &Editor) -> Result<Picked, Cancelled> {
     Ok(Picked {
         ids: ed.pickset().to_vec(),
-        frames: picked_frames(ed)?,
+        frames: picked_frames(ed, true)?,
     })
 }

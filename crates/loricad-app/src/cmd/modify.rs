@@ -13,7 +13,7 @@ use loricad_commands::Wording;
 /// displacement (the Displacement option, or Enter at the base point prompt).
 /// Viewports picked on the sheet move too, taking their views along.
 pub fn move_objects(ed: &mut Editor) -> Result<(), Cancelled> {
-    let picked = pick_or_select(ed, key!("Select objects"))?;
+    let picked = pick_or_select(ed, key!("Select objects"), true)?;
     let originals = entities_of(ed, &picked.ids)?;
     let frames = picked.frames.clone();
     let base_options = PointOptions::new(key!("Specify base point")).keyword("Displacement", "DI");
@@ -78,7 +78,7 @@ pub(crate) fn entities_of(ed: &Editor, ids: &[EntityId]) -> Result<Vec<Entity>, 
 /// or Esc. Each copy is its own undo step. A viewport picked on the sheet is
 /// copied as a viewport with the same view, scale and layers.
 pub fn copy_objects(ed: &mut Editor) -> Result<(), Cancelled> {
-    let picked = pick_or_select(ed, key!("Select objects"))?;
+    let picked = pick_or_select(ed, key!("Select objects"), true)?;
     let objects = objects_of(ed, &picked.ids)?;
     let base = ed.get_point(key!("Specify base point"))?;
     loop {
