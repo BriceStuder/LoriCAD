@@ -5,7 +5,15 @@
 # shown in English. Keep the %{name} placeholders of a key in its
 # translation. A test checks that every key here is still used in the code.
 
+"A layer state named \"%{name}\" already exists.": "Ein Layerstatus namens \"%{name}\" existiert bereits."
+"A layer state needs a name.": "Ein Layerstatus braucht einen Namen."
 "Display": "Anzeige"
+"Enter an option": "Eine Option eingeben"
+"Enter name of layer state to delete": "Name des zu löschenden Layerstatus eingeben"
+"Enter name of layer state to rename": "Name des umzubenennenden Layerstatus eingeben"
+"Enter name of layer state to restore": "Name des wiederherzustellenden Layerstatus eingeben"
+"Enter name of new layer state": "Namen des neuen Layerstatus eingeben"
+"Enter new name": "Neuen Namen eingeben"
 "Language": "Sprache"
 
 # Ribbon (step 2): tabs, panels, buttons and their tooltips. A big button's
@@ -16,6 +24,15 @@
 "Home": "Start"
 "Insert": "Einfügen"
 "Annotate": "Beschriften"
+"Layer state \"%{name}\" has been deleted.": "Layerstatus \"%{name}\" wurde gelöscht."
+"Layer state \"%{name}\" has been renamed.": "Layerstatus \"%{name}\" wurde umbenannt."
+"Layer state \"%{name}\" has been restored.": "Layerstatus \"%{name}\" wurde wiederhergestellt."
+"Layer state \"%{name}\" has been saved.": "Layerstatus \"%{name}\" wurde gespeichert."
+"Layer state \"%{name}\" already exists. Overwrite it?": "Layerstatus \"%{name}\" existiert bereits. Überschreiben?"
+"Layer state \"%{name}\" was not found.": "Layerstatus \"%{name}\" wurde nicht gefunden."
+"Layer states: %{names}": "Layerstatus: %{names}"
+"Layers already match layer state \"%{name}\".": "Die Layer entsprechen bereits dem Layerstatus \"%{name}\"."
+"No layer states are saved in this drawing.": "In dieser Zeichnung sind keine Layerstatus gespeichert."
 "View": "Ansicht"
 "Manage": "Verwalten"
 "Layout": "Layout"
@@ -519,7 +536,6 @@
 "Specify rotation angle": "Drehwinkel angeben"
 "Specify start angle": "Startwinkel angeben"
 "Specify end angle": "Endwinkel angeben"
-"Enter an option": "Eine Option eingeben"
 "or": "oder"
 "Type a command": "Befehl eingeben"
 
@@ -1047,6 +1063,7 @@
 "[Crossing]": "KReuzung"
 "[Project]": "Projektion"
 "[eRase]": "Löschen"
+"[reName]": "UMbenennen"
 "[Ucs]": "Bks"
 "[Settings]": "Einstellungen"
 "[Fuzz]": "Toleranz"
@@ -1376,6 +1393,7 @@
 "$LAYULK": "LAYERENTSP, LENT, ENTSP"
 "$LAYMCUR": "LAYERAKT, LAKT"
 "$LAYMCH": "LAYERUEB, LUEB"
+"$LAYERSTATE": "LAYERSTATUS, LSTA"
 "$LINETYPE": "LINIENTYP, LT, DDLTYPE"
 "$-LINETYPE": "-LINIENTYP, -LT, -DDLTYPE"
 "$DIMLINEAR": "BEMLINEAR, LI"

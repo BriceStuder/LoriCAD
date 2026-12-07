@@ -5,7 +5,15 @@
 # shown in English. Keep the %{name} placeholders of a key in its
 # translation. A test checks that every key here is still used in the code.
 
+"A layer state named \"%{name}\" already exists.": "Esiste già uno stato dei livelli chiamato \"%{name}\"."
+"A layer state needs a name.": "Uno stato dei livelli ha bisogno di un nome."
 "Display": "Visualizzazione"
+"Enter an option": "Immetti un'opzione"
+"Enter name of layer state to delete": "Immettere il nome dello stato dei livelli da eliminare"
+"Enter name of layer state to rename": "Immettere il nome dello stato dei livelli da rinominare"
+"Enter name of layer state to restore": "Immettere il nome dello stato dei livelli da ripristinare"
+"Enter name of new layer state": "Immettere il nome del nuovo stato dei livelli"
+"Enter new name": "Immettere il nuovo nome"
 "Language": "Lingua"
 
 # Ribbon (step 2): tabs, panels, buttons and their tooltips. A big button's
@@ -16,6 +24,15 @@
 "Home": "Inizio"
 "Insert": "Inserisci"
 "Annotate": "Annota"
+"Layer state \"%{name}\" has been deleted.": "Stato dei livelli \"%{name}\" eliminato."
+"Layer state \"%{name}\" has been renamed.": "Stato dei livelli \"%{name}\" rinominato."
+"Layer state \"%{name}\" has been restored.": "Stato dei livelli \"%{name}\" ripristinato."
+"Layer state \"%{name}\" has been saved.": "Stato dei livelli \"%{name}\" salvato."
+"Layer state \"%{name}\" already exists. Overwrite it?": "Lo stato dei livelli \"%{name}\" esiste già. Sovrascriverlo?"
+"Layer state \"%{name}\" was not found.": "Stato dei livelli \"%{name}\" non trovato."
+"Layer states: %{names}": "Stati dei livelli: %{names}"
+"Layers already match layer state \"%{name}\".": "I livelli corrispondono già allo stato dei livelli \"%{name}\"."
+"No layer states are saved in this drawing.": "Nessuno stato dei livelli è salvato in questo disegno."
 "View": "Vista"
 "Manage": "Gestisci"
 "Layout": "Layout"
@@ -519,7 +536,6 @@
 "Specify rotation angle": "Specifica l'angolo di rotazione"
 "Specify start angle": "Specifica l'angolo iniziale"
 "Specify end angle": "Specifica l'angolo finale"
-"Enter an option": "Immetti un'opzione"
 "or": "o"
 "Type a command": "Digita un comando"
 
@@ -1045,6 +1061,7 @@
 "[Crossing]": "Incrocio"
 "[Project]": "Proiezione"
 "[eRase]": "Elimina"
+"[reName]": "riNomina"
 "[Ucs]": "Ucs"
 "[Settings]": "Impostazioni"
 "[Fuzz]": "Tolleranza"
@@ -1374,6 +1391,7 @@
 "$LAYULK": "LIVSBLOCCA, LSB"
 "$LAYMCUR": "LIVCORRENTE, LCR"
 "$LAYMCH": "LIVUGUAGLIA, LUG"
+"$LAYERSTATE": "STATOLIVELLO, SLI"
 "$LINETYPE": "TIPOLINEA, TL, DDLTYPE"
 "$-LINETYPE": "-TIPOLINEA, -TL"
 "$DIMLINEAR": "QUOTALIN, QL"

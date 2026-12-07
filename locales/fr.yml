@@ -5,7 +5,15 @@
 # shown in English. Keep the %{name} placeholders of a key in its
 # translation. A test checks that every key here is still used in the code.
 
+"A layer state named \"%{name}\" already exists.": "Un état de calque nommé \"%{name}\" existe déjà."
+"A layer state needs a name.": "Un état de calque doit avoir un nom."
 "Display": "Affichage"
+"Enter an option": "Entrez une option"
+"Enter name of layer state to delete": "Entrer le nom de l'état de calque à supprimer"
+"Enter name of layer state to rename": "Entrer le nom de l'état de calque à renommer"
+"Enter name of layer state to restore": "Entrer le nom de l'état de calque à restaurer"
+"Enter name of new layer state": "Entrer le nom du nouvel état de calque"
+"Enter new name": "Entrer le nouveau nom"
 "Language": "Langue"
 
 # Ribbon (step 2): tabs, panels, buttons and their tooltips. A big button's
@@ -16,6 +24,15 @@
 "Home": "Début"
 "Insert": "Insérer"
 "Annotate": "Annoter"
+"Layer state \"%{name}\" has been deleted.": "L'état de calque \"%{name}\" a été supprimé."
+"Layer state \"%{name}\" has been renamed.": "L'état de calque \"%{name}\" a été renommé."
+"Layer state \"%{name}\" has been restored.": "L'état de calque \"%{name}\" a été restauré."
+"Layer state \"%{name}\" has been saved.": "L'état de calque \"%{name}\" a été enregistré."
+"Layer state \"%{name}\" already exists. Overwrite it?": "L'état de calque \"%{name}\" existe déjà. Le remplacer ?"
+"Layer state \"%{name}\" was not found.": "L'état de calque \"%{name}\" est introuvable."
+"Layer states: %{names}": "États de calque : %{names}"
+"Layers already match layer state \"%{name}\".": "Les calques correspondent déjà à l'état de calque \"%{name}\"."
+"No layer states are saved in this drawing.": "Aucun état de calque n'est enregistré dans ce dessin."
 "View": "Vue"
 "Manage": "Gérer"
 "Layout": "Présentation"
@@ -536,7 +553,6 @@
 "Specify rotation angle": "Spécifiez l'angle de rotation"
 "Specify start angle": "Spécifiez l'angle de départ"
 "Specify end angle": "Spécifiez l'angle de fin"
-"Enter an option": "Entrez une option"
 "or": "ou"
 "Type a command": "En attente d'une commande"
 
@@ -1070,6 +1086,7 @@
 "[Crossing]": "Capture"
 "[Project]": "Projection"
 "[eRase]": "Effacer"
+"[reName]": "reNommer"
 "[Ucs]": "Scu"
 "[Settings]": "Paramètres"
 "[Fuzz]": "Tolérance"
@@ -1401,6 +1418,7 @@
 "$LAYULK": "CALQDEVER, DEVERCALQUE, DV, DVC"
 "$LAYMCUR": "CALQCOUR, RENDCALQUECOUR, CCO"
 "$LAYMCH": "CALQEGAL, CHANGCALQUEMULT, CC"
+"$LAYERSTATE": "ETATCALQUE, ECA"
 "$LINETYPE": "TYPELIGNE, TL, DDLTYPE"
 "$-LINETYPE": "-TYPELIGNE, -TL, -DDLTYPE"
 "$DIMLINEAR": "COTLIN, LI, HV, COTHOR, COTVERTICAL, COTROTATION"
