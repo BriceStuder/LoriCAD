@@ -1,6 +1,6 @@
 //! The layer tools of the Home tab's Layers panel, worded as AutoCAD's:
 //! LAYTHW, LAYULK, LAYMCUR and LAYMCH. (LAYOFF, LAYFRZ and LAYLCK are in
-//! `layer_switch.rs`; LAYON works on every layer: `layers.rs`.)
+//! `layer_switch.rs`, LAYISO and LAYUNISO in `layer_isolate.rs`; LAYON works on every layer: `layers.rs`.)
 
 use loricad_commands::{
     Answer, Cancelled, Command, Editor, ModifyAttributes, ModifyLayers, Options, Picked,
@@ -9,8 +9,8 @@ use loricad_commands::{
 use loricad_core::{EntityId, Layer, LayerId};
 use loricad_ui::key;
 
-use crate::layer_switch;
 use crate::state::AppState;
+use crate::{layer_isolate, layer_switch};
 use loricad_commands::Wording;
 
 /// The layer commands, for the command table.
@@ -33,6 +33,17 @@ pub fn commands() -> Vec<Command<AppState>> {
             layer_switch::freeze_layers
         ),
         editor!("layer.lock", "Lock", "LAYLCK", layer_switch::lock_layers),
+        editor!(
+            "layer.isolate",
+            "Isolate",
+            "LAYISO",
+            layer_isolate::isolate_layers
+        ),
+        Command::new("layer.unisolate", "Unisolate", |s: &mut AppState| {
+            s.start_command("LAYUNISO", layer_isolate::unisolate_layers)
+        })
+        .checked(|s: &AppState| s.is_running("LAYUNISO"))
+        .transparent(),
         editor!("layer.unlock", "Unlock", "LAYULK", unlock_layer),
         editor!(
             "layer.make_current",

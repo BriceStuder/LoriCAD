@@ -62,11 +62,11 @@ use cmd::{
     divide_cmd, donut_cmd, draw, dynamic_block_cmd, dynamic_block_prompts, dynamic_lookup_cmd,
     dynamic_parameter_cmd, dynamic_visibility_cmd, edges, edges_options, edges_sweep, ellipse_cmd,
     explode, field_cmd, field_dialog_cmd, group_cmd, hatch_areas, hatch_cmd, hatch_edit,
-    image_clip_cmd, join, layer_switch, layout_cmd, leader_cmd, lengthen, library_add_cmd,
-    library_insert_cmd, line_modes, match_props, measure_cmd, mleader_cmd, modify, mtext, offset,
-    overkill_cmd, overkill_line, pedit_cmd, pedit_curve, pedit_join, pedit_vertex, plot_line,
-    plot_line_said, point_cmd, polygon_cmd, polyline_arc, polyline_cmd, purge_cmd, purge_line,
-    rect_variants, rectangle, scale_rotate, single_line_text_cmd, spline_cmd, stretch,
+    image_clip_cmd, join, layer_isolate, layer_switch, layout_cmd, leader_cmd, lengthen,
+    library_add_cmd, library_insert_cmd, line_modes, match_props, measure_cmd, mleader_cmd, modify,
+    mtext, offset, overkill_cmd, overkill_line, pedit_cmd, pedit_curve, pedit_join, pedit_vertex,
+    plot_line, plot_line_said, point_cmd, polygon_cmd, polyline_arc, polyline_cmd, purge_cmd,
+    purge_line, rect_variants, rectangle, scale_rotate, single_line_text_cmd, spline_cmd, stretch,
     text_edit_cmd, xbind_cmd, xclip_cmd, xline_cmd, xref_apply,
 };
 mod commands;
