@@ -199,6 +199,7 @@ impl Importer {
             text_height: height,
             text_style: TextStyleId::STANDARD,
             style: loricad_core::TableStyle::standard().name,
+            merges: Vec::new(),
         };
         let mut unplaced = 0;
         for piece in pieces.into_iter().flatten() {

@@ -84,6 +84,7 @@ pub(crate) mod spline_cmd;
 pub(crate) mod stretch;
 pub(crate) mod table_cmd;
 pub(crate) mod table_edit_cmd;
+pub(crate) mod table_merge_cmd;
 pub(crate) mod table_shape_cmd;
 pub(crate) mod text_edit_cmd;
 pub(crate) mod xbind_cmd;

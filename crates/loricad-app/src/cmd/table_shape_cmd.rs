@@ -17,7 +17,7 @@ const DELETE: &str = "Delete";
 
 /// TABLEROW: a cell, then Above, Below or Delete for its row.
 pub fn table_row(ed: &mut Editor) -> Result<(), Cancelled> {
-    let (id, row, _, _) = pick_cell(ed)?;
+    let (id, row, _, _) = pick_cell(ed, key!("Pick a table cell"))?;
     let options = Options::<String>::new(key!("Enter an option"))
         .keyword(ABOVE, "A")
         .keyword(BELOW, "B")
@@ -41,7 +41,7 @@ pub fn table_row(ed: &mut Editor) -> Result<(), Cancelled> {
 
 /// TABLECOLUMN: a cell, then Left, Right or Delete for its column.
 pub fn table_column(ed: &mut Editor) -> Result<(), Cancelled> {
-    let (id, _, column, _) = pick_cell(ed)?;
+    let (id, _, column, _) = pick_cell(ed, key!("Pick a table cell"))?;
     let options = Options::<String>::new(key!("Enter an option"))
         .keyword(LEFT, "L")
         .keyword(RIGHT, "R")

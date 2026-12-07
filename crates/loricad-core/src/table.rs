@@ -4,15 +4,14 @@
 //!
 //! The first corner is the top left of the table; the columns run along the
 //! table's own x direction and the rows downward from it, so a rotated table
-//! turns about that corner. Not built: merged cells, cell styles, borders of
-//! their own, a title or header row, formulas and data links, and several
-//! lines of text in a cell.
+//! turns about that corner. Cells can be merged (`Merge`, in `table_merge.rs`).
+//! Not built: cell styles, borders of their own, a title or header row,
+//! formulas and data links, and several lines of text in a cell.
 
 use std::fmt;
 
-use crate::block::{TextHorizontal, TextVertical};
-
-use crate::{Bounds, Entity, Point, SingleLineText, TextStyleId};
+pub use crate::table_merge::Merge;
+use crate::{Bounds, Entity, Point, TextStyleId};
 
 pub const MAX_ROWS: usize = 10_000;
 pub const MAX_COLUMNS: usize = 1_000;
@@ -36,6 +35,8 @@ pub struct Table {
     /// The name of the table style it was made in or last given. Its text
     /// style and height follow that style when it changes.
     pub style: String,
+    /// The blocks of cells made one, none overlapping (see [`Merge`]).
+    pub merges: Vec<Merge>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,6 +52,9 @@ pub enum TableError {
     BadText,
     /// A style name that is too long or has a control character.
     BadStyle,
+    /// Merged cells that overlap, leave the table, cover just one cell or
+    /// hide text.
+    BadMerge,
 }
 
 impl fmt::Display for TableError {
@@ -65,6 +69,7 @@ impl fmt::Display for TableError {
             Self::BadCells => write!(f, "the cells are not one for each row and column"),
             Self::BadText => write!(f, "a cell's text is too long or has a line break"),
             Self::BadStyle => write!(f, "the style name is too long or has a control character"),
+            Self::BadMerge => write!(f, "merged cells overlap, leave the table or hide text"),
         }
     }
 }
@@ -91,6 +96,7 @@ impl Table {
             text_height,
             text_style,
             style: crate::document::table_styles::STANDARD.to_owned(),
+            merges: Vec::new(),
         }
     }
 
@@ -131,7 +137,7 @@ impl Table {
         if self.style.len() > MAX_STYLE_BYTES || self.style.chars().any(char::is_control) {
             return Err(TableError::BadStyle);
         }
-        Ok(())
+        self.validate_merges()
     }
 
     pub fn width(&self) -> f64 {
@@ -176,69 +182,6 @@ impl Table {
             down += self.rows.get(row).copied().unwrap_or(0.0);
         }
         points
-    }
-
-    /// Everything the table draws: the grid lines and each cell's text.
-    pub fn picture(&self) -> Vec<Entity> {
-        self.picture_hiding(None)
-    }
-
-    /// The text of the cell whose top left is `left` across and `top` down,
-    /// `width` by `height`: one line, left of the cell and half way down.
-    pub(crate) fn text_in(
-        &self,
-        text: &str,
-        left: f64,
-        top: f64,
-        width: f64,
-        height: f64,
-    ) -> SingleLineText {
-        let pad = self.text_height * 0.5;
-        let at = self.point_at(left + pad.min(width / 2.0), top + height / 2.0);
-        let mut t = SingleLineText::new(at, self.text_height, text, self.text_style);
-        t.placement.rotation = self.rotation;
-        t.placement.horizontal = TextHorizontal::Left;
-        t.placement.vertical = TextVertical::Middle;
-        t
-    }
-
-    /// [`Self::picture`] without the text of one cell: the one an editor is
-    /// open on, which draws it itself.
-    pub fn picture_hiding(&self, hidden: Option<(usize, usize)>) -> Vec<Entity> {
-        let (w, h) = (self.width(), self.height());
-        let mut pieces = Vec::new();
-        let mut down = 0.0;
-        for row in 0..=self.rows.len() {
-            pieces.push(Entity::Line {
-                start: self.point_at(0.0, down),
-                end: self.point_at(w, down),
-            });
-            down += self.rows.get(row).copied().unwrap_or(0.0);
-        }
-        let mut across = 0.0;
-        for column in 0..=self.columns.len() {
-            pieces.push(Entity::Line {
-                start: self.point_at(across, 0.0),
-                end: self.point_at(across, h),
-            });
-            across += self.columns.get(column).copied().unwrap_or(0.0);
-        }
-        let mut top = 0.0;
-        for (r, height) in self.rows.iter().enumerate() {
-            let mut left = 0.0;
-            for (c, width) in self.columns.iter().enumerate() {
-                let text = &self.cells[r * self.columns.len() + c];
-                if !text.is_empty() && hidden != Some((r, c)) {
-                    // As multiline text, the form every drawing path knows how
-                    // to draw, pick and plot.
-                    let t = self.text_in(text, left, top, *width, *height);
-                    pieces.push(Entity::MText(Box::new(t.projection())));
-                }
-                left += width;
-            }
-            top += height;
-        }
-        pieces
     }
 
     /// The box round the grid and the text.

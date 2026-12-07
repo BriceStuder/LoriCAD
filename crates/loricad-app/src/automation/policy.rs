@@ -96,6 +96,8 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     ("annotate.tableedit", InteractiveInApp, Mutation),
     ("annotate.tablerow", InteractiveInApp, Mutation),
     ("annotate.tablecolumn", InteractiveInApp, Mutation),
+    ("annotate.tablemerge", InteractiveInApp, Mutation),
+    ("annotate.tableunmerge", InteractiveInApp, Mutation),
     ("annotate.tablestyle", Denied, Lifecycle),
     ("dim.dim", InteractiveInApp, Mutation),
     ("dim.linear", InteractiveInApp, Mutation),

@@ -1,5 +1,6 @@
 //! The native format's description of a table.
 
+use loricad_core::table::Merge;
 use loricad_core::{Table, TextStyleId};
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +21,9 @@ pub(super) struct TableDto {
     /// The table style's name; a file without one is in `Standard`.
     #[serde(default = "standard", skip_serializing_if = "is_standard")]
     style: String,
+    /// Merged blocks as row, column, rows, columns.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    merges: Vec<[usize; 4]>,
 }
 
 fn standard() -> String {
@@ -48,6 +52,11 @@ impl TableDto {
             text_height: t.text_height,
             text_style: t.text_style.0,
             style: t.style.clone(),
+            merges: t
+                .merges
+                .iter()
+                .map(|m| [m.row, m.column, m.rows, m.columns])
+                .collect(),
         })
     }
 
@@ -61,6 +70,16 @@ impl TableDto {
             text_height: self.text_height,
             text_style: TextStyleId(self.text_style),
             style: self.style.clone(),
+            merges: self
+                .merges
+                .iter()
+                .map(|&[row, column, rows, columns]| Merge {
+                    row,
+                    column,
+                    rows,
+                    columns,
+                })
+                .collect(),
         };
         match t.validate() {
             Ok(()) => Ok(t),
@@ -90,6 +109,7 @@ mod tests {
         );
         table.rotation = 0.5;
         table.style = "Parts".to_owned();
+        table = table.with_merged((0, 0), (1, 0)).unwrap();
         table.cells[3] = "Part".to_owned();
         let mut document = Document::default();
         document.add(Entity::Table(Box::new(table)));

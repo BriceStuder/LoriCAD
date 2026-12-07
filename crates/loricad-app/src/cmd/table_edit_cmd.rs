@@ -13,12 +13,15 @@ fn is_table(ed: &Editor, id: EntityId) -> Result<bool, Cancelled> {
     ed.read(move |doc| matches!(doc.get(id), Some(Entity::Table(_))))
 }
 
-/// A cell picked on a table: the table, then the row and column and what
+/// A cell picked on a table, asking `prompt`: the table, then the row and column and what
 /// the cell says. A point that is on a table but in no cell is said so and
 /// ends the command.
-pub(crate) fn pick_cell(ed: &mut Editor) -> Result<(EntityId, usize, usize, String), Cancelled> {
+pub(crate) fn pick_cell(
+    ed: &mut Editor,
+    prompt: &'static str,
+) -> Result<(EntityId, usize, usize, String), Cancelled> {
     let picked = loop {
-        let options = Options::<Picked>::new(key!("Pick a table cell"));
+        let options = Options::<Picked>::new(prompt);
         match ed.ask_object(options)? {
             Answer::Value(p) if is_table(ed, p.id)? => break p,
             Answer::Value(_) => ed.say(key!("That is not a table.")),
@@ -42,7 +45,15 @@ pub(crate) fn pick_cell(ed: &mut Editor) -> Result<(EntityId, usize, usize, Stri
 /// TABLEDIT: a point on a table, then the new words of the cell there,
 /// typed over the cell. One undo step.
 pub fn edit_table_cell(ed: &mut Editor) -> Result<(), Cancelled> {
-    let (id, row, column, current) = pick_cell(ed)?;
+    let (id, row, column, _) = pick_cell(ed, key!("Pick a table cell"))?;
+    // A merged block is edited through its top left cell, which holds its words.
+    let (row, column, current) = ed.read(move |doc| match doc.get(id) {
+        Some(Entity::Table(t)) => {
+            let (row, column) = t.anchor_of(row, column);
+            (row, column, t.cell(row, column).unwrap_or("").to_owned())
+        }
+        _ => (row, column, String::new()),
+    })?;
     let draft = ed.read(move |doc| match doc.get(id) {
         Some(Entity::Table(t)) => t.cell_text(row, column).map(|text| text.projection()),
         _ => None,

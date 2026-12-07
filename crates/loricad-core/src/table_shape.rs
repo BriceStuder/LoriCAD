@@ -2,6 +2,7 @@
 //! where it is, so a row added above the first pushes the rest down.
 
 use crate::table::{Table, TableError, MAX_COLUMNS, MAX_ROWS};
+use crate::table_merge::kept;
 
 impl Table {
     /// A new empty row of `height` at `at` (0 is above the first row, the
@@ -16,6 +17,7 @@ impl Table {
         let width = self.columns.len();
         out.cells
             .splice(at * width..at * width, vec![String::new(); width]);
+        out.merges = kept(self.merges.iter().map(|m| m.with_row_inserted(at)));
         out.validate().map(|()| out)
     }
 
@@ -34,6 +36,7 @@ impl Table {
                 line
             })
             .collect();
+        out.merges = kept(self.merges.iter().map(|m| m.with_column_inserted(at)));
         out.validate().map(|()| out)
     }
 
@@ -46,6 +49,7 @@ impl Table {
         out.rows.remove(at);
         let width = self.columns.len();
         out.cells.drain(at * width..(at + 1) * width);
+        out.merges = kept(self.merges.iter().filter_map(|m| m.with_row_removed(at)));
         out.validate().map(|()| out)
     }
 
@@ -66,6 +70,7 @@ impl Table {
                 line
             })
             .collect();
+        out.merges = kept(self.merges.iter().filter_map(|m| m.with_column_removed(at)));
         out.validate().map(|()| out)
     }
 }
@@ -111,5 +116,24 @@ mod tests {
         let one_column = table().with_column_removed(1).unwrap();
         assert!(one_column.with_column_removed(0).is_err());
         assert!(table().with_row_removed(2).is_err());
+    }
+
+    #[test]
+    fn rows_and_columns_put_in_or_taken_out_carry_the_merged_blocks_with_them() {
+        let merged = table().with_merged((0, 0), (1, 1)).unwrap();
+        // A row put in across the block makes it taller, and below it leaves it.
+        assert_eq!(merged.with_row_inserted(1, 5.0).unwrap().merges[0].rows, 3);
+        assert_eq!(
+            merged.with_column_inserted(2, 5.0).unwrap().merges[0].columns,
+            2
+        );
+        let before = merged.with_row_inserted(0, 5.0).unwrap();
+        assert_eq!((before.merges[0].row, before.merges[0].rows), (1, 2));
+        // Taking out a row of a block shrinks it; one that leaves a single
+        // cell is no block.
+        assert_eq!(merged.with_row_removed(1).unwrap().merges[0].rows, 1);
+        let wide = table().with_merged((0, 0), (0, 1)).unwrap();
+        assert!(wide.with_column_removed(1).unwrap().merges.is_empty());
+        assert_eq!(merged.with_column_removed(0).unwrap().merges[0].columns, 1);
     }
 }

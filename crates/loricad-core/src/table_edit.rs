@@ -133,10 +133,10 @@ impl Table {
     /// The text of cell (`row`, `column`) as the table draws it, empty or
     /// not: what an editor opens on, in the cell's own place.
     pub fn cell_text(&self, row: usize, column: usize) -> Option<SingleLineText> {
+        let (row, column) = self.anchor_of(row, column);
         let text = self.cell(row, column)?;
-        let left: f64 = self.columns[..column].iter().sum();
-        let top: f64 = self.rows[..row].iter().sum();
-        Some(self.text_in(text, left, top, self.columns[column], self.rows[row]))
+        let (left, top, width, height) = self.extent_of(row, column);
+        Some(self.text_in(text, left, top, width, height))
     }
 
     /// The table with a cell's text changed; refused when the cell is not

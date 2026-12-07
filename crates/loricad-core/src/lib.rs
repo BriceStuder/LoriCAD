@@ -95,6 +95,8 @@ mod split;
 mod stretch;
 pub mod table;
 mod table_edit;
+mod table_merge;
+mod table_picture;
 mod table_shape;
 mod tangent;
 mod tangent_arc;

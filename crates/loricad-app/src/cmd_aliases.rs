@@ -147,6 +147,8 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("TABLEDIT", "TABLEDIT", "annotate.tableedit"),
     ("TABLEROW", "TABLEROW", "annotate.tablerow"),
     ("TABLECOLUMN", "TABLECOLUMN", "annotate.tablecolumn"),
+    ("TABLEMERGE", "TABLEMERGE", "annotate.tablemerge"),
+    ("TABLEUNMERGE", "TABLEUNMERGE", "annotate.tableunmerge"),
     ("TS", "TABLESTYLE", "annotate.tablestyle"),
     ("TABLESTYLE", "TABLESTYLE", "annotate.tablestyle"),
     ("MLEADER", "MLEADER", "annotate.mleader"),
