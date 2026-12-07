@@ -11,7 +11,7 @@ pub(super) fn write_viewports(
     out: &mut Out,
     h: &mut Handles,
     ids: &Ids,
-    layout: &Layout,
+    (document, layout): (&Document, &Layout),
     index: usize,
 ) -> Result<(), FileError> {
     let owner = ids.records[index];
@@ -25,7 +25,7 @@ pub(super) fn write_viewports(
                     v: &Viewport,
                     status: i32,
                     id: i32,
-                    flags: i32|
+                    (flags, outline): (i32, Option<u32>)|
      -> Result<(), FileError> {
         out.pair(0, "VIEWPORT");
         out.pair(5, hex(handle));
@@ -64,7 +64,11 @@ pub(super) fn write_viewports(
                 out.pair(331, hex(*handle));
             }
         }
-        out.pair(90, flags);
+        // A non-rectangular viewport's outline object.
+        if let Some(outline) = outline {
+            out.pair(340, hex(outline));
+        }
+        out.pair(90, flags | if outline.is_some() { 0x1_0000 } else { 0 });
         out.pair(1, "");
         out.pair(281, 0);
         // The viewport keeps its own coordinate system (UCSVP) when it has one.
@@ -88,8 +92,9 @@ pub(super) fn write_viewports(
         frozen: layout.paper_frozen.clone(),
         ccs: loricad_core::Ccs::WORLD,
         twist: 0.0,
+        clip: None,
     };
-    viewport(out, ids.overall[index], &sheet, 1, 1, 557_088)?;
+    viewport(out, ids.overall[index], &sheet, 1, 1, (557_088, None))?;
     for (i, v) in layout.viewports.iter().enumerate() {
         let status = if v.on {
             i32::try_from(i + 2).unwrap_or(2)
@@ -97,14 +102,15 @@ pub(super) fn write_viewports(
             0
         };
         let id = i32::try_from(i + 2).unwrap_or(2);
-        viewport(
-            out,
-            h.next(),
-            v,
-            status,
-            id,
-            if v.locked { 0x4000 } else { 0 },
-        )?;
+        let flags = if v.locked { 0x4000 } else { 0 };
+        // A clipped viewport's rectangle is its outline's box, as in AutoCAD.
+        match ids.outlines.viewports.get(&v.id) {
+            Some(&(handle, outline)) => {
+                let (window, _) = document.viewport_window(layout.id, v);
+                viewport(out, handle, &window, status, id, (flags, Some(outline)))?;
+            }
+            None => viewport(out, h.next(), v, status, id, (flags, None))?,
+        }
     }
     Ok(())
 }
@@ -139,13 +145,17 @@ pub(super) fn entity_head(
                         .get(&id)
                         .copied()
                         .or_else(|| ids.clip_handles(id).map(|handles| handles.insert))
+                        .or_else(|| ids.outlines.objects.get(&id).map(|o| o.0))
                 })
                 .flatten()
         })
         .unwrap_or_else(|| h.next());
     out.pair(5, hex(handle));
-    if group_handle.is_some() {
-        ids.groups.reactors(out, id);
+    let shapes = drawing_object
+        .then(|| ids.outlines.objects.get(&id).map(|o| o.1))
+        .flatten();
+    if group_handle.is_some() || shapes.is_some() {
+        ids.groups.reactors(out, id, shapes);
     }
     out.pair(330, hex(owner));
     out.pair(100, "AcDbEntity");

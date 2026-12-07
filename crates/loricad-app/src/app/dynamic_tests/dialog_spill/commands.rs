@@ -104,6 +104,20 @@ fn table_style_form_keeps_to_its_width() {
 }
 
 #[test]
+fn layer_states_manager_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "LAYERSTATE");
+    keeps_to_its_width(&mut app, "Layer States Manager");
+}
+
+#[test]
+fn layer_states_form_keeps_to_its_width() {
+    let mut app = app();
+    app.open_layer_state_form();
+    keeps_to_its_width(&mut app, "Layer States Manager");
+}
+
+#[test]
 fn attribute_definition_keeps_to_its_width() {
     let mut app = app();
     run_command(&mut app, "ATTDEF");

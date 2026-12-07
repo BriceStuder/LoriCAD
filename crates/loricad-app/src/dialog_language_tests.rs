@@ -16,6 +16,7 @@ const MARKED: &[&str] = &[
     "app/dim_style_dialog",
     "app/dim_style_tabs",
     "app/dim_style_tabs_more",
+    "app/layer_state_manager",
     "app/file_dialogs",
     "app/table_style_manager",
     "app/linetype_dialog",

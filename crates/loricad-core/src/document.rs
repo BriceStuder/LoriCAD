@@ -137,6 +137,8 @@ pub struct Document {
     /// Table styles (TABLESTYLE), `Standard` first, and the one new tables use.
     pub(crate) table_styles: Vec<table_styles::TableStyle>,
     pub(crate) current_table_style: String,
+    /// Layer states saved by name (LAYERSTATE).
+    pub(crate) layer_states: Vec<layer_states::LayerState>,
     /// The tangents and curve frames PEDIT keeps beside polylines.
     polyline_curves: Vec<crate::PolylineCurve>,
     /// Image definitions, in table order; ids are permanent and never reused.
@@ -158,6 +160,7 @@ mod bind;
 mod blocks;
 mod ccs;
 mod defaults;
+pub mod layer_states;
 mod layer_table;
 mod layouts;
 mod leaders;

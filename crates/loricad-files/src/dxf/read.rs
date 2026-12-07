@@ -434,8 +434,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
     importer.resolve_linetypes();
     importer.apply_clips();
     let mut warnings = importer.warnings();
-    warnings.extend(spaces.warnings());
-    spaces.finish(&mut importer);
+    warnings.extend(spaces.finish(&mut importer));
     importer.read_groups(&records);
     importer.document.finish_bulk_load();
     Ok(Loaded {

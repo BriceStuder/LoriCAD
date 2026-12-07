@@ -7,12 +7,12 @@ use loricad_ui::key;
 use crate::state::AppState;
 use loricad_commands::Wording;
 
-/// The ERASE command for the command table. A viewport picked on the sheet
-/// is erased at once; otherwise the selection, or the objects picked at
+/// The ERASE command for the command table: the selection (with the
+/// viewports picked on the sheet), or the objects and viewports picked at
 /// key!("Select objects").
 pub fn command() -> Command<AppState> {
     Command::new("modify.erase", "Erase", |s: &mut AppState| {
-        if !s.erase_viewport() && !s.erase_schema_item() {
+        if !s.erase_schema_item() {
             s.start_command("ERASE", erase_objects);
         }
     })
@@ -34,10 +34,15 @@ pub fn may_fire(id: &str, s: &AppState) -> bool {
 }
 
 fn erase_objects(ed: &mut Editor) -> Result<(), Cancelled> {
-    let ids = ed.pickset_or_select(key!("Select objects"))?;
-    let count = ids.len();
+    let picked = crate::viewport_frames::pick_or_select(ed, key!("Select objects"), false)?;
+    let count = picked.count();
     ed.transaction("Erase", move |tx| {
-        tx.remove(ids);
+        if !picked.ids.is_empty() {
+            tx.remove(picked.ids);
+        }
+        if let Some(frames) = picked.frames {
+            frames.record_erase(tx, "Erase");
+        }
         Ok(())
     })?;
     ed.say(

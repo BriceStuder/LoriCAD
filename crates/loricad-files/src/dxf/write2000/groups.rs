@@ -33,6 +33,7 @@ impl GroupHandles {
                         .get(&id)
                         .copied()
                         .or_else(|| ids.clip_handles(id).map(|clip| clip.insert))
+                        .or_else(|| ids.outlines.objects.get(&id).map(|o| o.0))
                         .unwrap_or_else(|| h.next())
                 });
             }
@@ -41,14 +42,18 @@ impl GroupHandles {
         result
     }
 
-    pub fn reactors(&self, out: &mut Out, id: EntityId) {
-        if let Some(reactors) = self.reactors.get(&id) {
-            out.pair(102, "{ACAD_REACTORS");
-            for &handle in reactors {
-                out.pair(330, hex(handle));
-            }
-            out.pair(102, "}");
+    /// The objects that watch `id`: its groups, then `also` (the viewport an
+    /// outline object shapes).
+    pub fn reactors(&self, out: &mut Out, id: EntityId, also: Option<u32>) {
+        let groups = self.reactors.get(&id).map_or(&[][..], Vec::as_slice);
+        if groups.is_empty() && also.is_none() {
+            return;
         }
+        out.pair(102, "{ACAD_REACTORS");
+        for &handle in groups.iter().chain(also.as_ref()) {
+            out.pair(330, hex(handle));
+        }
+        out.pair(102, "}");
     }
 
     pub fn write(&self, out: &mut Out, doc: &Document, dictionary: u32, root: u32) {

@@ -40,3 +40,17 @@ deny = [
     { name = "openssl" },
     { name = "native-tls" },
 ]
+
+# `cargo deny check advisories` (CI runs it). Each ignore below is an
+# "unmaintained" notice, not a vulnerability, and says why it is accepted.
+# Revisit them when the crate that pulls the dependency in moves on.
+[advisories]
+ignore = [
+    { id = "RUSTSEC-2024-0436", reason = "paste (proc macro) comes only through egui_dock; no replacement is released" },
+    { id = "RUSTSEC-2026-0206", reason = "rustybuzz: text shaping in loricad-core; a replacement (harfrust) is a deliberate migration" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser: pulled in by fontdb and rustybuzz, moves with them" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant: Linux only, through zbus for the keyring; moves with keyring" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names: Linux only, through zbus for the keyring; moves with keyring" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: Linux only, through zbus for the keyring; moves with keyring" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono: used for local-time clock reads only; also required by rmcp and schemars" },
+]

@@ -100,7 +100,7 @@ impl View {
     /// viewport being worked through, in a layout) at the last frame.
     pub fn view_corner(&self) -> Option<loricad_core::Point> {
         let rect = self.snap_cycle.rect?;
-        let area = self.clip.map_or(rect, |c| c.intersect(rect));
+        let area = self.clip.as_ref().map_or(rect, |c| c.rect.intersect(rect));
         Some(self.camera.screen_to_world(area.left_bottom(), rect))
     }
 

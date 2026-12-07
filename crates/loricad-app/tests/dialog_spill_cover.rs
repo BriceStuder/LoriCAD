@@ -30,6 +30,7 @@ const COVERED: &[&str] = &[
     "crates/loricad-app/src/app/image_attach_dialog.rs",
     "crates/loricad-app/src/app/image_manager.rs",
     "crates/loricad-app/src/app/table_style_manager.rs",
+    "crates/loricad-app/src/app/layer_state_manager.rs",
     "crates/loricad-app/src/app/linetype_dialog.rs",
     "crates/loricad-app/src/app/linetype_dialog/load.rs",
     "crates/loricad-app/src/app/mleader_manager.rs",

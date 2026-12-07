@@ -415,9 +415,6 @@ mod tests {
         "block.eattedit",
         "inquiry.volume",
         "tools.quickcalc",
-        "layer.isolate",
-        "layer.unisolate",
-        "layer.states",
     ];
 
     #[test]

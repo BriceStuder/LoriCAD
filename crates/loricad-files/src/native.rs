@@ -55,6 +55,7 @@ mod entity;
 mod groups;
 mod hatch;
 mod hatch_fill;
+mod layer_states;
 mod layout;
 mod leader;
 mod limits;
@@ -281,6 +282,8 @@ struct DrawingDto {
     table_styles: Vec<table_styles::TableStyleDto>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     current_table_style: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    layer_states: Vec<layer_states::LayerStateDto>,
     /// What PEDIT keeps beside polylines.
     #[serde(flatten)]
     polyline_curves: polyline_curve::TableDto,
@@ -421,6 +424,7 @@ impl DrawingDto {
                 .collect(),
             table_styles,
             current_table_style,
+            layer_states: document.layer_states().iter().map(Into::into).collect(),
             polyline_curves: polyline_curve::TableDto::of(document),
             rasters: raster::TableDto::of(document),
         })

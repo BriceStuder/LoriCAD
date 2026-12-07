@@ -3,8 +3,7 @@ use std::sync::Arc;
 
 use egui::{Color32, PointerButton, Pos2, Rect, Sense, Stroke, StrokeKind, Ui};
 use loricad_core::{
-    arc, bulge, width, Bounds, Color, Document, Entity, EntityId, LayerId, LayoutId, Point,
-    ViewportId,
+    arc, bulge, width, Color, Document, Entity, EntityId, LayerId, LayoutId, Point, ViewportId,
 };
 
 use crate::camera::Camera;
@@ -38,6 +37,7 @@ mod insert_paint;
 mod insert_pieces;
 mod layer_paint;
 mod layout;
+mod navigate_model;
 mod paint;
 mod paper;
 mod path_stroke;
@@ -58,6 +58,8 @@ pub(crate) mod text_raster;
 #[cfg(test)]
 mod track_drawn_tests;
 mod twist;
+mod viewport_picks;
+pub use viewport_picks::{viewports_in, ViewportGrip};
 mod wheel;
 mod xref_paint;
 pub use text_paint::paint_text;
@@ -143,11 +145,12 @@ pub struct View {
     /// Where the paper lies on the sheet (see `paper.rs`).
     paper: std::cell::RefCell<Option<paper::KeptPaper>>,
     /// The active viewport's window on screen: input outside it is ignored.
-    clip: Option<Rect>,
+    clip: Option<layout::Window>,
     /// Whether the running middle-drag pans the viewport (decided where it
     /// started, so leaving the viewport keeps it).
     pan_viewport: Option<bool>,
-    selected_viewport: Option<ViewportId>,
+    /// The viewports picked on the sheet (see `viewport_picks.rs`).
+    selected_viewports: Vec<ViewportId>,
     /// What each hatch draws, kept between frames (see `hatch_cache.rs`).
     hatch_cache: std::cell::RefCell<HatchCache>,
     /// The plain entities as kept triangles (see `layer_cache`).
@@ -202,28 +205,7 @@ impl View {
         if in_layout {
             layout_input = self.navigate_layout(ui, &response, rect, document, self.wheel_rate());
         } else {
-            match self.request.take() {
-                Some(Request::Extents) => {
-                    self.camera.fit(document.bounds(), rect);
-                }
-                Some(Request::Window(a, b)) => {
-                    self.camera.show_window(Bounds::from_points(a, b), rect);
-                }
-                Some(Request::Twist(twist, fit)) => {
-                    self.camera.set_twist(twist);
-                    if fit {
-                        self.camera.fit(document.bounds(), rect);
-                    }
-                }
-                None => {}
-            }
-            if let Some(twist) = self.twist_by_drag(ui, &response, rect.center()) {
-                self.camera.set_twist(twist);
-            } else if response.dragged_by(PointerButton::Middle) {
-                self.camera.pan_by_pixels(response.drag_delta());
-            } else {
-                self.pan_through_editor(ui, rect);
-            }
+            self.navigate_model(ui, &response, rect, document);
         }
         let pointer = ui
             .input(|i| i.pointer.latest_pos())
@@ -309,7 +291,13 @@ impl View {
         let handle_pick = pressed_at
             .filter(|_| selecting && self.pending.is_none())
             .and_then(|at| self.schema_handle_at(document, rect, at));
-        let on_grip = grip_pick.is_some() || handle_pick.is_some();
+        let reach = self.sizes.grip / zoom;
+        let corner_pick = pressed_at
+            .filter(|_| grips_on && self.pending.is_none())
+            .and_then(|at| self.viewport_grip_at(document, at, reach));
+        let corner_hover = cursor.filter(|_| grips_on && self.drag.is_none());
+        let corner_hover = corner_hover.and_then(|c| self.viewport_grip_at(document, c, reach));
+        let on_grip = grip_pick.is_some() || handle_pick.is_some() || corner_pick.is_some();
         keep_selected(&mut self.warm, selection);
         let swallow = self.press_taken;
         if on_grip || (prompting && pressed_at.is_some()) {
@@ -359,7 +347,7 @@ impl View {
         if in_layout && !prompting {
             self.layout_clicks(ui, &response, rect, document, &mut layout_input);
             // A click on a viewport's border takes the viewport alone.
-            if primary && self.selected_viewport.is_some() {
+            if primary && layout_input.border_hit {
                 selected.click = None;
                 if selected.started_window {
                     self.drop_new_window();
@@ -378,8 +366,8 @@ impl View {
             self.paint_clip_frames(&painter, rect, style, document);
         }
         // Inside a viewport the model is only drawn within its window.
-        let painter = match self.clip {
-            Some(clip) => painter.with_clip_rect(clip.intersect(rect)),
+        let painter = match &self.clip {
+            Some(clip) => painter.with_clip_rect(clip.rect.intersect(rect)),
             None => painter,
         };
         self.paint_group_frames(&painter, rect, style, document, selection);
@@ -389,6 +377,7 @@ impl View {
                 warm: &self.warm,
             };
             self.paint_grips(&painter, rect, style, document, selection, marks);
+            self.paint_viewport_grips(&painter, rect, style, document, corner_hover);
         }
         self.paint_block_schema(&painter, rect, document);
         if let (Some(prompt), Some(to)) = (&self.point_prompt, preview_to) {
@@ -432,6 +421,7 @@ impl View {
             select: selected.region,
             grips,
             schema_handle: handle_pick,
+            viewport_grip: corner_pick,
             prompted,
             picked,
             path,

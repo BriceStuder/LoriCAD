@@ -298,6 +298,7 @@ impl Document {
             groups: Default::default(),
             table_styles: self.table_styles.clone(),
             current_table_style: self.current_table_style.clone(),
+            layer_states: Vec::new(),
             polyline_curves: Vec::new(),
             raster_defs: self.raster_defs.clone(),
             next_raster_def_id: self.next_raster_def_id,

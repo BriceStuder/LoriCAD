@@ -26,6 +26,7 @@ mod leader;
 mod mleader;
 mod notes;
 mod objects;
+mod outlines;
 mod tables;
 mod text;
 
@@ -79,6 +80,7 @@ struct Ids {
     /// The handles of each clipped reference's insert, extension dictionary,
     /// `ACAD_FILTER` dictionary and `SPATIAL_FILTER`.
     clips: Vec<(loricad_core::EntityId, clip::ClipHandles)>,
+    outlines: outlines::OutlineHandles,
     groups: groups::GroupHandles,
 }
 
@@ -140,6 +142,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
         dim_styles: document.dim_styles().iter().map(|_| h.next()).collect(),
         blocks: HashMap::new(),
         clips: Vec::new(),
+        outlines: Default::default(),
         groups: Default::default(),
     };
     for def in document.blocks() {
@@ -152,6 +155,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     for id in leader::annotation_ids(document) {
         ids.annotations.insert(id, h.next());
     }
+    ids.outlines = outlines::OutlineHandles::new(document, &layouts, &mut h);
     ids.groups = groups::GroupHandles::new(document, &ids, &mut h);
     let leaders = mleader::has_any(document);
     for layer in document.layers() {
@@ -266,7 +270,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     for (i, layout) in layouts.iter().enumerate() {
         let owner = ids.records[i];
         let mut sheet = |out: &mut Out, h: &mut Handles| -> Result<(), FileError> {
-            write_viewports(out, h, &ids, layout, i)?;
+            write_viewports(out, h, &ids, (document, layout), i)?;
             for object in document
                 .objects()
                 .iter()

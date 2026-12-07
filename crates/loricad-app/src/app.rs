@@ -43,6 +43,7 @@ pub(crate) mod image_adjust_dialog;
 pub(crate) mod image_attach_dialog;
 pub(crate) mod image_manager;
 mod image_preview;
+pub(crate) mod layer_state_manager;
 mod linetype_dialog;
 mod mleader_manager;
 mod mleader_style_dialog;

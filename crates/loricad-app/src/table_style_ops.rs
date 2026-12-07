@@ -55,7 +55,7 @@ impl AppState {
         )
     }
 
-    fn say_done(&mut self, text: String) {
+    pub(crate) fn say_done(&mut self, text: String) {
         self.message = text.clone();
         self.cmdline.say(text);
     }
