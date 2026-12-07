@@ -33,7 +33,7 @@ jobs:
       - name: Dependency licences are on the allowed list, and their notices can be made
         if: runner.os == 'Linux'
         run: |
-          cargo deny check licenses bans
+          cargo deny check licenses bans advisories
           bash scripts/third_party.sh "$RUNNER_TEMP/THIRD-PARTY-LICENSES.txt"
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets

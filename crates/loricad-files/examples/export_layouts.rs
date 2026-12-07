@@ -72,6 +72,7 @@ fn main() {
         frozen: Vec::new(),
         ccs: loricad_core::Ccs::WORLD,
         twist: 0.0,
+        clip: None,
     };
     a3.viewports.push(second);
     let a3_id = a3.id;

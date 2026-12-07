@@ -6,7 +6,7 @@ Keep it current: when something here is built, delete its line in the same chang
 
 ## Drawing commands
 
-- Blend Curves, gradient hatches from the ribbon, Table and Table Style, Volume, Calculator, Isolate and Unisolate: shown dimmed on the Home tab (`NOT_BUILT` in `loricad-app/src/ribbon_def/home.rs`, kept true by a test). The Arc split button lists only 3-Point and Start, Center, End; AutoCAD lists eleven forms (the ARC command reaches them through its options).
+- Blend Curves, gradient hatches from the ribbon, Table and Table Style, Volume, Calculator: shown dimmed on the Home tab (`NOT_BUILT` in `loricad-app/src/ribbon_def/home.rs`, kept true by a test). The Arc split button lists only 3-Point and Start, Center, End; AutoCAD lists eleven forms (the ARC command reaches them through its options).
 - LINE SINGLE and LINE MIDDLE (SL, ML): within either one the way of drawing cannot be switched.
 - Ellipse: Isocircle (needs isometric snap) and `PELLIPSE`.
 - Spline: closed and periodic creation, end tangents, a fit tolerance above 0, the Object option, SPLINEDIT and multifunction grips.
@@ -118,6 +118,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 
 ## Layers, linetypes and properties
 - Layer states (`LAYERSTATE`, built 07-12-2026): saved in the drawing (`.lcad`) and set in the Layer States Manager (`LAYERSTATE`, the Home tab's Layer States item: New with a name and description, Restore (or double-click), Update, Edit, Delete) or from the command line (`-LAYERSTATE`: Save, Restore, reName, Delete, List). Not built: a drop-down of the saved states on the ribbon; a Compare view of what a state would change; choosing which properties a state saves or restores; "turn off layers not found in the state"; a description from the command line; Import and Export of `.las` files; per-viewport properties (VP freeze, colour, linetype and so on) and plot style; keeping states in DXF and DWG (`ACAD_LAYERSTATE`; they are dropped on export, and a DWG's are not read); a state is not saved with the current layer. Tried by hand on Windows (dark theme, English): the manager opened by typing LAYERSTATE, New with a name and description, Restore after turning a layer off in the Layers panel. Checks still owed: Edit, Update, Delete and double-click by hand; Linux; the ribbon item; the manager in the French, German and Italian interface and at a 150% scale; AutoCAD; German, French and Italian texts and command names are first drafts, and Turkish has none.
+- LAYISO and LAYUNISO (built 07-12-2026): the "lock and fade" mode is plain Lock (no fade), and Off is the default where AutoCAD's is lock and fade; no viewport mode (`LAYISOMODE`'s viewport freeze) and no fade level (`LAYLOCKFADECTL`); no Undo option inside LAYISO (use UNDO); the chosen mode and what LAYUNISO restores are kept for the session only (a restore after Undo of LAYISO, or after other layer edits, resets those layers' on and locked flags to what they were before the first LAYISO); in Lock mode a later LAYISO cannot select objects on the layers it locked. Tried by hand on Windows (dark theme, English): LAYISO with the Off and Lock settings, LAYUNISO and Undo. Checks still owed: the ribbon buttons (the commands were typed), Linux, a drawing with a frozen or already-locked layer, and AutoCAD's behaviour; German, French and Italian texts and command names are first drafts, and Turkish has none.
 - Ribbon collapse, checks still owed: tried on Windows (dark theme) on the Home page only, at 1700, 1250, 1000 and 760 px wide, and the Layers flyout opened; not tried with a drawing open (the layer and property lists in a flyout were seen dimmed, not used), on Linux, at a larger interface scale, or in French.
 
 - Current colour, linetype and lineweight: the `CECOLOR`, `CELTYPE` and `CELWEIGHT` names, ByBlock, saving them in DXF and DWG headers; pasting and inserting still use the layer only.
@@ -132,8 +133,9 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 
 ## Layouts and plotting
 
-- Non-rectangular viewport clips (see the plan below); rotated, twisted and perspective viewports; new viewports taking a layer state.
+- Non-rectangular viewport clips: shown, plotted, saved and read (06-12-2026; see the plan below for what is left); rotated, twisted and perspective viewports; new viewports taking a layer state.
 - The LAYOUT Set option.
+- Editing viewports beyond MOVE, COPY, STRETCH, ERASE and the corner grips (see ARCHITECTURE "Layouts"): ROTATE, SCALE, MIRROR, ARRAY, Ctrl+C / Ctrl+V; the Rotate, Scale and Mirror modes of their grips; Shift+click on several corner grips; Move or Copy from an object's grip leaving the picked viewports behind; Select All and the WPolygon/CPolygon/Fence options typed at "Select objects" not picking viewports; object snaps to a viewport's corners and edges; the scale grip of recent AutoCAD versions (a triangle at the middle of a picked viewport that changes its scale, resizing the window and its contents together, even when the viewport is locked); a Properties panel page for a viewport.
 - Layout colours beyond the paper: the selection, boxes, snap marker, hover, grid and axes can be set for the Model tab and for layouts (Settings > Appearance); there are only two contexts, where AutoCAD's Drawing Window Colors has more (a layout's viewports and the sheet are one here, and the block editor, text editor and the like have none), and the crosshair colour is one for every context. The paper itself is light or dark, and light paper's colour is one of six presets (no colour of one's own, which would need a picker limited to light colours). Colours are drawn as they are, so pale ones such as yellow (colour 2) are hard to read on light paper of any colour, as in AutoCAD; a screen-only option that darkens very pale line colours on light paper would fix that, at the cost of the sheet no longer previewing the print (issue #192). A viewport that runs off the sheet draws its contents over the dark surround there, where black lines on light paper all but vanish (AutoCAD's surround is grey); the part off the sheet does not plot.
 - The Layout tab's other AutoCAD items: viewport Clip, Lock as a Lock/Unlock list, and the Create View, Modify View, Update and Styles and Standards panels.
 - Display and named View plot areas (no saved view state).
@@ -315,21 +317,15 @@ Built and covered by tests, but not yet seen working where it matters. Take a li
 
 ## Plan: non-rectangular viewport clips
 
-Today a viewport is always a rectangle (`center`, `width`, `height` in `loricad-core/src/layout.rs`). DXF files with other outlines import as rectangles with a warning.
+Built (06-12-2026): a viewport names an object of its sheet as its outline (`Viewport::clip`), and the screen, the plot, entering the viewport, `.lcad` and DXF (both ways) follow it; what is built is in `docs/ARCHITECTURE.md`, "Layouts".
 
-Plan (medium size, about 8-10 files):
+Left, in order:
 
-- **Model:** add `Viewport::clip: Option<Vec<Point>>`, a closed polygon on the sheet. `None` keeps the rectangle. `center`, `width` and `height` stay as the polygon's bounding box, so scale, zoom, pan and MVIEW keep working. Add point-in-polygon `contains_paper` and `Viewport::outline()`.
-- **Plot (`loricad-core/src/plot.rs`):** clip each segment against the polygon edges and keep the inside pieces (works for concave outlines). Tests: triangle, concave L, circle.
-- **Screen:** egui can only clip to rectangles, so clip each flattened path against the polygon with the same function as the plot. Filled shapes (hatches) need clipping too.
-- **Interaction:** picking and "inside the viewport" use point-in-polygon; draw the outline as the border.
-- **Files:** `.lcad` gets an optional field (no version bump). DXF write: clip entity (340 handle) with a closed `LWPOLYLINE`. DXF read: read it instead of warning. Check against an ezdxf-built file.
-- **Commands:** VPCLIP (clip with a closed polyline or circle; Delete option goes back to a rectangle).
+1. Commands: VPCLIP (clip a viewport with a closed object, or one drawn as a polygon; Delete goes back to a rectangle) and MVIEW's Polygonal and Object options.
+2. The outline and its viewport as one: moving, copying or erasing the outline object should move, copy or erase the viewport (AutoCAD's reactor), and picking the outline should select the viewport; until then MOVE, COPY, STRETCH and the corner grips leave a clipped viewport out. Today the object is an ordinary sheet object, so moving it reshapes the window but does not move the view with it, and erasing it gives the rectangle back. The viewport's own rectangle is not updated when the outline changes (the window is the outline's box when drawn and written).
+3. Grips on the outline that reshape the viewport.
 
-Suggested order:
-
-1. Clipping end to end: model, screen, plot, picking, `.lcad`, DXF, VPCLIP.
-2. Later: MVIEW Polygonal and Object options, and grips to drag the outline's vertices (fiddly, least needed).
+Limits of what is built: on screen, the part of a clipped viewport's box outside its outline is painted in the paper's colour, so a viewport lower in the stack that shows there is hidden too; in a plot, pictures are cut only to the box; an outline that crosses itself is refused only when it has 400 corners or fewer once flattened (the test is quadratic). Checks still owed: open a clipped viewport written by LoriCAD in AutoCAD, and an AutoCAD file with one (polyline, circle and spline outlines) in LoriCAD; the screen mask has been seen by no one in the running app.
 
 Not included: a clipped viewport inside a nested viewport.
 

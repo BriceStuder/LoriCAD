@@ -45,6 +45,8 @@ pub struct Session {
     /// Tells this session from every other in the process, so that two
     /// drawings never share a [`draw_token`](Self::draw_token).
     uid: u64,
+    /// What LAYUNISO puts back and the mode LAYISO uses. Not part of the history.
+    pub(crate) layer_isolation: loricad_core::layer_isolate::LayerIsolation,
 }
 
 impl Default for Session {
@@ -56,6 +58,7 @@ impl Default for Session {
             saved_at: 0,
             revision: 0,
             uid: NEXT_UID.fetch_add(1, Ordering::Relaxed),
+            layer_isolation: Default::default(),
         }
     }
 }

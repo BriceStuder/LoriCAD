@@ -251,6 +251,8 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     ("layer.freeze", InteractiveInApp, Mutation),
     ("layer.states", InteractiveInApp, Ui),
     ("layer.states_line", InteractiveInApp, Mutation),
+    ("layer.isolate", InteractiveInApp, Mutation),
+    ("layer.unisolate", InteractiveInApp, Mutation),
     ("layer.unlock", InteractiveInApp, Mutation),
     ("layer.make_current", InteractiveInApp, Mutation),
     ("layer.match", InteractiveInApp, Mutation),

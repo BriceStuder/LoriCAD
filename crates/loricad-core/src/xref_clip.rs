@@ -91,7 +91,7 @@ fn shoelace(points: &[Point]) -> f64 {
 
 /// Whether `p` is inside the closed polygon (ray casting; the boundary is a
 /// simple polygon, which validation guarantees).
-fn inside(p: Point, polygon: &[Point]) -> bool {
+pub(crate) fn inside(p: Point, polygon: &[Point]) -> bool {
     let n = polygon.len();
     let mut inside = false;
     let mut j = n - 1;
@@ -249,6 +249,27 @@ fn clip_path(path: &Path, polygon: &[Point]) -> Vec<Vec<Point>> {
         runs.push(run);
     }
     runs
+}
+
+/// A flattened path cut to the simple polygon `boundary`: a closed path
+/// wholly inside stays closed; what crosses comes back as open runs.
+pub(crate) fn cut_path(
+    points: &[Point],
+    closed: bool,
+    boundary: &[Point],
+) -> Vec<(Vec<Point>, bool)> {
+    if closed && points.len() >= 3 && points.iter().all(|p| inside(*p, boundary)) {
+        return vec![(points.to_vec(), true)];
+    }
+    let path = if closed {
+        Path::Closed(points.to_vec())
+    } else {
+        Path::Open(points.to_vec())
+    };
+    clip_path(&path, boundary)
+        .into_iter()
+        .map(|run| (run, false))
+        .collect()
 }
 
 /// The entity cut to `boundary`, or an empty list when none of it remains.

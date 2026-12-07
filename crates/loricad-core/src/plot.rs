@@ -11,6 +11,7 @@ use crate::plot_settings::flags;
 use crate::plot_text::{clip_polygon, object_fills};
 use crate::{Bounds, Color, Document, Entity, LayoutId, Point};
 
+mod clipped;
 mod error;
 mod model_space;
 mod outlines;
@@ -18,6 +19,7 @@ mod page;
 mod picture;
 mod settings;
 mod vector_selection;
+mod viewports;
 pub use vector_selection::{vector_selection, SVG_PIXEL_MM};
 
 pub use error::PlotError;
@@ -25,6 +27,7 @@ use outlines::dashed_outlines;
 pub use page::{centred_origin, page_as_read, paper_on_sheet, placed, plot_page};
 use picture::add_picture;
 pub use picture::PlotPicture;
+use viewports::add_viewports;
 
 /// How far a flattened curve may stray from the true one, in paper millimetres.
 pub(crate) const TOLERANCE_MM: f64 = 0.02;
@@ -91,6 +94,19 @@ impl PlotSheet {
     }
 
     /// A fill painted over everything pushed so far.
+    /// A blank sheet of the same size, for a part plotted on its own.
+    fn empty_like(&self) -> Self {
+        Self {
+            pictures: Vec::new(),
+            folder: self.folder.clone(),
+            width: self.width,
+            height: self.height,
+            paths: Vec::new(),
+            fills: Vec::new(),
+            notes: Vec::new(),
+        }
+    }
+
     pub(crate) fn push_fill(&mut self, contours: Vec<Vec<Point>>, rgb: [u8; 3]) {
         let after = self.paths.len();
         self.fills.push(PlotFill {
@@ -153,47 +169,6 @@ fn layout_sheet(document: &Document, layout: &crate::Layout) -> Result<PlotSheet
         add_viewports(&mut sheet, document, layout)?;
     }
     Ok(sheet)
-}
-
-/// What each viewport shows of model space, and its border when the plot
-/// settings ask for borders.
-fn add_viewports(
-    sheet: &mut PlotSheet,
-    document: &Document,
-    layout: &crate::Layout,
-) -> Result<(), PlotError> {
-    for vp in layout.viewports.iter().filter(|v| v.on && v.is_valid()) {
-        let (frame, shown, tolerance) = (
-            vp.paper_bounds(),
-            vp.model_bounds(),
-            TOLERANCE_MM / vp.scale,
-        );
-        let plotted = |layer| !vp.is_frozen(layer) && document.plots(layer);
-        let objects = document
-            .visible_in(None)
-            .filter(|o| plotted(o.attrs.layer) && o.bounds().intersects(&shown));
-        let pieces = objects.flat_map(|o| document.drawn_with_frame(o));
-        for object in pieces.filter(|o| plotted(o.attrs.layer)) {
-            let to_paper = |p: Point| vp.model_to_paper(p);
-            add_viewed(
-                sheet,
-                document,
-                &object,
-                tolerance,
-                (&to_paper, &frame, &shown),
-            )?;
-        }
-        if layout.plot.flags & flags::PLOT_VIEWPORT_BORDERS != 0 {
-            let (a, b) = (frame.min, frame.max);
-            sheet.paths.push(PlotPath {
-                points: vec![a, Point::new(b.x, a.y), b, Point::new(a.x, b.y)],
-                closed: true,
-                rgb: [0, 0, 0],
-                width: 0.0,
-            });
-        }
-    }
-    Ok(())
 }
 
 /// The sheet's own objects, as they are.
@@ -468,6 +443,7 @@ mod tests {
             frozen: Vec::new(),
             ccs: crate::ccs::Ccs::WORLD,
             twist: 0.0,
+            clip: None,
         };
         let id = doc.allocate_layout_id();
         let layout = crate::Layout {

@@ -50,6 +50,10 @@ pub(super) struct Spaces {
     /// index (`None`: the sheet-wide viewport, so the layout's paper space).
     frozen: Vec<(LayoutId, Option<usize>, Vec<String>)>,
     unsupported_views: usize,
+    /// The outline object's handle of each clipped viewport, by layout and
+    /// viewport index, resolved once every entity is read.
+    clips: Vec<(LayoutId, usize, String)>,
+    /// Clipped viewports whose outline could not be used.
     clipped: usize,
     unsupported_plot_settings: usize,
     /// Viewports whose own coordinate system was 3D or mirrored.
@@ -262,7 +266,8 @@ impl Spaces {
             self.unsupported_views += 1;
             return;
         }
-        self.clipped += usize::from(flags & 0x1_0000 != 0);
+        // A non-rectangular viewport names its outline object (340).
+        let clip = (flags & 0x1_0000 != 0).then(|| record.text(340).unwrap_or("").to_uppercase());
         let viewport = Viewport {
             id: document.allocate_viewport_id(),
             center: Point::new(number(10, 0.0), number(20, 0.0)),
@@ -292,18 +297,22 @@ impl Spaces {
                 None => loricad_core::Ccs::WORLD,
             },
             twist,
+            clip: None,
         };
         if let Some(sheet) = self.layouts.iter_mut().find(|l| l.id == layout) {
-            self.frozen
-                .push((layout, Some(sheet.viewports.len()), frozen));
+            let index = sheet.viewports.len();
+            self.frozen.push((layout, Some(index), frozen));
+            if let Some(handle) = clip {
+                self.clips.push((layout, index, handle));
+            }
             sheet.viewports.push(viewport);
         }
     }
 
-    /// Resolve frozen layers and store the layouts. A sheet's coordinates
-    /// are kept as they are: as in AutoCAD, its origin is the printable
-    /// corner.
-    pub(super) fn finish(mut self, importer: &mut Importer) {
+    /// Resolve frozen layers and outlines, and store the layouts. A sheet's
+    /// coordinates are kept as they are: as in AutoCAD, its origin is the
+    /// printable corner. Returns what could not be read faithfully.
+    pub(super) fn finish(mut self, importer: &mut Importer) -> Vec<String> {
         for (layout, index, names) in std::mem::take(&mut self.frozen) {
             let layers: Vec<_> = names.iter().map(|n| importer.layer_named(n)).collect();
             let Some(sheet) = self.layouts.iter_mut().find(|l| l.id == layout) else {
@@ -318,12 +327,32 @@ impl Spaces {
                 }
             }
         }
+        for (layout, index, handle) in std::mem::take(&mut self.clips) {
+            let found = importer.handles.get(&handle).copied();
+            let usable = found.filter(|id| {
+                importer.document.object(*id).is_some_and(|o| {
+                    o.layout == Some(layout)
+                        && loricad_core::layout::clip::closed_outline(&o.entity, 0.01).is_some()
+                })
+            });
+            let viewport = self
+                .layouts
+                .iter_mut()
+                .find(|l| l.id == layout)
+                .and_then(|l| l.viewports.get_mut(index));
+            match (usable, viewport) {
+                (Some(id), Some(vp)) => vp.clip = Some(id),
+                _ => self.clipped += 1,
+            }
+        }
+        let warnings = self.warnings();
         let document = &mut importer.document;
         document.set_layouts(self.layouts);
         document.set_active_layout(None);
+        warnings
     }
 
-    pub(super) fn warnings(&self) -> Vec<String> {
+    fn warnings(&self) -> Vec<String> {
         let mut warnings: Vec<String> = crate::dxf::ccs::warning(self.tilted_ccs)
             .into_iter()
             .collect();

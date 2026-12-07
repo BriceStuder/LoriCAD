@@ -333,14 +333,13 @@ impl AppState {
         let name = document.unused_layout_name();
         if let Some(copy) = document.copied_layout(id, name) {
             let copy_id = copy.id;
-            let copies = crate::layout_cmd::copy_sheet(document, id, copy_id);
             self.interrupt_command();
             let session = &mut self.docs[self.active].session;
             let _ = session.transaction("Copy layout", |tx| {
                 let mut layouts = tx.document().layouts().to_vec();
                 layouts.push(copy);
                 tx.perform(SetLayouts::new("Copy layout", layouts));
-                tx.perform(copies);
+                crate::layout_cmd::copy_sheet_into(tx, id, copy_id);
                 Ok::<(), ()>(())
             });
             self.enter_layout(copy_id);
@@ -427,24 +426,6 @@ impl AppState {
             ));
             self.message = LOCK_SAID[usize::from(locked)].to_owned();
         }
-    }
-
-    /// Erase in paper space removes the picked viewport.
-    pub fn erase_viewport(&mut self) -> bool {
-        let Space::Paper(layout) = self.space() else {
-            return false;
-        };
-        let Some(viewport) = self.docs[self.active].view.selected_viewport() else {
-            return false;
-        };
-        let mut layouts = self.session().document().layouts().to_vec();
-        if let Some(l) = layouts.iter_mut().find(|l| l.id == layout) {
-            l.viewports.retain(|v| v.id != viewport);
-        }
-        self.perform(SetLayouts::new("Erase viewport", layouts));
-        self.docs[self.active].view.clear_selected_viewport();
-        self.message = key!("Erased 1 viewport").to_owned();
-        true
     }
 }
 
@@ -558,6 +539,34 @@ mod tests {
         assert_eq!(document.objects_of_layout(copy).len(), 1);
         assert_eq!(document.objects_of_layout(id).len(), 1);
         assert_eq!(document.validate(), Ok(()));
+    }
+
+    #[test]
+    fn a_copied_clipped_viewport_takes_the_copy_of_its_outline() {
+        let (mut state, id) = state_with_layout();
+        state.add_entity(Entity::Circle {
+            center: Point::new(100.0, 100.0),
+            radius: 40.0,
+        });
+        let outline = state.session().document().objects_of_layout(id)[0];
+        let mut layouts = state.session().document().layouts().to_vec();
+        layouts[0].viewports[0].clip = Some(outline);
+        let session = &mut state.docs[state.active].session;
+        let _ = session.transaction("Clip", |tx| {
+            tx.perform(SetLayouts::new("Clip", layouts));
+            Ok::<(), ()>(())
+        });
+        state.duplicate_layout(id);
+        let Space::Paper(copy) = state.space() else {
+            panic!("the copy is entered");
+        };
+        let document = &state.session().document();
+        let copied = document.objects_of_layout(copy);
+        let vp = &document.layout(copy).unwrap().viewports[0];
+        assert_eq!(vp.clip, Some(copied[0]));
+        assert!(document.viewport_outline(copy, vp).is_some());
+        let original = &document.layout(id).unwrap().viewports[0];
+        assert_eq!(original.clip, Some(outline));
     }
 
     #[test]
@@ -732,32 +741,5 @@ mod tests {
             vp
         );
         assert_eq!(state.session().history().can_undo(), steps);
-    }
-
-    #[test]
-    fn erase_removes_the_picked_viewport_only_on_the_sheet() {
-        let (mut state, id) = state_with_layout();
-        assert!(!state.erase_viewport(), "nothing is picked");
-        let viewport = state.session().document().layout(id).unwrap().viewports[0].id;
-        state.docs[state.active].view.pick_viewport(viewport);
-        assert!(state.erase_viewport());
-        assert!(state
-            .session()
-            .document()
-            .layout(id)
-            .unwrap()
-            .viewports
-            .is_empty());
-        state.undo();
-        assert_eq!(
-            state
-                .session()
-                .document()
-                .layout(id)
-                .unwrap()
-                .viewports
-                .len(),
-            1
-        );
     }
 }

@@ -158,10 +158,7 @@ fn edit_layouts(
             }
             tx.perform(SetLayouts::new(name, edit.layouts));
             if let Some((source, target)) = edit.add {
-                let doc = tx.document();
-                if !doc.objects_of_layout(source).is_empty() {
-                    tx.perform(copy_sheet(doc, source, target));
-                }
+                copy_sheet_into(tx, source, target);
             }
             Ok(None)
         }
@@ -173,14 +170,36 @@ fn edit_layouts(
     Ok(())
 }
 
-pub(crate) fn copy_sheet(
-    doc: &loricad_core::Document,
+/// Copy the objects of the `source` sheet onto the `target` one, whose
+/// viewports (copied before) then take the copies of their outline objects.
+pub(crate) fn copy_sheet_into(
+    tx: &mut loricad_commands::Transaction<'_>,
     source: LayoutId,
     target: LayoutId,
-) -> AddCopies {
-    AddCopies::new("Copy layout", doc.copied_sheet_objects(source))
-        .with_sources(doc.objects_of_layout(source))
-        .in_layout(Some(target))
+) {
+    let doc = tx.document();
+    let originals = doc.objects_of_layout(source);
+    if originals.is_empty() {
+        return;
+    }
+    tx.perform(
+        AddCopies::new("Copy layout", doc.copied_sheet_objects(source))
+            .with_sources(originals.clone())
+            .in_layout(Some(target)),
+    );
+    let doc = tx.document();
+    let pairs: Vec<_> = originals
+        .into_iter()
+        .zip(doc.objects_of_layout(target))
+        .collect();
+    let mut layouts = doc.layouts().to_vec();
+    let relinked = layouts
+        .iter_mut()
+        .find(|l| l.id == target)
+        .is_some_and(|l| l.relink_outlines(&pairs));
+    if relinked {
+        tx.perform(SetLayouts::new("Copy layout", layouts));
+    }
 }
 
 /// VPLAYER: freeze or thaw layers in one viewport (the active or picked one)
