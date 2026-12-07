@@ -72,6 +72,8 @@ impl Field {
             | Field::Degree
             | Field::ControlVertices
             | Field::Knots
+            | Field::Rows
+            | Field::Columns
             | Field::FitPoints => Unit::Count,
             Field::Closed | Field::Periodic | Field::Rational => Unit::Flag,
             Field::Double | Field::Associative | Field::Dogleg | Field::Frame => Unit::Flag,
