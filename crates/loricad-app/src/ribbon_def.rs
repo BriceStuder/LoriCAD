@@ -192,31 +192,27 @@ fn annotate() -> Tab {
                         "Multiline Text",
                         icons::ANNOTATE_MTEXT,
                     )),
-                    Column::Large(Item::new(
-                        "annotate.text",
-                        "Single Line Text",
-                        icons::ANNOTATE_TEXT,
-                    )),
+                    Column::Stack(vec![
+                        Item::new("annotate.text", "Single Line Text", icons::ANNOTATE_TEXT),
+                        Item::new(
+                            "annotate.textstyle",
+                            "Text Style",
+                            icons::ANNOTATE_TEXTSTYLE,
+                        ),
+                    ]),
                     Column::Large(Item::new(
                         "annotate.mleader",
                         "Multileader",
                         icons::ANNOTATE_MLEADER,
                     )),
-                    Column::Large(Item::new(
-                        "annotate.leader",
-                        "Leader",
-                        icons::ANNOTATE_LEADER,
-                    )),
-                    Column::Large(Item::new(
-                        "annotate.textstyle",
-                        "Text Style",
-                        icons::ANNOTATE_TEXTSTYLE,
-                    )),
-                    Column::Large(Item::new(
-                        "annotate.mleaderstyle",
-                        "Multileader Style",
-                        icons::ANNOTATE_MLEADERSTYLE,
-                    )),
+                    Column::Stack(vec![
+                        Item::new("annotate.leader", "Leader", icons::ANNOTATE_LEADER),
+                        Item::new(
+                            "annotate.mleaderstyle",
+                            "Multileader Style",
+                            icons::ANNOTATE_MLEADERSTYLE,
+                        ),
+                    ]),
                 ],
                 ..Default::default()
             },
@@ -224,8 +220,10 @@ fn annotate() -> Tab {
                 title: "Dimensions",
                 columns: vec![
                     Column::Large(Item::new("dim.linear", "Linear", icons::DIM_LINEAR)),
-                    Column::Large(Item::new("dim.aligned", "Aligned", icons::DIM_ALIGNED)),
-                    Column::Large(Item::new("dim.angular", "Angular", icons::DIM_ANGULAR)),
+                    Column::Stack(vec![
+                        Item::new("dim.aligned", "Aligned", icons::DIM_ALIGNED),
+                        Item::new("dim.angular", "Angular", icons::DIM_ANGULAR),
+                    ]),
                     Column::Stack(vec![
                         Item::new("dim.radius", "Radius", icons::DIM_RADIUS),
                         Item::new("dim.diameter", "Diameter", icons::DIM_DIAMETER),

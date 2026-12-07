@@ -83,6 +83,24 @@ fn icon_of(panel: &Panel) -> char {
     crate::icons::RIBBON_PANEL_OPEN
 }
 
+/// Whether anything in `panel` can be used now.
+fn any_enabled(cx: &Ctx, panel: &Panel) -> bool {
+    use super::Cell;
+    let on = |item: &super::Item| cx.source.is_enabled(item.command);
+    panel.columns.iter().any(|column| match column {
+        Column::Large(item) => on(item),
+        Column::LargeSplit(split) => split.items.iter().any(on),
+        Column::Stack(items) => items.iter().any(on),
+        Column::Rows(rows) => rows.iter().flatten().any(|cell| match cell {
+            Cell::Button(item) | Cell::Icon(item) => on(item),
+            Cell::Split(split) | Cell::IconSplit(split) => split.items.iter().any(on),
+            Cell::Slot { .. } => cx.source.slots_enabled(),
+        }),
+        Column::Slot { .. } => cx.source.slots_enabled(),
+        Column::Stretch { .. } => false,
+    })
+}
+
 /// The button of a collapsed panel; `open` while its flyout is. Returns
 /// where it is and whether it was clicked.
 pub(super) fn button(ui: &mut Ui, cx: &Ctx, panel: &Panel, open: bool) -> (Rect, bool) {
@@ -90,7 +108,11 @@ pub(super) fn button(ui: &mut Ui, cx: &Ctx, panel: &Panel, open: bool) -> (Rect,
     let (rect, response) =
         ui.allocate_exact_size(vec2(width, LARGE_H + PANEL_TITLE_H), Sense::click());
     paint_hover(ui, cx.theme, &response, rect, open);
-    let color = cx.theme.colors.text;
+    let color = if open || any_enabled(cx, panel) {
+        cx.theme.colors.text
+    } else {
+        cx.theme.colors.text_disabled
+    };
     let block_h = ICON_LARGE + LARGE_GAP + super::LABEL_LINE_H;
     let top = rect.top() + ((rect.height() - block_h) / 2.0).max(0.0);
     let painter = ui.painter();

@@ -44,8 +44,7 @@ pub fn commands() -> Vec<Command<AppState>> {
         Command::new("block.palette", "Blocks", |s: &mut AppState| {
             s.layout_request = Some(LayoutRequest::Show(PanelTab::Blocks));
         })
-        .transparent()
-        .global(),
+        .transparent(),
         editor!("block.insert", "-INSERT", "-INSERT", insert_block),
         Command::new(
             "block.content_manager",
