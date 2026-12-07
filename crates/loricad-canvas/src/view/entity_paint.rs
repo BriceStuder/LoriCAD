@@ -102,6 +102,28 @@ impl View {
         }
     }
 
+    /// What shows of an entity whose words an editor is open on: a
+    /// dimension keeps its lines and arrows, and a table its grid and the
+    /// text of the other cells; only what the editor draws gives way.
+    fn stroke_under_editor(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        entity: &Entity,
+        stroke: Stroke,
+    ) {
+        let (pieces, words_out) = match entity {
+            Entity::Table(t) => (t.picture_hiding(self.hidden_cell), false),
+            Entity::Dimension(d) => (d.picture(), true),
+            _ => return,
+        };
+        for piece in pieces {
+            if !(words_out && matches!(piece, Entity::MText(_))) {
+                self.stroke_entity(painter, rect, &piece, stroke);
+            }
+        }
+    }
+
     /// One entity as the drawing shows it: plain, selected or hovered.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn paint_object(
@@ -127,7 +149,7 @@ impl View {
             return;
         }
         let editing = self.hidden == Some(*id);
-        if editing && !matches!(entity, Entity::Dimension(_)) {
+        if editing && !matches!(entity, Entity::Dimension(_) | Entity::Table(_)) {
             return;
         }
         // A picture's frame is its only line: hidden (`IMAGEFRAME` 0) it
@@ -142,15 +164,9 @@ impl View {
             Color::Foreground => style.entity,
             Color::Rgb(r, g, b) => egui::Color32::from_rgb(r, g, b),
         };
-        // A dimension whose words are being typed over keeps its lines and
-        // arrows; only its words give way to the editor.
-        if let (true, Entity::Dimension(d)) = (editing, entity) {
+        if editing {
             let stroke = Stroke::new(self.line_px(document, object), line);
-            for piece in d.picture() {
-                if !matches!(piece, Entity::MText(_)) {
-                    self.stroke_entity(painter, rect, &piece, stroke);
-                }
-            }
+            self.stroke_under_editor(painter, rect, entity, stroke);
             return;
         }
         if let Entity::MText(text) = entity {

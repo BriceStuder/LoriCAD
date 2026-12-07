@@ -3,7 +3,7 @@
 
 use crate::grip::{Grip, GripKind};
 use crate::table::{Table, TableError, MAX_CELL_BYTES};
-use crate::Point;
+use crate::{Point, SingleLineText};
 
 /// A column or row dragged this far shrinks to this fraction of its size
 /// and no further, so a drag through the line cannot turn it inside out.
@@ -130,6 +130,15 @@ impl Table {
             .map(String::as_str)
     }
 
+    /// The text of cell (`row`, `column`) as the table draws it, empty or
+    /// not: what an editor opens on, in the cell's own place.
+    pub fn cell_text(&self, row: usize, column: usize) -> Option<SingleLineText> {
+        let text = self.cell(row, column)?;
+        let left: f64 = self.columns[..column].iter().sum();
+        let top: f64 = self.rows[..row].iter().sum();
+        Some(self.text_in(text, left, top, self.columns[column], self.rows[row]))
+    }
+
     /// The table with a cell's text changed; refused when the cell is not
     /// there or the text is too long or has a line break.
     pub fn with_cell(&self, row: usize, column: usize, text: &str) -> Result<Table, TableError> {
@@ -148,10 +157,29 @@ impl Table {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::TextStyleId;
+    use crate::{Entity, TextStyleId};
 
     fn table() -> Table {
         Table::new(Point::new(10.0, 20.0), 2, 3, 8.0, 30.0, 2.5, TextStyleId(0))
+    }
+
+    #[test]
+    fn a_cells_text_is_where_the_table_draws_it_and_can_be_left_out() {
+        let mut t = table();
+        t.cells[4] = "Door".to_owned();
+        let drawn = t.picture();
+        let without = t.picture_hiding(Some((1, 1)));
+        assert_eq!(drawn.len(), without.len() + 1);
+        // The empty cell has a place to type too, the same line as the others.
+        let empty = t.cell_text(0, 0).unwrap();
+        let door = t.cell_text(1, 1).unwrap();
+        assert_eq!(door.contents, "Door");
+        assert_eq!(empty.placement.position.x, 1.25 + 10.0);
+        assert_eq!(door.placement.position.x, 1.25 + 40.0);
+        assert!(drawn
+            .iter()
+            .any(|e| matches!(e, Entity::MText(m) if m.insertion == door.projection().insertion)));
+        assert!(t.cell_text(2, 0).is_none());
     }
 
     #[test]

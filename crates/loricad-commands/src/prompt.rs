@@ -379,6 +379,10 @@ pub struct Prompt {
     /// For [`Wants::MTextEditor`]: the editor takes one line of plain text
     /// (single-line TEXT): Enter accepts, and it has no formatting.
     pub single_line: bool,
+    /// For [`Wants::MTextEditor`] on a table (`mtext_of`): the cell being
+    /// edited. The drawing leaves out only that cell's text, and a draft
+    /// emptied of words is accepted (it clears the cell).
+    pub mtext_cell: Option<(usize, usize)>,
     /// For [`Wants::OverkillDialog`]: the settings to start from.
     pub overkill: Option<overkill::Settings>,
     /// For [`Wants::AttributeDefinitionDialog`]: what it opens with.
@@ -429,6 +433,7 @@ impl Prompt {
             mtext: None,
             mtext_of: None,
             single_line: false,
+            mtext_cell: None,
             overkill: None,
             attribute_definition: None,
             attribute_editor: None,

@@ -35,6 +35,7 @@ pub(super) struct Job {
     pub token: (u64, u64),
     pub camera: Camera,
     pub hidden: Option<EntityId>,
+    pub hidden_cell: Option<(usize, usize)>,
     pub point_style: PointStyle,
     pub lineweights: bool,
     pub style: CanvasStyle,
@@ -188,6 +189,7 @@ impl View {
     fn make_image(&mut self, scratch: &Context, screen: &Context, job: Job) -> Option<Bitmap> {
         self.camera = job.camera;
         self.hidden = job.hidden;
+        self.hidden_cell = job.hidden_cell;
         self.point_style = job.point_style;
         self.lineweights = job.lineweights;
         self.document_token = Some(job.token);

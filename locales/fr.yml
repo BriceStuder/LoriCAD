@@ -15,7 +15,6 @@
 "Column width:": "Largeur de colonne :"
 "Delete this style (Undo brings it back); tables already made keep their look": "Supprimer ce style (Annuler le rétablit) ; les tableaux déjà créés gardent leur aspect"
 "Display": "Affichage"
-"Enter cell text": "Entrez le texte de la cellule"
 "Language": "Langue"
 
 # Ribbon (step 2): tabs, panels, buttons and their tooltips. A big button's
@@ -1060,7 +1059,6 @@
 "[Circumference]": "Circonférence"
 "[Circumscribed about circle]": "Circonscrit au cercle"
 "[Clear overrides]": "Effacer les remplacements"
-"[Clear]": "Effacer"
 "[CLose]": "CLore"
 "[Close]": "Clore"
 "[Color]": "Couleur"
