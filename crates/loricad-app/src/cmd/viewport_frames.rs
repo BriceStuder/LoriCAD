@@ -153,14 +153,27 @@ impl Frames {
         }
     }
 
-    /// Record the picked viewports taken off their sheet.
+    /// Record the picked viewports taken off their sheet, a clipped one
+    /// with its outline, as in AutoCAD (erasing the outline erases the
+    /// viewport the other way: `loricad_commands`' `viewport_outlines`).
     pub fn record_erase(&self, tx: &mut Transaction<'_>, name: &str) {
         let ids: Vec<ViewportId> = self.viewports.iter().map(|v| v.id).collect();
-        let layouts = edited(tx.document(), self.layout, |sheet, _| {
+        let doc = tx.document();
+        let outlines: Vec<EntityId> = (self.viewports.iter())
+            .filter_map(|v| v.clip)
+            .filter(|id| {
+                doc.object(*id)
+                    .is_some_and(|o| o.layout == Some(self.layout))
+            })
+            .collect();
+        let layouts = edited(doc, self.layout, |sheet, _| {
             sheet.viewports.retain(|v| !ids.contains(&v.id));
         });
         if let Some(layouts) = layouts {
             tx.perform(SetLayouts::new(name, layouts));
+        }
+        if !outlines.is_empty() {
+            tx.remove(outlines);
         }
     }
 }

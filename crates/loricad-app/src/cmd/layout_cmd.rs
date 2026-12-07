@@ -286,8 +286,16 @@ fn resolve_layers(doc: &loricad_core::Document, names: &str) -> Result<Vec<Layer
 }
 
 /// MVIEW: two corners make a viewport on the sheet showing the whole drawing.
+/// Object and Polygonal make one of another shape (`vpclip_cmd`).
 pub fn mview(ed: &mut Editor, layout: LayoutId) -> Result<(), Cancelled> {
-    let a = ed.get_point(PointOptions::new(key!("Specify first corner of viewport")))?;
+    let first = PointOptions::new(key!("Specify first corner of viewport"))
+        .keyword("Object", "O")
+        .keyword("Polygonal", "P");
+    let a = match ed.ask_point(first)? {
+        Answer::Value(a) => a,
+        Answer::Keyword(k) => return crate::vpclip_cmd::mview_shaped(ed, layout, k == "Polygonal"),
+        Answer::Enter => return Err(Cancelled),
+    };
     let b = ed.get_corner(a, key!("Specify opposite corner"))?;
     let (width, height) = ((b.x - a.x).abs(), (b.y - a.y).abs());
     if width < 1e-6 || height < 1e-6 {

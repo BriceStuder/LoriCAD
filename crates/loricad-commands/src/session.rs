@@ -221,17 +221,26 @@ impl Session {
         let mut action: Box<dyn Action> = Box::new(action);
         action.apply(self.document_mut());
         // Associative hatches that follow what it changed join its undo step.
-        let follow = crate::associations::updates(&self.document, &action.changes());
-        let changes = if follow.is_empty() {
+        // So does the viewport whose clipping outline it erased.
+        let done = action.changes();
+        let follow = crate::associations::updates(&self.document, &done);
+        let mut then: Vec<Box<dyn Action>> = Vec::new();
+        if !follow.is_empty() {
+            then.push(Box::new(ModifyEntities::new("Update associations", follow)));
+        }
+        if let Some(erase) = crate::viewport_outlines::follow(&self.document, &done) {
+            then.push(Box::new(erase));
+        }
+        let changes = if then.is_empty() {
             self.history.record(action)
         } else {
-            let mut update = ModifyEntities::new("Update associations", follow);
-            update.apply(self.document_mut());
+            for next in &mut then {
+                next.apply(self.document_mut());
+            }
             let name = action.name();
-            self.history.record(Box::new(Batch {
-                name,
-                actions: vec![action, Box::new(update)],
-            }))
+            let mut actions = vec![action];
+            actions.extend(then);
+            self.history.record(Box::new(Batch { name, actions }))
         };
         self.revision += 1;
         self.debug_check();

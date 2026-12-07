@@ -303,6 +303,7 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("PS", "PSPACE", "layout.pspace"),
     ("LO", "LAYOUT", "layout.layout"),
     ("MV", "MVIEW", "layout.mview"),
+    ("VPCLIP", "VPCLIP", "layout.vpclip"),
     ("VPSCALE", "VPSCALE", "layout.vpscale"),
     ("VPLOCK", "VPLOCK", "layout.vplock"),
     ("VPLAYER", "VPLAYER", "layout.vplayer"),
