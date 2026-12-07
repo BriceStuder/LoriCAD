@@ -418,6 +418,10 @@ impl Document {
 }
 
 #[cfg(test)]
+#[path = "validate_id_tests.rs"]
+mod id_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::{Attributes, Entity, Layer, Object, Point};

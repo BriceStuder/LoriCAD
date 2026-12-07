@@ -79,7 +79,7 @@ Written 2026-10-31. Update it when something is done or the plan changes: tick t
 - [ ] **Contributor path (S).** Issue templates already exist; add "good first issue" labels and the "how to add a command" recipe (now only in `CLAUDE.md`) as a section in `CONTRIBUTING.md`.
 - [ ] **A short demo video and a plain project page (S).** Include the MCP assistant drawing, with every change undoable and reviewable.
 - [ ] **Readable architecture docs (M).** Split `ARCHITECTURE.md` into short pages by topic; its paragraphs are accurate but very long.
-- [ ] **Dependency advisories (S).** `cargo deny check advisories` fails on `paste`, `rustybuzz` and `tokio`, all transitive. Fix them or record why each is accepted in `deny.toml`.
+- [x] **Dependency advisories (S).** Done 07-12-2026: `tokio` and `rmcp` (3.12.1) updated; the seven "unmaintained" notices (`paste`, `rustybuzz`, `ttf-parser`, `zbus` crates, `chrono`) are recorded with reasons in `deny.toml`, and CI now runs `cargo deny check licenses bans advisories`.
 - [ ] **A place to talk (S).** GitHub Discussions is enough.
 - [ ] **A regular release rhythm and a public statement of what is not supported yet (S).** An honest "not yet" list builds trust.
 - [ ] **Windows code signing (M).** Unsigned downloads put off exactly the people we want; also winget.
@@ -116,7 +116,7 @@ Dynamic blocks come last of these, and are built in stages that show a user noth
 
 What to build next, roughly in order, beside the phases above. The details of each are in `docs/parking_lot.md`; take an item off this list when it is done.
 
-1. The commands still dimmed on the Home tab (`NOT_BUILT` in `loricad-app/src/ribbon_def/home.rs`): Table and the rest (Layer States: command line built 07-12-2026, the manager dialog is not).
+1. The commands still dimmed on the Home tab (`NOT_BUILT` in `loricad-app/src/ribbon_def/home.rs`): Table and the rest (Layer States: command line built 07-12-2026, the manager dialog is not; Isolate and Unisolate built 07-12-2026).
 2. Associative arrays as one object, with grips.
 3. Annotation: the MTEXT toolbar's font menu and symbols, then its ruler (waits for AutoCAD paragraph samples); the dimensions that are left, starting with DWG dimension import; leaders and multileaders.
 4. LC Roman: the PDF hidden text layer, the DXF round trip, and the glyphs still to draw.

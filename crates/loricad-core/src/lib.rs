@@ -54,6 +54,7 @@ mod intersect;
 mod join;
 mod join_gap;
 mod layer;
+pub mod layer_isolate;
 pub mod layout;
 pub mod leader;
 mod lengthen;
@@ -103,8 +104,6 @@ pub mod text_style;
 mod transform;
 pub mod units;
 mod validate;
-#[cfg(test)]
-mod validate_id_tests;
 mod vertex_edit;
 pub mod width;
 pub mod xref;

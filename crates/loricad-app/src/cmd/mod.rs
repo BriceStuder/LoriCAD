@@ -49,6 +49,7 @@ pub(crate) mod hatch_cmd;
 pub(crate) mod hatch_edit;
 pub(crate) mod image_clip_cmd;
 pub(crate) mod join;
+pub(crate) mod layer_isolate;
 pub(crate) mod layer_state_cmd;
 pub(crate) mod layer_switch;
 pub(crate) mod layout_cmd;
