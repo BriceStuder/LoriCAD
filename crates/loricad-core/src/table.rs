@@ -180,6 +180,31 @@ impl Table {
 
     /// Everything the table draws: the grid lines and each cell's text.
     pub fn picture(&self) -> Vec<Entity> {
+        self.picture_hiding(None)
+    }
+
+    /// The text of the cell whose top left is `left` across and `top` down,
+    /// `width` by `height`: one line, left of the cell and half way down.
+    pub(crate) fn text_in(
+        &self,
+        text: &str,
+        left: f64,
+        top: f64,
+        width: f64,
+        height: f64,
+    ) -> SingleLineText {
+        let pad = self.text_height * 0.5;
+        let at = self.point_at(left + pad.min(width / 2.0), top + height / 2.0);
+        let mut t = SingleLineText::new(at, self.text_height, text, self.text_style);
+        t.placement.rotation = self.rotation;
+        t.placement.horizontal = TextHorizontal::Left;
+        t.placement.vertical = TextVertical::Middle;
+        t
+    }
+
+    /// [`Self::picture`] without the text of one cell: the one an editor is
+    /// open on, which draws it itself.
+    pub fn picture_hiding(&self, hidden: Option<(usize, usize)>) -> Vec<Entity> {
         let (w, h) = (self.width(), self.height());
         let mut pieces = Vec::new();
         let mut down = 0.0;
@@ -198,20 +223,15 @@ impl Table {
             });
             across += self.columns.get(column).copied().unwrap_or(0.0);
         }
-        let pad = self.text_height * 0.5;
         let mut top = 0.0;
         for (r, height) in self.rows.iter().enumerate() {
             let mut left = 0.0;
             for (c, width) in self.columns.iter().enumerate() {
                 let text = &self.cells[r * self.columns.len() + c];
-                if !text.is_empty() {
-                    let at = self.point_at(left + pad.min(width / 2.0), top + height / 2.0);
-                    let mut t = SingleLineText::new(at, self.text_height, text, self.text_style);
-                    t.placement.rotation = self.rotation;
-                    t.placement.horizontal = TextHorizontal::Left;
-                    t.placement.vertical = TextVertical::Middle;
+                if !text.is_empty() && hidden != Some((r, c)) {
                     // As multiline text, the form every drawing path knows how
                     // to draw, pick and plot.
+                    let t = self.text_in(text, left, top, *width, *height);
                     pieces.push(Entity::MText(Box::new(t.projection())));
                 }
                 left += width;

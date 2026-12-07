@@ -380,6 +380,7 @@ mod tests {
             mtext: None,
             mtext_of: None,
             single_line: false,
+            mtext_cell: None,
             overkill: None,
             attribute_definition: None,
             attribute_editor: None,

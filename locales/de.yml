@@ -15,7 +15,6 @@
 "Column width:": "Spaltenbreite:"
 "Delete this style (Undo brings it back); tables already made keep their look": "Diesen Stil löschen (Rückgängig stellt ihn wieder her); schon angelegte Tabellen behalten ihr Aussehen"
 "Display": "Anzeige"
-"Enter cell text": "Zellentext eingeben"
 "Language": "Sprache"
 
 # Ribbon (step 2): tabs, panels, buttons and their tooltips. A big button's
@@ -1040,7 +1039,6 @@
 "[Circumference]": "Umfang"
 "[Circumscribed about circle]": "Umkreis"
 "[Clear overrides]": "Übersteuerungen löschen"
-"[Clear]": "Leeren"
 "[CLose]": "SCHließen"
 "[Close]": "Schließen"
 "[Color]": "Farbe"

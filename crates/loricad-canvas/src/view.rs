@@ -93,8 +93,10 @@ pub struct View {
     constraint: Option<Arc<dyn Fn(Point) -> Point + Send + Sync>>,
     input_exclusions: Vec<Rect>,
     wheel_through: bool,
-    /// An entity the drawing leaves out (a text whose editor is open).
+    /// An entity the drawing leaves out (a text whose editor is open), and for
+    /// a table the one cell the editor draws instead.
     hidden: Option<EntityId>,
+    hidden_cell: Option<(usize, usize)>,
     pub camera: Camera,
     /// Where the pointer was last seen mid-operation (the rubber band follows).
     trailing: Option<Point>,
@@ -128,8 +130,7 @@ pub struct View {
     /// not a box selection. A command that ends on that press has stopped
     /// prompting by the release, which would otherwise select what is there.
     press_taken: bool,
-    /// Last point given by a click or typed entry; the origin for relative
-    /// typed coordinates.
+    /// Last point given by a click or typed entry (origin of relative ones).
     last_point: Option<Point>,
     /// Model, paper space of a layout, or a layout's viewport (see `layout.rs`).
     space: Space,
@@ -139,13 +140,12 @@ pub struct View {
     sheet: Camera,
     /// Frame the whole sheet on the next frame.
     sheet_fit: bool,
-    /// Where the paper lies on the sheet, kept while the drawing is as it
-    /// was (see `paper.rs`).
+    /// Where the paper lies on the sheet (see `paper.rs`).
     paper: std::cell::RefCell<Option<paper::KeptPaper>>,
     /// The active viewport's window on screen: input outside it is ignored.
     clip: Option<Rect>,
     /// Whether the running middle-drag pans the viewport (decided where it
-    /// started, so leaving the viewport does not switch it to the sheet).
+    /// started, so leaving the viewport keeps it).
     pan_viewport: Option<bool>,
     selected_viewport: Option<ViewportId>,
     /// What each hatch draws, kept between frames (see `hatch_cache.rs`).

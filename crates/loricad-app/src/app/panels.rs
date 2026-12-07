@@ -298,6 +298,8 @@ impl PanelViewer<'_> {
         doc.view.set_wheel_through_exclusions(editing);
         doc.view
             .set_hidden_entity(doc.mtext_editor.as_ref().and_then(|e| e.replaces));
+        doc.view
+            .set_hidden_cell(doc.mtext_editor.as_ref().and_then(|e| e.cell));
         let picking = doc.mtext_editor.as_ref().is_some_and(|e| e.field_pick);
         if editing && !picking {
             // The editor owns the pointer over the drawing, except while the

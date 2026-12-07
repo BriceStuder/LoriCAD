@@ -18,14 +18,14 @@ impl AppState {
             .and_then(|ask| {
                 ask.mtext
                     .clone()
-                    .map(|text| (text, ask.mtext_of, ask.single_line))
+                    .map(|text| (text, ask.mtext_of, ask.single_line, ask.mtext_cell))
             });
         let fields = self.field_context();
         let Some(doc) = self.docs.get_mut(self.run_doc) else {
             return;
         };
         match wanted {
-            Some((text, of, single_line)) if doc.mtext_editor.is_none() => {
+            Some((text, of, single_line, cell)) if doc.mtext_editor.is_none() => {
                 let style = doc
                     .session
                     .document()
@@ -35,6 +35,7 @@ impl AppState {
                 let mut editor = MTextEditor::new(*text, style);
                 editor.replaces = of;
                 editor.single_line = single_line;
+                editor.cell = cell;
                 editor.field_context = fields;
                 doc.mtext_editor = Some(editor);
             }
@@ -64,7 +65,8 @@ impl AppState {
             Outcome::Accept => {
                 let mut text = editor.text().clone();
                 text.prune_fields();
-                let keep = editor.is_changed() && !text.contents.trim().is_empty();
+                let keep = editor.is_changed()
+                    && (editor.cell.is_some() || !text.contents.trim().is_empty());
                 self.answer_mtext(keep.then_some(text));
             }
             Outcome::Cancel => self.cancel_command(),

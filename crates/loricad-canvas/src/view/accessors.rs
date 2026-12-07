@@ -29,6 +29,11 @@ impl View {
         self.hidden = id;
     }
 
+    /// With the hidden entity a table, leave out only this cell's text.
+    pub fn set_hidden_cell(&mut self, cell: Option<(usize, usize)>) {
+        self.hidden_cell = cell;
+    }
+
     pub fn set_wheel_through_exclusions(&mut self, through: bool) {
         self.wheel_through = through;
     }

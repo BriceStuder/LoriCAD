@@ -134,6 +134,7 @@ impl View {
             point_style: self.point_style,
             lineweights: self.lineweights,
             hidden: self.hidden,
+            hidden_cell: self.hidden_cell,
             pixels_per_point: ctx.pixels_per_point(),
             tessellation: ctx.tessellation_options(|o| *o),
         });
