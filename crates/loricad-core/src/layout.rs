@@ -8,6 +8,8 @@
 
 use crate::{Bounds, LayerId, PlotRotation, PlotSettings, Point};
 
+pub mod clip;
+
 /// Permanent identity of a layout. Never reused within a drawing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LayoutId(pub u64);
@@ -76,6 +78,10 @@ pub struct Viewport {
     /// counter-clockwise (AutoCAD's view twist): `view_center` stays at
     /// `center` and model space turns about it.
     pub twist: f64,
+    /// The object on the sheet whose shape the window takes (AutoCAD's
+    /// non-rectangular viewport), else the window is its rectangle. See
+    /// `Document::viewport_outline`.
+    pub clip: Option<crate::EntityId>,
 }
 
 impl Viewport {
@@ -100,6 +106,7 @@ impl Viewport {
             frozen: Vec::new(),
             ccs: crate::ccs::Ccs::WORLD,
             twist: 0.0,
+            clip: None,
         };
         if let Some(b) = model {
             vp.view_center = Point::new((b.min.x + b.max.x) / 2.0, (b.min.y + b.max.y) / 2.0);
@@ -221,6 +228,22 @@ impl Viewport {
         Viewport {
             view_center: self.turned(framed.view_center, -1.0),
             scale: framed.scale,
+            ..self.clone()
+        }
+    }
+
+    /// The same view through the window `frame` of the sheet: model space
+    /// stays where it is on the sheet.
+    pub fn reframed(&self, frame: Bounds) -> Self {
+        let center = Point::new(
+            (frame.min.x + frame.max.x) / 2.0,
+            (frame.min.y + frame.max.y) / 2.0,
+        );
+        Viewport {
+            center,
+            width: frame.max.x - frame.min.x,
+            height: frame.max.y - frame.min.y,
+            view_center: self.paper_to_model(center),
             ..self.clone()
         }
     }
@@ -432,6 +455,7 @@ mod tests {
     fn a_turned_viewport_maps_both_ways_pans_and_refits() {
         let vp = Viewport {
             twist: std::f64::consts::FRAC_PI_2,
+            clip: None,
             scale: 0.5,
             view_center: Point::new(100.0, 0.0),
             center: Point::new(50.0, 40.0),
@@ -499,6 +523,7 @@ mod tests {
             frozen: Vec::new(),
             ccs: crate::ccs::Ccs::WORLD,
             twist: 0.0,
+            clip: None,
         }
     }
 

@@ -132,6 +132,9 @@ struct ViewportDto {
     /// How far the view turns model space, in radians counter-clockwise.
     #[serde(default, skip_serializing_if = "is_zero")]
     twist: f64,
+    /// The id of the sheet object whose shape the window takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    clip: Option<u64>,
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -165,6 +168,7 @@ impl LayoutDto {
                     frozen: v.frozen.iter().map(|l| l.0).collect(),
                     ccs: super::ccs::CcsDto::unless_world(v.ccs),
                     twist: v.twist,
+                    clip: v.clip.map(|id| id.0),
                 })
                 .collect(),
             paper_frozen: layout.paper_frozen.iter().map(|l| l.0).collect(),
@@ -213,6 +217,7 @@ pub fn into_layouts(dtos: Vec<LayoutDto>) -> Result<Vec<Layout>, FileError> {
                     None => loricad_core::Ccs::WORLD,
                 },
                 twist: v.twist.rem_euclid(std::f64::consts::TAU),
+                clip: v.clip.map(loricad_core::EntityId),
             };
             if !viewport.is_valid() {
                 return invalid(format!("viewport {} has no usable size or scale", v.id));

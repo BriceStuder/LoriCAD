@@ -131,7 +131,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 
 ## Layouts and plotting
 
-- Non-rectangular viewport clips (see the plan below); rotated, twisted and perspective viewports; new viewports taking a layer state.
+- Non-rectangular viewport clips: shown, plotted, saved and read (06-12-2026; see the plan below for what is left); rotated, twisted and perspective viewports; new viewports taking a layer state.
 - The LAYOUT Set option.
 - Layout colours beyond the paper: the selection, boxes, snap marker, hover, grid and axes can be set for the Model tab and for layouts (Settings > Appearance); there are only two contexts, where AutoCAD's Drawing Window Colors has more (a layout's viewports and the sheet are one here, and the block editor, text editor and the like have none), and the crosshair colour is one for every context. The paper itself is light or dark, and light paper's colour is one of six presets (no colour of one's own, which would need a picker limited to light colours). Colours are drawn as they are, so pale ones such as yellow (colour 2) are hard to read on light paper of any colour, as in AutoCAD; a screen-only option that darkens very pale line colours on light paper would fix that, at the cost of the sheet no longer previewing the print (issue #192). A viewport that runs off the sheet draws its contents over the dark surround there, where black lines on light paper all but vanish (AutoCAD's surround is grey); the part off the sheet does not plot.
 - The Layout tab's other AutoCAD items: viewport Clip, Lock as a Lock/Unlock list, and the Create View, Modify View, Update and Styles and Standards panels.
@@ -314,21 +314,15 @@ Built and covered by tests, but not yet seen working where it matters. Take a li
 
 ## Plan: non-rectangular viewport clips
 
-Today a viewport is always a rectangle (`center`, `width`, `height` in `loricad-core/src/layout.rs`). DXF files with other outlines import as rectangles with a warning.
+Built (06-12-2026): a viewport names an object of its sheet as its outline (`Viewport::clip`), and the screen, the plot, entering the viewport, `.lcad` and DXF (both ways) follow it; what is built is in `docs/ARCHITECTURE.md`, "Layouts".
 
-Plan (medium size, about 8-10 files):
+Left, in order:
 
-- **Model:** add `Viewport::clip: Option<Vec<Point>>`, a closed polygon on the sheet. `None` keeps the rectangle. `center`, `width` and `height` stay as the polygon's bounding box, so scale, zoom, pan and MVIEW keep working. Add point-in-polygon `contains_paper` and `Viewport::outline()`.
-- **Plot (`loricad-core/src/plot.rs`):** clip each segment against the polygon edges and keep the inside pieces (works for concave outlines). Tests: triangle, concave L, circle.
-- **Screen:** egui can only clip to rectangles, so clip each flattened path against the polygon with the same function as the plot. Filled shapes (hatches) need clipping too.
-- **Interaction:** picking and "inside the viewport" use point-in-polygon; draw the outline as the border.
-- **Files:** `.lcad` gets an optional field (no version bump). DXF write: clip entity (340 handle) with a closed `LWPOLYLINE`. DXF read: read it instead of warning. Check against an ezdxf-built file.
-- **Commands:** VPCLIP (clip with a closed polyline or circle; Delete option goes back to a rectangle).
+1. Commands: VPCLIP (clip a viewport with a closed object, or one drawn as a polygon; Delete goes back to a rectangle) and MVIEW's Polygonal and Object options.
+2. The outline and its viewport as one: moving, copying or erasing the outline object should move, copy or erase the viewport (AutoCAD's reactor), and picking the outline should select the viewport; today the object is an ordinary sheet object, so moving it reshapes the window but does not move the view with it, and erasing it gives the rectangle back. The viewport's own rectangle is not updated when the outline changes (the window is the outline's box when drawn and written).
+3. Grips on the outline that reshape the viewport.
 
-Suggested order:
-
-1. Clipping end to end: model, screen, plot, picking, `.lcad`, DXF, VPCLIP.
-2. Later: MVIEW Polygonal and Object options, and grips to drag the outline's vertices (fiddly, least needed).
+Limits of what is built: on screen, the part of a clipped viewport's box outside its outline is painted in the paper's colour, so a viewport lower in the stack that shows there is hidden too; in a plot, pictures are cut only to the box; an outline that crosses itself is refused only when it has 400 corners or fewer once flattened (the test is quadratic). Checks still owed: open a clipped viewport written by LoriCAD in AutoCAD, and an AutoCAD file with one (polyline, circle and spline outlines) in LoriCAD; the screen mask has been seen by no one in the running app.
 
 Not included: a clipped viewport inside a nested viewport.
 

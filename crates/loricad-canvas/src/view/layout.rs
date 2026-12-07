@@ -13,6 +13,9 @@ use loricad_core::{Bounds, LayoutId, Viewport, ViewportId};
 
 use super::*;
 
+mod window;
+pub(super) use window::Window;
+
 /// Where editing happens.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Space {
@@ -104,7 +107,7 @@ impl View {
         }
         self.camera = self.sheet;
         if let Some(vp) = self.space.viewport().and_then(|v| layout.viewport(v)) {
-            self.use_viewport_camera(vp, rect);
+            self.use_viewport_camera(document, layout.id, vp, rect);
         }
     }
 
@@ -131,17 +134,25 @@ impl View {
         )
     }
 
-    fn use_viewport_camera(&mut self, vp: &Viewport, rect: Rect) {
+    fn use_viewport_camera(
+        &mut self,
+        document: &Document,
+        layout: LayoutId,
+        vp: &Viewport,
+        rect: Rect,
+    ) {
         if vp.is_valid() {
-            self.camera = self.viewport_camera(vp);
-            self.clip = Some(self.sheet_rect(vp.paper_bounds(), rect));
+            let (window, outline) = self.on_screen(document, layout, vp, rect);
+            self.camera = self.viewport_camera(&window);
+            let rect = self.sheet_rect(window.paper_bounds(), rect);
+            self.clip = Some(Window { rect, outline });
         }
     }
 
     /// A screen position the active space accepts input at.
     pub(super) fn blocked(&self, p: Pos2) -> bool {
         self.input_exclusions.iter().any(|r| r.contains(p))
-            || self.clip.is_some_and(|c| !c.contains(p))
+            || self.clip.as_ref().is_some_and(|c| !c.contains(p))
     }
 
     /// Wheel, middle-drag and zoom commands in a layout. Over an unlocked
@@ -212,8 +223,8 @@ impl View {
             None => {}
         }
         let origin = ui.input(|i| i.pointer.press_origin());
-        let twisted = match (self.drives_viewport(&vp, origin), self.clip) {
-            (true, Some(clip)) => self.twist_by_drag(ui, response, clip.center()),
+        let twisted = match (self.drives_viewport(&vp, origin), &self.clip) {
+            (true, Some(clip)) => self.twist_by_drag(ui, response, clip.rect.center()),
             _ => None,
         };
         if let (Some(twist), Some(v)) = (twisted, vp.as_mut()) {
@@ -252,7 +263,7 @@ impl View {
         // The view the rest of the frame (and the app) sees.
         self.camera = self.sheet;
         if let Some(v) = &vp {
-            self.use_viewport_camera(v, rect);
+            self.use_viewport_camera(document, layout.id, v, rect);
         }
         if edited {
             out.viewport_edit = vp;
@@ -264,7 +275,9 @@ impl View {
     /// inside it) rather than the sheet.
     fn drives_viewport(&self, vp: &Option<Viewport>, at: Option<Pos2>) -> bool {
         vp.as_ref().is_some_and(|v| !v.locked)
-            && at.zip(self.clip).is_some_and(|(p, c)| c.contains(p))
+            && at
+                .zip(self.clip.as_ref())
+                .is_some_and(|(p, c)| c.contains(p))
     }
 
     fn zoom_view(
@@ -304,7 +317,7 @@ impl View {
         let paper = self.sheet.screen_to_world(at, rect);
         match self.space {
             Space::Paper(_) if response.double_clicked() => {
-                out.enter_viewport = layout.viewport_at(paper);
+                out.enter_viewport = document.viewport_at(layout, paper);
             }
             Space::Paper(_) if response.clicked_by(PointerButton::Primary) => {
                 let tolerance = BORDER_PICK_PX / self.sheet.zoom;
@@ -317,7 +330,7 @@ impl View {
                     .map(|v| v.id);
             }
             Space::Viewport(..) if response.double_clicked() => {
-                out.leave_viewport = self.clip.is_some_and(|c| !c.contains(at));
+                out.leave_viewport = self.clip.as_ref().is_some_and(|c| !c.contains(at));
             }
             _ => {}
         }
@@ -351,16 +364,17 @@ impl View {
         let none = BTreeSet::new();
         for vp in layout.viewports.iter().filter(|v| v.is_valid()) {
             let is_active = active == Some(vp.id);
-            let frame = match (is_active, self.clip) {
-                (true, Some(clip)) => clip,
-                _ => self.sheet_rect(vp.paper_bounds(), rect),
+            let (window, outline) = self.on_screen(document, layout.id, vp, rect);
+            let frame = match (is_active, &self.clip) {
+                (true, Some(clip)) => clip.rect,
+                _ => self.sheet_rect(window.paper_bounds(), rect),
             };
             let clipped = painter.with_clip_rect(frame.intersect(rect));
             if vp.on {
                 self.camera = if is_active {
                     live
                 } else {
-                    self.viewport_camera(vp)
+                    self.viewport_camera(&window)
                 };
                 if is_active {
                     if grid.visible {
@@ -375,9 +389,13 @@ impl View {
                     let slot = Slot::Viewport(vp.id);
                     self.paint_space(slot, args, None, &vp.frozen, &none, None);
                 }
+                if let Some(outline) = &outline {
+                    window::cover_outside(&clipped, frame, outline, style.background);
+                }
                 self.camera = live;
             }
-            let (width, color) = if self.selected_viewport == Some(vp.id) {
+            let selected = self.selected_viewport == Some(vp.id);
+            let (width, color) = if selected {
                 (2.0_f32, style.selected)
             } else if is_active {
                 (2.5, style.window)
@@ -388,22 +406,8 @@ impl View {
                 (1.0, style.entity.gamma_multiply(0.6))
             };
             let stroke = Stroke::new(width, color);
-            if vp.on {
-                painter.rect_stroke(frame, 0.0, stroke, StrokeKind::Middle);
-            } else {
-                painter.extend(egui::Shape::dashed_line(
-                    &[
-                        frame.left_top(),
-                        frame.right_top(),
-                        frame.right_bottom(),
-                        frame.left_bottom(),
-                        frame.left_top(),
-                    ],
-                    stroke,
-                    6.0,
-                    4.0,
-                ));
-            }
+            let shape = (frame, outline.as_deref());
+            window::paint_border(painter, shape, stroke, (vp.on, selected || is_active));
         }
         // What is drawn on the sheet itself goes over the viewports.
         self.camera = self.sheet;
@@ -459,6 +463,7 @@ mod tests {
             frozen: Vec::new(),
             ccs: loricad_core::Ccs::WORLD,
             twist: 0.0,
+            clip: None,
         };
         let rect = Rect::from_min_size(Pos2::new(10.0, 20.0), egui::vec2(900.0, 600.0));
         let camera = view.viewport_camera(&vp);

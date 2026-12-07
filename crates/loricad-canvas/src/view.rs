@@ -143,7 +143,7 @@ pub struct View {
     /// was (see `paper.rs`).
     paper: std::cell::RefCell<Option<paper::KeptPaper>>,
     /// The active viewport's window on screen: input outside it is ignored.
-    clip: Option<Rect>,
+    clip: Option<layout::Window>,
     /// Whether the running middle-drag pans the viewport (decided where it
     /// started, so leaving the viewport does not switch it to the sheet).
     pan_viewport: Option<bool>,
@@ -378,8 +378,8 @@ impl View {
             self.paint_clip_frames(&painter, rect, style, document);
         }
         // Inside a viewport the model is only drawn within its window.
-        let painter = match self.clip {
-            Some(clip) => painter.with_clip_rect(clip.intersect(rect)),
+        let painter = match &self.clip {
+            Some(clip) => painter.with_clip_rect(clip.rect.intersect(rect)),
             None => painter,
         };
         self.paint_group_frames(&painter, rect, style, document, selection);
