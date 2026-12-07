@@ -115,14 +115,16 @@ fn insert() -> Tab {
                 columns: vec![
                     Column::Large(Item::new("block.palette", "Blocks", icons::BLOCK_INSERT)),
                     Column::Large(Item::new("block.create", "Create", icons::BLOCK_CREATE)),
-                    Column::Large(Item::new("block.edit", "Edit", icons::BLOCK_EDIT)),
-                    Column::Large(Item::new("block.purge", "Purge", icons::BLOCK_PURGE)),
+                    Column::Stack(vec![
+                        Item::new("block.edit", "Edit", icons::BLOCK_EDIT),
+                        Item::new("block.reset", "Reset", icons::BLOCK_RESET),
+                        Item::new("block.purge", "Purge", icons::BLOCK_PURGE),
+                    ]),
                     Column::Large(Item::new(
                         "block.content_manager",
                         "Content Manager",
                         icons::BLOCK_LIBRARY,
                     )),
-                    Column::Large(Item::new("block.reset", "Reset", icons::BLOCK_RESET)),
                 ],
                 ..Default::default()
             },
@@ -130,12 +132,10 @@ fn insert() -> Tab {
                 title: "Reference",
                 columns: vec![
                     Column::Large(Item::new("xref.attach", "Attach", icons::BLOCK_INSERT)),
-                    Column::Large(Item::new("xref.clip", "Clip", icons::BLOCK_EDIT)),
-                    Column::Large(Item::new(
-                        "xref.palette",
-                        "External References",
-                        icons::BLOCK_LIBRARY,
-                    )),
+                    Column::Stack(vec![
+                        Item::new("xref.clip", "Clip", icons::BLOCK_EDIT),
+                        Item::new("xref.palette", "External References", icons::BLOCK_LIBRARY),
+                    ]),
                 ],
                 ..Default::default()
             },
@@ -147,16 +147,10 @@ fn insert() -> Tab {
                         "Define Attributes",
                         icons::BLOCK_ATTDEF,
                     )),
-                    Column::Large(Item::new(
-                        "block.attedit",
-                        "Edit Attributes",
-                        icons::BLOCK_ATTEDIT,
-                    )),
-                    Column::Large(Item::new(
-                        "block.attsync",
-                        "Synchronize",
-                        icons::BLOCK_ATTSYNC,
-                    )),
+                    Column::Stack(vec![
+                        Item::new("block.attedit", "Edit Attributes", icons::BLOCK_ATTEDIT),
+                        Item::new("block.attsync", "Synchronize", icons::BLOCK_ATTSYNC),
+                    ]),
                 ],
                 ..Default::default()
             },
@@ -174,18 +168,10 @@ fn insert() -> Tab {
             },
             Panel {
                 title: "Import",
-                columns: vec![
-                    Column::Large(Item::new(
-                        "insert.import",
-                        "Import File",
-                        icons::INSERT_IMPORT,
-                    )),
-                    Column::Large(Item::new(
-                        "insert.export",
-                        "Export File",
-                        icons::INSERT_EXPORT,
-                    )),
-                ],
+                columns: vec![Column::Stack(vec![
+                    Item::new("insert.import", "Import File", icons::INSERT_IMPORT),
+                    Item::new("insert.export", "Export File", icons::INSERT_EXPORT),
+                ])],
                 ..Default::default()
             },
         ],

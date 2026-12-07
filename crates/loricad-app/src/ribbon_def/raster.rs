@@ -27,39 +27,37 @@ pub(super) fn raster() -> Tab {
                 title: "Edit",
                 columns: vec![
                     Column::Large(Item::new("raster.clip", "Clip", icons::RASTER_CLIP)),
-                    Column::Large(Item::new("raster.adjust", "Adjust", icons::RASTER_ADJUST)),
-                    Column::Large(Item::new(
-                        "raster.transparency",
-                        "Transparency",
-                        icons::RASTER_TRANSPARENCY,
-                    )),
+                    Column::Stack(vec![
+                        Item::new("raster.adjust", "Adjust", icons::RASTER_ADJUST),
+                        Item::new(
+                            "raster.transparency",
+                            "Transparency",
+                            icons::RASTER_TRANSPARENCY,
+                        ),
+                    ]),
                 ],
                 ..Default::default()
             },
             Panel {
                 title: "Correct",
-                columns: vec![
-                    Column::Large(Item::new("modify.align", "Align", icons::RASTER_ALIGN)),
-                    Column::Large(Item::new("modify.scale", "Scale", icons::RASTER_SCALE)),
-                ],
+                columns: vec![Column::Stack(vec![
+                    Item::new("modify.align", "Align", icons::RASTER_ALIGN),
+                    Item::new("modify.scale", "Scale", icons::RASTER_SCALE),
+                ])],
                 ..Default::default()
             },
             Panel {
                 title: "Clean Up",
                 columns: vec![
-                    Column::Large(Item::new(
-                        "raster.despeckle",
-                        "Despeckle",
-                        icons::RASTER_DESPECKLE,
-                    )),
-                    Column::Large(Item::new("raster.invert", "Invert", icons::RASTER_INVERT)),
-                    Column::Large(Item::new(
-                        "raster.threshold",
-                        "Threshold",
-                        icons::RASTER_THRESHOLD,
-                    )),
-                    Column::Large(Item::new("raster.erase", "Erase", icons::RASTER_ERASE)),
-                    Column::Large(Item::new("raster.deskew", "Deskew", icons::RASTER_DESKEW)),
+                    Column::Stack(vec![
+                        Item::new("raster.despeckle", "Despeckle", icons::RASTER_DESPECKLE),
+                        Item::new("raster.invert", "Invert", icons::RASTER_INVERT),
+                        Item::new("raster.threshold", "Threshold", icons::RASTER_THRESHOLD),
+                    ]),
+                    Column::Stack(vec![
+                        Item::new("raster.erase", "Erase", icons::RASTER_ERASE),
+                        Item::new("raster.deskew", "Deskew", icons::RASTER_DESKEW),
+                    ]),
                 ],
                 ..Default::default()
             },
@@ -74,14 +72,10 @@ pub(super) fn raster() -> Tab {
             },
             Panel {
                 title: "Display",
-                columns: vec![
-                    Column::Large(Item::new("raster.frame", "Frame", icons::RASTER_FRAME)),
-                    Column::Large(Item::new(
-                        "raster.quality",
-                        "Quality",
-                        icons::RASTER_QUALITY,
-                    )),
-                ],
+                columns: vec![Column::Stack(vec![
+                    Item::new("raster.frame", "Frame", icons::RASTER_FRAME),
+                    Item::new("raster.quality", "Quality", icons::RASTER_QUALITY),
+                ])],
                 ..Default::default()
             },
         ],
