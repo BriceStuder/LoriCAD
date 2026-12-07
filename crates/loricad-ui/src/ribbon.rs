@@ -240,6 +240,11 @@ pub trait CommandSource {
     fn is_active(&self, _command: &str) -> bool {
         false
     }
+    /// Whether the controls the app draws in slots (lists, fields) can be
+    /// used; a collapsed panel of nothing else is dimmed when they cannot.
+    fn slots_enabled(&self) -> bool {
+        true
+    }
 }
 
 /// Bundle passed down while drawing.

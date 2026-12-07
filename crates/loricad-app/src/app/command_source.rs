@@ -25,6 +25,10 @@ impl CommandSource for Source<'_> {
         self.registry.get(command)?.shortcut
     }
 
+    fn slots_enabled(&self) -> bool {
+        !self.state.home
+    }
+
     fn is_active(&self, command: &str) -> bool {
         match dock::panel_of(command) {
             Some(panel) => dock::is_open(self.dock, panel) || self.detached.contains(panel),
