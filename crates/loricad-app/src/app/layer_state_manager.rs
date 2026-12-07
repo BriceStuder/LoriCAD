@@ -12,6 +12,7 @@ use crate::layer_state_ops::StateError;
 
 const WIDTH: f32 = 640.0;
 const LIST_HEIGHT: f32 = 220.0;
+const FOCUS_FRAMES: u8 = 4;
 
 /// The manager while it is open.
 #[derive(Default)]
@@ -27,6 +28,9 @@ pub(crate) struct Manager {
 struct Form {
     /// The state being edited, or none for a new one.
     editing: Option<String>,
+    /// Frames left in which the name field is asked to take the keyboard
+    /// (a dialog's first frames are not interactive, so once is not enough).
+    focus: u8,
     name: String,
     description: String,
 }
@@ -100,60 +104,138 @@ fn body(
     manager: &mut Manager,
     choice: &mut Option<Choice>,
 ) {
+    // Esc first backs out of the form, and only then closes the dialog: the
+    // dialog looks for Esc after its contents, in its own window.
+    if manager.form.is_some()
+        && ui
+            .ctx()
+            .input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+    {
+        *choice = Some(Choice::FormCancel);
+    }
     if lines.is_empty() {
         ui.add_space(8.0);
         ui.label(
             egui::RichText::new(t!("No layer states are saved in this drawing."))
                 .color(theme.colors.text_weak),
         );
+        ui.label(
+            egui::RichText::new(t!("Choose New... to save the layers as they are now."))
+                .color(theme.colors.text_weak),
+        );
         ui.add_space(8.0);
     } else {
+        // The list waits while a name is being typed.
+        let idle = manager.form.is_none();
         egui::ScrollArea::vertical()
             .max_height(LIST_HEIGHT)
             .auto_shrink([false, true])
-            .show(ui, |ui| table(ui, theme, lines, manager, choice));
+            .show(ui, |ui| {
+                ui.add_enabled_ui(idle, |ui| table(ui, theme, lines, manager, choice));
+            });
     }
     ui.add_space(8.0);
-    if let Some(form) = manager.form.as_mut() {
-        egui::Grid::new("layer_state_form")
-            .num_columns(2)
-            .spacing([12.0, 6.0])
-            .show(ui, |ui| {
-                ui.label(t!("Name:"));
-                widgets::text_field(ui, theme, &mut form.name, "");
-                ui.end_row();
-                ui.label(t!("Description:"));
-                widgets::text_field(ui, theme, &mut form.description, "");
-                ui.end_row();
-            });
-        ui.horizontal(|ui| {
-            if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
-                *choice = Some(Choice::FormOk);
-            }
-            if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
-                *choice = Some(Choice::FormCancel);
-            }
-        });
-    }
+    form(ui, theme, manager, choice);
     if let Some(why) = &manager.problem {
         ui.colored_label(ui.visuals().error_fg_color, why.text());
     }
     ui.add_space(6.0);
+    buttons(ui, theme, manager, choice);
+}
+
+/// The name and description of a new or edited state. Enter in a field is
+/// OK (once there is a name), and the form opens with the name selected.
+fn form(
+    ui: &mut egui::Ui,
+    theme: &loricad_ui::Theme,
+    manager: &mut Manager,
+    choice: &mut Option<Choice>,
+) {
+    let Some(form) = manager.form.as_mut() else {
+        return;
+    };
+    let heading = if form.editing.is_some() {
+        t!("Edit layer state")
+    } else {
+        t!("New layer state")
+    };
+    ui.label(egui::RichText::new(heading).strong());
+    ui.add_space(2.0);
+    let mut enter = false;
+    egui::Grid::new("layer_state_form")
+        .num_columns(2)
+        .spacing([12.0, 6.0])
+        .show(ui, |ui| {
+            ui.label(t!("Name:"));
+            let name = widgets::text_field(ui, theme, &mut form.name, "");
+            if form.focus > 0 {
+                name.request_focus();
+                form.focus -= 1;
+                ui.ctx().request_repaint();
+            }
+            enter |= name.lost_focus();
+            ui.end_row();
+            ui.label(t!("Description:"));
+            let description = widgets::text_field(ui, theme, &mut form.description, "");
+            enter |= description.lost_focus();
+            ui.end_row();
+        });
+    let named = !form.name.trim().is_empty();
+    enter = enter && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        let ok = ui.add_enabled_ui(named, |ui| widgets::primary_button(ui, theme, &t!("OK")));
+        if (ok.inner.clicked() || enter) && named {
+            *choice = Some(Choice::FormOk);
+        }
+        if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
+            *choice = Some(Choice::FormCancel);
+        }
+    });
+}
+
+fn buttons(
+    ui: &mut egui::Ui,
+    theme: &loricad_ui::Theme,
+    manager: &Manager,
+    choice: &mut Option<Choice>,
+) {
     ui.horizontal(|ui| {
         let idle = manager.form.is_none();
         ui.add_enabled_ui(idle, |ui| {
-            if widgets::secondary_button(ui, theme, &t!("New...")).clicked() {
+            let new = widgets::secondary_button(ui, theme, &t!("New..."))
+                .on_hover_text(t!("Save the layers as they are now under a new name"));
+            if new.clicked() {
                 *choice = Some(Choice::New);
             }
         });
         ui.add_enabled_ui(idle && manager.selected.is_some(), |ui| {
-            for (text, what) in [
-                (t!("Restore"), Choice::Restore),
-                (t!("Update"), Choice::Update),
-                (t!("Edit..."), Choice::Edit),
-                (t!("Delete"), Choice::Delete),
+            for (text, tip, what) in [
+                (
+                    t!("Restore"),
+                    t!("Put the layers back as this state has them"),
+                    Choice::Restore,
+                ),
+                (
+                    t!("Update"),
+                    t!("Save the layers as they are now over this state"),
+                    Choice::Update,
+                ),
+                (
+                    t!("Edit..."),
+                    t!("Change this state's name and description"),
+                    Choice::Edit,
+                ),
+                (
+                    t!("Delete"),
+                    t!("Delete this state (Undo brings it back)"),
+                    Choice::Delete,
+                ),
             ] {
-                if widgets::secondary_button(ui, theme, &text).clicked() {
+                if widgets::secondary_button(ui, theme, &text)
+                    .on_hover_text(tip)
+                    .clicked()
+                {
                     *choice = Some(what);
                 }
             }
@@ -179,6 +261,7 @@ impl LoriCADApp {
             (Some(Choice::New), _) => {
                 manager.form = Some(Form {
                     editing: None,
+                    focus: FOCUS_FRAMES,
                     name: String::new(),
                     description: String::new(),
                 });
@@ -198,6 +281,7 @@ impl LoriCADApp {
                     .unwrap_or_default();
                 manager.form = Some(Form {
                     editing: Some(name.clone()),
+                    focus: FOCUS_FRAMES,
                     name,
                     description,
                 });
@@ -251,6 +335,7 @@ fn table(
             ui.end_row();
             for line in lines {
                 let on = manager.selected.as_deref() == Some(line.name.as_str());
+                ui.set_min_width(150.0);
                 let row = ui.selectable_label(on, &line.name);
                 if row.clicked() {
                     manager.selected = Some(line.name.clone());
@@ -259,8 +344,12 @@ fn table(
                 if row.double_clicked() && manager.form.is_none() {
                     *choice = Some(Choice::Restore);
                 }
-                ui.label(&line.description);
-                ui.label(line.layers.to_string());
+                ui.set_min_width(300.0);
+                ui.add(egui::Label::new(&line.description).truncate())
+                    .on_hover_text(&line.description);
+                ui.label(
+                    egui::RichText::new(line.layers.to_string()).color(theme.colors.text_weak),
+                );
                 ui.end_row();
             }
         });
@@ -274,6 +363,7 @@ impl LoriCADApp {
             selected: None,
             form: Some(Form {
                 editing: None,
+                focus: 0,
                 name: "Ground floor plan, doors and windows".into(),
                 description: "The layers as they are plotted for the client".into(),
             }),
