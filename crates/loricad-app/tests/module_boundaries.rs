@@ -90,6 +90,7 @@ const EDITOR_ONLY: &[&str] = &[
     "polygon_cmd.rs",
     "table_cmd.rs",
     "table_edit_cmd.rs",
+    "table_shape_cmd.rs",
     "polyline_arc.rs",
     "polyline_cmd.rs",
     "purge_cmd.rs",

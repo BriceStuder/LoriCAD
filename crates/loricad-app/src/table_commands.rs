@@ -5,6 +5,7 @@ use loricad_commands::Command;
 use crate::state::AppState;
 use crate::table_cmd::draw_table;
 use crate::table_edit_cmd::edit_table_cell;
+use crate::table_shape_cmd::{table_column, table_row};
 
 pub fn commands() -> Vec<Command<AppState>> {
     vec![
@@ -19,6 +20,18 @@ pub fn commands() -> Vec<Command<AppState>> {
             |s: &mut AppState| s.start_command("TABLEDIT", edit_table_cell),
         )
         .checked(|s| s.is_running("TABLEDIT"))
+        .transparent(),
+        Command::new("annotate.tablerow", "Table Row", |s: &mut AppState| {
+            s.start_command("TABLEROW", table_row)
+        })
+        .checked(|s| s.is_running("TABLEROW"))
+        .transparent(),
+        Command::new(
+            "annotate.tablecolumn",
+            "Table Column",
+            |s: &mut AppState| s.start_command("TABLECOLUMN", table_column),
+        )
+        .checked(|s| s.is_running("TABLECOLUMN"))
         .transparent(),
         Command::new("annotate.tablestyle", "Table Style", |s: &mut AppState| {
             s.command_dialogs.table_styles = Some(Default::default())

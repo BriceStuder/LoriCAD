@@ -5,6 +5,8 @@
 # shown in English. Keep the %{name} placeholders of a key in its
 # translation. A test checks that every key here is still used in the code.
 
+"A table needs at least one column.": "Una tabella richiede almeno una colonna."
+"A table needs at least one row.": "Una tabella richiede almeno una riga."
 "A table style named \"%{name}\" already exists.": "Esiste già uno stile di tabella di nome \"%{name}\"."
 "A table style needs a name.": "Uno stile di tabella ha bisogno di un nome."
 "Change this style's text and sizes": "Modifica il testo e le dimensioni di questo stile"
@@ -1003,6 +1005,7 @@
 "[2P]": "2P"
 "[3P]": "3P"
 "[?]": "?"
+"[Above]": "Sopra"
 "[Add]": "Aggiungi"
 "[Add area]": "Aggiungi area"
 "[Align]": "Allinea"
@@ -1019,6 +1022,7 @@
 "[Base point]": "Punto base"
 "[Baseline]": "linea di Base"
 "[BC]": "BC"
+"[Below]": "sOtto"
 "[Bisecting]": "Bisettrice"
 "[BL]": "BL"
 "[Block]": "Blocco"
@@ -1332,6 +1336,8 @@
 "$TEXTEDIT": "MODIFTESTO, MTE"
 "$STYLE": "STILE, ST, DDSTILE"
 "$LEADER": "LEADER"
+"$TABLEROW": "RIGATABELLA"
+"$TABLECOLUMN": "COLONNATABELLA"
 "$TABLESTYLE": "STILETABELLA"
 "$TABLEDIT": "MODIFICATABELLA"
 "$TABLE": "TABELLA"
