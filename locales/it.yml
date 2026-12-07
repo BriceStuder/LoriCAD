@@ -1752,7 +1752,6 @@
 "This layout has no viewport to enter; use MVIEW": "Questo layout non ha finestre in cui entrare; usa FINESTRA"
 "Viewport locked": "Finestra bloccata"
 "Viewport unlocked": "Finestra sbloccata"
-"Erased 1 viewport": "1 finestra eliminata"
 "Page setup changed": "Impostazione pagina modificata"
 "The page setup contains an invalid margin, scale, window or DPI.": "L'impostazione pagina contiene un margine, una scala, una finestra o un DPI non valido."
 "Layouts are not part of a block. Close the Block Editor first.": "I layout non fanno parte di un blocco. Chiudi prima l'editor blocchi."

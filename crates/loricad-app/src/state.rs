@@ -54,6 +54,8 @@ pub struct Doc {
     pub recovery_origin: Option<PathBuf>,
     /// What a ZOOM command started in this drawing asked for.
     pub zoom_to: crate::zoom_cmd::ZoomSlot,
+    /// The viewports picked on the sheet as a running command sees them.
+    pub(crate) viewport_picks: std::sync::Arc<crate::viewport_frames::ViewportPicks>,
 }
 
 impl Doc {
@@ -74,6 +76,7 @@ impl Doc {
             placeholder: false,
             recovery_origin: None,
             zoom_to: Default::default(),
+            viewport_picks: Default::default(),
         }
     }
 
@@ -97,6 +100,7 @@ impl Doc {
                 .object(id)
                 .is_some_and(|o| document.is_selectable(o))
         });
+        self.view.keep_existing_viewports(document);
     }
 }
 

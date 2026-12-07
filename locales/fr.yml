@@ -1779,7 +1779,6 @@
 "This layout has no viewport to enter; use MVIEW": "Cette présentation n'a aucune fenêtre ; utilisez FMULT pour en créer une"
 "Viewport locked": "Fenêtre verrouillée"
 "Viewport unlocked": "Fenêtre déverrouillée"
-"Erased 1 viewport": "1 fenêtre effacée"
 "Page setup changed": "Mise en page modifiée"
 "The page setup contains an invalid margin, scale, window or DPI.": "La mise en page contient une marge, une échelle, une fenêtre ou une résolution non valide."
 "Layouts are not part of a block. Close the Block Editor first.": "Les présentations n'existent pas dans un bloc. Fermez d'abord l'éditeur de blocs."

@@ -51,24 +51,13 @@ pub(super) struct LayoutInput {
     pub viewport_edit: Option<Viewport>,
     pub enter_viewport: Option<ViewportId>,
     pub leave_viewport: bool,
+    /// The click was on a viewport's border (it picked or dropped it).
+    pub border_hit: bool,
 }
 
 impl View {
     pub fn space(&self) -> Space {
         self.space
-    }
-
-    /// The viewport picked in paper space, if any.
-    pub fn selected_viewport(&self) -> Option<ViewportId> {
-        self.selected_viewport
-    }
-
-    pub fn pick_viewport(&mut self, id: ViewportId) {
-        self.selected_viewport = Some(id);
-    }
-
-    pub fn clear_selected_viewport(&mut self) {
-        self.selected_viewport = None;
     }
 
     /// Switch between the model and a layout's spaces. Each keeps its own camera.
@@ -81,7 +70,7 @@ impl View {
         }
         if space.layout() != self.space.layout() {
             self.sheet_fit = true;
-            self.selected_viewport = None;
+            self.selected_viewports.clear();
         }
         self.space = space;
         self.camera = match space {
@@ -309,12 +298,18 @@ impl View {
             Space::Paper(_) if response.clicked_by(PointerButton::Primary) => {
                 let tolerance = BORDER_PICK_PX / self.sheet.zoom;
                 let on_object = crate::hit::pick_here(document, paper, tolerance).is_some();
-                self.selected_viewport = layout
+                let hit = layout
                     .viewports
                     .iter()
                     .rev()
                     .find(|v| !on_object && near_border(&v.paper_bounds(), paper, tolerance))
                     .map(|v| v.id);
+                out.border_hit = hit.is_some();
+                match (hit, ui.input(|i| i.modifiers.shift)) {
+                    (Some(id), false) => self.pick_viewport(id),
+                    (Some(id), true) => self.unpick_viewport(id),
+                    (None, _) => {}
+                }
             }
             Space::Viewport(..) if response.double_clicked() => {
                 out.leave_viewport = self.clip.is_some_and(|c| !c.contains(at));
@@ -377,7 +372,7 @@ impl View {
                 }
                 self.camera = live;
             }
-            let (width, color) = if self.selected_viewport == Some(vp.id) {
+            let (width, color) = if self.selected_viewports.contains(&vp.id) {
                 (2.0_f32, style.selected)
             } else if is_active {
                 (2.5, style.window)
