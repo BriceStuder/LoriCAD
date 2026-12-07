@@ -731,8 +731,13 @@ an angle is radians counter-clockwise from east. Units only decide the text.
   `ANGDIR`, `ANGBASE` and `INSUNITS` (21 insertion units, kept but not yet used
   to scale anything). `MEASUREMENT` (`Units::metric`: 0 imperial, 1 metric)
   says which hatch-pattern and linetype sizes the drawing means; the Blank:
-  millimetres starter sets it, and nothing reads it yet (the built-in hatch
-  patterns are `acad.pat` sizes whatever it says). All eight are system
+  millimetres starter sets it. Hatching reads it: each built-in pattern
+  knows whether its sizes are inches (`acad.pat`) or millimetres
+  (`PatternDef::metric`), and `PatternDef::for_drawing` multiplies or
+  divides them by 25.4 when the drawing is the other kind, as AutoCAD's
+  `acadiso.pat` does (ANSI31 at scale 1 is 3.175 mm apart in a metric
+  drawing); the scale stays the user's. Linetypes do not read it yet. All
+  eight are system
   variables (`units_vars.rs`).
 - **Writing and reading are pure** (`loricad-core/src/units/`): `format_length`,
   `format_angle`, `format_point`, `parse_length`, `parse_angle`, with round-trip

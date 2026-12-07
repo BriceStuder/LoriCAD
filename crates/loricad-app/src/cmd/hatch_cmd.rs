@@ -251,9 +251,9 @@ fn hatch_of(ed: &Editor, areas: &Areas) -> Result<Result<Option<HatchEntity>, St
     if loops.is_empty() {
         return Ok(Ok(None));
     }
-    let ccs = ed.read(|doc| doc.ccs())?;
+    let (ccs, metric) = ed.read(|doc| (doc.ccs(), doc.units().metric))?;
     let memory = ed.defaults().hatch.get();
-    let mut hatch = match memory.hatch(loops, ccs) {
+    let mut hatch = match memory.hatch(loops, ccs, metric) {
         Ok(h) => h,
         Err(why) => return Ok(Err(why.to_string())),
     };

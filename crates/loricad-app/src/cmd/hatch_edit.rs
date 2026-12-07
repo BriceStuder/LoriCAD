@@ -60,8 +60,13 @@ fn settings_of(h: &HatchEntity, mut m: Memory, ccs: Ccs) -> Result<Memory, Strin
 }
 
 /// `h` with the fill and style the settings now describe in `ccs`.
-fn edited(h: &HatchEntity, settings: &Memory, ccs: Ccs) -> Result<HatchEntity, String> {
-    let fresh = settings.hatch(h.loops.clone(), ccs)?;
+fn edited(
+    h: &HatchEntity,
+    settings: &Memory,
+    ccs: Ccs,
+    metric: bool,
+) -> Result<HatchEntity, String> {
+    let fresh = settings.hatch(h.loops.clone(), ccs, metric)?;
     Ok(HatchEntity {
         elevation: h.elevation,
         associative: h.associative,
@@ -106,7 +111,7 @@ fn choose(ed: &Editor) -> Result<(EntityId, HatchEntity), Cancelled> {
 pub fn hatch_edit(ed: &mut Editor) -> Result<(), Cancelled> {
     let (id, hatch) = choose(ed)?;
     let _restore = Restore(ed.defaults(), ed.defaults().hatch.get());
-    let ccs = ed.read(|doc| doc.ccs())?;
+    let (ccs, metric) = ed.read(|doc| (doc.ccs(), doc.units().metric))?;
     match settings_of(&hatch, ed.defaults().hatch.get(), ccs) {
         Ok(m) => ed.defaults().hatch.change(|now| *now = m),
         Err(why) => {
@@ -116,7 +121,7 @@ pub fn hatch_edit(ed: &mut Editor) -> Result<(), Cancelled> {
     }
     loop {
         let settings = ed.defaults().hatch.get();
-        let new = match edited(&hatch, &settings, ccs) {
+        let new = match edited(&hatch, &settings, ccs, metric) {
             Ok(h) => h,
             Err(why) => {
                 ed.say(crate::message_language::because(

@@ -74,7 +74,7 @@ pub(super) fn build(
             )
         })
         .collect();
-    let mut hatch = HatchEntity::new(loops, fill(pattern)?);
+    let mut hatch = HatchEntity::new(loops, fill(pattern, document.units().metric)?);
     hatch.associative = associative;
     if !associative {
         hatch = hatch.detached();
@@ -90,7 +90,7 @@ pub(super) fn build(
     Ok(Entity::Hatch(Box::new(hatch)))
 }
 
-fn fill(pattern: &HatchPattern) -> Result<HatchFill, ApiError> {
+fn fill(pattern: &HatchPattern, metric: bool) -> Result<HatchFill, ApiError> {
     match pattern {
         HatchPattern::Solid => Ok(HatchFill::Solid),
         HatchPattern::Named { name, scale, angle } => {
@@ -105,7 +105,7 @@ fn fill(pattern: &HatchPattern) -> Result<HatchFill, ApiError> {
                 )
             })?;
             loricad_core::hatch::HatchPattern::from_definition(
-                def,
+                &def.for_drawing(metric),
                 PatternType::Predefined,
                 *scale,
                 *angle,

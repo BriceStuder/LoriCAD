@@ -24,6 +24,40 @@ pub struct PatternDef {
     pub name: String,
     pub description: String,
     pub lines: Vec<PatternDefLine>,
+    /// The definition's sizes are millimetres (`acadiso.pat`), not inches
+    /// (`acad.pat`).
+    pub metric: bool,
+}
+
+/// Millimetres in an inch.
+const MM_PER_INCH: f64 = 25.4;
+
+impl PatternDef {
+    /// The definition sized for a drawing whose `MEASUREMENT` is `metric`:
+    /// the same where the units agree, otherwise its offsets, origins and
+    /// dashes multiplied by 25.4 (inches into millimetres) or divided by it,
+    /// so a pattern looks the same size on paper in either kind of drawing.
+    pub fn for_drawing(&self, metric: bool) -> PatternDef {
+        let factor = match (self.metric, metric) {
+            (false, true) => MM_PER_INCH,
+            (true, false) => 1.0 / MM_PER_INCH,
+            _ => return self.clone(),
+        };
+        PatternDef {
+            lines: self
+                .lines
+                .iter()
+                .map(|l| PatternDefLine {
+                    angle: l.angle,
+                    origin: (l.origin.0 * factor, l.origin.1 * factor),
+                    delta: (l.delta.0 * factor, l.delta.1 * factor),
+                    dashes: l.dashes.iter().map(|d| d * factor).collect(),
+                })
+                .collect(),
+            metric,
+            ..self.clone()
+        }
+    }
 }
 
 /// A set of pattern definitions, looked up by name ignoring case.
@@ -60,6 +94,7 @@ impl PatternCatalog {
                     name: name.to_owned(),
                     description: description.to_owned(),
                     lines: Vec::new(),
+                    metric: false,
                 });
             } else if let Some(def) = open.as_mut() {
                 match parse_line(line) {
@@ -71,6 +106,15 @@ impl PatternCatalog {
         patterns.extend(open);
         patterns.retain(|p| !p.lines.is_empty());
         Self { patterns }
+    }
+
+    /// Marks every pattern as written in millimetres (an `acadiso.pat`-style
+    /// file).
+    pub fn in_millimetres(mut self) -> Self {
+        for p in &mut self.patterns {
+            p.metric = true;
+        }
+        self
     }
 
     pub fn find(&self, name: &str) -> Option<&PatternDef> {
@@ -101,13 +145,25 @@ fn parse_line(line: &str) -> Option<PatternDefLine> {
 }
 
 /// The patterns built in: a starting set in AutoCAD's imperial units
-/// (`acad.pat`), where scale 1 draws `ANSI31` lines an eighth of a unit
-/// apart. Solid fill is not a pattern and is not listed.
+/// (`acad.pat`), where scale 1 draws `ANSI31` lines an eighth of an inch
+/// apart, then the metric ones. Each is sized for the drawing with
+/// [`PatternDef::for_drawing`]. Solid fill is not a pattern and is not listed.
 pub fn builtin() -> &'static PatternCatalog {
     use std::sync::OnceLock;
     static CATALOG: OnceLock<PatternCatalog> = OnceLock::new();
-    CATALOG.get_or_init(|| PatternCatalog::parse(BUILTIN))
+    CATALOG.get_or_init(|| {
+        let mut catalog = PatternCatalog::parse(BUILTIN);
+        let metric = PatternCatalog::parse(BUILTIN_METRIC).in_millimetres();
+        catalog.patterns.extend(metric.patterns);
+        catalog
+    })
 }
+
+/// Built-in patterns whose sizes are millimetres.
+const BUILTIN_METRIC: &str = "\
+*STANDARD, Horizontal lines 2 mm apart
+0, 0,0, 0,2
+";
 
 const BUILTIN: &str = "\
 *ANGLE, Angle steel
@@ -187,5 +243,34 @@ mod tests {
             assert!(catalog.find(name).is_some(), "{name}");
         }
         assert_eq!(catalog.find("ANSI37").unwrap().lines.len(), 2);
+    }
+
+    #[test]
+    fn standard_is_metric_lines_two_millimetres_apart() {
+        let standard = builtin().find("Standard").unwrap();
+        assert!(standard.metric);
+        assert!(!builtin().find("ANSI31").unwrap().metric);
+        assert_eq!(standard.lines.len(), 1);
+        assert_eq!(standard.lines[0].angle, 0.0);
+        assert_eq!(standard.lines[0].delta, (0.0, 2.0));
+    }
+
+    #[test]
+    fn a_pattern_is_sized_for_the_kind_of_drawing() {
+        let text = "*DASHY, Dashed\n30, 1,2, 0.5,1, 3,-1\n";
+        let inch = &PatternCatalog::parse(text).patterns[0];
+        assert_eq!(&inch.for_drawing(false), inch);
+        let mm = inch.for_drawing(true);
+        assert!(mm.metric);
+        let l = &mm.lines[0];
+        assert_eq!(l.angle, 30.0);
+        assert_eq!(l.origin, (25.4, 50.8));
+        assert_eq!(l.delta, (12.7, 25.4));
+        assert!((l.dashes[0] - 76.2).abs() < 1e-12 && l.dashes[1] == -25.4);
+        let back = mm.for_drawing(false);
+        assert!(!back.metric);
+        assert!((back.lines[0].delta.1 - 1.0).abs() < 1e-12);
+        let standard = builtin().find("STANDARD").unwrap();
+        assert!((standard.for_drawing(false).lines[0].delta.1 - 2.0 / 25.4).abs() < 1e-12);
     }
 }

@@ -33,7 +33,9 @@ pub fn side_for(pixels: f32) -> f64 {
 }
 
 /// `fill` drawn in a square `side` pattern units wide, at scale 1 and angle
-/// 0 (a user-defined fill: lines a tenth of the side apart).
+/// 0 (a user-defined fill: lines a tenth of the side apart). The units are
+/// inches: a metric pattern is sized as in an inch drawing, so every picture
+/// shows its pattern at the same size on paper.
 pub fn picture(fill: &FillChoice, side: f64) -> Picture {
     let pattern = match fill {
         FillChoice::Solid => {
@@ -47,7 +49,7 @@ pub fn picture(fill: &FillChoice, side: f64) -> Picture {
         }
         FillChoice::Named(name) => match builtin().find(name) {
             Some(def) => HatchPattern::from_definition(
-                def,
+                &def.for_drawing(false),
                 PatternType::Predefined,
                 1.0,
                 0.0,
