@@ -124,6 +124,7 @@ pub use corner::{Chamfer, CornerError, Joined};
 pub use corner_infinite::{chamfer_lines, fillet};
 pub use corner_polyline::{join_apart_segments, join_to_end_segment, EndJoin};
 pub use dimension::{Arrow, DimKind, DimStyle, DimText, Dimension};
+pub use document::table_styles::{style_key as table_style_key, TableStyle};
 pub use document::{
     Absorbed, BlockClash, BlockNameClash, BringError, Brought, Document, EntityId,
     LibraryPlacement, LinetypeUse, Object, Placed, Placement, SpatialStats, TransferWarning,

@@ -52,6 +52,8 @@ impl Default for Document {
             modify_settings: Default::default(),
             arrays: Vec::new(),
             groups: Default::default(),
+            table_styles: vec![crate::document::table_styles::TableStyle::standard()],
+            current_table_style: crate::document::table_styles::STANDARD.to_owned(),
             polyline_curves: Vec::new(),
             raster_defs: Vec::new(),
             next_raster_def_id: 1,

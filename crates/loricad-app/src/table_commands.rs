@@ -20,5 +20,8 @@ pub fn commands() -> Vec<Command<AppState>> {
         )
         .checked(|s| s.is_running("TABLEDIT"))
         .transparent(),
+        Command::new("annotate.tablestyle", "Table Style", |s: &mut AppState| {
+            s.command_dialogs.table_styles = Some(Default::default())
+        }),
     ]
 }

@@ -9,6 +9,8 @@ mod answer;
 mod array_action;
 mod associations;
 mod block_action;
+mod table_style_action;
+pub use table_style_action::SetTableStyles;
 mod group_action;
 pub use group_action::SetGroups;
 mod ccs_action;
