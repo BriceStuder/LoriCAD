@@ -1466,7 +1466,10 @@ What the app must keep true so the API is cheap to add later:
 ## Checks before finishing a change
 
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets`,
-`cargo test --workspace`. CI runs the same on Windows and Linux.
+`cargo test --workspace`. CI runs the same on Windows and Linux, built without
+debug info (`CARGO_PROFILE_DEV_DEBUG=0`). `fmt` and `cargo doc` run on Linux
+only, and the licence and advisory checks (`cargo deny`, `cargo about`) are
+their own `licences` job.
 
 ## Where things are
 
