@@ -12,14 +12,24 @@ mod trash;
 
 pub(super) const NOW: u64 = 1_000_000;
 
+/// The library itself syncs every commit to disk (`synchronous=FULL`); a test
+/// has nothing to lose in a crash, and on a CI disk each sync is slow (this
+/// crate's tests took 43 s on a Windows runner, 4 s on a workstation).
+fn unsynced(lib: Library) -> Library {
+    lib.conn
+        .pragma_update(None, "synchronous", "OFF")
+        .expect("pragma");
+    lib
+}
+
 pub(super) fn open() -> (tempfile::TempDir, Library) {
     let dir = tempfile::tempdir().expect("temp dir");
     let lib = Library::open(&dir.path().join("Library")).expect("opens");
-    (dir, lib)
+    (dir, unsynced(lib))
 }
 
 pub(super) fn reopen(lib: &Library) -> Library {
-    Library::open(lib.root()).expect("reopens")
+    unsynced(Library::open(lib.root()).expect("reopens"))
 }
 
 /// Captures a new one-circle block called `name` at the top level.
