@@ -14,9 +14,10 @@ fn is_table(ed: &Editor, id: EntityId) -> Result<bool, Cancelled> {
     ed.read(move |doc| matches!(doc.get(id), Some(Entity::Table(_))))
 }
 
-/// TABLEDIT: a point on a table, then the new words of the cell there (or
-/// Clear to empty it). One undo step.
-pub fn edit_table_cell(ed: &mut Editor) -> Result<(), Cancelled> {
+/// A cell picked on a table: the table, then the row and column and what
+/// the cell says. A point that is on a table but in no cell is said so and
+/// ends the command.
+pub(crate) fn pick_cell(ed: &mut Editor) -> Result<(EntityId, usize, usize, String), Cancelled> {
     let picked = loop {
         let options = Options::<Picked>::new(key!("Pick a table cell"));
         match ed.ask_object(options)? {
@@ -36,6 +37,13 @@ pub fn edit_table_cell(ed: &mut Editor) -> Result<(), Cancelled> {
         ed.say(key!("That point is not in a cell."));
         return Err(Cancelled);
     };
+    Ok((id, row, column, current))
+}
+
+/// TABLEDIT: a point on a table, then the new words of the cell there (or
+/// Clear to empty it). One undo step.
+pub fn edit_table_cell(ed: &mut Editor) -> Result<(), Cancelled> {
+    let (id, row, column, current) = pick_cell(ed)?;
     let options = Options::<String>::new(key!("Enter cell text"))
         .keyword(CLEAR, "C")
         .default(current.clone());
