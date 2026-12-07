@@ -78,7 +78,8 @@ pub fn stretch_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         let region = region.clone();
         ed.read(move |doc| -> Option<(LayoutId, Vec<Viewport>)> {
             let layout = doc.layout(doc.active_layout()?)?;
-            let caught = layout.viewports.iter().filter(|v| v.is_valid());
+            // A clipped viewport stays: its outline would not follow.
+            let caught = (layout.viewports.iter()).filter(|v| v.is_valid() && v.clip.is_none());
             let caught = caught.filter(|v| v.stretched(|p| region.contains(p), 0.0, 0.0).is_some());
             Some((layout.id, caught.cloned().collect()))
         })?

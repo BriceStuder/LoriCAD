@@ -92,7 +92,10 @@ impl View {
         };
         layout.into_iter().flat_map(move |layout| {
             self.selected_viewports.iter().filter_map(move |id| {
-                let vp = layout.viewport(*id).filter(|v| v.is_valid())?;
+                // A clipped viewport has no corner grips: its outline is its shape.
+                let vp = layout
+                    .viewport(*id)
+                    .filter(|v| v.is_valid() && v.clip.is_none())?;
                 Some((layout.id, vp.id, vp.corners()))
             })
         })

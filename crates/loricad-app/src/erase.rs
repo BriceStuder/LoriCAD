@@ -34,7 +34,7 @@ pub fn may_fire(id: &str, s: &AppState) -> bool {
 }
 
 fn erase_objects(ed: &mut Editor) -> Result<(), Cancelled> {
-    let picked = crate::viewport_frames::pick_or_select(ed, key!("Select objects"))?;
+    let picked = crate::viewport_frames::pick_or_select(ed, key!("Select objects"), false)?;
     let count = picked.count();
     ed.transaction("Erase", move |tx| {
         if !picked.ids.is_empty() {

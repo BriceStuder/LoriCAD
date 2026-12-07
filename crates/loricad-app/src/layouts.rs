@@ -333,14 +333,13 @@ impl AppState {
         let name = document.unused_layout_name();
         if let Some(copy) = document.copied_layout(id, name) {
             let copy_id = copy.id;
-            let copies = crate::layout_cmd::copy_sheet(document, id, copy_id);
             self.interrupt_command();
             let session = &mut self.docs[self.active].session;
             let _ = session.transaction("Copy layout", |tx| {
                 let mut layouts = tx.document().layouts().to_vec();
                 layouts.push(copy);
                 tx.perform(SetLayouts::new("Copy layout", layouts));
-                tx.perform(copies);
+                crate::layout_cmd::copy_sheet_into(tx, id, copy_id);
                 Ok::<(), ()>(())
             });
             self.enter_layout(copy_id);
@@ -540,6 +539,34 @@ mod tests {
         assert_eq!(document.objects_of_layout(copy).len(), 1);
         assert_eq!(document.objects_of_layout(id).len(), 1);
         assert_eq!(document.validate(), Ok(()));
+    }
+
+    #[test]
+    fn a_copied_clipped_viewport_takes_the_copy_of_its_outline() {
+        let (mut state, id) = state_with_layout();
+        state.add_entity(Entity::Circle {
+            center: Point::new(100.0, 100.0),
+            radius: 40.0,
+        });
+        let outline = state.session().document().objects_of_layout(id)[0];
+        let mut layouts = state.session().document().layouts().to_vec();
+        layouts[0].viewports[0].clip = Some(outline);
+        let session = &mut state.docs[state.active].session;
+        let _ = session.transaction("Clip", |tx| {
+            tx.perform(SetLayouts::new("Clip", layouts));
+            Ok::<(), ()>(())
+        });
+        state.duplicate_layout(id);
+        let Space::Paper(copy) = state.space() else {
+            panic!("the copy is entered");
+        };
+        let document = &state.session().document();
+        let copied = document.objects_of_layout(copy);
+        let vp = &document.layout(copy).unwrap().viewports[0];
+        assert_eq!(vp.clip, Some(copied[0]));
+        assert!(document.viewport_outline(copy, vp).is_some());
+        let original = &document.layout(id).unwrap().viewports[0];
+        assert_eq!(original.clip, Some(outline));
     }
 
     #[test]
