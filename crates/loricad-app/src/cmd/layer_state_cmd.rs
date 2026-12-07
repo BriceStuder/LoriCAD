@@ -219,7 +219,7 @@ mod tests {
     }
 
     fn run(state: &mut AppState, option: &str) {
-        state.start_command("LAYERSTATE", layer_state);
+        state.start_command("-LAYERSTATE", layer_state);
         state.settle_command();
         state.answer_keyword(option);
         state.settle_command();

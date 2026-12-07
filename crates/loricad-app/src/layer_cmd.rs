@@ -53,9 +53,12 @@ pub fn commands() -> Vec<Command<AppState>> {
         ),
         editor!("layer.match", "Match Layer", "LAYMCH", match_layer),
         Command::new("layer.states", "Layer States", |s: &mut AppState| {
-            s.start_command("LAYERSTATE", crate::layer_state_cmd::layer_state)
+            s.command_dialogs.layer_states = Some(Default::default());
+        }),
+        Command::new("layer.states_line", "-LAYERSTATE", |s: &mut AppState| {
+            s.start_command("-LAYERSTATE", crate::layer_state_cmd::layer_state)
         })
-        .checked(|s: &AppState| s.is_running("LAYERSTATE"))
+        .checked(|s: &AppState| s.is_running("-LAYERSTATE"))
         .transparent(),
         Command::new(
             "layer.thaw_all",
