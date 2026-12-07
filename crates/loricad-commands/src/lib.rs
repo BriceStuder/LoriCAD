@@ -11,6 +11,8 @@ mod associations;
 mod block_action;
 mod group_action;
 pub use group_action::SetGroups;
+mod layer_state_action;
+pub use layer_state_action::SetLayerStates;
 mod ccs_action;
 mod changes;
 mod context;

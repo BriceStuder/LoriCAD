@@ -52,6 +52,7 @@ impl Default for Document {
             modify_settings: Default::default(),
             arrays: Vec::new(),
             groups: Default::default(),
+            layer_states: Vec::new(),
             polyline_curves: Vec::new(),
             raster_defs: Vec::new(),
             next_raster_def_id: 1,
