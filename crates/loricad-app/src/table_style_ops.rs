@@ -17,6 +17,8 @@ pub enum StyleError {
     Size,
     /// `Standard` cannot be renamed or deleted.
     Standard,
+    /// Tables are in the style, so it cannot be deleted.
+    InUse(String),
 }
 
 impl StyleError {
@@ -35,6 +37,11 @@ impl StyleError {
             StyleError::Standard => {
                 t!("The Standard table style cannot be renamed or deleted.").into_owned()
             }
+            StyleError::InUse(name) => t!(
+                "Table style \"%{name}\" is in use and cannot be deleted. Give its tables another style first.",
+                name = name
+            )
+            .into_owned(),
         }
     }
 }
@@ -108,8 +115,8 @@ impl AppState {
             current = style.name.clone();
         }
         let name = style.name.clone();
-        all[slot] = style;
-        self.perform(SetTableStyles::new("Modify table style", all, current));
+        all[slot] = style.clone();
+        self.perform(SetTableStyles::new("Modify table style", all, current).restyling(old, style));
         self.say_done(t!("Table style \"%{name}\" has been changed.", name = name).into_owned());
         Ok(())
     }
@@ -128,8 +135,7 @@ impl AppState {
         self.say_done(t!("Table style \"%{name}\" is now current.", name = name).into_owned());
     }
 
-    /// Delete a style; Standard stays. Tables already made in it are kept as
-    /// they are.
+    /// Delete a style; Standard stays, and so does one that tables are in.
     pub fn table_style_delete(&mut self, name: &str) -> Result<(), StyleError> {
         let (mut all, current) = self.table_styles_now();
         if all
@@ -137,6 +143,10 @@ impl AppState {
             .is_none_or(|s| table_style_key(&s.name) == table_style_key(name))
         {
             return Err(StyleError::Standard);
+        }
+        let users = self.session().document().table_style_users(name);
+        if users > 0 {
+            return Err(StyleError::InUse(name.to_owned()));
         }
         all.retain(|s| table_style_key(&s.name) != table_style_key(name));
         self.perform(SetTableStyles::new("Delete table style", all, current));
@@ -185,6 +195,73 @@ mod tests {
             "Standard"
         );
         state.undo();
+        assert_eq!(state.session().document().table_styles().len(), 2);
+    }
+
+    fn tables_in(state: &AppState) -> Vec<(String, f64)> {
+        state
+            .session()
+            .document()
+            .objects()
+            .iter()
+            .filter_map(|o| match &o.entity {
+                loricad_core::Entity::Table(t) => Some((t.style.clone(), t.text_height)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn changing_or_renaming_a_style_restyles_its_tables_and_undo_puts_them_back() {
+        use loricad_core::{Entity, Point, Table, TextStyleId};
+        let mut state = AppState::new();
+        state.table_style_new(style("Parts", 3.5)).unwrap();
+        let styled = style("Parts", 3.5).applied_to(&Table::new(
+            Point::new(0.0, 0.0),
+            1,
+            1,
+            8.0,
+            30.0,
+            3.5,
+            TextStyleId::STANDARD,
+        ));
+        state.add_entity(Entity::Table(Box::new(styled)));
+        state.table_style_set_current("Parts");
+        assert_eq!(tables_in(&state), [("Parts".to_owned(), 3.5)]);
+        // Another style's change leaves it alone; its own reaches it.
+        state
+            .table_style_modify("Standard", style("Standard", 9.0))
+            .unwrap();
+        assert_eq!(tables_in(&state), [("Parts".to_owned(), 3.5)]);
+        state
+            .table_style_modify("parts", style("Notes", 6.0))
+            .unwrap();
+        assert_eq!(tables_in(&state), [("Notes".to_owned(), 6.0)]);
+        state.undo();
+        assert_eq!(tables_in(&state), [("Parts".to_owned(), 3.5)]);
+        state.redo();
+        assert_eq!(tables_in(&state), [("Notes".to_owned(), 6.0)]);
+    }
+
+    #[test]
+    fn a_style_with_tables_in_it_cannot_be_deleted() {
+        use loricad_core::{Entity, Point, Table, TextStyleId};
+        let mut state = AppState::new();
+        state.table_style_new(style("Parts", 3.5)).unwrap();
+        let table = style("Parts", 3.5).applied_to(&Table::new(
+            Point::new(0.0, 0.0),
+            1,
+            1,
+            8.0,
+            30.0,
+            3.5,
+            TextStyleId::STANDARD,
+        ));
+        state.add_entity(Entity::Table(Box::new(table)));
+        assert_eq!(
+            state.table_style_delete("Parts"),
+            Err(StyleError::InUse("Parts".into()))
+        );
         assert_eq!(state.session().document().table_styles().len(), 2);
     }
 

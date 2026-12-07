@@ -17,6 +17,17 @@ pub(super) struct TableDto {
     cells: Vec<String>,
     text_height: f64,
     text_style: u64,
+    /// The table style's name; a file without one is in `Standard`.
+    #[serde(default = "standard", skip_serializing_if = "is_standard")]
+    style: String,
+}
+
+fn standard() -> String {
+    loricad_core::TableStyle::standard().name
+}
+
+fn is_standard(name: &String) -> bool {
+    *name == standard()
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -36,6 +47,7 @@ impl TableDto {
             cells: t.cells.clone(),
             text_height: t.text_height,
             text_style: t.text_style.0,
+            style: t.style.clone(),
         })
     }
 
@@ -48,6 +60,7 @@ impl TableDto {
             cells: self.cells.clone(),
             text_height: self.text_height,
             text_style: TextStyleId(self.text_style),
+            style: self.style.clone(),
         };
         match t.validate() {
             Ok(()) => Ok(t),
@@ -76,6 +89,7 @@ mod tests {
             TextStyleId::STANDARD,
         );
         table.rotation = 0.5;
+        table.style = "Parts".to_owned();
         table.cells[3] = "Part".to_owned();
         let mut document = Document::default();
         document.add(Entity::Table(Box::new(table)));

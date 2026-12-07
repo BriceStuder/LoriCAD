@@ -17,6 +17,7 @@ use crate::{Bounds, Entity, Point, SingleLineText, TextStyleId};
 pub const MAX_ROWS: usize = 10_000;
 pub const MAX_COLUMNS: usize = 1_000;
 pub const MAX_CELL_BYTES: usize = 4 * 1024;
+pub const MAX_STYLE_BYTES: usize = 255;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Table {
@@ -32,6 +33,9 @@ pub struct Table {
     pub cells: Vec<String>,
     pub text_height: f64,
     pub text_style: TextStyleId,
+    /// The name of the table style it was made in or last given. Its text
+    /// style and height follow that style when it changes.
+    pub style: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,6 +49,8 @@ pub enum TableError {
     BadCells,
     /// A cell's text is too long or has a line break.
     BadText,
+    /// A style name that is too long or has a control character.
+    BadStyle,
 }
 
 impl fmt::Display for TableError {
@@ -58,6 +64,7 @@ impl fmt::Display for TableError {
             Self::BadSize => write!(f, "a width or height is not above zero"),
             Self::BadCells => write!(f, "the cells are not one for each row and column"),
             Self::BadText => write!(f, "a cell's text is too long or has a line break"),
+            Self::BadStyle => write!(f, "the style name is too long or has a control character"),
         }
     }
 }
@@ -83,6 +90,7 @@ impl Table {
             cells: vec![String::new(); rows * columns],
             text_height,
             text_style,
+            style: crate::document::table_styles::STANDARD.to_owned(),
         }
     }
 
@@ -119,6 +127,9 @@ impl Table {
             .any(|c| c.len() > MAX_CELL_BYTES || c.contains(['\0', '\r', '\n']))
         {
             return Err(TableError::BadText);
+        }
+        if self.style.len() > MAX_STYLE_BYTES || self.style.chars().any(char::is_control) {
+            return Err(TableError::BadStyle);
         }
         Ok(())
     }

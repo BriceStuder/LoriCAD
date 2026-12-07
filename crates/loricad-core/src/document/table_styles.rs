@@ -1,9 +1,10 @@
 //! Table styles (TABLESTYLE): what a new table starts with: its text style
 //! and height and the size of its rows and columns. They belong to the
-//! drawing. A table keeps what it was made with; changing a style does not
-//! restyle tables already drawn.
+//! drawing. A table names the style it is in; changing that style gives the
+//! table its text style and height (not its row and column sizes, which are
+//! the table's own once drawn).
 
-use crate::{Document, TextStyleId};
+use crate::{Document, Entity, EntityId, Table, TextStyleId};
 
 /// The name of the style every drawing has and that cannot be removed.
 pub const STANDARD: &str = "Standard";
@@ -25,6 +26,17 @@ impl TableStyle {
             text_height: 2.5,
             row_height: 8.0,
             column_width: 30.0,
+        }
+    }
+
+    /// `table` in this style: its name, text style and text height. The
+    /// sizes of its rows and columns stay as they are.
+    pub fn applied_to(&self, table: &Table) -> Table {
+        Table {
+            style: self.name.clone(),
+            text_style: self.text_style,
+            text_height: self.text_height,
+            ..table.clone()
         }
     }
 
@@ -57,6 +69,32 @@ impl Document {
         self.table_style(&self.current_table_style)
             .or_else(|| self.table_styles.first())
             .unwrap_or(&STANDARD_FALLBACK)
+    }
+
+    /// How many tables are in the style called `name`.
+    pub fn table_style_users(&self, name: &str) -> usize {
+        let key = style_key(name);
+        self.objects()
+            .iter()
+            .filter(|o| matches!(&o.entity, Entity::Table(t) if style_key(&t.style) == key))
+            .count()
+    }
+
+    /// Every table in the style called `old`, as it is in `style`: the
+    /// changes that follow a style being modified or renamed. Tables that
+    /// already look so are left out.
+    pub fn restyled_tables(&self, old: &str, style: &TableStyle) -> Vec<(EntityId, Entity)> {
+        let key = style_key(old);
+        self.objects()
+            .iter()
+            .filter_map(|o| match &o.entity {
+                Entity::Table(t) if style_key(&t.style) == key => {
+                    let next = style.applied_to(t);
+                    (next != **t).then(|| (o.id, Entity::Table(Box::new(next))))
+                }
+                _ => None,
+            })
+            .collect()
     }
 
     /// Replace the styles and the current one. Styles with no name, a name
@@ -97,6 +135,35 @@ mod tests {
             name: name.into(),
             ..TableStyle::standard()
         }
+    }
+
+    #[test]
+    fn restyling_gives_a_table_the_styles_text_and_leaves_its_sizes() {
+        let mut doc = Document::default();
+        let table = Table::new(
+            crate::Point::new(0.0, 0.0),
+            2,
+            2,
+            9.0,
+            20.0,
+            2.5,
+            TextStyleId::STANDARD,
+        );
+        let id = doc.add(Entity::Table(Box::new(table)));
+        assert_eq!(doc.table_style_users("standard"), 1);
+        let style = TableStyle {
+            name: "Parts".into(),
+            text_height: 4.0,
+            ..TableStyle::standard()
+        };
+        let changes = doc.restyled_tables("Standard", &style);
+        let [(changed, Entity::Table(next))] = changes.as_slice() else {
+            panic!("one table");
+        };
+        assert_eq!(*changed, id);
+        assert_eq!((next.style.as_str(), next.text_height), ("Parts", 4.0));
+        assert_eq!(next.rows, [9.0, 9.0]);
+        assert!(doc.restyled_tables("Parts", &style).is_empty());
     }
 
     #[test]

@@ -5,7 +5,7 @@
 
 use loricad_commands::{Cancelled, Editor, NumberOptions, PointOptions, Wording};
 use loricad_core::table::{MAX_COLUMNS, MAX_ROWS};
-use loricad_core::{Entity, Point, Table};
+use loricad_core::{Entity, Point, Table, TableStyle};
 use loricad_ui::key;
 
 use crate::draw::add;
@@ -44,8 +44,8 @@ fn ask_size(ed: &Editor, prompt: &'static str, default: f64) -> Result<f64, Canc
     }
 }
 
-/// TABLE: the shape and size, then where it goes. Its text is in the current
-/// the current table style's text style, at its height, and its sizes are
+/// TABLE: the shape and size, then where it goes. It is in the current
+/// table style, with its text style and height, and its sizes are
 /// what the width and height prompts start with.
 pub fn draw_table(ed: &mut Editor) -> Result<(), Cancelled> {
     let style = ed.read(|doc| doc.current_table_style().clone())?;
@@ -53,23 +53,23 @@ pub fn draw_table(ed: &mut Editor) -> Result<(), Cancelled> {
     let rows = ask_count(ed, key!("Enter number of rows"), ROWS, MAX_ROWS)?;
     let width = ask_size(ed, key!("Specify column width"), style.column_width)?;
     let height = ask_size(ed, key!("Specify row height"), style.row_height)?;
-    let (text_height, text_style) = (style.text_height, style.text_style);
-    let at = move |origin: Point| {
-        Table::new(
+    let ghost_style = style.clone();
+    let at = move |style: &TableStyle, origin: Point| {
+        style.applied_to(&Table::new(
             origin,
             rows,
             columns,
             height,
             width,
-            text_height,
-            text_style,
-        )
+            style.text_height,
+            style.text_style,
+        ))
     };
     let origin = ed.get_point(
         PointOptions::new(key!("Specify insertion point"))
-            .ghost(move |origin| vec![Entity::Table(Box::new(at(origin)))]),
+            .ghost(move |origin| vec![Entity::Table(Box::new(at(&ghost_style, origin)))]),
     )?;
-    add(ed, Entity::Table(Box::new(at(origin))), "Table")
+    add(ed, Entity::Table(Box::new(at(&style, origin))), "Table")
 }
 
 #[cfg(test)]
@@ -140,6 +140,7 @@ mod tests {
             panic!("not a table");
         };
         assert_eq!((t.text_height, t.columns[0], t.rows[0]), (5.0, 45.0, 12.0));
+        assert_eq!(t.style, "Parts");
     }
 
     #[test]
