@@ -89,6 +89,17 @@ fn write_document(
         Some(_) => write2000::write_with(&flat, block)?,
         None => write::write(&flat)?,
     };
+    let tables = document
+        .objects()
+        .iter()
+        .filter(|o| matches!(o.entity, loricad_core::Entity::Table(_)))
+        .count();
+    if tables > 0 {
+        encoded.notes.push(format!(
+            "{tables} table{} written as plain lines and text: DXF export has no TABLE entity yet.",
+            if tables == 1 { " was" } else { "s were" }
+        ));
+    }
     if count > 0 {
         encoded.notes.push(format!(
             "{count} arc length, jogged or jog line dimension{} written as plain lines, arcs and multiline text: they have no DIMENSION to map onto yet.",

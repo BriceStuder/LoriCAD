@@ -84,6 +84,7 @@ impl Entity {
             | Entity::Text(_)
             | Entity::MLeader(_)
             | Entity::Leader(_)
+            | Entity::Table(_)
             | Entity::Insert(_)
             | Entity::AttributeDefinition(_)
             | Entity::Point { .. }

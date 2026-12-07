@@ -217,6 +217,8 @@ pub fn rows(entity: &Entity) -> &'static [Row] {
         // Its placement is edited with grips and the move, rotate and scale
         // commands; rows for its display settings come with its commands.
         Entity::Image(_) => &[],
+        // Its cells and sizes are edited by the table commands, not here.
+        Entity::Table(_) => &[],
     }
 }
 
@@ -235,7 +237,7 @@ pub fn value(entity: &Entity, field: Field) -> f64 {
         Entity::Ellipse(e) => ellipse::value(e, field),
         Entity::Spline(s) => spline::value(s, field),
         Entity::Hatch(h) => hatch::value(h, field),
-        Entity::Image(_) => f64::NAN,
+        Entity::Image(_) | Entity::Table(_) => f64::NAN,
         Entity::AttributeDefinition(d) => match field {
             Field::X1 => d.text.position.x,
             Field::Y1 => d.text.position.y,
@@ -340,7 +342,7 @@ pub fn with_value(entity: &Entity, field: Field, new: f64) -> Option<Entity> {
     let mut out = entity.clone();
     match &mut out {
         // Their points and text are edited with grips and the text editor.
-        Entity::Leader(_) => return None,
+        Entity::Leader(_) | Entity::Table(_) => return None,
         Entity::MLeader(m) => **m = mleader::with_value(m, field, new)?,
         Entity::Xline { .. } | Entity::Ray { .. } => {
             return infinite::with_value(entity, field, new)

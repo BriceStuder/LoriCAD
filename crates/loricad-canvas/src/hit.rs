@@ -96,6 +96,11 @@ pub fn distance_to_entity(entity: &Entity, p: Point) -> f64 {
             .iter()
             .map(|piece| distance_to_entity(piece, p))
             .fold(f64::INFINITY, f64::min),
+        Entity::Table(t) => t
+            .picture()
+            .iter()
+            .map(|piece| distance_to_entity(piece, p))
+            .fold(f64::INFINITY, f64::min),
         // A block is picked by what it draws; an empty one (an unloaded
         // external reference, say) by its insertion point.
         Entity::Insert(i) => {

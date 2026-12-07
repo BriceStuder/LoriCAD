@@ -10,7 +10,8 @@ use loricad_core::{
     TextStyleId,
 };
 
-use crate::entity::{attachment_name, ColorDto, LinetypeDto, LineweightDto, PointDto};
+use crate::entity::{ColorDto, LinetypeDto, LineweightDto, PointDto};
+use crate::entity_text::attachment_name;
 use crate::limits::{POINTS_PER_ENTITY_MAX, STRING_BYTES_MAX};
 use crate::write::{AttributesInput, GeometryPatch, NewGeometry};
 use crate::{ApiError, ErrorCode};
@@ -58,6 +59,7 @@ pub fn is_writable(entity: &Entity) -> bool {
         | Entity::Dimension(_)
         | Entity::MLeader(_)
         | Entity::Leader(_)
+        | Entity::Table(_)
         | Entity::Insert(_)
         | Entity::AttributeDefinition(_)
         | Entity::Text(_)

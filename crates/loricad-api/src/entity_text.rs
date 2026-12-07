@@ -1,8 +1,9 @@
 //! Read-side wire forms of the two text entities.
 
+use loricad_core::mtext::MTextAttachment;
 use loricad_core::{MText, SingleLineText};
 
-use crate::entity::{attachment_name, bounded, num, GeometryDto};
+use crate::entity::{bounded, num, GeometryDto};
 
 pub(crate) fn mtext(text: &MText) -> GeometryDto {
     let (contents, contents_truncated) = bounded(&text.contents);
@@ -33,5 +34,19 @@ pub(crate) fn single_line(text: &SingleLineText) -> GeometryDto {
         style_id: text.placement.style.0.to_string(),
         contents,
         contents_truncated,
+    }
+}
+
+pub(crate) fn attachment_name(a: MTextAttachment) -> &'static str {
+    match a {
+        MTextAttachment::TopLeft => "top_left",
+        MTextAttachment::TopCenter => "top_center",
+        MTextAttachment::TopRight => "top_right",
+        MTextAttachment::MiddleLeft => "middle_left",
+        MTextAttachment::MiddleCenter => "middle_center",
+        MTextAttachment::MiddleRight => "middle_right",
+        MTextAttachment::BottomLeft => "bottom_left",
+        MTextAttachment::BottomCenter => "bottom_center",
+        MTextAttachment::BottomRight => "bottom_right",
     }
 }

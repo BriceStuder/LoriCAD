@@ -6,6 +6,7 @@
 # translation. A test checks that every key here is still used in the code.
 
 "Display": "Anzeige"
+"Enter cell text": "Zellentext eingeben"
 "Language": "Sprache"
 
 # Ribbon (step 2): tabs, panels, buttons and their tooltips. A big button's
@@ -16,6 +17,12 @@
 "Home": "Start"
 "Insert": "Einfügen"
 "Annotate": "Beschriften"
+"Pick a table cell": "Tabellenzelle wählen"
+"Specify column width": "Spaltenbreite angeben"
+"Specify row height": "Zeilenhöhe angeben"
+"That is not a table.": "Das ist keine Tabelle."
+"That point is not in a cell.": "Dieser Punkt liegt in keiner Zelle."
+"The cell was not changed: its text is too long or has a line break.": "Die Zelle wurde nicht geändert: Ihr Text ist zu lang oder enthält einen Zeilenumbruch."
 "View": "Ansicht"
 "Manage": "Verwalten"
 "Layout": "Layout"
@@ -1004,6 +1011,7 @@
 "[Circumference]": "Umfang"
 "[Circumscribed about circle]": "Umkreis"
 "[Clear overrides]": "Übersteuerungen löschen"
+"[Clear]": "Leeren"
 "[CLose]": "SCHließen"
 "[Close]": "Schließen"
 "[Color]": "Farbe"
@@ -1301,6 +1309,8 @@
 "$TEXTEDIT": "TEXTEDIT, DDEDIT"
 "$STYLE": "STIL, ST, DDSTIL"
 "$LEADER": "LEADER"
+"$TABLEDIT": "TABELLEBEARBEITEN"
+"$TABLE": "TABELLE"
 "$MLEADER": "MFUERUNG, MF"
 "$MLEADERSTYLE": "MFUERUNGSSTIL, MFS"
 "$FIELD": "FELD, FD"

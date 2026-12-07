@@ -287,6 +287,11 @@ impl Merge<'_> {
                 }
                 Entity::MLeader(l)
             }
+            Entity::Table(t) => {
+                let mut t = t.clone();
+                t.text_style = self.text_style(t.text_style);
+                Entity::Table(t)
+            }
             other => other.clone(),
         }
     }

@@ -70,6 +70,7 @@ mod polyline_curve;
 mod properties;
 mod raster;
 pub(crate) mod spline;
+mod table;
 mod text;
 mod units;
 mod xref;

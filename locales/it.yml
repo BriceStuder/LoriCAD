@@ -6,6 +6,7 @@
 # translation. A test checks that every key here is still used in the code.
 
 "Display": "Visualizzazione"
+"Enter cell text": "Immetti il testo della cella"
 "Language": "Lingua"
 
 # Ribbon (step 2): tabs, panels, buttons and their tooltips. A big button's
@@ -16,6 +17,12 @@
 "Home": "Inizio"
 "Insert": "Inserisci"
 "Annotate": "Annota"
+"Pick a table cell": "Scegli una cella della tabella"
+"Specify column width": "Specifica la larghezza della colonna"
+"Specify row height": "Specifica l'altezza della riga"
+"That is not a table.": "Non è una tabella."
+"That point is not in a cell.": "Questo punto non è in una cella."
+"The cell was not changed: its text is too long or has a line break.": "La cella non è stata modificata: il testo è troppo lungo o contiene un'interruzione di riga."
 "View": "Vista"
 "Manage": "Gestisci"
 "Layout": "Layout"
@@ -1002,6 +1009,7 @@
 "[Circumference]": "Circonferenza"
 "[Circumscribed about circle]": "Circoscritto al cerchio"
 "[Clear overrides]": "Cancella sostituzioni"
+"[Clear]": "Svuota"
 "[CLose]": "CHiudi"
 "[Close]": "Chiudi"
 "[Color]": "Colore"
@@ -1299,6 +1307,8 @@
 "$TEXTEDIT": "MODIFTESTO, MTE"
 "$STYLE": "STILE, ST, DDSTILE"
 "$LEADER": "LEADER"
+"$TABLEDIT": "MODIFICATABELLA"
+"$TABLE": "TABELLA"
 "$MLEADER": "MULTIDIRETTRICE, ML"
 "$MLEADERSTYLE": "STILEMULTIDIR, SMD"
 "$FIELD": "CAMPO, CM"

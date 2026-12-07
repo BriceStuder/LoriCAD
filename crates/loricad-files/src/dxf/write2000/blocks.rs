@@ -17,6 +17,7 @@ fn pieces(entity: &Entity) -> Vec<Entity> {
         Entity::Dimension(d) => d.picture(),
         Entity::Leader(l) => l.picture(),
         Entity::MLeader(m) => m.picture(),
+        Entity::Table(t) => t.picture(),
         other => vec![other.clone()],
     }
 }

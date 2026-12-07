@@ -138,6 +138,7 @@ pub(super) fn outlines(
         Entity::Dimension(d) => dimension_outlines(&d.picture(), tolerance)?,
         Entity::MLeader(m) => dimension_outlines(&m.picture(), tolerance)?,
         Entity::Leader(l) => dimension_outlines(&l.picture(), tolerance)?,
+        Entity::Table(t) => dimension_outlines(&t.picture(), tolerance)?,
         // The curves are shared with the linetype code.
         curve => curve_outlines(curve, tolerance, false)
             .map_err(|_| PlotError::TooDetailed)?

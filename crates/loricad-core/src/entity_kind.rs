@@ -28,12 +28,40 @@ pub enum EntityKind {
     Ray,
     Rectangle,
     Spline,
+    Table,
     Text,
+}
+
+impl crate::Entity {
+    pub fn kind(&self) -> EntityKind {
+        match self {
+            crate::Entity::Insert(_) => EntityKind::Insert,
+            crate::Entity::AttributeDefinition(_) => EntityKind::AttributeDefinition,
+            crate::Entity::Line { .. } => EntityKind::Line,
+            crate::Entity::Circle { .. } => EntityKind::Circle,
+            crate::Entity::Arc { .. } => EntityKind::Arc,
+            crate::Entity::Ellipse(_) => EntityKind::Ellipse,
+            crate::Entity::Spline(_) => EntityKind::Spline,
+            crate::Entity::Rectangle { .. } => EntityKind::Rectangle,
+            crate::Entity::Polyline { .. } => EntityKind::Polyline,
+            crate::Entity::Dimension(_) => EntityKind::Dimension,
+            crate::Entity::MText(_) => EntityKind::MText,
+            crate::Entity::Text(_) => EntityKind::Text,
+            crate::Entity::Hatch(_) => EntityKind::Hatch,
+            crate::Entity::Image(_) => EntityKind::Image,
+            crate::Entity::MLeader(_) => EntityKind::MLeader,
+            crate::Entity::Leader(_) => EntityKind::Leader,
+            crate::Entity::Table(_) => EntityKind::Table,
+            crate::Entity::Point { .. } => EntityKind::Point,
+            crate::Entity::Xline { .. } => EntityKind::Xline,
+            crate::Entity::Ray { .. } => EntityKind::Ray,
+        }
+    }
 }
 
 impl EntityKind {
     /// Every kind, in order.
-    pub const ALL: [EntityKind; 19] = [
+    pub const ALL: [EntityKind; 20] = [
         EntityKind::Arc,
         EntityKind::AttributeDefinition,
         EntityKind::Insert,
@@ -52,6 +80,7 @@ impl EntityKind {
         EntityKind::Ray,
         EntityKind::Rectangle,
         EntityKind::Spline,
+        EntityKind::Table,
         EntityKind::Text,
     ];
 
@@ -76,6 +105,7 @@ impl EntityKind {
             EntityKind::Ray => "ray",
             EntityKind::Rectangle => "rectangle",
             EntityKind::Spline => "spline",
+            EntityKind::Table => "table",
             EntityKind::Text => "text",
         }
     }
@@ -101,6 +131,7 @@ impl EntityKind {
             EntityKind::Ray => "Ray",
             EntityKind::Rectangle => "Rectangle",
             EntityKind::Spline => "Spline",
+            EntityKind::Table => "Table",
             EntityKind::Text => "Text",
         }
     }
@@ -127,6 +158,7 @@ impl EntityKind {
             EntityKind::Ray => "ray",
             EntityKind::Rectangle => "rectangle",
             EntityKind::Spline => "spline",
+            EntityKind::Table => "table",
             EntityKind::Text => "text",
         }
     }
@@ -206,6 +238,7 @@ mod tests {
                 "ray",
                 "rectangle",
                 "spline",
+                "table",
                 "text"
             ]
         );

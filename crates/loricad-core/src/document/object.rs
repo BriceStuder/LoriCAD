@@ -44,6 +44,7 @@ impl Object {
             Entity::Dimension(d) => d.bounds_of(&self.dimension_picture().unwrap_or_default()),
             Entity::MLeader(m) => m.bounds_of(&self.dimension_picture().unwrap_or_default()),
             Entity::Leader(l) => l.bounds_of(&self.dimension_picture().unwrap_or_default()),
+            Entity::Table(t) => t.bounds_of(&self.dimension_picture().unwrap_or_default()),
             other => other.bounds(),
         })
     }
@@ -60,12 +61,13 @@ impl Object {
                 Entity::Dimension(d) => d.picture().into(),
                 Entity::MLeader(m) => m.picture().into(),
                 Entity::Leader(l) => l.picture().into(),
+                Entity::Table(t) => t.picture().into(),
                 _ => Arc::from([]),
             }
         };
         matches!(
             self.entity,
-            Entity::Dimension(_) | Entity::MLeader(_) | Entity::Leader(_)
+            Entity::Dimension(_) | Entity::MLeader(_) | Entity::Leader(_) | Entity::Table(_)
         )
         .then(|| self.picture.0.get_or_init(build).clone())
     }

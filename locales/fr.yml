@@ -6,6 +6,7 @@
 # translation. A test checks that every key here is still used in the code.
 
 "Display": "Affichage"
+"Enter cell text": "Entrez le texte de la cellule"
 "Language": "Langue"
 
 # Ribbon (step 2): tabs, panels, buttons and their tooltips. A big button's
@@ -16,6 +17,12 @@
 "Home": "Début"
 "Insert": "Insérer"
 "Annotate": "Annoter"
+"Pick a table cell": "Choisissez une cellule du tableau"
+"Specify column width": "Spécifiez la largeur de colonne"
+"Specify row height": "Spécifiez la hauteur de ligne"
+"That is not a table.": "Ce n'est pas un tableau."
+"That point is not in a cell.": "Ce point n'est dans aucune cellule."
+"The cell was not changed: its text is too long or has a line break.": "La cellule n'a pas été modifiée : son texte est trop long ou contient un saut de ligne."
 "View": "Vue"
 "Manage": "Gérer"
 "Layout": "Présentation"
@@ -1027,6 +1034,7 @@
 "[Circumference]": "Circonférence"
 "[Circumscribed about circle]": "Circonscrit au cercle"
 "[Clear overrides]": "Effacer les remplacements"
+"[Clear]": "Effacer"
 "[CLose]": "CLore"
 "[Close]": "Clore"
 "[Color]": "Couleur"
@@ -1326,6 +1334,8 @@
 "$TEXTEDIT": "MODIFTEXTE, MT, DDEDIT"
 "$STYLE": "STYLE, ST, DDSTYLE"
 "$LEADER": "LEADER"
+"$TABLEDIT": "MODIFTABLEAU"
+"$TABLE": "TABLEAU"
 "$MLEADER": "LIGNEDEREPMULT, LR"
 "$MLEADERSTYLE": "STYLELIGNEDEREPMULT, SLR"
 "$FIELD": "CHAMP"

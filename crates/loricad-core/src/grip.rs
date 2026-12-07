@@ -102,6 +102,7 @@ impl Entity {
             Entity::MText(m) => m.grips(),
             Entity::MLeader(m) => m.grips(),
             Entity::Leader(l) => l.grips(),
+            Entity::Table(t) => t.grips(),
             Entity::Line { start, end } => vec![
                 grip(*start, Stretch),
                 grip(*end, Stretch),
@@ -179,6 +180,9 @@ impl Entity {
             Entity::Leader(l) => l
                 .with_grip_moved(index, to)
                 .map(|l| Entity::Leader(Box::new(l))),
+            Entity::Table(t) => t
+                .with_grip_moved(index, to)
+                .map(|t| Entity::Table(Box::new(t))),
             Entity::Xline { .. } | Entity::Ray { .. } => self.line_grip_moved(index, to),
             Entity::Insert(i) => match grips[index].kind {
                 GripKind::Dynamic(g) => i

@@ -149,6 +149,11 @@ impl View {
                     self.stroke_entity(painter, rect, &piece, stroke);
                 }
             }
+            Entity::Table(t) => {
+                for piece in t.picture() {
+                    self.stroke_entity(painter, rect, &piece, stroke);
+                }
+            }
             // A preview of text (a ghost) is the glyphs in the stock style, in
             // the preview's colour.
             Entity::AttributeDefinition(d) => {
