@@ -31,6 +31,7 @@ impl Importer {
             warnings.push(format!("Skipped {} damaged objects.", self.damaged));
         }
         warnings.extend(super::clips::warning(self.clipped));
+        warnings.extend(self.tables.warnings());
         warnings.extend(self.blocks.warnings());
         warnings.extend(super::super::ccs::warning(self.tilted_ccs));
         warnings

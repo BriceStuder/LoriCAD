@@ -91,8 +91,17 @@ impl Table {
     /// The row and column of the cell `at` is in, or of the nearest one when
     /// it is within a text height of the table; `None` further out.
     pub fn cell_at(&self, at: Point) -> Option<(usize, usize)> {
+        self.locate(at, self.text_height)
+    }
+
+    /// The row and column of the cell `at` is in, edges included; `None`
+    /// outside the table.
+    pub fn cell_containing(&self, at: Point) -> Option<(usize, usize)> {
+        self.locate(at, 1e-9)
+    }
+
+    fn locate(&self, at: Point, slack: f64) -> Option<(usize, usize)> {
         let (across, down) = self.local(at);
-        let slack = self.text_height;
         if across < -slack
             || down < -slack
             || across > self.width() + slack
