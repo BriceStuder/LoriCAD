@@ -78,9 +78,8 @@ pub struct Viewport {
     /// counter-clockwise (AutoCAD's view twist): `view_center` stays at
     /// `center` and model space turns about it.
     pub twist: f64,
-    /// The object on the sheet whose shape the window takes (AutoCAD's
-    /// non-rectangular viewport), else the window is its rectangle. See
-    /// `Document::viewport_outline`.
+    /// The sheet object whose shape the window takes (non-rectangular
+    /// viewport), else its rectangle. See `Document::viewport_outline`.
     pub clip: Option<crate::EntityId>,
 }
 
@@ -435,6 +434,8 @@ impl Layout {
             && ids.len() == self.viewports.len()
     }
 }
+
+mod frame;
 
 /// Add `layers` to a sorted list without repeats, or take them out.
 fn set_in(list: &mut Vec<LayerId>, layers: &[LayerId], freeze: bool) {

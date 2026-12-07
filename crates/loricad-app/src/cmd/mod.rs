@@ -85,6 +85,8 @@ pub(crate) mod single_line_text_cmd;
 pub(crate) mod spline_cmd;
 pub(crate) mod stretch;
 pub(crate) mod text_edit_cmd;
+pub(crate) mod viewport_frames;
+pub(crate) mod viewport_grip_cmd;
 pub(crate) mod xbind_cmd;
 pub(crate) mod xclip_cmd;
 pub(crate) mod xline_cmd;

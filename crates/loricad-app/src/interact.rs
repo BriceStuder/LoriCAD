@@ -38,9 +38,11 @@ impl AppState {
         self.end_sysvar_prompt();
         self.automation.command_serial += 1;
         let pickset = self.docs[self.active].selection.iter().copied().collect();
+        self.publish_viewport_picks();
         let context = Context::default()
             .with(Arc::clone(self.defaults()))
             .with(Arc::new(self.group_selection.clone()))
+            .with(self.viewport_picks())
             .with(Arc::clone(&self.block_requests))
             .with(Arc::new(self.field_context()));
         let context = self.with_xref_context(context);
@@ -307,6 +309,7 @@ impl AppState {
                 self.cmdline.say(key!("Select objects first."));
                 return;
             }
+            self.publish_viewport_picks();
             self.reply(Reply::Selection(ids));
         } else {
             self.reply(Reply::Enter);

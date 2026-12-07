@@ -427,24 +427,6 @@ impl AppState {
             self.message = LOCK_SAID[usize::from(locked)].to_owned();
         }
     }
-
-    /// Erase in paper space removes the picked viewport.
-    pub fn erase_viewport(&mut self) -> bool {
-        let Space::Paper(layout) = self.space() else {
-            return false;
-        };
-        let Some(viewport) = self.docs[self.active].view.selected_viewport() else {
-            return false;
-        };
-        let mut layouts = self.session().document().layouts().to_vec();
-        if let Some(l) = layouts.iter_mut().find(|l| l.id == layout) {
-            l.viewports.retain(|v| v.id != viewport);
-        }
-        self.perform(SetLayouts::new("Erase viewport", layouts));
-        self.docs[self.active].view.clear_selected_viewport();
-        self.message = key!("Erased 1 viewport").to_owned();
-        true
-    }
 }
 
 #[cfg(test)]
@@ -759,32 +741,5 @@ mod tests {
             vp
         );
         assert_eq!(state.session().history().can_undo(), steps);
-    }
-
-    #[test]
-    fn erase_removes_the_picked_viewport_only_on_the_sheet() {
-        let (mut state, id) = state_with_layout();
-        assert!(!state.erase_viewport(), "nothing is picked");
-        let viewport = state.session().document().layout(id).unwrap().viewports[0].id;
-        state.docs[state.active].view.pick_viewport(viewport);
-        assert!(state.erase_viewport());
-        assert!(state
-            .session()
-            .document()
-            .layout(id)
-            .unwrap()
-            .viewports
-            .is_empty());
-        state.undo();
-        assert_eq!(
-            state
-                .session()
-                .document()
-                .layout(id)
-                .unwrap()
-                .viewports
-                .len(),
-            1
-        );
     }
 }

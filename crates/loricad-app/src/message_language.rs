@@ -116,6 +116,8 @@ mod tests {
         "erase",
         "match_props",
         "grips",
+        "viewport_frames",
+        "viewport_grip_cmd",
         "selection",
         "once_input",
         "zoom_cmd",
