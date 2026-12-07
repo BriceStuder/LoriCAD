@@ -127,6 +127,7 @@ mod layer_columns;
 mod layer_menu;
 mod layer_naming;
 mod layer_selection;
+mod layer_state_ops;
 mod layers;
 mod layers_ui;
 mod layout_tabs;

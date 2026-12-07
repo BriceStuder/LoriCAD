@@ -94,6 +94,7 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("LAYLCK", "LAYLCK", "layer.lock"),
     ("LAYFRZ", "LAYFRZ", "layer.freeze"),
     ("LAYERSTATE", "LAYERSTATE", "layer.states"),
+    ("-LAYERSTATE", "-LAYERSTATE", "layer.states_line"),
     ("MA", "MATCHPROP", "modify.matchprop"),
     ("AR", "ARRAY", "modify.array"),
     ("ARRAY", "ARRAY", "modify.array"),
