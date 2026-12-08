@@ -33,10 +33,16 @@ __all__ = [
     "documents",
     "entities",
     "layers",
+    "button",
+    "heading",
     "on",
     "plugin_dir",
     "run",
     "selection",
+    "separator",
+    "set_panel",
+    "remove_panel",
+    "text",
 ]
 
 API_VERSION = 1
@@ -74,6 +80,8 @@ SCOPES = {
     "plugin.say": _READ,
     "plugin.finish": _READ,
     "plugin.subscribe": _READ,
+    "plugin.panel_set": _READ,
+    "plugin.panel_remove": _READ,
     "selection.set": "ui.selection",
     "selection.request": "ui.selection",
     "commands.invoke": "command.invoke",
@@ -363,6 +371,50 @@ def on(name):
         return function
 
     return register
+
+
+def heading(text):
+    """A bold line for ``set_panel``."""
+    return {"type": "heading", "text": str(text)}
+
+
+def text(text):
+    """A line of plain text for ``set_panel``."""
+    return {"type": "text", "text": str(text)}
+
+
+def button(button_id, label):
+    """A button for ``set_panel``; pressing it sends ``panel.clicked``."""
+    return {"type": "button", "id": str(button_id), "label": str(label)}
+
+
+def separator():
+    """A dividing line for ``set_panel``."""
+    return {"type": "separator"}
+
+
+def set_panel(panel_id, title, items):
+    """Show (or replace) a panel of your own in LoriCAD's Plugin Panels tab::
+
+        loricad.set_panel("tools", "Tools", [
+            loricad.heading("Rays"),
+            loricad.button("go", "Draw rays"),
+        ])
+
+        @loricad.on("panel.clicked")
+        def clicked(event):
+            print(event.data["panel"], event.data["button"])
+
+    ``items`` come from ``heading``, ``text``, ``button`` and ``separator``;
+    call it again to change what is shown. A plugin may have 8 panels of 100
+    items.
+    """
+    call("plugin.panel_set", panel=panel_id, title=title, items=list(items))
+
+
+def remove_panel(panel_id):
+    """Take one of this plugin's panels away."""
+    call("plugin.panel_remove", panel=panel_id)
 
 
 def command(name, label=None):

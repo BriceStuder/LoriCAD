@@ -1296,3 +1296,5 @@
 "Pick Points": "Nokta Seç"
 "Set Origin": "Origin belirle"
 "Finish": "Bitir"
+"Plugin Panels": "Eklenti panelleri"
+"No plugin has a panel. A plugin puts one here when it starts.": "Hiçbir eklentinin paneli yok. Bir eklenti başlarken buraya bir panel koyar."

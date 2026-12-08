@@ -17,6 +17,16 @@ pub const ADD: &str = "plugin.add";
 pub const SAY: &str = "plugin.say";
 pub const FINISH: &str = "plugin.finish";
 pub const SUBSCRIBE: &str = "plugin.subscribe";
+pub const PANEL_SET: &str = "plugin.panel_set";
+pub const PANEL_REMOVE: &str = "plugin.panel_remove";
+
+/// Panels one plugin may have, items in a panel, and the longest text, id and
+/// title.
+pub const PANELS_MAX: usize = 8;
+pub const PANEL_ITEMS_MAX: usize = 100;
+pub const PANEL_TEXT_MAX: usize = 2000;
+pub const PANEL_ID_MAX: usize = 40;
+pub const PANEL_TITLE_MAX: usize = 40;
 
 /// The events a plugin may subscribe to, and what each carries in `data`.
 pub const EVENTS: &[&str] = &[
@@ -33,6 +43,8 @@ pub const EVENTS: &[&str] = &[
     // { name }: a command (any, a plugin's too) began or ended
     "command.started",
     "command.ended",
+    // { panel, button }: a button in one of the plugin's own panels was pressed
+    "panel.clicked",
 ];
 /// Events kept for a plugin that is busy; the oldest go first.
 pub const EVENTS_QUEUE_MAX: usize = 256;
@@ -74,6 +86,39 @@ pub struct NextCallArgs {
 pub struct SubscribeArgs {
     /// Names from [`EVENTS`]. Replaces what the plugin subscribed to before.
     pub events: Vec<String>,
+}
+
+/// One line of a plugin's panel.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PanelItem {
+    Heading {
+        text: String,
+    },
+    Text {
+        text: String,
+    },
+    /// Pressing it tells the plugin `panel.clicked` with the panel and button ids.
+    Button {
+        id: String,
+        label: String,
+    },
+    Separator,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PanelSetArgs {
+    /// The plugin's own name for the panel; setting it again replaces it.
+    pub panel: String,
+    pub title: String,
+    pub items: Vec<PanelItem>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PanelRemoveArgs {
+    pub panel: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

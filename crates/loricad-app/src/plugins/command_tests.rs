@@ -319,9 +319,60 @@ read = true
     let heard = rig.root.join("plug/heard.txt");
     until("the plugin to hear it", || {
         watcher.update(&rig.state, "inst", &hub);
-        heard.is_file()
+        std::fs::read_to_string(&heard).is_ok_and(|t| !t.is_empty())
     });
     assert!(!std::fs::read_to_string(&heard).unwrap().is_empty());
     let _ = &rig.core;
     let _ = &rig.env;
+}
+
+const PANELS: &str = r#"
+import loricad
+
+loricad.set_panel("tools", "Tools", [
+    loricad.heading("Rays"),
+    loricad.text("Press the button."),
+    loricad.separator(),
+    loricad.button("go", "Draw rays"),
+])
+
+@loricad.on("panel.clicked")
+def clicked(event):
+    with open(loricad.plugin_dir() + "/clicked.txt", "w") as out:
+        out.write(event.data["panel"] + "/" + event.data["button"])
+
+loricad.run()
+"#;
+
+#[test]
+fn a_plugin_shows_a_panel_and_hears_its_button() {
+    let Some(mut rig) = rig("panels", "", PANELS) else {
+        return;
+    };
+    let hub = Arc::clone(&rig.state.automation.plugin_hub);
+    until("the panel and the subscription", || {
+        rig.runner.poll();
+        !hub.panels().is_empty() && hub.has_listeners()
+    });
+    assert!(hub.take_new_panel());
+    assert!(!hub.take_new_panel(), "told once");
+    let panels = hub.panels();
+    assert_eq!(
+        (panels[0].id.as_str(), panels[0].title.as_str()),
+        ("tools", "Tools")
+    );
+    assert_eq!(panels[0].items.len(), 4);
+    // The press, as the dock tab reports it.
+    panels[0].port.publish(
+        "panel.clicked",
+        &serde_json::json!({ "panel": "tools", "button": "go" }),
+    );
+    let clicked = rig.root.join("plug/clicked.txt");
+    // The file may exist a moment before its text is written.
+    until("the plugin to hear the press", || {
+        std::fs::read_to_string(&clicked).is_ok_and(|t| t == "tools/go")
+    });
+    // When the plugin stops, its panels go.
+    drop(std::mem::take(&mut rig.runner));
+    assert!(hub.panels().is_empty());
 }

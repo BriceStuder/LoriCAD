@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use loricad_api::plugin_ops::{
-    self as ops, AddArgs, FinishArgs, NextCallArgs, PromptArgs, RegisterArgs, SayArgs,
-    SubscribeArgs, ENTITIES_MAX, NEXT_CALL_WAIT_MAX_MS,
+    self as ops, AddArgs, FinishArgs, NextCallArgs, PanelRemoveArgs, PanelSetArgs, PromptArgs,
+    RegisterArgs, SayArgs, SubscribeArgs, ENTITIES_MAX, NEXT_CALL_WAIT_MAX_MS,
 };
 use loricad_api::{ApiError, ErrorCode, Request, Response};
 use serde::de::DeserializeOwned;
@@ -53,6 +53,16 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
                 }
                 None => json!({ "call": null }),
             })
+        }
+        ops::PANEL_SET => {
+            let args: PanelSetArgs = arguments(request)?;
+            hub.panel_set(port, args)?;
+            Ok(json!({}))
+        }
+        ops::PANEL_REMOVE => {
+            let args: PanelRemoveArgs = arguments(request)?;
+            hub.panel_remove(port, &args.panel);
+            Ok(json!({}))
         }
         ops::SUBSCRIBE => {
             let args: SubscribeArgs = arguments(request)?;

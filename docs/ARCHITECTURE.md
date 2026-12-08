@@ -1728,6 +1728,25 @@ baseline. A `Port` keeps at most 256 events per plugin (the oldest go) and
 drops events it did not subscribe to. A plugin needs the read scope (every
 plugin has it today) to subscribe.
 
+Stage 6c (`plugins/hub.rs`, `app/plugin_panels.rs`, `dock.rs`): **panels**.
+A plugin cannot draw with egui, so it describes a panel as data:
+`plugin.panel_set` takes a panel id, a title and up to 100 items (`heading`,
+`text`, `button` with an id and label, `separator`; text up to 2,000
+characters), up to eight panels a plugin, and setting an id again replaces it.
+The `Hub` keeps them (`PanelState`) and drops a plugin's panels when it stops.
+There is one new dock tab, `PanelTab::PluginPanels` ("Plugin Panels", placed
+beside Layers like the Assistant and Blocks), toggled by `view.plugin_panels`
+(a View tab button), which draws a collapsing section per panel, headed with
+the plugin's name and the panel's title. The tab opens by itself the first time
+a panel appears in a run (`Hub::take_new_panel`, read in `update_plugins`), and
+can be closed and reopened like any other. A button press publishes the
+`panel.clicked` event, `{panel, button}`, to that plugin only, so the plugin
+needs `@loricad.on("panel.clicked")` to hear it. The Python side is
+`loricad.set_panel(id, title, items)`, `remove_panel(id)` and the item helpers
+`heading`, `text`, `button` and `separator`. The saved dock layout needs no
+change: a layout holding the tab shows its "No plugin has a panel" message until
+a plugin has one.
+
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
@@ -1746,7 +1765,7 @@ plugin has it today) to subscribe.
    below; 4c, the per-plugin venv and dependencies: built, see below).
 5. One bundled example plugin (built).
 6. (a) Ribbon buttons for plugin commands (built); (b) events a plugin can
-   subscribe to (built); (c) panels; (d) extension data on entities.
+   subscribe to (built); (c) panels (built); (d) extension data on entities.
 
 What the app must keep true so the API is cheap to add later:
 

@@ -3879,3 +3879,5 @@
 "$AIMLEADEREDITADD": "AJOUTERLIGNEDEREPMULT"
 "$AIMLEADEREDITREMOVE": "SUPPRIMERLIGNEDEREPMULT"
 "$MLEADERALIGN": "ALIGNERLIGNEDEREPMULT"
+"Plugin Panels": "Panneaux des extensions"
+"No plugin has a panel. A plugin puts one here when it starts.": "Aucune extension n'a de panneau. Une extension en place un ici à son démarrage."

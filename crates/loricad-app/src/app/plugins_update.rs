@@ -21,6 +21,11 @@ impl LoriCADApp {
             &self.automation.core,
             &self.plugin_env,
         );
+        if self.state.automation.plugin_hub.take_new_panel() {
+            self.state.layout_request = Some(crate::dock::LayoutRequest::Show(
+                crate::dock::PanelTab::PluginPanels,
+            ));
+        }
         self.plugin_events.update(
             &self.state,
             self.automation.core.instance_id(),
