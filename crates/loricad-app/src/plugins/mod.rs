@@ -15,6 +15,7 @@ mod manifest;
 pub mod package;
 pub mod page;
 mod port;
+pub mod ribbon;
 mod runner;
 #[cfg(test)]
 mod runner_tests;

@@ -1694,6 +1694,20 @@ with the package fields, `main.py`, `icon.png` and a README. `package.sh` stages
 its real `main.py` through the runner, types both commands and checks what they
 draw and that each is one undo step.
 
+Stage 6a (`plugins/ribbon.rs`): **ribbon buttons**. While any plugin has a
+registered command, the ribbon gets a **Plugins** tab after the usual tabs and
+before a contextual one, with a panel per plugin (titled with its name) and a
+small button per command, stacked three to a column, with the command-line icon
+and the command's label. A button's id is `plugin:` and the command name, which
+`LoriCADApp::run` turns into what typing the name does
+(`start_plugin_command`); `Source::is_enabled` keeps it dimmed on the Home page
+or when the plugin has gone. The ribbon wants `&'static str` for ids, labels and
+titles, so the `Hub` keeps one leaked copy of each (`Hub::keep`, a set), however
+often a plugin starts again. `chrome.rs` rebuilds the ribbon when the list of
+(id, label) pairs changes, as it does for the Block Editor and hatch tabs; the
+tab goes when the last plugin stops. There is no way yet for a plugin to choose
+its tab, panel or icon.
+
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
@@ -1711,7 +1725,8 @@ draw and that each is one undo step.
    `scripts/package.sh`: built; 4b, the MSI, `.deb` and AppImage: built, see
    below; 4c, the per-plugin venv and dependencies: built, see below).
 5. One bundled example plugin (built).
-6. Ribbon items, panels, events and extension data.
+6. (a) Ribbon buttons for plugin commands (built); (b) events a plugin can
+   subscribe to; (c) panels; (d) extension data on entities.
 
 What the app must keep true so the API is cheap to add later:
 

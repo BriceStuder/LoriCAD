@@ -105,6 +105,8 @@ pub struct LoriCADApp {
     plugins_rescan: bool,
     plugin_runner: crate::plugins::Runner,
     plugin_env: crate::plugins::Env,
+    /// The plugin commands the ribbon's Plugins tab was built for.
+    ribbon_plugins: Vec<(&'static str, &'static str)>,
     plugin_icons: std::cell::RefCell<crate::plugins::icons::Icons>,
     /// While Direction Control is open: the base angle to restore on Cancel.
     units_direction: Option<f64>,
@@ -219,6 +221,7 @@ impl LoriCADApp {
                 &state.automation.plugin_hub,
             )),
             plugin_env: crate::plugins::Env::detect(),
+            ribbon_plugins: Vec::new(),
             plugin_icons: Default::default(),
             units_direction: None,
             linetype_draft: None,
@@ -253,6 +256,13 @@ impl LoriCADApp {
     /// Run a command by id, reporting commands that have no implementation yet.
     fn run(&mut self, id: &str) {
         use loricad_commands::ExecuteError;
+        if let Some(name) = id.strip_prefix(crate::plugins::ribbon::PREFIX) {
+            // A plugin's button does what typing its name does.
+            if let Some(command) = self.state.automation.plugin_hub.find(name) {
+                self.state.start_plugin_command(command);
+            }
+            return;
+        }
         let transparent = self.state.command_running();
         match self.registry.execute(id, &mut self.state) {
             Ok(()) => {

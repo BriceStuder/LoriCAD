@@ -16,12 +16,19 @@ pub struct Registered {
     /// Names the undo step. Kept for the rest of the run: a name for an undo
     /// step has to live as long as the history, and only a handful are made.
     pub label: &'static str,
+    /// What its ribbon button reports when clicked (`plugin:` and the name).
+    pub id: &'static str,
+    /// The plugin's name, as the title of its ribbon panel.
+    pub plugin: &'static str,
     pub port: Arc<Port>,
 }
 
 #[derive(Default)]
 pub struct Hub {
     commands: Mutex<Vec<Registered>>,
+    /// Text the ribbon needs for the rest of the run, kept once each however
+    /// often a plugin starts again.
+    kept: Mutex<std::collections::HashSet<&'static str>>,
 }
 
 fn refuse(message: impl Into<String>) -> ApiError {
@@ -76,13 +83,11 @@ impl Hub {
                 "A plugin may register at most {COMMANDS_MAX} commands."
             )));
         }
-        let label: &'static str = match known.map(|i| commands[i].label) {
-            Some(old) if old == label => old,
-            _ => Box::leak(label.to_owned().into_boxed_str()),
-        };
         let entry = Registered {
             name: name.clone(),
-            label,
+            label: self.keep(label),
+            id: self.keep(&format!("plugin:{name}")),
+            plugin: self.keep(&port.name),
             port: Arc::clone(port),
         };
         match known {
@@ -90,6 +95,22 @@ impl Hub {
             None => commands.push(entry),
         }
         Ok(name)
+    }
+
+    /// `text` for the rest of the run: the same copy each time it is asked for.
+    fn keep(&self, text: &str) -> &'static str {
+        let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(have) = kept.get(text) {
+            return have;
+        }
+        let text: &'static str = Box::leak(text.to_owned().into_boxed_str());
+        kept.insert(text);
+        text
+    }
+
+    /// Every registered command, in the order they were registered.
+    pub fn all(&self) -> Vec<Registered> {
+        self.lock().clone()
     }
 
     /// The command the user typed, if a running plugin registered it.
