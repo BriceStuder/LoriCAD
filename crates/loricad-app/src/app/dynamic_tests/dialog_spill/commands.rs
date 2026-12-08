@@ -90,6 +90,13 @@ fn image_manager_keeps_to_its_width() {
 }
 
 #[test]
+fn insert_table_keeps_to_its_width() {
+    let mut app = app();
+    run_command(&mut app, "TABLE");
+    keeps_to_its_width(&mut app, "Insert Table");
+}
+
+#[test]
 fn table_style_manager_keeps_to_its_width() {
     let mut app = app();
     run_command(&mut app, "TABLESTYLE");
