@@ -164,9 +164,15 @@
             {{/each~}}
             <ComponentRef Id="CMP_Licences"/>
             <ComponentRef Id="CMP_FileAssociation"/>
+            <ComponentGroupRef Id="PluginRuntime"/>
             <ComponentRef Id="ApplicationShortcut"/>
         </Feature>
 
         <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLDIR]" After="CostFinalize"/>
     </Product>
+
+    <!-- The Python and the loricad package plugins run on (python/ and sdk/ beside the program).
+         scripts/wix_runtime.py writes this file; scripts/package.sh runs it, and the release
+         workflow names it in CARGO_PACKAGER_LORICAD_RUNTIME. -->
+    <?include $(env.CARGO_PACKAGER_LORICAD_RUNTIME) ?>
 </Wix>

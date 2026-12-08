@@ -107,6 +107,13 @@ icons = [
     "../../assets/app-icons/128x128.png",
     "../../assets/app-icons/256x256.png",
 ]
+# The Python and the loricad package plugins run on, staged by scripts/package.sh. The
+# .deb and AppImage put them in lib/loricad (the app looks there); the MSI takes them from
+# the WiX fragment scripts/wix_runtime.py writes, not from this list.
+resources = [
+    { src = "../../dist/plugin-runtime/python", target = "python" },
+    { src = "../../dist/plugin-runtime/sdk", target = "sdk" },
+]
 formats = ["wix"]
 binaries = [
     { path = "loricad", main = true },

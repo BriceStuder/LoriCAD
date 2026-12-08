@@ -48,13 +48,22 @@ pub struct Program {
     pub args: Vec<OsString>,
 }
 
+/// The folders a package may have put `python/` and `sdk/` in: beside the
+/// program (the zip, the tar.gz and the MSI) or in `../lib/loricad` (the
+/// `.deb` and the AppImage, which keep the program in `bin`).
+fn runtime_homes(exe_dir: Option<&Path>) -> Vec<PathBuf> {
+    exe_dir
+        .map(|d| vec![d.to_path_buf(), d.join("../lib/loricad")])
+        .unwrap_or_default()
+}
+
 /// The Python to use: the one named by `LORICAD_PYTHON`, else the one shipped
-/// beside the program (`python/`), else whatever the system calls Python.
+/// with the program (`python/`), else whatever the system calls Python.
 pub fn python(exe_dir: Option<&Path>, named: Option<&std::ffi::OsStr>) -> PathBuf {
     if let Some(named) = named.filter(|n| !n.is_empty()) {
         return PathBuf::from(named);
     }
-    if let Some(dir) = exe_dir {
+    for dir in runtime_homes(exe_dir) {
         for relative in ["python/python.exe", "python/bin/python3"] {
             let bundled = dir.join(relative);
             if bundled.is_file() {
@@ -71,8 +80,11 @@ pub fn sdk_dir(exe_dir: Option<&Path>, named: Option<&std::ffi::OsStr>) -> Optio
     if let Some(named) = named.filter(|n| !n.is_empty()) {
         return Some(PathBuf::from(named));
     }
-    let beside = exe_dir.map(|d| d.join("sdk"));
-    if let Some(dir) = beside.filter(|d| d.join("loricad").is_dir()) {
+    if let Some(dir) = runtime_homes(exe_dir)
+        .into_iter()
+        .map(|d| d.join("sdk"))
+        .find(|d| d.join("loricad").is_dir())
+    {
         return Some(dir);
     }
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sdk/python");
@@ -138,6 +150,21 @@ mod tests {
         std::fs::write(&windows, "").unwrap();
         let found = python(Some(&dir), None);
         assert!(found == windows || found == bundled, "{found:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_runtime_in_lib_loricad_is_found_from_bin() {
+        let dir = std::env::temp_dir().join(format!("loricad_lib_{}", std::process::id()));
+        let bin = dir.join("bin");
+        let home = dir.join("lib/loricad");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(home.join("python/bin")).unwrap();
+        std::fs::create_dir_all(home.join("sdk/loricad")).unwrap();
+        std::fs::write(home.join("python/bin/python3"), "").unwrap();
+        let found = python(Some(&bin), None);
+        assert!(found.ends_with("python/bin/python3"), "{found:?}");
+        assert!(sdk_dir(Some(&bin), None).unwrap().ends_with("sdk"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

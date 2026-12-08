@@ -1644,6 +1644,24 @@ sums together. `package.sh` then starts the shipped interpreter with
 release that cannot run plugins fails there (the release workflow runs it on
 both systems).
 
+Stage 4b: the installers carry the same runtime. `package.sh` stages it once in
+`dist/plugin-runtime/{python,sdk}` and copies it into the archive. For the
+`.deb` and AppImage, `[package.metadata.packager] resources` in
+`crates/loricad-app/Cargo.toml` copies those folders to `usr/lib/loricad/`
+(cargo-packager's resource folder, named after the main binary), and
+`launch::runtime_homes` looks beside the program and in `../lib/loricad`, so the
+program in `usr/bin` finds `usr/lib/loricad/python` and `sdk`. For the MSI,
+cargo-packager's own resource components do not satisfy the per-user rules
+(ICE38, ICE64), so `scripts/wix_runtime.py` writes `dist/plugin_runtime.wxi`: one
+component per folder, keyed on a registry value, removed on uninstall, with a
+GUID made from the folder's path so upgrades replace files in place.
+`installer/windows/main.wxs` includes it through
+`$(env.CARGO_PACKAGER_LORICAD_RUNTIME)`: the packager clears the environment for
+WiX and keeps only `CARGO_PACKAGER_*` variables, so the name must start with
+that. Building the MSI by hand needs that variable set to the file's Windows path
+after `scripts/package.sh` has run. `test_deb.sh` and `test_appimage.sh` check
+the packaged Python starts and imports the package.
+
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
@@ -1658,8 +1676,8 @@ both systems).
    `data_dir()` in the Python package (built, except the per-plugin venv,
    which waits for stage 4's bundled interpreter).
 4. Bundling the interpreter (4a, the `.zip` and `.tar.gz` built by
-   `scripts/package.sh`: built; 4b, the MSI, `.deb` and AppImage; 4c, the
-   per-plugin venv and dependencies).
+   `scripts/package.sh`: built; 4b, the MSI, `.deb` and AppImage: built, see
+   below; 4c, the per-plugin venv and dependencies).
 5. One bundled example plugin.
 6. Ribbon items, panels, events and extension data.
 
