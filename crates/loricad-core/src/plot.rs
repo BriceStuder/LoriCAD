@@ -236,6 +236,26 @@ pub(crate) fn add_viewed(
             }
         }
     }
+    if let Entity::Table(t) = &object.entity {
+        // Borders with a colour or weight of their own.
+        for stroke in t.border_strokes() {
+            let rgb = match stroke.colour {
+                Some(crate::Color::Rgb(r, g, b)) => [r, g, b],
+                Some(crate::Color::Foreground) => [0, 0, 0],
+                None => rgb,
+            };
+            let width = stroke.weight.map_or(width, |w| f64::from(w.0) / 100.0);
+            let paper = [stroke.start, stroke.end].map(&to_paper);
+            for (points, closed) in clip_polyline(&paper, false, frame) {
+                sheet.paths.push(PlotPath {
+                    points,
+                    closed,
+                    rgb,
+                    width,
+                });
+            }
+        }
+    }
     let outlines = if ribbons.as_ref().is_some_and(|r| r.covers_all) {
         Vec::new()
     } else {
@@ -618,6 +638,30 @@ mod tests {
             plot_layout(&doc, crate::LayoutId(99)),
             Err(PlotError::NoLayout)
         );
+    }
+
+    #[test]
+    fn a_table_plots_its_fills_first_and_its_borders_in_their_own_weight() {
+        use crate::{Table, TableStyle, TextStyleId};
+        let mut style = TableStyle::standard();
+        style.cells[1].fill = Some(Color::Rgb(255, 0, 0));
+        style.cells[1].borders[crate::border::BOTTOM].weight = Some(Lineweight(70));
+        style.cells[1].borders[crate::border::BOTTOM].colour = Some(Color::Rgb(0, 0, 255));
+        let table = Table::new(Point::new(0.0, 0.0), 1, 2, 10.0, 30.0, 2.5, TextStyleId(0));
+        let (mut doc, id) = plotted(&[]);
+        doc.set_active_layout(Some(id));
+        doc.add(Entity::Table(Box::new(style.applied_to(&table))));
+        let sheet = plot_layout(&doc, id).unwrap();
+        // The one row is the title: its two red cells go down before any line.
+        assert_eq!(sheet.fills.len(), 2);
+        assert_eq!(sheet.fills[0].rgb, [255, 0, 0]);
+        assert_eq!(sheet.fills[0].after, 0);
+        // Three vertical and two horizontal lines; the bottom one is blue
+        // and 0.7 mm, the rest plain.
+        assert_eq!(sheet.paths.len(), 5);
+        let heavy: Vec<_> = sheet.paths.iter().filter(|p| p.width > 0.5).collect();
+        assert_eq!(heavy.len(), 1);
+        assert_eq!(heavy[0].rgb, [0, 0, 255]);
     }
 
     #[test]

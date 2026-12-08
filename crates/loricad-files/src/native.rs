@@ -72,6 +72,7 @@ mod properties;
 mod raster;
 pub(crate) mod spline;
 mod table;
+mod table_border;
 mod table_styles;
 mod text;
 mod units;

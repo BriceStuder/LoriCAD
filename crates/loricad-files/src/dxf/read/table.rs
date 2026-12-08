@@ -221,6 +221,7 @@ impl Importer {
             merges: Vec::new(),
             aligns: Vec::new(),
             fills: Vec::new(),
+            borders: None,
         };
         let mut unplaced = 0;
         for piece in pieces.into_iter().flatten() {
@@ -253,6 +254,7 @@ impl Importer {
             .and_then(|name| self.document.table_style(name));
         if let Some(style) = style {
             table.fills = style.fills_for(&table);
+            table.borders = style.borders_for();
             table.style = style.name.clone();
         }
         table.validate().ok().map(|()| table)

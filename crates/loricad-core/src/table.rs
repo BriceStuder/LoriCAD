@@ -44,6 +44,9 @@ pub struct Table {
     /// The fill of each cell, row by row: empty (no cell is filled) or one
     /// for each cell. A merged block takes its top left cell's.
     pub fills: Vec<Option<Color>>,
+    /// The borders its style gave it, by the kind of each row; none draws
+    /// the plain grid in the table's own colour and lineweight.
+    pub borders: Option<crate::TableBorders>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -106,6 +109,7 @@ impl Table {
             merges: Vec::new(),
             aligns: Vec::new(),
             fills: Vec::new(),
+            borders: None,
         }
     }
 

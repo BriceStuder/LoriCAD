@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::attr_dto::ColorDto;
 use super::entity::{from_point, invalid, point, PointDto};
+use super::table_border::TableBordersDto;
 use crate::FileError;
 
 #[derive(Serialize, Deserialize)]
@@ -32,6 +33,9 @@ pub(super) struct TableDto {
     /// Each cell's fill, row by row; left out when no cell has one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     fills: Vec<Option<ColorDto>>,
+    /// The borders its style gave it; left out when they are all plain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    borders: Option<TableBordersDto>,
 }
 
 fn standard() -> String {
@@ -67,6 +71,7 @@ impl TableDto {
                 .collect(),
             aligns: t.aligns.iter().map(|a| a.code()).collect(),
             fills: t.fills.iter().map(|f| f.map(Into::into)).collect(),
+            borders: t.borders.as_ref().map(Into::into),
         })
     }
 
@@ -100,6 +105,7 @@ impl TableDto {
                 .collect(),
             aligns,
             fills: self.fills.iter().map(|f| f.map(Into::into)).collect(),
+            borders: self.borders.as_ref().and_then(Into::into),
         };
         match t.validate() {
             Ok(()) => Ok(t),
@@ -138,6 +144,10 @@ mod tests {
             .collect();
         table.fills[4] = Some(loricad_core::Color::Foreground);
         table.cells[3] = "Part".to_owned();
+        let mut style = loricad_core::TableStyle::standard();
+        style.cells[0].borders[loricad_core::border::BOTTOM].weight =
+            Some(loricad_core::Lineweight(50));
+        table.borders = style.borders_for();
         let mut document = Document::default();
         document.add(Entity::Table(Box::new(table)));
         assert_eq!(roundtrip(&document), document);

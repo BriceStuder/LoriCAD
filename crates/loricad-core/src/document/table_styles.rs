@@ -47,6 +47,7 @@ impl TableStyle {
             text_style: self.text_style,
             text_height: self.text_height,
             fills: self.fills_for(table),
+            borders: self.borders_for(),
             ..table.clone()
         }
     }

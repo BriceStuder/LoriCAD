@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use loricad_core::{Color, TableStyle};
+use loricad_core::{Color, Lineweight, TableStyle};
 
 use super::{decode, Importer, Record};
 
@@ -61,6 +61,28 @@ fn style_of(record: &Record, name: &str) -> TableStyle {
             283 => {
                 if let Some(slot) = cell.and_then(|c| on.get_mut(c)) {
                     *slot = flag;
+                }
+            }
+            // Each border's lineweight (274 to 279; below zero is the
+            // table's own), whether it shows (284 to 289) and its colour
+            // (64 to 69; 0 by block, 256 by layer): top, inside horizontal,
+            // bottom, left, inside vertical, right.
+            274..=279 => {
+                if let Some(c) = cell.filter(|c| *c < 3) {
+                    let weight = value.parse::<i64>().ok().filter(|w| *w >= 0);
+                    style.cells[c].borders[(group.code - 274) as usize].weight =
+                        weight.and_then(|w| u16::try_from(w).ok()).map(Lineweight);
+                }
+            }
+            284..=289 => {
+                if let Some(c) = cell.filter(|c| *c < 3) {
+                    style.cells[c].borders[(group.code - 284) as usize].visible = flag;
+                }
+            }
+            64..=69 => {
+                if let Some(c) = cell.filter(|c| *c < 3) {
+                    let colour = value.parse::<i64>().ok().and_then(fill_colour);
+                    style.cells[c].borders[(group.code - 64) as usize].colour = colour;
                 }
             }
             63 => {
@@ -133,7 +155,7 @@ impl Importer {
 
 #[cfg(test)]
 mod tests {
-    use loricad_core::{Color, Entity, RowKind};
+    use loricad_core::{Color, Entity, Lineweight, RowKind};
 
     use crate::dxf::read::read;
 
@@ -227,6 +249,94 @@ mod tests {
         );
         assert_eq!(style.text_height, 3.0);
         assert!(!style.title_suppressed);
+    }
+
+    /// A TABLESTYLE whose data cell style has the given borders: weight,
+    /// visibility and colour index for each of the six.
+    fn bordered(edges: [(&str, &str, &str); 6]) -> Vec<u8> {
+        let mut text = String::from(std::str::from_utf8(&file("A1", "0")).unwrap());
+        let cut = text
+            .rfind(
+                "0
+ENDSEC",
+            )
+            .unwrap();
+        text.truncate(cut);
+        // The data cell style is the first after the table's own groups.
+        let first = text
+            .find(
+                "7
+Standard",
+            )
+            .unwrap();
+        let mut at = text[first..]
+            .find(
+                "1
+
+",
+            )
+            .unwrap()
+            + first
+            + 3;
+        for (i, (weight, shown, colour)) in edges.iter().enumerate() {
+            let add = pairs(&[
+                (274 + i as i32, weight),
+                (284 + i as i32, shown),
+                (64 + i as i32, colour),
+            ]);
+            text.insert_str(at, &add);
+            at += add.len();
+        }
+        text.push_str(
+            "0
+ENDSEC
+0
+EOF
+",
+        );
+        text.into_bytes()
+    }
+
+    #[test]
+    fn a_style_comes_in_with_the_borders_of_its_cell_styles() {
+        use loricad_core::border::{INSIDE_H, TOP};
+        let heavy = ("70", "1", "0");
+        let plain = ("-2", "1", "0");
+        let loaded = read(&bordered([
+            heavy,
+            ("-2", "0", "1"),
+            heavy,
+            heavy,
+            plain,
+            heavy,
+        ]))
+        .unwrap();
+        let style = loaded
+            .document
+            .table_styles()
+            .iter()
+            .find(|s| s.name == "Plan")
+            .unwrap();
+        let data = &style.cell_style(RowKind::Data).borders;
+        assert_eq!(data[TOP].weight, Some(Lineweight(70)));
+        assert_eq!(data[TOP].colour, None);
+        assert!(!data[INSIDE_H].visible);
+        assert_eq!(data[INSIDE_H].weight, None);
+        assert_eq!(data[INSIDE_H].colour, Some(Color::Rgb(255, 0, 0)));
+        let Entity::Table(t) = &loaded.document.objects()[0].entity else {
+            panic!("not a table");
+        };
+        assert!(t.borders.is_some());
+        assert!(!t.border_strokes().is_empty());
+    }
+
+    #[test]
+    fn a_style_with_plain_borders_gives_its_table_none() {
+        let loaded = read(&file("A1", "0")).unwrap();
+        let Entity::Table(t) = &loaded.document.objects()[0].entity else {
+            panic!("not a table");
+        };
+        assert!(t.borders.is_none());
     }
 
     #[test]

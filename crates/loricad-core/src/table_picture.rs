@@ -6,7 +6,7 @@ use crate::table::Table;
 use crate::{CellAlign, Entity, SingleLineText};
 
 /// The distance of each edge from the first, one more than `sizes`.
-fn edges(sizes: &[f64]) -> Vec<f64> {
+pub(crate) fn edges(sizes: &[f64]) -> Vec<f64> {
     std::iter::once(0.0)
         .chain(sizes.iter().scan(0.0, |at, s| {
             *at += s;
@@ -61,18 +61,11 @@ impl Table {
         )
     }
 
-    /// Everything the table draws: the grid lines and each cell's text.
-    pub fn picture(&self) -> Vec<Entity> {
-        self.picture_hiding(None)
-    }
-
-    /// [`Self::picture`] without the text of one cell: the one an editor is
-    /// open on, which draws it itself.
-    pub fn picture_hiding(&self, hidden: Option<(usize, usize)>) -> Vec<Entity> {
-        let (xs, ys) = (edges(&self.columns), edges(&self.rows));
+    /// Which cell edges lie inside a merged block and so are not drawn: the
+    /// edge above each cell (`rows + 1` by `columns`) and the edge to the
+    /// left of it (`rows` by `columns + 1`). Both are empty without merges.
+    pub(crate) fn inner_edges(&self) -> (Vec<bool>, Vec<bool>) {
         let (rows, columns) = (self.rows.len(), self.columns.len());
-        // Which cell edges lie inside a merged block and so are not drawn:
-        // the edge above each cell, and the edge to the left of it.
         let mut above = vec![
             false;
             if self.merges.is_empty() {
@@ -90,6 +83,31 @@ impl Table {
                 }
             }
         }
+        (above, left)
+    }
+
+    /// What the table draws as the plain grid does: its pieces when it has
+    /// no borders of its own, otherwise only its text (the borders are
+    /// [`Self::border_strokes`]).
+    pub fn plain_picture(&self) -> Vec<Entity> {
+        let mut pieces = self.picture();
+        if self.borders.is_some() {
+            pieces.retain(|p| matches!(p, Entity::MText(_)));
+        }
+        pieces
+    }
+
+    /// Everything the table draws: the grid lines and each cell's text.
+    pub fn picture(&self) -> Vec<Entity> {
+        self.picture_hiding(None)
+    }
+
+    /// [`Self::picture`] without the text of one cell: the one an editor is
+    /// open on, which draws it itself.
+    pub fn picture_hiding(&self, hidden: Option<(usize, usize)>) -> Vec<Entity> {
+        let (xs, ys) = (edges(&self.columns), edges(&self.rows));
+        let (rows, columns) = (self.rows.len(), self.columns.len());
+        let (above, left) = self.inner_edges();
         let mut pieces = Vec::new();
         let mut line = |a: (f64, f64), b: (f64, f64)| {
             pieces.push(Entity::Line {

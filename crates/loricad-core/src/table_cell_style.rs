@@ -6,6 +6,7 @@
 //! can be drawn and plotted without its style.
 
 use crate::document::table_styles::TableStyle;
+use crate::table_border::{CellBorders, TableBorders};
 use crate::{Color, Point, Table};
 
 /// Which cell style a row has. The order is the one AutoCAD writes a
@@ -29,11 +30,23 @@ impl RowKind {
     }
 }
 
-/// What a cell style gives its cells: so far a fill.
+/// What a cell style gives its cells: a fill and borders.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CellStyle {
     /// The background colour; none leaves the cell unfilled.
     pub fill: Option<Color>,
+    /// The six borders of the rows of this kind (see `table_border`).
+    pub borders: CellBorders,
+}
+
+/// The kind of row `row` is, given whether the style suppresses its title
+/// and header rows.
+pub fn row_kind_of(row: usize, title_suppressed: bool, header_suppressed: bool) -> RowKind {
+    match (row, !title_suppressed, !header_suppressed) {
+        (0, true, _) => RowKind::Title,
+        (0, false, true) | (1, true, true) => RowKind::Header,
+        _ => RowKind::Data,
+    }
 }
 
 impl TableStyle {
@@ -43,11 +56,7 @@ impl TableStyle {
 
     /// The cell style of row `row`.
     pub fn row_kind(&self, row: usize) -> RowKind {
-        match (row, !self.title_suppressed, !self.header_suppressed) {
-            (0, true, _) => RowKind::Title,
-            (0, false, true) | (1, true, true) => RowKind::Header,
-            _ => RowKind::Data,
-        }
+        row_kind_of(row, self.title_suppressed, self.header_suppressed)
     }
 
     /// The fill of each cell of `table`, row by row, or none at all when no
@@ -62,6 +71,15 @@ impl TableStyle {
         } else {
             fills
         }
+    }
+}
+
+impl TableStyle {
+    /// The borders the style gives a table, or none when every border is the
+    /// plain default (the table then draws its grid as one stroke).
+    pub fn borders_for(&self) -> Option<TableBorders> {
+        let cells = self.cells.map(|c| c.borders);
+        TableBorders::new(cells, self.title_suppressed, self.header_suppressed)
     }
 }
 
