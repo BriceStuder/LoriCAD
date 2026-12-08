@@ -22,6 +22,9 @@ impl Table {
             out.aligns
                 .splice(at * width..at * width, vec![CellAlign::default(); width]);
         }
+        if !out.fills.is_empty() {
+            out.fills.splice(at * width..at * width, vec![None; width]);
+        }
         out.merges = kept(self.merges.iter().map(|m| m.with_row_inserted(at)));
         out.validate().map(|()| out)
     }
@@ -52,6 +55,17 @@ impl Table {
                 })
                 .collect();
         }
+        if !self.fills.is_empty() {
+            out.fills = self
+                .fills
+                .chunks(old)
+                .flat_map(|line| {
+                    let mut line = line.to_vec();
+                    line.insert(at, None);
+                    line
+                })
+                .collect();
+        }
         out.merges = kept(self.merges.iter().map(|m| m.with_column_inserted(at)));
         out.validate().map(|()| out)
     }
@@ -67,6 +81,9 @@ impl Table {
         out.cells.drain(at * width..(at + 1) * width);
         if !out.aligns.is_empty() {
             out.aligns.drain(at * width..(at + 1) * width);
+        }
+        if !out.fills.is_empty() {
+            out.fills.drain(at * width..(at + 1) * width);
         }
         out.merges = kept(self.merges.iter().filter_map(|m| m.with_row_removed(at)));
         out.validate().map(|()| out)
@@ -92,6 +109,17 @@ impl Table {
         if !self.aligns.is_empty() {
             out.aligns = self
                 .aligns
+                .chunks(old)
+                .flat_map(|line| {
+                    let mut line = line.to_vec();
+                    line.remove(at);
+                    line
+                })
+                .collect();
+        }
+        if !self.fills.is_empty() {
+            out.fills = self
+                .fills
                 .chunks(old)
                 .flat_map(|line| {
                     let mut line = line.to_vec();
@@ -146,6 +174,20 @@ mod tests {
         }
         // A table with no alignments of its own still has none.
         assert!(table().with_row_inserted(0, 5.0).unwrap().aligns.is_empty());
+    }
+
+    #[test]
+    fn rows_and_columns_going_in_or_out_take_the_fills_with_them() {
+        let red = Some(crate::Color::Rgb(255, 0, 0));
+        let mut t = table();
+        t.fills = vec![red, None, None, red];
+        let row = t.with_row_inserted(1, 5.0).unwrap();
+        assert_eq!(row.fills, [red, None, None, None, None, red]);
+        let column = t.with_column_inserted(1, 5.0).unwrap();
+        assert_eq!(column.fills, [red, None, None, None, None, red]);
+        assert_eq!(t.with_row_removed(0).unwrap().fills, [None, red]);
+        assert_eq!(t.with_column_removed(0).unwrap().fills, [None, red]);
+        assert!(row.validate().is_ok() && column.validate().is_ok());
     }
 
     #[test]

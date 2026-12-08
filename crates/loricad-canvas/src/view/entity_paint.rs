@@ -164,6 +164,9 @@ impl View {
             Color::Foreground => style.entity,
             Color::Rgb(r, g, b) => egui::Color32::from_rgb(r, g, b),
         };
+        if let Entity::Table(t) = entity {
+            self.paint_table_fills(painter, rect, style, t);
+        }
         if editing {
             let stroke = Stroke::new(self.line_px(document, object), line);
             self.stroke_under_editor(painter, rect, entity, stroke);

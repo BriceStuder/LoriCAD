@@ -222,6 +222,20 @@ pub(crate) fn add_viewed(
         return Ok(());
     }
     let ribbons = wide_ribbons(object, tolerance);
+    if let Entity::Table(t) = &object.entity {
+        // Under the grid and text, so pushed before the table's own paths.
+        for (corners, colour) in t.fill_quads() {
+            let paper: Vec<Point> = corners.iter().map(|p| to_paper(*p)).collect();
+            let ring = clip_polygon(&paper, frame);
+            if !ring.is_empty() {
+                let fill = match colour {
+                    crate::Color::Rgb(r, g, b) => [r, g, b],
+                    _ => rgb,
+                };
+                sheet.push_fill(vec![ring], fill);
+            }
+        }
+    }
     let outlines = if ribbons.as_ref().is_some_and(|r| r.covers_all) {
         Vec::new()
     } else {

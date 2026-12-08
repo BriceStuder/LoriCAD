@@ -31,6 +31,7 @@ mod mleader;
 mod polyline;
 mod spline;
 mod table;
+mod table_style;
 mod text;
 mod ucs;
 mod warnings;
@@ -374,6 +375,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
     let mut spaces = layouts::Spaces::scan(&records, &mut importer.document);
     importer.scan_styles(&records);
     importer.scan_dynamic(&records);
+    importer.scan_table_styles(&records);
     importer.scan_tables(&records);
     let mut section = String::new();
     let mut table = String::new();

@@ -12,7 +12,7 @@
 use std::fmt;
 
 pub use crate::table_merge::Merge;
-use crate::{Bounds, CellAlign, Entity, Point, TextStyleId};
+use crate::{Bounds, CellAlign, Color, Entity, Point, TextStyleId};
 
 pub const MAX_ROWS: usize = 10_000;
 pub const MAX_COLUMNS: usize = 1_000;
@@ -41,6 +41,9 @@ pub struct Table {
     /// How each cell's text sits in it, row by row: empty (every cell at the
     /// middle left) or one for each cell.
     pub aligns: Vec<CellAlign>,
+    /// The fill of each cell, row by row: empty (no cell is filled) or one
+    /// for each cell. A merged block takes its top left cell's.
+    pub fills: Vec<Option<Color>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,6 +105,7 @@ impl Table {
             style: crate::document::table_styles::STANDARD.to_owned(),
             merges: Vec::new(),
             aligns: Vec::new(),
+            fills: Vec::new(),
         }
     }
 
@@ -129,7 +133,9 @@ impl Table {
         {
             return Err(TableError::BadSize);
         }
-        if !self.aligns.is_empty() && self.aligns.len() != self.cells.len() {
+        if (!self.aligns.is_empty() && self.aligns.len() != self.cells.len())
+            || (!self.fills.is_empty() && self.fills.len() != self.cells.len())
+        {
             return Err(TableError::BadCells);
         }
         if self.cells.len() != self.rows.len() * self.columns.len() {
