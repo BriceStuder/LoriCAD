@@ -27,6 +27,8 @@ loricad-raster.workspace = true
 base64 = "0.23"
 keyring = "4"
 serde_json = "1"
+# Reads a plugin's plugin.toml (MIT OR Apache-2.0; already in the lock file).
+toml = "1"
 interprocess = "2"
 getrandom = "0.3"
 # Tells whether a retried request carries the same arguments (MIT OR Apache-2.0; already in the lock file).

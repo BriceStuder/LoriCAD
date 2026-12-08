@@ -38,6 +38,7 @@ fn app() -> LoriCADApp {
         theme: Default::default(),
         settings_draft: None,
         settings_tab: 0,
+        plugin_list: None,
         units_direction: None,
         linetype_draft: None,
         text_style_draft: None,

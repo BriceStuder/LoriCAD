@@ -60,8 +60,17 @@ impl LoriCADApp {
     pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
         if !self.state.command_dialogs.settings_open {
             self.settings_draft = None;
+            self.plugin_list = None;
             return;
         }
+        // Looked for each time the dialog opens, so a plugin dropped into
+        // its folder shows after closing and reopening Settings.
+        let plugins = self.plugin_list.take().unwrap_or_else(|| {
+            crate::plugins::discover(
+                crate::plugins::bundled_dir().as_deref(),
+                crate::plugins::user_dir().as_deref(),
+            )
+        });
         let mut draft = self
             .settings_draft
             .take()
@@ -73,20 +82,7 @@ impl LoriCADApp {
         let document = self.state.docs[self.state.active].title.clone();
         // The in-app assistant's permissions are chosen where it is used,
         // not in this list of outside programs.
-        let mut connections: Vec<crate::automation::ConnectionRow> = self
-            .automation
-            .core
-            .grants()
-            .into_iter()
-            .filter(|(_, g)| !g.in_process)
-            .map(|(id, g)| crate::automation::ConnectionRow {
-                id,
-                client: g.client_name,
-                write: g.scopes.contains(&loricad_api::Scope::DrawingWrite),
-                commands: g.scopes.contains(&loricad_api::Scope::CommandInvoke),
-                files: g.scopes.contains(&loricad_api::Scope::FileWrite),
-            })
-            .collect();
+        let mut connections = self.connection_rows();
         let shown: Vec<(bool, bool, bool)> = connections
             .iter()
             .map(|c| (c.write, c.commands, c.files))
@@ -132,6 +128,7 @@ impl LoriCADApp {
                                 i,
                                 &mut draft,
                                 &mut connections,
+                                &plugins,
                                 &mut request,
                             );
                         });
@@ -158,6 +155,7 @@ impl LoriCADApp {
         });
 
         self.settings_tab = tab;
+        self.plugin_list = Some(plugins);
         // The write switch is the user's, and takes effect at once.
         {
             let host = &self.automation.core;
@@ -202,6 +200,23 @@ impl LoriCADApp {
             }
             None => self.settings_draft = Some(draft),
         }
+    }
+
+    /// The outside programs connected to automation, for the Automation page.
+    fn connection_rows(&self) -> Vec<crate::automation::ConnectionRow> {
+        self.automation
+            .core
+            .grants()
+            .into_iter()
+            .filter(|(_, g)| !g.in_process)
+            .map(|(id, g)| crate::automation::ConnectionRow {
+                id,
+                client: g.client_name,
+                write: g.scopes.contains(&loricad_api::Scope::DrawingWrite),
+                commands: g.scopes.contains(&loricad_api::Scope::CommandInvoke),
+                files: g.scopes.contains(&loricad_api::Scope::FileWrite),
+            })
+            .collect()
     }
 
     /// Make `new` the active settings, updating the theme and UI scale if

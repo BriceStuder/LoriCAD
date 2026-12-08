@@ -25,7 +25,7 @@ pub enum FolderRequest {
 /// The Drafting page, which the snap menus open.
 pub const DRAFTING_TAB: usize = 2;
 
-pub fn tabs() -> [std::borrow::Cow<'static, str>; 7] {
+pub fn tabs() -> [std::borrow::Cow<'static, str>; 8] {
     use rust_i18n::t;
     [
         t!("Display"),
@@ -34,6 +34,7 @@ pub fn tabs() -> [std::borrow::Cow<'static, str>; 7] {
         t!("Files"),
         t!("Performance"),
         t!("Automation"),
+        t!("Plugins"),
         t!("Updates"),
     ]
 }
@@ -44,6 +45,7 @@ pub fn page(
     index: usize,
     draft: &mut Settings,
     connections: &mut [crate::automation::ConnectionRow],
+    plugins: &[crate::plugins::Plugin],
     request: &mut Option<FolderRequest>,
 ) {
     match index {
@@ -53,6 +55,7 @@ pub fn page(
         3 => files(ui, theme, draft, request),
         4 => crate::performance_settings::page(ui, theme, draft),
         5 => crate::automation::settings_page(ui, theme, draft, connections, request),
+        6 => crate::plugins::page::page(ui, theme, draft, plugins),
         _ => updates(ui, theme, draft),
     }
 }

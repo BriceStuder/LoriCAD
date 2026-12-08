@@ -98,6 +98,8 @@ pub struct LoriCADApp {
     /// Working copy edited by the Settings dialog while it is open.
     settings_draft: Option<Settings>,
     settings_tab: usize,
+    /// The plugins found when the Settings dialog opened.
+    plugin_list: Option<Vec<crate::plugins::Plugin>>,
     /// While Direction Control is open: the base angle to restore on Cancel.
     units_direction: Option<f64>,
     /// Working copy edited by the Linetype Manager while it is open.
@@ -202,6 +204,7 @@ impl LoriCADApp {
             theme,
             settings_draft: None,
             settings_tab: 0,
+            plugin_list: None,
             units_direction: None,
             linetype_draft: None,
             text_style_draft: None,
