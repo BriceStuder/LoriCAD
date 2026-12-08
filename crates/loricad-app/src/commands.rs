@@ -52,6 +52,7 @@ pub fn build_registry() -> Registry<AppState> {
         crate::draw_order::commands(),
         crate::isolate::commands(),
         crate::table_commands::commands(),
+        crate::mleader_commands::commands(),
         crate::text_commands::commands(),
         crate::clipboard::commands(),
         crate::layer_cmd::commands(),

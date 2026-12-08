@@ -64,9 +64,9 @@ use cmd::{
     explode, field_cmd, field_dialog_cmd, group_cmd, hatch_areas, hatch_cmd, hatch_edit,
     image_clip_cmd, join, layer_isolate, layer_state_cmd, layer_switch, layout_cmd, leader_cmd,
     lengthen, library_add_cmd, library_insert_cmd, line_modes, match_props, measure_cmd,
-    mleader_cmd, modify, mtext, offset, overkill_cmd, overkill_line, pedit_cmd, pedit_curve,
-    pedit_join, pedit_vertex, plot_line, plot_line_said, point_cmd, polygon_cmd, polyline_arc,
-    polyline_cmd, purge_cmd, purge_line, rect_variants, rectangle, scale_rotate,
+    mleader_cmd, mleader_edit_cmd, modify, mtext, offset, overkill_cmd, overkill_line, pedit_cmd,
+    pedit_curve, pedit_join, pedit_vertex, plot_line, plot_line_said, point_cmd, polygon_cmd,
+    polyline_arc, polyline_cmd, purge_cmd, purge_line, rect_variants, rectangle, scale_rotate,
     single_line_text_cmd, spline_cmd, stretch, table_cmd, table_edit_cmd, table_merge_cmd,
     table_shape_cmd, text_edit_cmd, viewport_frames, viewport_grip_cmd, vpclip_cmd, xbind_cmd,
     xclip_cmd, xline_cmd, xref_apply,
@@ -144,6 +144,7 @@ mod locations;
 mod mark_colours;
 mod measure_geom_cmd;
 mod message_language;
+mod mleader_commands;
 mod mleader_style_table;
 mod modify_vars;
 mod mtext_editor;

@@ -2553,3 +2553,5 @@
 "The column width must be above zero.": "Die Spaltenbreite muss größer als null sein."
 "The row height must be above zero.": "Die Zeilenhöhe muss größer als null sein."
 "$-TABLE": "-TABELLE"
+"$AIMLEADEREDITADD": "MFUERUNGHINZU"
+"$AIMLEADEREDITREMOVE": "MFUERUNGENTFERNEN"

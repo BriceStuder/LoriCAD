@@ -61,6 +61,7 @@ pub(crate) mod line_modes;
 pub(crate) mod match_props;
 pub(crate) mod measure_cmd;
 pub(crate) mod mleader_cmd;
+pub(crate) mod mleader_edit_cmd;
 pub(crate) mod modify;
 pub(crate) mod mtext;
 pub(crate) mod offset;

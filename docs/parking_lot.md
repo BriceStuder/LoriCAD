@@ -70,7 +70,7 @@ Also: Override and Compare in the style manager, the angle between two lines as 
 
 ## Leaders and multileaders
 
-- MLEADER: DWG import, Properties editing, block content, several leader lines, spline leaders, MLEADEREDIT, MLEADERALIGN and MLEADERCOLLECT, overrides, annotation scale, ByBlock. The DXF follows AutoCAD 2018's layout but has not been opened in AutoCAD.
+- MLEADER: DWG import, Properties editing, block content, spline leaders, MLEADEREDIT's other options (text and content; Add Leader and Remove Leader are built, but pick no leader by a window or crossing, and a ghost of the removal is not shown), MLEADERALIGN and MLEADERCOLLECT, overrides, annotation scale, ByBlock. The DXF follows AutoCAD 2018's layout but has not been opened in AutoCAD. Checks still owed: Add Leader and Remove Leader were tried by hand on Windows (dark theme, English, 08-12-2026: two leaders added with the ghost and Enter, one removed by a click near it, Undo brought it back); not tried on Linux, in the light theme, with a spline, framed or turned multileader, or by the ribbon buttons (the German, French and Italian command names `MFUERUNGHINZU`, `AJOUTERLIGNEDEREPMULT`, `AGGIUNGIDIRETTRICE` and their Remove forms are my own wording, not AutoCAD's), and a DXF of a multileader with several lines opened in AutoCAD.
 - LEADER (legacy): follows its text, spline, tolerance and block annotations, Format, DWG import.
 
 ## Hatches

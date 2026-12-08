@@ -2,6 +2,7 @@
 //! ([`MLeaderStyle`]) and the sample the style dialogs preview.
 
 mod entity;
+mod lines;
 mod picture;
 mod place;
 mod restyle;
@@ -12,6 +13,7 @@ mod transform;
 pub use entity::{
     MLeader, MLeaderContent, MLeaderError, MLeaderLook, MLeaderText, MAX_LINES, MAX_LINE_POINTS,
 };
+pub use lines::LeaderRemoval;
 pub use place::place_text;
 pub use sample::sample;
 pub use style::{
