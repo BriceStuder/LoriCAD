@@ -4,6 +4,7 @@ use loricad_core::table::Merge;
 use loricad_core::{CellAlign, Table, TextStyleId};
 use serde::{Deserialize, Serialize};
 
+use super::attr_dto::ColorDto;
 use super::entity::{from_point, invalid, point, PointDto};
 use crate::FileError;
 
@@ -28,6 +29,9 @@ pub(super) struct TableDto {
     /// every cell has the default.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     aligns: Vec<u8>,
+    /// Each cell's fill, row by row; left out when no cell has one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    fills: Vec<Option<ColorDto>>,
 }
 
 fn standard() -> String {
@@ -62,6 +66,7 @@ impl TableDto {
                 .map(|m| [m.row, m.column, m.rows, m.columns])
                 .collect(),
             aligns: t.aligns.iter().map(|a| a.code()).collect(),
+            fills: t.fills.iter().map(|f| f.map(Into::into)).collect(),
         })
     }
 
@@ -94,6 +99,7 @@ impl TableDto {
                 })
                 .collect(),
             aligns,
+            fills: self.fills.iter().map(|f| f.map(Into::into)).collect(),
         };
         match t.validate() {
             Ok(()) => Ok(t),
@@ -127,6 +133,10 @@ mod tests {
         table = table
             .with_align(2, 1, loricad_core::CellAlign::BottomRight)
             .unwrap();
+        table.fills = (0..6)
+            .map(|i| (i % 2 == 0).then_some(loricad_core::Color::Rgb(255, 0, i)))
+            .collect();
+        table.fills[4] = Some(loricad_core::Color::Foreground);
         table.cells[3] = "Part".to_owned();
         let mut document = Document::default();
         document.add(Entity::Table(Box::new(table)));

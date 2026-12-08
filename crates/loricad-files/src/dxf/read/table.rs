@@ -42,6 +42,8 @@ pub(super) struct Tables {
     unplaced: u64,
     /// Merged blocks the cell records named that did not fit the table.
     refused_merges: u64,
+    /// The name of each table style by its handle (see `table_style.rs`).
+    pub(super) styles: HashMap<String, String>,
 }
 
 impl Tables {
@@ -218,6 +220,7 @@ impl Importer {
             style: loricad_core::TableStyle::standard().name,
             merges: Vec::new(),
             aligns: Vec::new(),
+            fills: Vec::new(),
         };
         let mut unplaced = 0;
         for piece in pieces.into_iter().flatten() {
@@ -242,7 +245,16 @@ impl Importer {
             }
         }
         self.tables.unplaced += unplaced;
-        let table = self.with_cell_records(table, record);
+        let mut table = self.with_cell_records(table, record);
+        // The table's style, by the handle it names, gives its fills.
+        let style = record
+            .text(342)
+            .and_then(|handle| self.tables.styles.get(handle))
+            .and_then(|name| self.document.table_style(name));
+        if let Some(style) = style {
+            table.fills = style.fills_for(&table);
+            table.style = style.name.clone();
+        }
         table.validate().ok().map(|()| table)
     }
 

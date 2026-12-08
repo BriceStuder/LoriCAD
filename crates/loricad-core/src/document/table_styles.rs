@@ -4,7 +4,7 @@
 //! table its text style and height (not its row and column sizes, which are
 //! the table's own once drawn).
 
-use crate::{Document, Entity, EntityId, Table, TextStyleId};
+use crate::{CellStyle, Document, Entity, EntityId, Table, TextStyleId};
 
 /// The name of the style every drawing has and that cannot be removed.
 pub const STANDARD: &str = "Standard";
@@ -16,6 +16,13 @@ pub struct TableStyle {
     pub text_height: f64,
     pub row_height: f64,
     pub column_width: f64,
+    /// The data, title and header cell styles, in that order (see
+    /// [`RowKind`](crate::RowKind)).
+    pub cells: [CellStyle; 3],
+    /// The first row is a data row, not a title.
+    pub title_suppressed: bool,
+    /// The row after the title is a data row, not a header.
+    pub header_suppressed: bool,
 }
 
 impl TableStyle {
@@ -26,16 +33,20 @@ impl TableStyle {
             text_height: 2.5,
             row_height: 8.0,
             column_width: 30.0,
+            cells: [CellStyle::default(); 3],
+            title_suppressed: false,
+            header_suppressed: false,
         }
     }
 
-    /// `table` in this style: its name, text style and text height. The
-    /// sizes of its rows and columns stay as they are.
+    /// `table` in this style: its name, text style, text height and the
+    /// fills of its rows. The sizes of its rows and columns stay as they are.
     pub fn applied_to(&self, table: &Table) -> Table {
         Table {
             style: self.name.clone(),
             text_style: self.text_style,
             text_height: self.text_height,
+            fills: self.fills_for(table),
             ..table.clone()
         }
     }
