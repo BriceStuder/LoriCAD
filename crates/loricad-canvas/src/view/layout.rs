@@ -315,6 +315,9 @@ impl View {
                     .viewports
                     .iter()
                     .rev()
+                    // A clipped viewport's box is not drawn: its outline,
+                    // an object, is clicked instead.
+                    .filter(|v| document.viewport_outline(layout.id, v).is_none())
                     .find(|v| !on_object && near_border(&v.paper_bounds(), paper, tolerance))
                     .map(|v| v.id);
                 out.border_hit = hit.is_some();

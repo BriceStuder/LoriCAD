@@ -80,6 +80,8 @@ impl LoriCADApp {
     /// something is selected.
     fn context_rows(&self) -> Vec<Row> {
         let selected = !self.state.selection().is_empty();
+        // Viewports picked on the sheet with no object: what applies to them.
+        let framed = !selected && self.state.viewport_picked();
         let locale = rust_i18n::locale();
         let label_of = |id: &str| {
             self.registry
@@ -184,6 +186,8 @@ impl LoriCADApp {
                     Kind::Item(Action::DeselectAll),
                 ),
             ]);
+        } else if framed {
+            rows.extend(viewport_rows());
         } else {
             rows.extend([
                 Row::rule(),
@@ -263,7 +267,11 @@ impl LoriCADApp {
             match action {
                 Action::Run(id) => self.run(id),
                 Action::SelectSimilar => self.state.select_similar(),
-                Action::DeselectAll => self.state.docs[self.state.active].selection.clear(),
+                Action::DeselectAll => {
+                    let doc = &mut self.state.docs[self.state.active];
+                    doc.selection.clear();
+                    doc.view.clear_selected_viewport();
+                }
             }
         }
         if picked.is_some() || outside || escape {
@@ -403,4 +411,27 @@ impl LoriCADApp {
             anchor,
         }
     }
+}
+/// The rows for viewports picked on the sheet with no object.
+fn viewport_rows() -> Vec<Row> {
+    vec![
+        Row::rule(),
+        Row::run(
+            Some(icons::CONTEXT_MODIFY_ERASE),
+            t!("Erase"),
+            "modify.erase",
+        ),
+        Row::run(Some(icons::MODIFY_MOVE), t!("Move"), "modify.move"),
+        Row::run(
+            Some(icons::MODIFY_COPY),
+            t!("Copy Selection"),
+            "modify.copy",
+        ),
+        Row::rule(),
+        Row::new(
+            Some(icons::CONTEXT_DESELECT_ALL),
+            t!("Deselect All"),
+            Kind::Item(Action::DeselectAll),
+        ),
+    ]
 }
