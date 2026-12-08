@@ -4,8 +4,9 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 
 use super::hub::Hub;
 use super::launch::{program_for, scopes_of, Env};
@@ -23,6 +24,8 @@ const TAIL_SHOWN: usize = 3;
 pub enum Status {
     /// Not started: switched off, or not yet looked at.
     Stopped,
+    /// Its Python packages are being installed before it starts.
+    Preparing,
     Running,
     /// It could not be started or it ended badly; the reason is a sentence.
     Failed(String),
@@ -55,6 +58,10 @@ impl Drop for Live {
     }
 }
 
+/// What the thread that makes a plugin's Python environment sends back: the
+/// Python to run it with, or why that could not be made.
+type Prepared = mpsc::Receiver<Result<PathBuf, super::venv::Failed>>;
+
 #[derive(Default)]
 pub struct Runner {
     hub: Arc<Hub>,
@@ -62,6 +69,11 @@ pub struct Runner {
     /// Plugins that ended, and how. A plugin here is not started again until
     /// it is switched off and on.
     ended: HashMap<String, Status>,
+    /// Plugins waiting for their Python packages.
+    preparing: HashMap<String, Prepared>,
+    /// Held while an environment is made: one at a time, so two pips never
+    /// write to one folder.
+    one_at_a_time: Arc<Mutex<()>>,
 }
 
 impl Runner {
@@ -71,12 +83,16 @@ impl Runner {
             hub,
             live: HashMap::new(),
             ended: HashMap::new(),
+            preparing: HashMap::new(),
+            one_at_a_time: Arc::default(),
         }
     }
 
     pub fn status(&self, id: &str) -> Status {
         if self.live.contains_key(id) {
             Status::Running
+        } else if self.preparing.contains_key(id) {
+            Status::Preparing
         } else {
             self.ended.get(id).cloned().unwrap_or(Status::Stopped)
         }
@@ -99,6 +115,7 @@ impl Runner {
             .live
             .keys()
             .chain(self.ended.keys())
+            .chain(self.preparing.keys())
             .filter(|id| !wanted.iter().any(|p| &p.id == *id))
             .cloned()
             .collect();
@@ -106,8 +123,28 @@ impl Runner {
             self.stop(&id);
         }
         for plugin in wanted {
-            if !self.live.contains_key(&plugin.id) && !self.ended.contains_key(&plugin.id) {
-                self.start(plugin, core, env);
+            if self.live.contains_key(&plugin.id) || self.ended.contains_key(&plugin.id) {
+                continue;
+            }
+            match self.preparing.get(&plugin.id).map(|rx| rx.try_recv()) {
+                None => self.begin(plugin, core, env),
+                Some(Err(mpsc::TryRecvError::Empty)) => {}
+                Some(Ok(Ok(python))) => {
+                    self.preparing.remove(&plugin.id);
+                    let env = Env {
+                        python,
+                        ..env.clone()
+                    };
+                    self.start(plugin, core, &env);
+                }
+                Some(failed) => {
+                    self.preparing.remove(&plugin.id);
+                    let why = match failed {
+                        Ok(Err(why)) => why.0,
+                        _ => "Its packages could not be prepared.".to_string(),
+                    };
+                    self.ended.insert(plugin.id.clone(), Status::Failed(why));
+                }
             }
         }
     }
@@ -142,6 +179,47 @@ impl Runner {
     pub fn stop(&mut self, id: &str) {
         self.live.remove(id);
         self.ended.remove(id);
+        // The thread making its packages finishes on its own; nothing waits for it.
+        self.preparing.remove(id);
+    }
+
+    /// Start a plugin now, or after its Python packages are in place.
+    fn begin(&mut self, plugin: &Plugin, core: &AutomationCore, env: &Env) {
+        let Ok(manifest) = &plugin.manifest else {
+            return;
+        };
+        if manifest.dependencies.is_empty() {
+            self.start(plugin, core, env);
+            return;
+        }
+        let Some(root) = env.venv_root.clone() else {
+            let why = "There is no folder to keep its packages in.".to_string();
+            self.ended.insert(plugin.id.clone(), Status::Failed(why));
+            return;
+        };
+        let (id, dir, deps, base) = (
+            plugin.id.clone(),
+            plugin.dir.clone(),
+            manifest.dependencies.clone(),
+            env.python.clone(),
+        );
+        let (tx, rx) = mpsc::channel();
+        let lock = Arc::clone(&self.one_at_a_time);
+        let spawned = std::thread::Builder::new()
+            .name("plugin-packages".into())
+            .spawn(move || {
+                let _one_at_a_time = lock.lock();
+                let _ = tx.send(super::venv::prepare(&root, &id, &base, &dir, &deps));
+            });
+        match spawned {
+            Ok(_) => {
+                self.preparing.insert(plugin.id.clone(), rx);
+            }
+            Err(e) => {
+                let why = format!("Its packages could not be prepared: {e}");
+                self.ended.insert(plugin.id.clone(), Status::Failed(why));
+            }
+        }
     }
 
     fn start(&mut self, plugin: &Plugin, core: &AutomationCore, env: &Env) {
@@ -276,11 +354,11 @@ fn watch<R: Read + Send + 'static>(stream: R, log: &Log) {
 
 /// A plugin is not given a console window of its own on Windows.
 #[cfg(windows)]
-fn no_window(command: &mut Command) {
+pub(super) fn no_window(command: &mut Command) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     command.creation_flags(CREATE_NO_WINDOW);
 }
 
 #[cfg(not(windows))]
-fn no_window(_: &mut Command) {}
+pub(super) fn no_window(_: &mut Command) {}

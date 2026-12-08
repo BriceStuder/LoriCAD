@@ -19,6 +19,8 @@ pub struct Env {
     pub run_dir: Option<PathBuf>,
     /// Where each plugin's own data folder is made, one folder per id.
     pub data_root: Option<PathBuf>,
+    /// Where the Python environments of plugins with dependencies are made.
+    pub venv_root: Option<PathBuf>,
 }
 
 impl Env {
@@ -37,6 +39,7 @@ impl Env {
             ),
             run_dir: loricad_api::instance::directory(),
             data_root: crate::profile::app_data().map(|d| d.join("plugin_data")),
+            venv_root: crate::profile::app_data().map(|d| d.join("plugin_venvs")),
         }
     }
 }

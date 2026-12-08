@@ -18,6 +18,7 @@ mod port;
 mod runner;
 #[cfg(test)]
 mod runner_tests;
+pub mod venv;
 
 pub use call::run as run_command;
 pub(crate) use conn::handle as handle_operation;

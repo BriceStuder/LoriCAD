@@ -98,6 +98,9 @@ impl LoriCADApp {
         match package::remove(&dir, user) {
             Ok(()) => {
                 self.state.settings.plugins_enabled.retain(|i| i != id);
+                if let Some(root) = &self.plugin_env.venv_root {
+                    crate::plugins::venv::forget(root, id);
+                }
                 format!("Removed {id}.")
             }
             Err(why) => format!("The plugin was not removed. {why}"),

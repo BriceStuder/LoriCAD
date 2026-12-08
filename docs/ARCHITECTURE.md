@@ -1662,6 +1662,25 @@ that. Building the MSI by hand needs that variable set to the file's Windows pat
 after `scripts/package.sh` has run. `test_deb.sh` and `test_appimage.sh` check
 the packaged Python starts and imports the package.
 
+Stage 4c (`plugins/venv.rs`, and `Runner::begin` in `runner.rs`):
+**dependencies**. A manifest's `dependencies` are plain pip requirements, at
+most 20 of at most 100 characters made of letters, digits and ` ._-[],<>=!~*`:
+web addresses, paths, options (`-r`, `--index-url`), `@` and markers are
+refused when the manifest is read, so a manifest cannot point pip elsewhere. A
+plugin without dependencies runs on the shipped Python as before. One with them
+gets a venv at `<profile>/plugin_venvs/<id>`, made by `python -m venv` from the
+shipped Python and filled by `pip install` the first time it is switched on
+(needs the internet). It runs on a thread, the page shows "Preparing", and the
+runner starts the plugin on the venv's Python when the thread reports. A plugin
+that brings a `wheels/` folder with `.whl` files installs from it alone
+(`--no-index --find-links`), so it works offline. A stamp file in the venv holds
+the base Python's path and the requirement list; if either differs the venv is
+made again (moving the install folder, or a new Python, does this). One
+environment is made at a time (a lock in the `Runner`); each step is cut off
+after 15 minutes; a failure removes the half-made venv and shows pip's last
+three lines on the page. Removing a plugin deletes its venv, not its
+`plugin_data`.
+
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
@@ -1677,7 +1696,7 @@ the packaged Python starts and imports the package.
    which waits for stage 4's bundled interpreter).
 4. Bundling the interpreter (4a, the `.zip` and `.tar.gz` built by
    `scripts/package.sh`: built; 4b, the MSI, `.deb` and AppImage: built, see
-   below; 4c, the per-plugin venv and dependencies).
+   below; 4c, the per-plugin venv and dependencies: built, see below).
 5. One bundled example plugin.
 6. Ribbon items, panels, events and extension data.
 

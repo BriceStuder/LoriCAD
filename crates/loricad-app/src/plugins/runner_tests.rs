@@ -23,6 +23,7 @@ fn env(root: &std::path::Path) -> Env {
         sdk: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../sdk/python")),
         run_dir: Some(root.join("run")),
         data_root: Some(root.join("data")),
+        venv_root: Some(root.join("venvs")),
     }
 }
 
@@ -160,5 +161,53 @@ fn a_plugin_that_cannot_be_used_is_never_started() {
     let mut runner = new_runner();
     runner.sync(&[bad], &["newer".to_string()], &core, &env);
     assert_eq!(runner.status("newer"), Status::Stopped);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_plugin_with_packages_waits_for_them_and_then_runs_with_them() {
+    let root = temp("deps");
+    let env = env(&root);
+    if !have_python(&env) {
+        return;
+    }
+    let has_venv = std::process::Command::new(&env.python)
+        .args(["-c", "import venv, ensurepip"])
+        .output()
+        .is_ok_and(|o| o.status.success());
+    if !has_venv {
+        return;
+    }
+    let core = AutomationCore::new(fresh_instance_id(), Box::new(|| {}));
+    let mut found = plugin(
+        &root,
+        "needy",
+        "",
+        "import sys, lcdemo
+sys.exit(0 if lcdemo.VALUE == 42 else 6)
+",
+    );
+    super::venv::tests::write_wheel(&found.dir.join("wheels"));
+    found.manifest = Manifest::parse(
+        "id = \"needy\"
+name = \"needy\"
+version = \"1\"
+api = 1
+entry = \"main.py\"
+dependencies = [\"lcdemo==1.0\"]
+",
+    );
+    let plugins = [found];
+    let mut runner = new_runner();
+    runner.sync(&plugins, &["needy".to_string()], &core, &env);
+    assert_eq!(runner.status("needy"), Status::Preparing);
+    let until = Instant::now() + Duration::from_secs(120);
+    while runner.status("needy") == Status::Preparing && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+        runner.sync(&plugins, &["needy".to_string()], &core, &env);
+    }
+    assert_eq!(runner.status("needy"), Status::Running);
+    let end = run_to_end(&mut runner, &core, "needy");
+    assert_eq!(end, Status::Finished, "{end:?}");
     let _ = std::fs::remove_dir_all(root);
 }

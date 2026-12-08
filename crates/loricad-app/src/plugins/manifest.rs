@@ -169,6 +169,17 @@ impl Manifest {
                 "Categories are at most {CATEGORIES_MAX} words of at most {CATEGORY_MAX} characters"
             )));
         }
+        if self.dependencies.len() > super::venv::DEPENDENCIES_MAX
+            || !self
+                .dependencies
+                .iter()
+                .all(|d| super::venv::requirement_ok(d))
+        {
+            return Err(ManifestError(format!(
+                "Dependencies are at most {} plain package names, such as \"shapely>=2\"",
+                super::venv::DEPENDENCIES_MAX
+            )));
+        }
         if !self.app_version.is_empty() && numbers(&self.app_version).is_empty() {
             return Err(ManifestError("The app_version must look like 0.5.0".into()));
         }

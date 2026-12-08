@@ -41,6 +41,7 @@ fn rig(name: &str, permissions: &str, script: &str) -> Option<Rig> {
         sdk: Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sdk/python")),
         run_dir: Some(root.join("run")),
         data_root: Some(root.join("data")),
+        venv_root: Some(root.join("venvs")),
     };
     let found = std::process::Command::new(&env.python)
         .arg("--version")

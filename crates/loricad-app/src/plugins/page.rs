@@ -115,6 +115,11 @@ fn row(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings, plugin: &Plugin, 
                             .color(theme.colors.text),
                     );
                 }
+                Status::Preparing => weak(
+                    ui,
+                    theme,
+                    &t!("Installing its Python packages. This needs the internet the first time."),
+                ),
                 Status::Stopped => {}
             }
         }
