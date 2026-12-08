@@ -9,21 +9,29 @@ back as a ``LoriCADError`` with the code ``scope_denied``.
 Only the standard library is used.
 """
 
+import collections
 import itertools
 import json
 import os
 import socket
 import struct
+import sys
+import traceback
 
 __all__ = [
     "API_VERSION",
+    "Cancelled",
+    "Command",
     "Connection",
     "LoriCADError",
+    "Point",
     "call",
+    "command",
     "connect",
     "documents",
     "entities",
     "layers",
+    "run",
     "selection",
 ]
 
@@ -54,6 +62,13 @@ SCOPES = {
     "entities.construct": _WRITE,
     "history.undo": _WRITE,
     "history.redo": _WRITE,
+    # Answered by the plugin's own connection; every plugin may read.
+    "plugin.register_command": _READ,
+    "plugin.next_call": _READ,
+    "plugin.prompt": _READ,
+    "plugin.add": _READ,
+    "plugin.say": _READ,
+    "plugin.finish": _READ,
     "selection.set": "ui.selection",
     "selection.request": "ui.selection",
     "commands.invoke": "command.invoke",
@@ -95,6 +110,10 @@ def _read_exactly(stream, count):
             raise LoriCADError("instance_gone", "LoriCAD closed the connection")
         data += chunk
     return data
+
+
+class Cancelled(LoriCADError):
+    """The user cancelled the command (Esc), or it ended: stop what you were doing."""
 
 
 class Connection:
@@ -153,7 +172,8 @@ class Connection:
         if response.get("ok"):
             return response.get("result")
         error = response.get("error") or {}
-        raise LoriCADError(
+        kind = Cancelled if error.get("code") == "cancelled" else LoriCADError
+        raise kind(
             error.get("code", "internal_error"),
             error.get("message", "the request failed"),
             error.get("retryable", False),
@@ -201,3 +221,150 @@ def layers(document_id):
 def selection(document_id):
     """What is selected in a drawing."""
     return call("selection.get", document_id=document_id)
+
+
+# ---------------------------------------------------------------------------
+# Commands: what the user types in LoriCAD, answered by a function here.
+
+Point = collections.namedtuple("Point", "x y")
+
+_commands = {}
+
+
+def _wire(point):
+    """A point as the app reads it: ``(x, y)``, a ``Point`` or ``{"x":, "y":}``."""
+    if isinstance(point, dict):
+        return {"x": float(point["x"]), "y": float(point["y"])}
+    x, y = point
+    return {"x": float(x), "y": float(y)}
+
+
+class Command:
+    """One run of a command: what the function receives. It asks the user
+    through the ``get_*`` methods (each waits for the answer) and adds to the
+    drawing with ``add``; everything added is put in the drawing as one undo
+    step when the function returns, and nothing is kept if it is cancelled or
+    raises."""
+
+    def __init__(self, connection, call_id):
+        self._connection = connection
+        self._id = call_id
+
+    def _ask(self, kind, message, **extra):
+        arguments = {"call_id": self._id, "kind": kind, "message": message}
+        arguments.update({k: v for k, v in extra.items() if v is not None})
+        return self._connection.call("plugin.prompt", arguments)
+
+    def get_point(self, message, base=None, default=None):
+        """Ask for a point; returns a ``Point``. ``base`` draws a rubber band."""
+        answer = self._ask(
+            "point",
+            message,
+            base=_wire(base) if base is not None else None,
+            default=_wire(default) if default is not None else None,
+        )
+        return Point(answer["point"]["x"], answer["point"]["y"])
+
+    def get_distance(self, message, base=None, default=None):
+        """Ask for a length (typed, or two points); returns a float."""
+        base = _wire(base) if base is not None else None
+        return self._ask("distance", message, base=base, default=default)["value"]
+
+    def get_angle(self, message, base=None, default=None):
+        """Ask for an angle; returns radians, counter-clockwise."""
+        base = _wire(base) if base is not None else None
+        return self._ask("angle", message, base=base, default=default)["value"]
+
+    def get_number(self, message, default=None):
+        return self._ask("number", message, default=default)["value"]
+
+    def get_string(self, message, default=None):
+        return self._ask("string", message, default=default)["value"]
+
+    def get_keyword(self, message, keywords, default=None):
+        """Ask the user to pick one of ``keywords``; returns the chosen one."""
+        return self._ask("keyword", message, keywords=list(keywords), default=default)["keyword"]
+
+    def say(self, text):
+        """Print a line on the command line."""
+        self._connection.call("plugin.say", {"call_id": self._id, "text": str(text)})
+
+    def add(self, *entities):
+        """Add entities, each a dict as ``entities.apply_batch`` takes:
+        ``{"geometry": {"type": "line", ...}, "attributes": {...}}``."""
+        self._connection.call("plugin.add", {"call_id": self._id, "entities": list(entities)})
+
+    def add_line(self, start, end, **attributes):
+        self.add(_entity({"type": "line", "start": _wire(start), "end": _wire(end)}, attributes))
+
+    def add_circle(self, center, radius, **attributes):
+        self.add(_entity({"type": "circle", "center": _wire(center), "radius": radius}, attributes))
+
+    def add_polyline(self, points, closed=False, **attributes):
+        geometry = {"type": "polyline", "points": [_wire(p) for p in points], "closed": closed}
+        self.add(_entity(geometry, attributes))
+
+    def add_rectangle(self, corner, opposite, **attributes):
+        geometry = {"type": "rectangle", "min": _wire(corner), "max": _wire(opposite)}
+        self.add(_entity(geometry, attributes))
+
+
+def _entity(geometry, attributes):
+    entity = {"geometry": geometry}
+    if attributes:
+        entity["attributes"] = attributes
+    return entity
+
+
+def command(name, label=None):
+    """Register a function as the command ``name`` (what the user types)::
+
+        @loricad.command("HELLO", "Say hello")
+        def hello(cmd):
+            cmd.say("Hello from a plugin")
+    """
+
+    def register(function):
+        _commands[name.strip().upper()] = (label or name, function)
+        return function
+
+    return register
+
+
+def _run_call(connection, call):
+    entry = _commands.get(call["command"].upper())
+    if entry is None:
+        connection.call("plugin.finish", {"call_id": call["call_id"], "error": "unknown command"})
+        return
+    cmd = Command(connection, call["call_id"])
+    try:
+        entry[1](cmd)
+    except Cancelled:
+        return  # the app has already ended the command
+    except Exception as error:  # a plugin's bug must not stop the plugin
+        traceback.print_exc(file=sys.stderr)
+        try:
+            connection.call("plugin.finish", {"call_id": call["call_id"], "error": str(error)})
+        except Cancelled:
+            pass
+        return
+    try:
+        connection.call("plugin.finish", {"call_id": call["call_id"]})
+    except Cancelled:
+        pass
+
+
+def run():
+    """Register the commands and serve them until LoriCAD stops this program."""
+    connection = connect()
+    for name, (label, _) in _commands.items():
+        connection.call("plugin.register_command", {"name": name, "label": label})
+    while True:
+        try:
+            reply = connection.call("plugin.next_call", {"wait_ms": 20000})
+        except LoriCADError as error:
+            if error.code == "instance_gone":
+                return
+            raise
+        if reply.get("call"):
+            _run_call(connection, reply["call"])

@@ -175,5 +175,10 @@ fn respond(socket: &Socket, grant_id: u64, frame: &[u8]) -> Response {
             ),
         );
     };
+    if let Some(plugin) = &socket.plugin {
+        if loricad_api::plugin_ops::is_plugin_operation(&request.operation) {
+            return crate::plugins::handle_operation(&plugin.port, &plugin.hub, &request);
+        }
+    }
     socket.link.submit(grant_id, request)
 }

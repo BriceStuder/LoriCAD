@@ -7,7 +7,9 @@ use std::io::{BufRead, BufReader, Read};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 
+use super::hub::Hub;
 use super::launch::{program_for, scopes_of, Env};
+use super::port::Port;
 use super::{Manifest, Plugin};
 use crate::automation::{AutomationCore, SocketServer};
 
@@ -34,6 +36,9 @@ struct Failure(String);
 type Log = Arc<Mutex<VecDeque<String>>>;
 
 struct Live {
+    id: String,
+    hub: Arc<Hub>,
+    port: Arc<Port>,
     child: Child,
     /// The socket the plugin talks to; it lives as long as the process.
     _socket: SocketServer,
@@ -42,6 +47,9 @@ struct Live {
 
 impl Drop for Live {
     fn drop(&mut self) {
+        // Its commands go, and any that is running ends.
+        self.hub.remove_port(&self.id);
+        self.port.close();
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -49,6 +57,7 @@ impl Drop for Live {
 
 #[derive(Default)]
 pub struct Runner {
+    hub: Arc<Hub>,
     live: HashMap<String, Live>,
     /// Plugins that ended, and how. A plugin here is not started again until
     /// it is switched off and on.
@@ -56,6 +65,15 @@ pub struct Runner {
 }
 
 impl Runner {
+    /// A runner whose plugins register their commands in `hub`.
+    pub fn new(hub: Arc<Hub>) -> Runner {
+        Runner {
+            hub,
+            live: HashMap::new(),
+            ended: HashMap::new(),
+        }
+    }
+
     pub fn status(&self, id: &str) -> Status {
         if self.live.contains_key(id) {
             Status::Running
@@ -130,7 +148,7 @@ impl Runner {
         let Ok(manifest) = &plugin.manifest else {
             return;
         };
-        match launch(plugin, manifest, core, env) {
+        match launch(plugin, manifest, core, env, &self.hub) {
             Ok(live) => {
                 self.live.insert(plugin.id.clone(), live);
             }
@@ -163,6 +181,7 @@ fn launch(
     manifest: &Manifest,
     core: &AutomationCore,
     env: &Env,
+    hub: &Arc<Hub>,
 ) -> Result<Live, Failure> {
     let run_dir = env
         .run_dir
@@ -170,13 +189,15 @@ fn launch(
         .ok_or_else(|| Failure("There is no runtime folder for the plugin's socket.".into()))?;
     loricad_api::instance::create_private_dir(run_dir)
         .map_err(|e| Failure(format!("The runtime folder cannot be made: {e}")))?;
-    let socket = SocketServer::start_plugin(
-        run_dir,
-        core,
+    let scopes = scopes_of(&manifest.permissions);
+    let port = Arc::new(Port::new(
+        &plugin.id,
         &manifest.name,
-        scopes_of(&manifest.permissions),
-    )
-    .map_err(|e| Failure(format!("The plugin's socket cannot be made: {e}")))?;
+        scopes.contains(&loricad_api::Scope::DrawingWrite),
+    ));
+    let socket =
+        SocketServer::start_plugin(run_dir, core, scopes, Arc::clone(&port), Arc::clone(hub))
+            .map_err(|e| Failure(format!("The plugin's socket cannot be made: {e}")))?;
     let program = program_for(&plugin.dir, &manifest.entry, &env.python);
     if !plugin.dir.join(&manifest.entry).is_file() {
         return Err(Failure(format!(
@@ -218,6 +239,9 @@ fn launch(
         watch(err, &log);
     }
     Ok(Live {
+        id: plugin.id.clone(),
+        hub: Arc::clone(hub),
+        port,
         child,
         _socket: socket,
         log,

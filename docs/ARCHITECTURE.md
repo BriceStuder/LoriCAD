@@ -1444,7 +1444,7 @@ The pieces under raster images are built: `IMAGEATTACH` places a picture and the
 - **The Image Manager** (`IMAGE`, alias `IM`, ribbon id `raster.manager`; automation `Denied`, a window) is a dialog (`app/image_manager.rs`) listing the drawing's picture definitions: name, status (Unloaded, Loading, Loaded, or why it cannot be shown), size in pixels, how many pictures show it and the saved path. Its buttons act on the selected line, each as one undo step through `AppState` methods in `raster_manage.rs` (testable without the window): **Unload** and **Load** flip the definition's `loaded` flag (its pictures stay, frame only, and the file is not read while unloaded); **Reload** loads it if needed and has the cache read the file again (`RasterCache::reload` forgets every texture made of it); **Detach** removes the definition and every picture that shows it; **Path...** points it at another file, which must be a picture of the same size (the drawing's pictures are placed by pixels) and is saved in the form `REFPATHTYPE` gives. The status of a definition no picture has drawn yet is found by looking for its file.
 - **The Raster tab** (`loricad-app/src/ribbon_def/raster.rs`, after Insert; an ordinary tab, not contextual) holds Attach and Image Manager (Reference), Clip, Adjust and Transparency (Edit), Frame and Quality (Display), named after AutoCAD's image commands. Attach runs `IMAGEATTACH` (the dialog), Image Manager runs `IMAGE`, Clip runs `IMAGECLIP`, Adjust runs `IMAGEADJUST`, Frame runs `IMAGEFRAME` and Quality runs `IMAGEQUALITY`; the other items show dimmed until their commands exist: `NOT_BUILT` in that file's test lists them, as on the Home tab, and the test fails when an item is both registered and listed or neither. Its icons are `RASTER_*` in `loricad-ui/src/icons.rs`.
 
-## Plugins (designed 08-12-2026; stages 1 and 2a built, plugins run but cannot add commands yet)
+## Plugins (designed 08-12-2026; stages 1, 2a and 2b built: plugins run, add commands and draw)
 
 Plugins are written in **Python**: the likeliest authors already know it, and
 the whole PyPI ecosystem (ezdxf, numpy, shapely) is available to them. They run
@@ -1544,9 +1544,42 @@ Running, Finished, or Failed with the exit code and the last three lines. A
 plugin that ended is not restarted until it is switched off and on. The Python
 package speaks the frames of `loricad-api` over a named pipe or Unix socket,
 picks each operation's scope, and has `call`, `documents`, `entities`, `layers`
-and `selection`. Not built: plugin-defined commands and prompts (stage 2b),
-because commands are `fn` pointers with `'static` ids and a plugin's would be
-made while the app runs.
+and `selection`.
+
+Stage 2b (`plugins/port.rs`, `hub.rs`, `call.rs`, `conn.rs`; the wire types are
+`loricad-api/src/plugin_ops.rs`): **plugin commands**. Built-in commands are
+`fn` pointers with `'static` ids, so a plugin's are not in the registry: a
+plugin registers a name (`plugin.register_command`: capitals, digits, `-`, `_`,
+up to 32, at most 32 per plugin) in the `Hub` (kept in `AutomationState`), and
+`cmd_submit` looks a typed name up there after the built-in names and system
+variables, so a built-in name always wins and a taken name is refused. The
+`plugin.*` operations are answered on the plugin's own connection thread
+(`conn::handle`, called from `connection.rs` before the core's queue), not on
+the UI thread. The plugin waits in `plugin.next_call` (up to 25 s at a time);
+when the user types its command, `AppState::start_plugin_command` starts an
+ordinary command thread through `start_command` with `call::run`, which hands the
+plugin a call and then serves its steps one at a time through the `Port`
+(an `mpsc` pair per call, each step carrying its reply channel):
+`plugin.prompt` asks the user through the `Editor` (`get_point`, `get_distance`,
+`get_angle`, `get_number`, `get_string`, `get_keyword`; a base point gives the
+rubber band), `plugin.say` prints on the command line, and `plugin.add`
+collects entities. **Nothing is drawn until `plugin.finish`**: the entities
+(validated as they arrive with the `entity_from_new` and `attributes_from` of the
+wire contract, hatches refused, at most 10,000) go in with the batch operation's
+own `add` inside one `ed.transaction`, so a command is **one undo step** named
+by its label, and Esc, the plugin dying, or its function raising leaves the
+drawing as it was (a raise says why on the command line). Esc during a prompt
+answers the plugin's pending call with the code `cancelled` (the SDK raises
+`loricad.Cancelled`) and ends the command; a step for a call that has ended gets
+the same answer. A command thread waiting on a plugin looks every 250 ms
+whether it was cancelled (an `ed.read` fails once it is), so a hung plugin
+costs Esc, not the app. A plugin that may not write (`permissions.write`) is
+refused at `plugin.add`. When a plugin stops, `Live`'s `Drop` removes its
+commands and closes its port, which ends any command it was running. The
+Python side is `@loricad.command(name, label)`, `loricad.run()` (registers,
+then serves calls until the app stops it) and a `Command` with `get_point`,
+`get_distance`, `get_angle`, `get_number`, `get_string`, `get_keyword`, `say`,
+`add`, `add_line`, `add_circle`, `add_polyline`, `add_rectangle`.
 
 ### Stages (one pull request each)
 
@@ -1556,7 +1589,7 @@ made while the app runs.
    plugin, the existing operations, status and errors in the page (built).
    (b) Commands a plugin registers, run by the user, with prompts (`get_point`
    and the rest) forwarded to the command line and canvas, and a plugin's
-   edits as one undo step.
+   edits as one undo step (built).
 3. Install from a folder or `.zip`, remove, reload, per-plugin venv.
 4. Bundling the interpreter in the release script and CI (a smoke plugin on
    Windows and Linux).

@@ -25,3 +25,17 @@ impl LoriCADApp {
         }
     }
 }
+
+impl crate::state::AppState {
+    /// The user typed the name of a command a plugin registered: run it as
+    /// the active command, which asks and draws through the plugin.
+    pub(crate) fn start_plugin_command(&mut self, command: crate::plugins::Registered) {
+        if self.home {
+            self.cmdline.say("Open a drawing first.");
+            return;
+        }
+        self.cmdline.echo_command(&command.name);
+        let name = command.name.clone();
+        self.start_command(&name, move |ed| crate::plugins::run_command(ed, command));
+    }
+}

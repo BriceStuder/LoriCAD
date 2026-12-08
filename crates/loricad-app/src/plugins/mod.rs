@@ -3,15 +3,26 @@
 //! starts each switched-on one as a program of its own (see "Plugins" in
 //! `docs/ARCHITECTURE.md`).
 
+mod call;
+#[cfg(test)]
+mod command_tests;
+mod conn;
 mod discover;
+mod hub;
 mod launch;
 mod manifest;
 pub mod page;
+mod port;
 mod runner;
 #[cfg(test)]
 mod runner_tests;
 
+pub use call::run as run_command;
+pub(crate) use conn::handle as handle_operation;
 pub use discover::{bundled_dir, discover, user_dir, Plugin, Source};
+pub use hub::Hub;
+pub use hub::Registered;
 pub use launch::Env;
 pub use manifest::{Manifest, Permissions, API_VERSION};
+pub(crate) use port::Port;
 pub use runner::{Runner, Status};

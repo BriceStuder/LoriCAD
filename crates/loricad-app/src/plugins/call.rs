@@ -1,0 +1,204 @@
+//! A plugin's command while it runs: the command thread the app starts when
+//! the user types the name. It hands the plugin's call over, then does what
+//! the plugin asks, one step at a time: ask the user for a point, say
+//! something, collect entities. What the plugin adds is kept back and put in
+//! the drawing as **one undo step** when the plugin says it is done, so
+//! cancelling (Esc) or a failing plugin leaves the drawing as it was.
+
+use std::collections::HashMap;
+use std::sync::mpsc::RecvTimeoutError;
+use std::sync::Arc;
+use std::time::Duration;
+
+use loricad_api::convert::{attributes_from, entity_from_new};
+use loricad_api::plugin_ops::{PromptArgs, PromptKind, ENTITIES_MAX};
+use loricad_api::write::{NewEntity, NewGeometry};
+use loricad_api::{ApiError, ErrorCode};
+use loricad_commands::{Cancelled, Editor, Options};
+use loricad_core::Point;
+use serde_json::{json, Value};
+
+use super::hub::Registered;
+use super::port::{Port, Step, What};
+
+/// How often a command waiting on its plugin looks to see it was cancelled.
+const LOOK: Duration = Duration::from_millis(250);
+
+/// Ends the call when the command thread does, however it ends.
+struct Ending<'a>(&'a Port, u64);
+
+impl Drop for Ending<'_> {
+    fn drop(&mut self) {
+        self.0.end(self.1);
+    }
+}
+
+/// Run `command` of a plugin as the active command.
+pub fn run(ed: &mut Editor, command: Registered) -> Result<(), Cancelled> {
+    let port = Arc::clone(&command.port);
+    let Some((call_id, steps)) = port.begin(&command.name) else {
+        ed.say("The plugin is not running.");
+        return Ok(());
+    };
+    let _ending = Ending(&port, call_id);
+    let mut added: Vec<NewEntity> = Vec::new();
+    loop {
+        match steps.recv_timeout(LOOK) {
+            Ok(step) => {
+                if let Flow::Done(end) = serve(ed, step, &mut added, command.label) {
+                    return end;
+                }
+            }
+            // A call that cannot reach the drawing any more is cancelled.
+            Err(RecvTimeoutError::Timeout) => ed.read(|_| ())?,
+            Err(RecvTimeoutError::Disconnected) => {
+                ed.say("The plugin stopped.");
+                return Ok(());
+            }
+        }
+    }
+}
+
+enum Flow {
+    Go,
+    Done(Result<(), Cancelled>),
+}
+
+fn cancelled() -> ApiError {
+    ApiError::new(ErrorCode::Cancelled, "The user cancelled the command.")
+}
+
+fn serve(ed: &mut Editor, step: Step, added: &mut Vec<NewEntity>, label: &'static str) -> Flow {
+    let Step { what, reply } = step;
+    match what {
+        What::Prompt(args) => match prompt(ed, &args) {
+            Ok(value) => {
+                let _ = reply.send(Ok(value));
+                Flow::Go
+            }
+            Err(Cancelled) => {
+                let _ = reply.send(Err(cancelled()));
+                Flow::Done(Err(Cancelled))
+            }
+        },
+        What::Add(list) => {
+            let result = collect(ed, added, list);
+            let count = added.len();
+            let _ = reply.send(result.map(|()| json!({ "pending": count })));
+            Flow::Go
+        }
+        What::Say(text) => {
+            ed.say(text);
+            let _ = reply.send(Ok(json!({})));
+            Flow::Go
+        }
+        What::Finish(Some(error)) => {
+            ed.say(format!("{label}: {error}"));
+            let _ = reply.send(Ok(json!({ "added": 0 })));
+            Flow::Done(Ok(()))
+        }
+        What::Finish(None) => {
+            let count = added.len();
+            let list = std::mem::take(added);
+            let done = commit(ed, label, list);
+            let _ = reply.send(done.map(|()| json!({ "added": count })));
+            Flow::Done(Ok(()))
+        }
+    }
+}
+
+/// Check what the plugin wants added now, so a mistake is the plugin's to
+/// hear about at once, and keep it for the end.
+fn collect(ed: &Editor, added: &mut Vec<NewEntity>, list: Vec<NewEntity>) -> Result<(), ApiError> {
+    if added.len() + list.len() > ENTITIES_MAX {
+        return Err(ApiError::new(
+            ErrorCode::PayloadTooLarge,
+            format!("A command may add at most {ENTITIES_MAX} entities."),
+        ));
+    }
+    let check = list.clone();
+    ed.read(move |doc| {
+        check.iter().try_for_each(|e| {
+            if matches!(e.geometry, NewGeometry::Hatch { .. }) {
+                return Err(ApiError::new(
+                    ErrorCode::InvalidArguments,
+                    "A plugin cannot add hatches yet.",
+                ));
+            }
+            entity_from_new(doc, &e.geometry)?;
+            if let Some(input) = &e.attributes {
+                attributes_from(doc, doc.new_object_attributes(), input)?;
+            }
+            Ok(())
+        })
+    })
+    .map_err(|Cancelled| cancelled())??;
+    added.extend(list);
+    Ok(())
+}
+
+fn commit(ed: &Editor, label: &'static str, list: Vec<NewEntity>) -> Result<(), ApiError> {
+    if list.is_empty() {
+        return Ok(());
+    }
+    ed.transaction(label, move |tx| {
+        let known = HashMap::new();
+        for entity in &list {
+            crate::automation::add_new_entity(tx, entity, &known).map_err(|_| Cancelled)?;
+        }
+        Ok(())
+    })
+    .map_err(|Cancelled| {
+        ApiError::new(
+            ErrorCode::OperationFailed,
+            "The entities could not be added; nothing was changed.",
+        )
+    })
+}
+
+fn point_of(value: &Value) -> Option<Point> {
+    Some(Point::new(
+        value.get("x")?.as_f64()?,
+        value.get("y")?.as_f64()?,
+    ))
+}
+
+/// Ask the user what the plugin wants to know.
+fn prompt(ed: &Editor, args: &PromptArgs) -> Result<Value, Cancelled> {
+    let base = args.base.map(|p| Point::new(p.x, p.y));
+    let number = args.default.as_ref().and_then(Value::as_f64);
+    let text = args.default.as_ref().and_then(Value::as_str);
+    match args.kind {
+        PromptKind::Point => {
+            let mut options = Options::<Point>::new(&args.message);
+            options.base = base;
+            options.default = args.default.as_ref().and_then(point_of);
+            let p = ed.get_point(options)?;
+            Ok(json!({ "point": { "x": p.x, "y": p.y } }))
+        }
+        PromptKind::Distance | PromptKind::Angle | PromptKind::Number => {
+            let mut options = Options::<f64>::new(&args.message);
+            options.base = base;
+            options.default = number;
+            let value = match args.kind {
+                PromptKind::Distance => ed.get_distance(options)?,
+                PromptKind::Angle => ed.get_angle(options)?,
+                _ => ed.get_number(options)?,
+            };
+            Ok(json!({ "value": value }))
+        }
+        PromptKind::String => {
+            let mut options = Options::<String>::new(&args.message);
+            options.default = text.map(str::to_owned);
+            Ok(json!({ "value": ed.get_string(options)? }))
+        }
+        PromptKind::Keyword => {
+            let mut options = Options::<String>::new(&args.message);
+            for word in &args.keywords {
+                options = options.keyword(word.clone(), word.clone());
+            }
+            options.default = text.map(str::to_owned);
+            Ok(json!({ "keyword": ed.get_keyword(options)? }))
+        }
+    }
+}

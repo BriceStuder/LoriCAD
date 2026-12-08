@@ -1,0 +1,151 @@
+//! Which commands the running plugins have registered. The command line looks
+//! a typed name up here when it is not a built-in one.
+
+use std::sync::{Arc, Mutex};
+
+use loricad_api::plugin_ops::{COMMANDS_MAX, LABEL_MAX, NAME_MAX};
+use loricad_api::{ApiError, ErrorCode};
+
+use super::port::Port;
+
+/// A command a plugin registered.
+#[derive(Clone)]
+pub struct Registered {
+    /// In capitals, as it is typed.
+    pub name: String,
+    /// Names the undo step. Kept for the rest of the run: a name for an undo
+    /// step has to live as long as the history, and only a handful are made.
+    pub label: &'static str,
+    pub port: Arc<Port>,
+}
+
+#[derive(Default)]
+pub struct Hub {
+    commands: Mutex<Vec<Registered>>,
+}
+
+fn refuse(message: impl Into<String>) -> ApiError {
+    ApiError::new(ErrorCode::InvalidArguments, message)
+}
+
+/// A command name in capitals, or why it cannot be one.
+pub fn clean_name(name: &str) -> Result<String, ApiError> {
+    let name = name.trim().to_uppercase();
+    let mut chars = name.chars();
+    let valid = matches!(chars.next(), Some(c) if c.is_ascii_uppercase())
+        && name.len() <= NAME_MAX
+        && chars.all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-' || c == '_');
+    if valid {
+        Ok(name)
+    } else {
+        Err(refuse(format!(
+            "A command name is 1 to {NAME_MAX} letters, digits, - or _, starting with a letter."
+        )))
+    }
+}
+
+impl Hub {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Vec<Registered>> {
+        self.commands.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Register `name` for `port`, or change its label when the same plugin
+    /// registers it again. A name another plugin has is refused.
+    pub fn register(&self, port: &Arc<Port>, name: &str, label: &str) -> Result<String, ApiError> {
+        let name = clean_name(name)?;
+        let label = label.trim();
+        if label.is_empty() || label.chars().count() > LABEL_MAX {
+            return Err(refuse(format!("A label is 1 to {LABEL_MAX} characters.")));
+        }
+        let mut commands = self.lock();
+        let mine = commands.iter().filter(|c| c.port.id == port.id).count();
+        if let Some(taken) = commands
+            .iter()
+            .find(|c| c.name == name && c.port.id != port.id)
+        {
+            return Err(refuse(format!(
+                "The name {name} is already used by the plugin {}.",
+                taken.port.name
+            )));
+        }
+        let known = commands
+            .iter()
+            .position(|c| c.name == name && c.port.id == port.id);
+        if known.is_none() && mine >= COMMANDS_MAX {
+            return Err(refuse(format!(
+                "A plugin may register at most {COMMANDS_MAX} commands."
+            )));
+        }
+        let label: &'static str = match known.map(|i| commands[i].label) {
+            Some(old) if old == label => old,
+            _ => Box::leak(label.to_owned().into_boxed_str()),
+        };
+        let entry = Registered {
+            name: name.clone(),
+            label,
+            port: Arc::clone(port),
+        };
+        match known {
+            Some(i) => commands[i] = entry,
+            None => commands.push(entry),
+        }
+        Ok(name)
+    }
+
+    /// The command the user typed, if a running plugin registered it.
+    pub fn find(&self, typed: &str) -> Option<Registered> {
+        let typed = typed.trim().trim_start_matches('_').to_uppercase();
+        self.lock().iter().find(|c| c.name == typed).cloned()
+    }
+
+    /// A plugin stopped: its commands go.
+    pub fn remove_port(&self, id: &str) {
+        self.lock().retain(|c| c.port.id != id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn port(id: &str) -> Arc<Port> {
+        Arc::new(Port::new(id, id, true))
+    }
+
+    #[test]
+    fn a_registered_command_is_found_by_any_case_and_leaves_with_its_plugin() {
+        let hub = Hub::default();
+        let p = port("a");
+        assert_eq!(hub.register(&p, "hello", "Say hello").unwrap(), "HELLO");
+        assert_eq!(hub.find("Hello").unwrap().label, "Say hello");
+        assert_eq!(hub.find("_hello").unwrap().name, "HELLO");
+        hub.remove_port("a");
+        assert!(hub.find("HELLO").is_none());
+    }
+
+    #[test]
+    fn the_same_plugin_may_change_a_label_but_another_may_not_take_the_name() {
+        let hub = Hub::default();
+        let (a, b) = (port("a"), port("b"));
+        hub.register(&a, "go", "One").unwrap();
+        hub.register(&a, "GO", "Two").unwrap();
+        assert_eq!(hub.find("go").unwrap().label, "Two");
+        assert!(hub.register(&b, "go", "Mine").is_err());
+    }
+
+    #[test]
+    fn bad_names_and_labels_and_too_many_commands_are_refused() {
+        let hub = Hub::default();
+        let p = port("a");
+        for name in ["", "1x", "a b", "a/b", &"a".repeat(33)] {
+            assert!(hub.register(&p, name, "L").is_err(), "{name:?}");
+        }
+        assert!(hub.register(&p, "ok", "").is_err());
+        assert!(hub.register(&p, "ok", &"x".repeat(41)).is_err());
+        for n in 0..COMMANDS_MAX {
+            hub.register(&p, &format!("c{n}"), "L").unwrap();
+        }
+        assert!(hub.register(&p, "one-too-many", "L").is_err());
+        assert!(hub.register(&p, "c0", "again").is_ok());
+    }
+}

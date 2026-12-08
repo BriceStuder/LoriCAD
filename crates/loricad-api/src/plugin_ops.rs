@@ -1,0 +1,104 @@
+//! The operations only a plugin's own connection may use: registering a
+//! command, waiting for the user to run it, and then, while it runs, asking
+//! the user for points and numbers and adding entities. They are answered by
+//! the connection itself (a plugin has a socket of its own), not through the
+//! queue the other operations use, so they carry no scope of their own: a
+//! plugin that may not change drawings is refused when it adds.
+
+use serde::Deserialize;
+
+use crate::entity::PointDto;
+use crate::write::NewEntity;
+
+pub const REGISTER_COMMAND: &str = "plugin.register_command";
+pub const NEXT_CALL: &str = "plugin.next_call";
+pub const PROMPT: &str = "plugin.prompt";
+pub const ADD: &str = "plugin.add";
+pub const SAY: &str = "plugin.say";
+pub const FINISH: &str = "plugin.finish";
+
+/// Longest a `plugin.next_call` waits before answering "nothing yet".
+pub const NEXT_CALL_WAIT_MAX_MS: u64 = 25_000;
+/// Most commands one plugin may register, and the longest name and label.
+pub const COMMANDS_MAX: usize = 32;
+pub const NAME_MAX: usize = 32;
+pub const LABEL_MAX: usize = 40;
+/// Most entities a command may have added before it finishes.
+pub const ENTITIES_MAX: usize = 10_000;
+
+/// Whether `operation` is one of these.
+pub fn is_plugin_operation(operation: &str) -> bool {
+    operation.starts_with("plugin.")
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegisterArgs {
+    /// What the user types: letters, digits, `-` and `_`, starting with a
+    /// letter; kept in capitals.
+    pub name: String,
+    /// What the undo list and the command line call it.
+    pub label: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NextCallArgs {
+    /// How long to wait, at most (`NEXT_CALL_WAIT_MAX_MS`).
+    #[serde(default)]
+    pub wait_ms: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PromptKind {
+    Point,
+    Distance,
+    /// Radians, counter-clockwise.
+    Angle,
+    Number,
+    String,
+    Keyword,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PromptArgs {
+    pub call_id: u64,
+    pub kind: PromptKind,
+    pub message: String,
+    /// Where a rubber band, a distance or an angle is measured from.
+    #[serde(default)]
+    pub base: Option<PointDto>,
+    /// The words that may be answered (a keyword prompt).
+    #[serde(default)]
+    pub keywords: Vec<String>,
+    /// Used when the user presses Enter: a number, a string, a keyword or a
+    /// point, to suit the kind.
+    #[serde(default)]
+    pub default: Option<serde_json::Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddArgs {
+    pub call_id: u64,
+    pub entities: Vec<NewEntity>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SayArgs {
+    pub call_id: u64,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FinishArgs {
+    pub call_id: u64,
+    /// Set when the plugin's function failed: nothing it added is kept, and
+    /// the user is told.
+    #[serde(default)]
+    pub error: Option<String>,
+}

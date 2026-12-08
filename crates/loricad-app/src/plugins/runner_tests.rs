@@ -25,6 +25,10 @@ fn env(root: &std::path::Path) -> Env {
     }
 }
 
+fn new_runner() -> Runner {
+    Runner::new(std::sync::Arc::default())
+}
+
 fn temp(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("lc_runner_{name}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -85,7 +89,7 @@ fn a_plugin_reads_through_its_own_socket_and_cannot_write_without_asking() {
     }
     let core = AutomationCore::new(fresh_instance_id(), Box::new(|| {}));
     let plugins = [plugin(&root, "reader", "", READS_AND_IS_REFUSED)];
-    let mut runner = Runner::default();
+    let mut runner = new_runner();
     runner.sync(&plugins, &["reader".to_string()], &core, &env);
     assert_eq!(runner.status("reader"), Status::Running);
     let end = run_to_end(&mut runner, &core, "reader");
@@ -112,7 +116,7 @@ fn a_plugin_that_fails_shows_what_it_printed() {
     let core = AutomationCore::new(fresh_instance_id(), Box::new(|| {}));
     let script = "import sys\nprint('about to fail')\nsys.exit(3)\n";
     let plugins = [plugin(&root, "broken", "", script)];
-    let mut runner = Runner::default();
+    let mut runner = new_runner();
     runner.sync(&plugins, &["broken".to_string()], &core, &env);
     let Status::Failed(why) = run_to_end(&mut runner, &core, "broken") else {
         panic!("it should have failed");
@@ -131,13 +135,13 @@ fn a_missing_program_and_a_missing_entry_are_failures_not_panics() {
     let mut env = env(&root);
     let plugins = [plugin(&root, "ghost", "", "")];
     std::fs::remove_file(plugins[0].dir.join("main.py")).unwrap();
-    let mut runner = Runner::default();
+    let mut runner = new_runner();
     runner.sync(&plugins, &["ghost".to_string()], &core, &env);
     assert!(matches!(runner.status("ghost"), Status::Failed(w) if w.contains("entry")));
 
     let plugins = [plugin(&root, "nopython", "", "print(1)")];
     env.python = root.join("no-such-python");
-    let mut runner = Runner::default();
+    let mut runner = new_runner();
     runner.sync(&plugins, &["nopython".to_string()], &core, &env);
     assert!(matches!(runner.status("nopython"), Status::Failed(w) if w.contains("not found")));
     let _ = std::fs::remove_dir_all(root);
@@ -152,7 +156,7 @@ fn a_plugin_that_cannot_be_used_is_never_started() {
     bad.manifest = Manifest::parse(
         "id = \"newer\"\nname = \"n\"\nversion = \"1\"\napi = 9\nentry = \"main.py\"\n",
     );
-    let mut runner = Runner::default();
+    let mut runner = new_runner();
     runner.sync(&[bad], &["newer".to_string()], &core, &env);
     assert_eq!(runner.status("newer"), Status::Stopped);
     let _ = std::fs::remove_dir_all(root);

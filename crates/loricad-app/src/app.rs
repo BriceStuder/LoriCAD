@@ -214,7 +214,9 @@ impl LoriCADApp {
                 crate::plugins::user_dir().as_deref(),
             ),
             plugins_rescan: false,
-            plugin_runner: crate::plugins::Runner::default(),
+            plugin_runner: crate::plugins::Runner::new(std::sync::Arc::clone(
+                &state.automation.plugin_hub,
+            )),
             plugin_env: crate::plugins::Env::detect(),
             units_direction: None,
             linetype_draft: None,

@@ -423,6 +423,10 @@ impl AppState {
         if self.sysvar_typed(t) {
             return None;
         }
+        if let Some(command) = self.automation.plugin_hub.find(t) {
+            self.start_plugin_command(command);
+            return None;
+        }
         self.cmdline
             .say(rust_i18n::t!("Unknown command \"%{name}\".", name = t));
         None

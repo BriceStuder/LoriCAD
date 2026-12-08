@@ -9,10 +9,14 @@ use super::core::Link;
 use super::grants::Grant;
 
 /// Who a plugin's socket admits, and with what.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(super) struct PluginSeat {
     pub(super) name: String,
     pub(super) scopes: Vec<Scope>,
+    /// Where its commands' calls and steps meet, and which commands the
+    /// running plugins have registered.
+    pub(super) port: std::sync::Arc<crate::plugins::Port>,
+    pub(super) hub: std::sync::Arc<crate::plugins::Hub>,
 }
 
 impl Link {

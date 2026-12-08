@@ -120,12 +120,15 @@ impl SocketServer {
     pub fn start_plugin(
         dir: &Path,
         core: &AutomationCore,
-        name: &str,
         scopes: Vec<loricad_api::Scope>,
+        port: Arc<crate::plugins::Port>,
+        hub: Arc<crate::plugins::Hub>,
     ) -> io::Result<Self> {
         let seat = PluginSeat {
-            name: name.to_owned(),
+            name: port.name.clone(),
             scopes,
+            port,
+            hub,
         };
         Self::bind(dir, core, HANDSHAKE_TIMEOUT, Some(seat))
     }
