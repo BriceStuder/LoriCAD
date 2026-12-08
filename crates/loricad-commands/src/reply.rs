@@ -5,7 +5,8 @@ use loricad_core::block::block_draft::BlockDraft;
 use loricad_core::block::values_draft::ValuesDraft;
 use loricad_core::block::{DataField, FieldDraft};
 use loricad_core::{
-    overkill, EntityId, ImageAdjustDraft, ImageAttachDraft, MText, Point, XrefAttachDraft, XrefPlan,
+    overkill, EntityId, ImageAdjustDraft, ImageAttachDraft, MText, Point, TableInsertDraft,
+    XrefAttachDraft, XrefPlan,
 };
 
 /// The button that closed the Block Definition dialog. The pick buttons hide
@@ -67,6 +68,8 @@ pub enum Reply {
     ImageAttach(Box<ImageAttachDraft>),
     /// The Image Adjust dialog, accepted.
     ImageAdjust(Box<ImageAdjustDraft>),
+    /// The Insert Table dialog, accepted.
+    TableInsert(Box<TableInsertDraft>),
     /// The label of a chosen keyword.
     Keyword(String),
     Selection(Vec<EntityId>),

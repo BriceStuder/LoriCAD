@@ -97,6 +97,7 @@ mod stretch;
 pub mod table;
 mod table_align;
 mod table_edit;
+mod table_insert;
 mod table_merge;
 mod table_picture;
 mod table_shape;
@@ -168,6 +169,7 @@ pub use single_line_text::{SingleLineText, TextAlignment, TextAlignmentMode};
 pub use spline::{KnotParameterization, Spline, SplineError, SplineFitData};
 pub use table::Table;
 pub use table_align::CellAlign;
+pub use table_insert::TableInsertDraft;
 pub use tangent::tangent_circle;
 pub use tangent_three::{circle_tangent_to_three, touchable_by_tangent_circle};
 pub use text_style::{
