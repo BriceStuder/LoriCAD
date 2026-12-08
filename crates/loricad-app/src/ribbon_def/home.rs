@@ -408,7 +408,6 @@ mod tests {
     const NOT_BUILT: &[&str] = &[
         "draw.gradient",
         "modify.blend",
-        "annotate.mleader_align",
         "annotate.mleader_collect",
         "block.eattedit",
         "inquiry.volume",

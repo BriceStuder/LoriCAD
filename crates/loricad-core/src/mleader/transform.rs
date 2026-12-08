@@ -135,7 +135,7 @@ impl MLeader {
 
     /// Points for which `inside` is true moved; with `with_landing`, the
     /// landing's start and the text as well.
-    fn moved_by(
+    pub(super) fn moved_by(
         &self,
         inside: impl Fn(Point) -> bool,
         with_landing: bool,
@@ -143,10 +143,12 @@ impl MLeader {
         dy: f64,
     ) -> MLeader {
         let mut moved = self.clone();
-        for (i, line) in moved.lines.iter_mut().enumerate() {
+        // Every line that ends where the landing starts goes with it.
+        let landing = self.landing_start();
+        for line in moved.lines.iter_mut() {
             let last = line.len().saturating_sub(1);
             for (j, p) in line.iter_mut().enumerate() {
-                let is_tail = i == 0 && j == last;
+                let is_tail = j == last && landing.is_some_and(|l| l == *p);
                 if inside(*p) || (is_tail && with_landing) {
                     *p = p.translated(dx, dy);
                 }

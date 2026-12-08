@@ -77,6 +77,7 @@ const EDITOR_ONLY: &[&str] = &[
     "match_props.rs",
     "measure_cmd.rs",
     "mleader_cmd.rs",
+    "mleader_align_cmd.rs",
     "mleader_edit_cmd.rs",
     "modify.rs",
     "mtext.rs",
