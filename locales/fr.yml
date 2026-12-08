@@ -3838,7 +3838,6 @@
 "May be difficult to see against the background": "Peut être difficile à voir sur ce fond"
 "Click to adjust it.": "Cliquer pour l'ajuster."
 "Click to use the automatic colour.": "Cliquer pour utiliser la couleur automatique."
-<<<<<<< HEAD
 "Top": "Haut"
 "Inside horizontal": "Intérieur horizontal"
 "Inside vertical": "Intérieur vertical"
@@ -3850,7 +3849,6 @@
 "Cell style:": "Style de cellule :"
 "Border": "Bordure"
 "Shown": "Visible"
-=======
 
 # Insert Table dialog
 "Insert Table": "Insérer un tableau"
@@ -3867,11 +3865,9 @@
 "First row cell style:": "Style de cellule de la première ligne :"
 "Second row cell style:": "Style de cellule de la deuxième ligne :"
 "All other row cell styles:": "Style de cellule de toutes les autres lignes :"
-"Header": "En-tête"
 "Specify second corner": "Spécifier le deuxième coin"
 "The number of columns is out of range.": "Le nombre de colonnes est hors limites."
 "The number of rows is out of range.": "Le nombre de lignes est hors limites."
 "The column width must be above zero.": "La largeur de colonne doit être supérieure à zéro."
 "The row height must be above zero.": "La hauteur de ligne doit être supérieure à zéro."
 "$-TABLE": "-TABLEAU"
->>>>>>> feat/table-style-export
