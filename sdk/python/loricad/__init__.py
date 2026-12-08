@@ -28,9 +28,11 @@ __all__ = [
     "call",
     "command",
     "connect",
+    "data_dir",
     "documents",
     "entities",
     "layers",
+    "plugin_dir",
     "run",
     "selection",
 ]
@@ -314,6 +316,20 @@ def _entity(geometry, attributes):
     if attributes:
         entity["attributes"] = attributes
     return entity
+
+
+def plugin_dir():
+    """The folder this plugin was installed in (read-only: an update replaces it)."""
+    return os.environ.get("LORICAD_PLUGIN_DIR") or os.getcwd()
+
+
+def data_dir():
+    """A folder of this plugin's own to keep settings and files in.
+
+    It is made before the plugin starts and kept when the plugin is updated or
+    removed from the list; ``None`` when the app could not make one.
+    """
+    return os.environ.get("LORICAD_DATA_DIR")
 
 
 def command(name, label=None):

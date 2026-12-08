@@ -88,6 +88,7 @@ impl LoriCADApp {
             .map(|c| (c.write, c.commands, c.files))
             .collect();
         let mut request = None;
+        let plugin_request = std::cell::RefCell::new(None);
         // As a window of its own the dialog is as big as the monitor allows,
         // not the main window; inside the main window, as that allows.
         let room = match crate::session::pops_out(self.state.settings.popout_windows) {
@@ -131,6 +132,8 @@ impl LoriCADApp {
                                 &crate::plugins::page::View {
                                     found: &self.plugins_known,
                                     runner: &self.plugin_runner,
+                                    icons: &self.plugin_icons,
+                                    request: &plugin_request,
                                 },
                                 &mut request,
                             );
@@ -158,21 +161,7 @@ impl LoriCADApp {
         });
 
         self.settings_tab = tab;
-        // The write switch is the user's, and takes effect at once.
-        {
-            let host = &self.automation.core;
-            for (row, was) in connections.iter().zip(&shown) {
-                if row.write != was.0 {
-                    host.set_write(row.id, row.write);
-                }
-                if row.commands != was.1 {
-                    host.set_commands(row.id, row.commands);
-                }
-                if row.files != was.2 {
-                    host.set_files(row.id, row.files);
-                }
-            }
-        }
+        self.apply_connection_switches(&connections, &shown);
         if let Some(request) = request {
             match request {
                 FolderRequest::Approve => draft.approve_folder(&mut *self.state.picker),
@@ -181,6 +170,10 @@ impl LoriCADApp {
                 }
             }
             // The list above was drawn before the folder came back.
+            ctx.request_repaint();
+        }
+        if let Some(asked) = plugin_request.into_inner() {
+            self.plugin_request(asked);
             ctx.request_repaint();
         }
         if !open {
@@ -201,6 +194,27 @@ impl LoriCADApp {
                 self.settings_draft = None;
             }
             None => self.settings_draft = Some(draft),
+        }
+    }
+
+    /// The write, command and file switches are the user's, and take effect
+    /// at once.
+    fn apply_connection_switches(
+        &self,
+        rows: &[crate::automation::ConnectionRow],
+        before: &[(bool, bool, bool)],
+    ) {
+        let host = &self.automation.core;
+        for (row, was) in rows.iter().zip(before) {
+            if row.write != was.0 {
+                host.set_write(row.id, row.write);
+            }
+            if row.commands != was.1 {
+                host.set_commands(row.id, row.commands);
+            }
+            if row.files != was.2 {
+                host.set_files(row.id, row.files);
+            }
         }
     }
 

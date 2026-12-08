@@ -217,6 +217,13 @@ fn launch(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    command.env("LORICAD_PLUGIN_DIR", &plugin.dir);
+    if let Some(data) = env.data_root.as_ref().map(|root| root.join(&plugin.id)) {
+        // Best effort: a plugin that needs the folder says so itself.
+        if std::fs::create_dir_all(&data).is_ok() {
+            command.env("LORICAD_DATA_DIR", data);
+        }
+    }
     if let Some(sdk) = &env.sdk {
         command.env("PYTHONPATH", sdk);
     }

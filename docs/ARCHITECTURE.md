@@ -1606,6 +1606,28 @@ then serves calls until the app stops it) and a `Command` with `get_point`,
 `get_distance`, `get_angle`, `get_number`, `get_string`, `get_keyword`, `say`,
 `add`, `add_line`, `add_circle`, `add_polyline`, `add_rectangle`.
 
+Stage 3 (`plugins/package.rs`, `icons.rs`, the page's buttons, and
+`app/plugins_update.rs`): **the `.lcplugin` package**. `package::install` takes
+a `.lcplugin` (zip) or a folder and unpacks it into a hidden `.installing-*`
+folder beside the plugins, never straight into place: every zip entry goes
+through `enclosed_name` (no `..`, no absolute paths), symlinks are refused in
+both forms, and the unpack is held to budgets (2,000 files, 200 MiB unpacked,
+100 MiB a file, an expansion ratio of 200 once a file passes 1 MiB), so a zip
+bomb stops early. The manifest is read at the root or in the one top folder, and
+must be format 1, a compatible API, no newer `app_version` than this build, and
+its entry and icon must exist. A bundled id is refused, an older version than
+the installed one is refused, and a newer one replaces it with a rollback if the
+move fails; the staging folder is always removed. `package::remove` deletes only
+inside the user's plugins folder. The page shows the icon (a PNG, shrunk to 64
+px on first use and cached in `Icons`; a letter tile without one), author and
+licence, **Install from file…**, **Install from folder…**, **Remove** (two
+clicks; user plugins only) and **Restart** (a running plugin). The page only
+records a `Request`; `plugin_request` does it once the page is drawn, rescans
+and says the result on the command line. A newly installed plugin is not
+switched on. Each plugin gets `LORICAD_PLUGIN_DIR` and `LORICAD_DATA_DIR` (made
+at `<profile>/plugin_data/<id>`, kept when the plugin is removed or updated),
+read in Python with `loricad.plugin_dir()` and `loricad.data_dir()`.
+
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
@@ -1616,9 +1638,9 @@ then serves calls until the app stops it) and a `Command` with `get_point`,
    and the rest) forwarded to the command line and canvas, and a plugin's
    edits as one undo step (built).
 3. The `.lcplugin` package: the new manifest fields and icon on the page,
-   install from a folder or a `.lcplugin` (needs the `zip` crate, MIT or
-   Apache), remove, reload, `plugin_dir()` and `data_dir()` in the Python
-   package, per-plugin venv.
+   install from a folder or a `.lcplugin`, remove, restart, `plugin_dir()` and
+   `data_dir()` in the Python package (built, except the per-plugin venv,
+   which waits for stage 4's bundled interpreter).
 4. Bundling the interpreter in the release script and CI (a smoke plugin on
    Windows and Linux).
 5. One bundled example plugin.

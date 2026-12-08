@@ -17,6 +17,8 @@ pub struct Env {
     pub sdk: Option<PathBuf>,
     /// The per-user runtime folder plugin sockets live in.
     pub run_dir: Option<PathBuf>,
+    /// Where each plugin's own data folder is made, one folder per id.
+    pub data_root: Option<PathBuf>,
 }
 
 impl Env {
@@ -34,6 +36,7 @@ impl Env {
                 std::env::var_os("LORICAD_SDK").as_deref(),
             ),
             run_dir: loricad_api::instance::directory(),
+            data_root: crate::profile::app_data().map(|d| d.join("plugin_data")),
         }
     }
 }

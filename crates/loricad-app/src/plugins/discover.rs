@@ -40,6 +40,9 @@ impl Plugin {
                 m.api,
                 super::manifest::API_VERSION
             )),
+            Ok(m) if !m.app_is_new_enough() => {
+                Some(format!("Needs LoriCAD {} or newer", m.app_version))
+            }
             Ok(_) => None,
         }
     }

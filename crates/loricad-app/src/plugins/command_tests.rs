@@ -40,6 +40,7 @@ fn rig(name: &str, permissions: &str, script: &str) -> Option<Rig> {
         python: python(None, std::env::var_os("LORICAD_PYTHON").as_deref()),
         sdk: Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sdk/python")),
         run_dir: Some(root.join("run")),
+        data_root: Some(root.join("data")),
     };
     let found = std::process::Command::new(&env.python)
         .arg("--version")

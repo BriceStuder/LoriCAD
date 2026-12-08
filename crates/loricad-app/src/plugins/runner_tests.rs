@@ -22,6 +22,7 @@ fn env(root: &std::path::Path) -> Env {
         python: python(None, std::env::var_os("LORICAD_PYTHON").as_deref()),
         sdk: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../sdk/python")),
         run_dir: Some(root.join("run")),
+        data_root: Some(root.join("data")),
     }
 }
 

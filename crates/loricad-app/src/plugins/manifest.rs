@@ -18,6 +18,9 @@ impl std::fmt::Display for ManifestError {
     }
 }
 
+/// The package schema this build reads (`format` in the manifest).
+pub const FORMAT: u32 = 1;
+
 /// The file name of a plugin's manifest, in the plugin's own folder.
 pub const MANIFEST_FILE: &str = "plugin.toml";
 
@@ -38,6 +41,9 @@ pub struct Permissions {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
+    /// The package schema (see [`FORMAT`]); left out means 1.
+    #[serde(default = "first_format")]
+    pub format: u32,
     /// Stable name the app keeps its settings under: lowercase letters,
     /// digits, `-` and `_`, starting with a letter.
     pub id: String,
@@ -56,6 +62,52 @@ pub struct Manifest {
     /// Python packages (pip requirement strings) the plugin needs.
     #[serde(default)]
     pub dependencies: Vec<String>,
+    /// Where it is described, and where its source is (web addresses).
+    #[serde(default)]
+    pub homepage: String,
+    #[serde(default)]
+    pub repository: String,
+    /// The licence's SPDX identifier, such as `MIT`.
+    #[serde(default)]
+    pub licence: String,
+    /// A PNG inside the plugin's folder, shown beside its name.
+    #[serde(default)]
+    pub icon: String,
+    /// A few words that say what it is for.
+    #[serde(default)]
+    pub categories: Vec<String>,
+    /// The oldest LoriCAD that runs it, as `0.5.0`.
+    #[serde(default)]
+    pub app_version: String,
+}
+
+fn first_format() -> u32 {
+    FORMAT
+}
+
+/// Most categories, and the longest.
+const CATEGORIES_MAX: usize = 8;
+const CATEGORY_MAX: usize = 24;
+
+/// The numbers at the start of a version (`0.5.0-dev` is `[0, 5, 0]`).
+pub fn numbers(version: &str) -> Vec<u64> {
+    version
+        .trim()
+        .split(['.', '-', '+'])
+        .map_while(|part| part.parse::<u64>().ok())
+        .collect()
+}
+
+/// Whether version `a` is older than `b`, comparing their numbers.
+pub fn older(a: &str, b: &str) -> bool {
+    let (mut a, mut b) = (numbers(a), numbers(b));
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    let len = a.len().max(b.len());
+    a.resize(len, 0);
+    b.resize(len, 0);
+    a < b
 }
 
 impl Manifest {
@@ -84,6 +136,42 @@ impl Manifest {
         if self.api == 0 {
             return Err(ManifestError("The api version must be 1 or more".into()));
         }
+        if self.format == 0 || self.format > FORMAT {
+            return Err(ManifestError(format!(
+                "It uses package format {}, and this version of LoriCAD reads format {FORMAT}",
+                self.format
+            )));
+        }
+        if !self.icon.is_empty() && !relative_path(&self.icon) {
+            return Err(ManifestError(format!(
+                "The icon \"{}\" must be a file inside the plugin's folder",
+                self.icon
+            )));
+        }
+        for (name, address) in [
+            ("homepage", &self.homepage),
+            ("repository", &self.repository),
+        ] {
+            if !address.is_empty()
+                && !address.starts_with("https://")
+                && !address.starts_with("http://")
+            {
+                return Err(ManifestError(format!("The {name} must be a web address")));
+            }
+        }
+        if self.categories.len() > CATEGORIES_MAX
+            || self
+                .categories
+                .iter()
+                .any(|c| c.trim().is_empty() || c.chars().count() > CATEGORY_MAX)
+        {
+            return Err(ManifestError(format!(
+                "Categories are at most {CATEGORIES_MAX} words of at most {CATEGORY_MAX} characters"
+            )));
+        }
+        if !self.app_version.is_empty() && numbers(&self.app_version).is_empty() {
+            return Err(ManifestError("The app_version must look like 0.5.0".into()));
+        }
         if !relative_path(&self.entry) {
             return Err(ManifestError(format!(
                 "The entry \"{}\" must be a file inside the plugin's folder",
@@ -96,6 +184,11 @@ impl Manifest {
     /// Whether this build can run it: it targets this API or an older one.
     pub fn compatible(&self) -> bool {
         self.api <= API_VERSION
+    }
+
+    /// Whether this LoriCAD is new enough for it.
+    pub fn app_is_new_enough(&self) -> bool {
+        self.app_version.is_empty() || !older(env!("CARGO_PKG_VERSION"), &self.app_version)
     }
 }
 
@@ -154,6 +247,54 @@ entry = "main.py"
     fn a_newer_api_is_read_but_not_compatible() {
         let text = GOOD.replace("api = 1", "api = 99");
         assert!(!Manifest::parse(&text).unwrap().compatible());
+    }
+
+    #[test]
+    fn the_package_fields_read_and_are_checked() {
+        let text = format!(
+            "{GOOD}format = 1
+homepage = \"https://example.org\"
+licence = \"MIT\"
+icon = \"icon.png\"
+categories = [\"measure\"]
+app_version = \"0.1.0\"
+"
+        );
+        let m = Manifest::parse(&text).unwrap();
+        assert_eq!((m.icon.as_str(), m.licence.as_str()), ("icon.png", "MIT"));
+        assert!(m.app_is_new_enough());
+        for bad in [
+            "format = 2",
+            "format = 0",
+            "icon = \"../icon.png\"",
+            "homepage = \"file:///etc\"",
+            "categories = [\"\"]",
+            "app_version = \"soon\"",
+        ] {
+            assert!(
+                Manifest::parse(&format!(
+                    "{GOOD}{bad}
+"
+                ))
+                .is_err(),
+                "{bad}"
+            );
+        }
+        let future = format!(
+            "{GOOD}app_version = \"99.0.0\"
+"
+        );
+        assert!(!Manifest::parse(&future).unwrap().app_is_new_enough());
+    }
+
+    #[test]
+    fn versions_compare_by_their_numbers() {
+        assert!(older("0.5.0", "0.10.0"));
+        assert!(older("1.2", "1.2.1"));
+        assert!(!older("1.2.0", "1.2"));
+        assert!(!older("0.5.0-dev", "0.5.0"));
+        assert!(!older("junk", "1.0"));
+        assert_eq!(numbers("0.5.0-dev"), [0, 5, 0]);
     }
 
     #[test]
