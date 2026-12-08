@@ -52,6 +52,7 @@ mod overkill_dialog;
 mod page_setup_dialog;
 mod panels;
 mod plot_dialog;
+mod plugins_update;
 mod power_select_dialog;
 mod properties_dialog;
 pub(crate) mod purge_dialog;
@@ -98,8 +99,12 @@ pub struct LoriCADApp {
     /// Working copy edited by the Settings dialog while it is open.
     settings_draft: Option<Settings>,
     settings_tab: usize,
-    /// The plugins found when the Settings dialog opened.
-    plugin_list: Option<Vec<crate::plugins::Plugin>>,
+    /// The plugins found at start and each time the Settings dialog opens.
+    plugins_known: Vec<crate::plugins::Plugin>,
+    /// Set when the dialog closes, so the next opening looks again.
+    plugins_rescan: bool,
+    plugin_runner: crate::plugins::Runner,
+    plugin_env: crate::plugins::Env,
     /// While Direction Control is open: the base angle to restore on Cancel.
     units_direction: Option<f64>,
     /// Working copy edited by the Linetype Manager while it is open.
@@ -204,7 +209,13 @@ impl LoriCADApp {
             theme,
             settings_draft: None,
             settings_tab: 0,
-            plugin_list: None,
+            plugins_known: crate::plugins::discover(
+                crate::plugins::bundled_dir().as_deref(),
+                crate::plugins::user_dir().as_deref(),
+            ),
+            plugins_rescan: false,
+            plugin_runner: crate::plugins::Runner::default(),
+            plugin_env: crate::plugins::Env::detect(),
             units_direction: None,
             linetype_draft: None,
             text_style_draft: None,

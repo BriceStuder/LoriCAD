@@ -1444,7 +1444,7 @@ The pieces under raster images are built: `IMAGEATTACH` places a picture and the
 - **The Image Manager** (`IMAGE`, alias `IM`, ribbon id `raster.manager`; automation `Denied`, a window) is a dialog (`app/image_manager.rs`) listing the drawing's picture definitions: name, status (Unloaded, Loading, Loaded, or why it cannot be shown), size in pixels, how many pictures show it and the saved path. Its buttons act on the selected line, each as one undo step through `AppState` methods in `raster_manage.rs` (testable without the window): **Unload** and **Load** flip the definition's `loaded` flag (its pictures stay, frame only, and the file is not read while unloaded); **Reload** loads it if needed and has the cache read the file again (`RasterCache::reload` forgets every texture made of it); **Detach** removes the definition and every picture that shows it; **Path...** points it at another file, which must be a picture of the same size (the drawing's pictures are placed by pixels) and is saved in the form `REFPATHTYPE` gives. The status of a definition no picture has drawn yet is found by looking for its file.
 - **The Raster tab** (`loricad-app/src/ribbon_def/raster.rs`, after Insert; an ordinary tab, not contextual) holds Attach and Image Manager (Reference), Clip, Adjust and Transparency (Edit), Frame and Quality (Display), named after AutoCAD's image commands. Attach runs `IMAGEATTACH` (the dialog), Image Manager runs `IMAGE`, Clip runs `IMAGECLIP`, Adjust runs `IMAGEADJUST`, Frame runs `IMAGEFRAME` and Quality runs `IMAGEQUALITY`; the other items show dimmed until their commands exist: `NOT_BUILT` in that file's test lists them, as on the Home tab, and the test fails when an item is both registered and listed or neither. Its icons are `RASTER_*` in `loricad-ui/src/icons.rs`.
 
-## Plugins (designed 08-12-2026; stage 1 built, nothing runs yet)
+## Plugins (designed 08-12-2026; stages 1 and 2a built, plugins run but cannot add commands yet)
 
 Plugins are written in **Python**: the likeliest authors already know it, and
 the whole PyPI ecosystem (ezdxf, numpy, shapely) is available to them. They run
@@ -1520,14 +1520,43 @@ Automation and Updates): a tick box per plugin, version, source, description,
 what it asks for, the reason when it cannot be used, and the two folders with
 Open folder. The ticks are `Settings::plugins_enabled` (ids). The list is read
 when the Settings dialog opens, so a plugin added meanwhile shows after
-reopening it. Nothing is started.
+reopening it.
+
+Stage 2a (`plugins/launch.rs`, `runner.rs`; the package is `sdk/python/loricad/`):
+a plugin that is switched on and usable is started when the setting is applied
+(and at start-up) as a program of its own and stopped when it is switched off or
+the app closes (`Live`'s `Drop` kills it). A `.py` entry runs as
+`python -u entry` in the plugin's folder; anything else is run as it is. The
+Python is `LORICAD_PYTHON`, else `python/` beside the exe, else the system's
+`python`/`python3`; the `loricad` package is found by `LORICAD_SDK`, else `sdk/`
+beside the exe, else (development builds only) the repository's `sdk/python`,
+and is put on `PYTHONPATH`. Each plugin gets **a socket of its own**
+(`SocketServer::start_plugin`, not published, so MCP clients never see it) and
+is handed `LORICAD_ENDPOINT`, `LORICAD_TOKEN` and `LORICAD_PLUGIN_ID` in its
+environment. The socket decides who connects: whatever name the hello carries,
+the connection is that plugin's, with the scopes its manifest asks for
+(`launch::scopes_of`: read always; `write` is drawing changes and selection;
+`commands`; `files`, still limited to the approved folders), as a `Grant` with
+`plugin: true` (left out of the Automation page's list and kept when the MCP
+socket stops). A plugin therefore uses the same operations as an MCP client,
+through the same checks. Its output is kept (40 lines) and the page shows
+Running, Finished, or Failed with the exit code and the last three lines. A
+plugin that ended is not restarted until it is switched off and on. The Python
+package speaks the frames of `loricad-api` over a named pipe or Unix socket,
+picks each operation's scope, and has `call`, `documents`, `entities`, `layers`
+and `selection`. Not built: plugin-defined commands and prompts (stage 2b),
+because commands are `fn` pointers with `'static` ids and a plugin's would be
+made while the app runs.
 
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
    enable flag saved in settings and nothing running yet (built).
-2. The runner and the `loricad` package: spawn, token, commands and prompts
-   over the existing host, status and errors shown in the page.
+2. (a) The runner and the `loricad` package: spawn, a socket and token per
+   plugin, the existing operations, status and errors in the page (built).
+   (b) Commands a plugin registers, run by the user, with prompts (`get_point`
+   and the rest) forwarded to the command line and canvas, and a plugin's
+   edits as one undo step.
 3. Install from a folder or `.zip`, remove, reload, per-plugin venv.
 4. Bundling the interpreter in the release script and CI (a smoke plugin on
    Windows and Linux).

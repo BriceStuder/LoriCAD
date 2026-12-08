@@ -17,6 +17,7 @@ use loricad_api::instance::{self, Descriptor};
 use loricad_api::API_VERSION;
 
 use super::core::{AutomationCore, Link};
+use super::plugin_link::PluginSeat;
 
 /// Most connections served at once; each has a thread.
 const MAX_CONNECTIONS: usize = 8;
@@ -29,6 +30,8 @@ pub(super) struct Socket {
     pub(super) link: Link,
     pub(super) token: String,
     pub(super) handshake_timeout: Duration,
+    /// Set for a plugin's own socket: who it admits, and with what.
+    pub(super) plugin: Option<PluginSeat>,
     connections: AtomicUsize,
     shutdown: AtomicBool,
 }
@@ -45,6 +48,8 @@ pub struct SocketServer {
     socket: Arc<Socket>,
     dir: PathBuf,
     endpoint: String,
+    /// Whether a descriptor was published in `dir` for programs to find.
+    published: bool,
 }
 
 fn random_hex(bytes: usize) -> io::Result<String> {
@@ -106,6 +111,42 @@ impl SocketServer {
         handshake_timeout: Duration,
     ) -> io::Result<Self> {
         sweep_stale(dir);
+        Self::bind(dir, core, handshake_timeout, None)
+    }
+
+    /// A socket for one plugin, which is not published: the plugin is handed
+    /// its endpoint and token when it is started. Whoever connects is that
+    /// plugin, with `scopes` (reading is always among them).
+    pub fn start_plugin(
+        dir: &Path,
+        core: &AutomationCore,
+        name: &str,
+        scopes: Vec<loricad_api::Scope>,
+    ) -> io::Result<Self> {
+        let seat = PluginSeat {
+            name: name.to_owned(),
+            scopes,
+        };
+        Self::bind(dir, core, HANDSHAKE_TIMEOUT, Some(seat))
+    }
+
+    /// Where a plugin connects.
+    pub fn endpoint(&self) -> &str {
+        &self.endpoint
+    }
+
+    /// The secret the plugin must show.
+    pub fn token(&self) -> &str {
+        &self.socket.token
+    }
+
+    fn bind(
+        dir: &Path,
+        core: &AutomationCore,
+        handshake_timeout: Duration,
+        plugin: Option<PluginSeat>,
+    ) -> io::Result<Self> {
+        let published = plugin.is_none();
         let instance_id = core.instance_id().to_owned();
         let token = random_hex(32)?;
         // Its own name each time: the core outlives the server, and a
@@ -119,20 +160,23 @@ impl SocketServer {
             link: core.link(),
             token: token.clone(),
             handshake_timeout,
+            plugin,
             connections: AtomicUsize::new(0),
             shutdown: AtomicBool::new(false),
         });
-        instance::write(
-            dir,
-            &Descriptor {
-                instance_id,
-                pid: std::process::id(),
-                app_version: env!("CARGO_PKG_VERSION").to_owned(),
-                api_versions: vec![API_VERSION],
-                endpoint: endpoint.clone(),
-                token,
-            },
-        )?;
+        if published {
+            instance::write(
+                dir,
+                &Descriptor {
+                    instance_id,
+                    pid: std::process::id(),
+                    app_version: env!("CARGO_PKG_VERSION").to_owned(),
+                    api_versions: vec![API_VERSION],
+                    endpoint: endpoint.clone(),
+                    token,
+                },
+            )?;
+        }
         let accepting = Arc::clone(&socket);
         std::thread::Builder::new()
             .name("automation-accept".into())
@@ -141,6 +185,7 @@ impl SocketServer {
             socket,
             dir: dir.to_owned(),
             endpoint,
+            published,
         })
     }
 }
@@ -148,9 +193,11 @@ impl SocketServer {
 impl Drop for SocketServer {
     fn drop(&mut self) {
         self.socket.shutdown.store(true, Ordering::Release);
-        instance::remove(&self.dir, self.socket.link.instance_id());
-        // Its connections are over; the in-app assistant's is not.
-        self.socket.link.release_outside();
+        if self.published {
+            instance::remove(&self.dir, self.socket.link.instance_id());
+            // Its connections are over; the in-app assistant's is not.
+            self.socket.link.release_outside();
+        }
         // Wake the accept loop so it sees the flag and ends.
         if let Ok(name) = socket_name(&self.endpoint) {
             let _ = Stream::connect(name);

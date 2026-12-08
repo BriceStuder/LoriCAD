@@ -45,7 +45,7 @@ pub fn page(
     index: usize,
     draft: &mut Settings,
     connections: &mut [crate::automation::ConnectionRow],
-    plugins: &[crate::plugins::Plugin],
+    plugins: &crate::plugins::page::View,
     request: &mut Option<FolderRequest>,
 ) {
     match index {

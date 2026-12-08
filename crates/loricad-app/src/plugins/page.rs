@@ -4,30 +4,37 @@ use eframe::egui;
 use loricad_ui::{widgets, Theme};
 use rust_i18n::t;
 
-use super::{Permissions, Plugin, Source};
+use super::{Permissions, Plugin, Runner, Source, Status};
 use crate::settings::Settings;
 
-pub fn page(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings, plugins: &[Plugin]) {
+/// What the page shows beside the settings: the plugins found and how each
+/// one is running.
+pub struct View<'a> {
+    pub found: &'a [Plugin],
+    pub runner: &'a Runner,
+}
+
+pub fn page(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings, view: &View) {
     widgets::group_box(ui, theme, &t!("Plugins"), |ui| {
         weak(
             ui,
             theme,
-            &t!("Plugins add commands to LoriCAD. They are programs that run as you, with no sandbox, so switch on only the ones you trust. Nothing is started yet: this version lists them and remembers your choice."),
+            &t!("Plugins add commands to LoriCAD. They are programs that run as you, with no sandbox, so switch on only the ones you trust. A plugin starts when you press OK or Apply, and stops when you switch it off."),
         );
-        if plugins.is_empty() {
+        if view.found.is_empty() {
             ui.add_space(4.0);
             weak(ui, theme, &t!("No plugins found."));
         }
-        for plugin in plugins {
+        for plugin in view.found {
             ui.add_space(6.0);
-            row(ui, theme, draft, plugin);
+            row(ui, theme, draft, plugin, view.runner);
         }
         ui.add_space(8.0);
         folders(ui, theme);
     });
 }
 
-fn row(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings, plugin: &Plugin) {
+fn row(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings, plugin: &Plugin, runner: &Runner) {
     let problem = plugin.problem();
     let mut on = draft.plugins_enabled.contains(&plugin.id) && problem.is_none();
     ui.horizontal(|ui| {
@@ -59,6 +66,18 @@ fn row(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings, plugin: &Plugin) 
                 weak(ui, theme, &m.description);
             }
             weak(ui, theme, &asks(&m.permissions));
+            match runner.status(&plugin.id) {
+                Status::Running => weak(ui, theme, &t!("Running")),
+                Status::Finished => weak(ui, theme, &t!("Finished")),
+                Status::Failed(why) => {
+                    ui.label(
+                        egui::RichText::new(format!("{} {why}", t!("Failed:")))
+                            .size(theme.font_size_small)
+                            .color(theme.colors.text),
+                    );
+                }
+                Status::Stopped => {}
+            }
         }
     });
 }

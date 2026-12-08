@@ -60,17 +60,17 @@ impl LoriCADApp {
     pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
         if !self.state.command_dialogs.settings_open {
             self.settings_draft = None;
-            self.plugin_list = None;
+            self.plugins_rescan = true;
             return;
         }
         // Looked for each time the dialog opens, so a plugin dropped into
         // its folder shows after closing and reopening Settings.
-        let plugins = self.plugin_list.take().unwrap_or_else(|| {
-            crate::plugins::discover(
+        if std::mem::take(&mut self.plugins_rescan) {
+            self.plugins_known = crate::plugins::discover(
                 crate::plugins::bundled_dir().as_deref(),
                 crate::plugins::user_dir().as_deref(),
-            )
-        });
+            );
+        }
         let mut draft = self
             .settings_draft
             .take()
@@ -128,7 +128,10 @@ impl LoriCADApp {
                                 i,
                                 &mut draft,
                                 &mut connections,
-                                &plugins,
+                                &crate::plugins::page::View {
+                                    found: &self.plugins_known,
+                                    runner: &self.plugin_runner,
+                                },
                                 &mut request,
                             );
                         });
@@ -155,7 +158,6 @@ impl LoriCADApp {
         });
 
         self.settings_tab = tab;
-        self.plugin_list = Some(plugins);
         // The write switch is the user's, and takes effect at once.
         {
             let host = &self.automation.core;

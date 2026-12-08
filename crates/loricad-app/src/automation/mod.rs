@@ -59,6 +59,7 @@ mod mutate;
 mod mutate_parse;
 #[cfg(test)]
 mod mutate_tests;
+mod plugin_link;
 mod policy;
 mod query;
 mod read;
