@@ -107,7 +107,7 @@ Written 2026-10-31. Update it when something is done or the plan changes: tick t
 - [x] Spline editing: trim, break and join (26-11-2026); extend, join with other kinds, offset, fillet, Lengthen for splines and PEDIT's vertex Tangent (27-11-2026, in the pull request that took the modify-command items off the parking lot).
 - [ ] Dimension depth: other arrowheads, styles with colours and linetypes, `DIMBREAK`, jogged radius and `ARC_DIMENSION` as real DXF, annotative scales.
 - [ ] Multileader depth (spline leaders, block content, MLEADEREDIT).
-- [ ] A plugin system for third-party commands; an AutoLISP-compatible subset is a stretch idea, not a promise.
+- [ ] A plugin system for third-party commands: Python, out of process, bundled and user-installed, with a Plugins page in Settings; planned 08-12-2026 in six stages (`docs/ARCHITECTURE.md`, "Plugins"). An AutoLISP-compatible subset is a stretch idea, not a promise.
 - [x] External references (xrefs), done 28-11-2026 (PRs #294 and #297): the model, `.lcad`, attach through the dialog and `-XREF`, the palette, the ribbon panel, markers, the `XREFTYPE`/`REFPATHTYPE`/`BINDTYPE`/`VISRETAIN`/`XCLIPFRAME` variables, Reload/Unload/Detach/Path, Bind/XBIND, XCLIP, references inside the source (loaded into the top reference's snapshot) and DXF/DWG import-export of references. What is left (a row and clip of their own for a nested reference, inverted clips, demand loading, notification and fade, the checks in the running app and in AutoCAD) is in `docs/parking_lot.md`.
 
 Dynamic blocks come last of these, and are built in stages that show a user nothing until the baseline is whole (see "Next steps").
@@ -129,6 +129,7 @@ What to build next, roughly in order, beside the phases above. The details of ea
 11. Raster images: the groundwork, `IMAGEATTACH` (command line) and painting the pixels are built (28-11-2026); `IMAGECLIP` is built (29-11-2026); the Attach Image dialog is built (29-11-2026); `IMAGEADJUST`, `IMAGEFRAME` and `IMAGEQUALITY` are built (29-11-2026); the Image Manager, Transparency and fade are built (29-11-2026); plotting pictures is built (29-11-2026); `DRAWORDER` reaches pictures (29-11-2026); next DXF, and the Raster Design-style tools: clean-up and deskew are built (29-11-2026); correction (`ALIGN`, `SCALE` Reference) and line vectorisation (`IMAGETRACE`) and raster snaps are built; circle and arc detection is built (29-11-2026); gap joining is built (29-11-2026); then rubber-sheet and DXF (`docs/parking_lot.md`, "Raster images").
 12. Housekeeping: make the Document mutators return `Result` and add progress indicators for long saves and exports.
 13. Verify native vector clipboard exchange across Windows CAD and illustration applications, especially EMF and additional AutoCAD releases.
+14. Plugins (planned 08-12-2026; design in `docs/ARCHITECTURE.md`, "Plugins"): (1) manifest, discovery and the Settings Plugins page; (2) the runner and the `loricad` Python package; (3) install from folder or `.zip`, per-plugin venv; (4) bundling a trimmed Python in releases, with a smoke plugin in CI; (5) a bundled example; (6) ribbon items, panels, events.
 
 ## Not now
 

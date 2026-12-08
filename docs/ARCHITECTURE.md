@@ -1444,7 +1444,7 @@ The pieces under raster images are built: `IMAGEATTACH` places a picture and the
 - **The Image Manager** (`IMAGE`, alias `IM`, ribbon id `raster.manager`; automation `Denied`, a window) is a dialog (`app/image_manager.rs`) listing the drawing's picture definitions: name, status (Unloaded, Loading, Loaded, or why it cannot be shown), size in pixels, how many pictures show it and the saved path. Its buttons act on the selected line, each as one undo step through `AppState` methods in `raster_manage.rs` (testable without the window): **Unload** and **Load** flip the definition's `loaded` flag (its pictures stay, frame only, and the file is not read while unloaded); **Reload** loads it if needed and has the cache read the file again (`RasterCache::reload` forgets every texture made of it); **Detach** removes the definition and every picture that shows it; **Path...** points it at another file, which must be a picture of the same size (the drawing's pictures are placed by pixels) and is saved in the form `REFPATHTYPE` gives. The status of a definition no picture has drawn yet is found by looking for its file.
 - **The Raster tab** (`loricad-app/src/ribbon_def/raster.rs`, after Insert; an ordinary tab, not contextual) holds Attach and Image Manager (Reference), Clip, Adjust and Transparency (Edit), Frame and Quality (Display), named after AutoCAD's image commands. Attach runs `IMAGEATTACH` (the dialog), Image Manager runs `IMAGE`, Clip runs `IMAGECLIP`, Adjust runs `IMAGEADJUST`, Frame runs `IMAGEFRAME` and Quality runs `IMAGEQUALITY`; the other items show dimmed until their commands exist: `NOT_BUILT` in that file's test lists them, as on the Home tab, and the test fails when an item is both registered and listed or neither. Its icons are `RASTER_*` in `loricad-ui/src/icons.rs`.
 
-## Plugins (design decision, not yet implemented)
+## Plugins (design decision, planned 08-12-2026, not yet implemented)
 
 Plugins are written in **Python**: the likeliest authors already know it, and
 the whole PyPI ecosystem (ezdxf, numpy, shapely) is available to them. They run
@@ -1452,8 +1452,71 @@ the whole PyPI ecosystem (ezdxf, numpy, shapely) is available to them. They run
 package and talks to the app over a local pipe. This keeps the app free of an
 embedded interpreter, lets a script block while waiting for the user
 (`p = get_point("Pick start")`), and means a crashing plugin cannot take the
-drawing down. Whether we bundle a Python or require the user's own is a
-packaging decision that does not change the API. No custom scripting language.
+drawing down. No custom scripting language.
+
+The contract is the wire protocol (`loricad-api`, the one the MCP host
+speaks), not Python. Python is the first SDK; a plugin whose manifest names any
+other program as its entry (Node, a compiled tool) works the same way.
+Languages considered and not chosen for now: embedded Lua (no install and
+sandboxable, but no geometry or DXF libraries; it could be added later over the
+same contract), WASM (a toolchain for every author, awkward blocking prompts),
+JavaScript, Rhai and Rust dynamic libraries (no stable ABI).
+
+### Packaging
+
+- A plugin is a folder: `plugin.toml` (id, name, version, author, `api`
+  version, `entry`, permissions, optional dependencies), its scripts and
+  optional icons.
+- **Bundled** plugins live in `plugins/` beside the exe; **user** plugins in
+  `plugins/` in the per-user config folder. Install is from a folder or a `.zip`
+  through the Plugins tab (Blender's way). A user plugin never replaces a
+  bundled one of the same id unless the user chooses it.
+- **Interpreter.** We ship a trimmed relocatable CPython from
+  python-build-standalone in `python/` beside the exe, on Windows and Linux
+  alike. A release script fetches the pinned build, checks its SHA-256 and
+  strips `test/`, `idlelib`, `tkinter`, `turtle`, documentation and (pip
+  aside) `ensurepip`. Aim: about 10 MB on Windows, 15 to 20 MB unpacked on Linux
+  (to be measured). The app looks for `python/` first and falls back to a
+  Python path set in Settings. Linux builds target an old glibc, so they run on
+  current distributions; only Linux Mint has been tried.
+- **Dependencies.** The bundled interpreter is never installed into. A plugin
+  that lists dependencies gets its own venv under the per-user config folder,
+  filled by pip from the Plugins tab on first enable (needs the network; a
+  plugin may vendor wheels for offline use). This also avoids PEP 668 "externally
+  managed" errors.
+- **The `loricad` Python package** ships with the app and is put on
+  `PYTHONPATH` for each plugin, so no `pip install` is needed for the SDK.
+
+### Running and trust
+
+- The app starts each enabled plugin as its own process with a pipe address and
+  a token in its environment. A crash or hang marks only that plugin as Error,
+  with the message shown.
+- Plugins run as the user's own code with no sandbox. They are off until
+  enabled; the first enable shows what it asks for. Permissions reuse the MCP
+  connection grants (read, write, commands, files). Bundled plugins are trusted
+  by location; user plugins show a warning.
+- What a plugin can add: commands first (registry id, label, aliases), then a
+  ribbon item and panels, event subscriptions and entity extension data.
+
+### Settings
+
+A **Plugins** page in the Settings dialog: a list with enable/disable, version,
+source (Bundled or User) and status (Running, Stopped, Error), a permissions
+line per plugin, and Install, Remove, Reload and Open folder. It follows the
+other pages (`settings_ui.rs`, a page file of its own).
+
+### Stages (one pull request each)
+
+1. Manifest parsing, discovery of the two folders and the Plugins page, with the
+   enable flag saved in settings and nothing running yet.
+2. The runner and the `loricad` package: spawn, token, commands and prompts
+   over the existing host, status and errors shown in the page.
+3. Install from a folder or `.zip`, remove, reload, per-plugin venv.
+4. Bundling the interpreter in the release script and CI (a smoke plugin on
+   Windows and Linux).
+5. One bundled example plugin.
+6. Ribbon items, panels, events and extension data.
 
 What the app must keep true so the API is cheap to add later:
 
