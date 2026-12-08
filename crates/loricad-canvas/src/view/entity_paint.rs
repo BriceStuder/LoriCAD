@@ -23,7 +23,7 @@ const LINEWEIGHT_PX_PER_MM: f32 = 6.0;
 const THINNEST_LINE_PX: f32 = 1.0;
 
 /// How wide a line of this lineweight is drawn.
-fn lineweight_px(weight: loricad_core::Lineweight) -> f32 {
+pub(super) fn lineweight_px(weight: loricad_core::Lineweight) -> f32 {
     (weight.mm() * LINEWEIGHT_PX_PER_MM).max(THINNEST_LINE_PX)
 }
 
@@ -165,7 +165,10 @@ impl View {
             Color::Rgb(r, g, b) => egui::Color32::from_rgb(r, g, b),
         };
         if let Entity::Table(t) = entity {
-            self.paint_table_fills(painter, rect, style, t);
+            let plain = !selection.contains(id) && hover != Some(*id) && !editing;
+            if self.paint_table(painter, rect, style, (document, object, line, plain), t) {
+                return;
+            }
         }
         if editing {
             let stroke = Stroke::new(self.line_px(document, object), line);

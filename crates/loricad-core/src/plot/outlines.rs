@@ -90,6 +90,10 @@ pub(super) fn object_outlines(
     tolerance: f64,
 ) -> Result<Vec<(Vec<Point>, bool)>, PlotError> {
     match object.dimension_picture() {
+        // A table with borders of its own has them as strokes of their own.
+        Some(_) if matches!(&object.entity, Entity::Table(t) if t.borders.is_some()) => {
+            outlines(&object.entity, tolerance)
+        }
         Some(picture) => dimension_outlines(&picture, tolerance),
         None => outlines(&object.entity, tolerance),
     }
@@ -138,7 +142,7 @@ pub(super) fn outlines(
         Entity::Dimension(d) => dimension_outlines(&d.picture(), tolerance)?,
         Entity::MLeader(m) => dimension_outlines(&m.picture(), tolerance)?,
         Entity::Leader(l) => dimension_outlines(&l.picture(), tolerance)?,
-        Entity::Table(t) => dimension_outlines(&t.picture(), tolerance)?,
+        Entity::Table(t) => dimension_outlines(&t.plain_picture(), tolerance)?,
         // The curves are shared with the linetype code.
         curve => curve_outlines(curve, tolerance, false)
             .map_err(|_| PlotError::TooDetailed)?
