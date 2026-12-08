@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build a release and assemble it as dist/LoriCAD-<version>-<os>/ plus an
 # archive of it: the app, the MCP program that must sit next to it, the icon
-# drawings it reads at start (icons/), the licence, the third-party licence
+# drawings it reads at start (icons/), the Python interpreter and the loricad
+# Python package plugins run on (python/, sdk/), the licence, the third-party licence
 # notices (needs cargo-about, see scripts/third_party.sh) and the MCP guide. Works
 # in Git Bash on Windows and on Linux.
 set -euo pipefail
@@ -25,6 +26,15 @@ cp LICENSE "dist/${name}/LICENSE"
 cp README.md "dist/${name}/README.md"
 cp docs/mcp.md "dist/${name}/MCP.md"
 cp -r assets/icons "dist/${name}/icons"
+# What plugins run on: a pinned, trimmed Python and the loricad package.
+bash scripts/fetch_python.sh "dist/${name}/python"
+mkdir -p "dist/${name}/sdk"
+cp -r sdk/python/loricad "dist/${name}/sdk/loricad"
+find "dist/${name}/sdk" -name __pycache__ -prune -exec rm -rf {} +
+case "$os" in windows) py="dist/${name}/python/python.exe" ;; *) py="dist/${name}/python/bin/python3" ;; esac
+# The shipped interpreter must start and the package must import under it,
+# or the release would carry plugins that cannot run.
+PYTHONPATH="dist/${name}/sdk" "$py" -c "import loricad, socket, json, venv, ssl; print('plugins: Python', loricad.API_VERSION)"
 # Also left in dist/ for the Windows installer, which reads it from there.
 bash scripts/third_party.sh "dist/THIRD-PARTY-LICENSES.txt"
 cp dist/THIRD-PARTY-LICENSES.txt "dist/${name}/THIRD-PARTY-LICENSES.txt"

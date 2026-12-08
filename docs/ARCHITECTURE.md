@@ -1628,6 +1628,22 @@ switched on. Each plugin gets `LORICAD_PLUGIN_DIR` and `LORICAD_DATA_DIR` (made
 at `<profile>/plugin_data/<id>`, kept when the plugin is removed or updated),
 read in Python with `loricad.plugin_dir()` and `loricad.data_dir()`.
 
+Stage 4a (`scripts/fetch_python.sh`, `scripts/package.sh`): the release
+archive carries `python/` and `sdk/loricad/` beside the program, where
+`launch::python` and `sdk_dir` already look. `fetch_python.sh` downloads the
+pinned python-build-standalone build (CPython 3.12.16, tag 20261201,
+`install_only_stripped`), checks its SHA-256 against the three values in the
+script (Windows x86-64, Linux x86-64 and aarch64), caches the download in
+`target/python-cache` and removes tests, IDLE, Tk, demos, `lib2to3`,
+`pydoc_data`, headers and the bundled `site-packages`; `ensurepip` and `venv`
+stay so a plugin's venv gets its own pip. **Measured: 39 MB unpacked on Windows**
+(the plan guessed 10), and the archive grew to 35 MB, mostly OpenSSL and SQLite
+DLLs and the standard library. To move Python, change the tag, version and three
+sums together. `package.sh` then starts the shipped interpreter with
+`PYTHONPATH=sdk` and imports `loricad`, `socket`, `json`, `venv` and `ssl`, so a
+release that cannot run plugins fails there (the release workflow runs it on
+both systems).
+
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
@@ -1641,8 +1657,9 @@ read in Python with `loricad.plugin_dir()` and `loricad.data_dir()`.
    install from a folder or a `.lcplugin`, remove, restart, `plugin_dir()` and
    `data_dir()` in the Python package (built, except the per-plugin venv,
    which waits for stage 4's bundled interpreter).
-4. Bundling the interpreter in the release script and CI (a smoke plugin on
-   Windows and Linux).
+4. Bundling the interpreter (4a, the `.zip` and `.tar.gz` built by
+   `scripts/package.sh`: built; 4b, the MSI, `.deb` and AppImage; 4c, the
+   per-plugin venv and dependencies).
 5. One bundled example plugin.
 6. Ribbon items, panels, events and extension data.
 
