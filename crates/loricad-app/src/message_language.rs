@@ -171,6 +171,7 @@ mod tests {
         "leader_cmd",
         "linetype_vars",
         "mleader_cmd",
+        "mleader_align_cmd",
         "mleader_edit_cmd",
         "mleader_style_table",
         "mtext",

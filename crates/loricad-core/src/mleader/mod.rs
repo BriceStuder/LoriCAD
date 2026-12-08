@@ -1,6 +1,7 @@
 //! Multileaders: the entity ([`MLeader`]), the style table's record
 //! ([`MLeaderStyle`]) and the sample the style dialogs preview.
 
+mod align;
 mod entity;
 mod lines;
 mod picture;
@@ -10,6 +11,7 @@ mod sample;
 mod style;
 mod transform;
 
+pub use align::{align_contents, AlignSpacing};
 pub use entity::{
     MLeader, MLeaderContent, MLeaderError, MLeaderLook, MLeaderText, MAX_LINES, MAX_LINE_POINTS,
 };
