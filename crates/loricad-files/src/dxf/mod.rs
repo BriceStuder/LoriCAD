@@ -96,7 +96,7 @@ fn write_document(
         .count();
     if tables > 0 {
         encoded.notes.push(format!(
-            "{tables} table{} written as plain lines and text: DXF export has no TABLE entity yet.",
+            "{tables} table{} written as ACAD_TABLE entities with their pictures as anonymous blocks and their styles as TABLESTYLE objects; merges and alignments are kept, fills, borders and number formats are not, and they have not been reopened in AutoCAD.",
             if tables == 1 { " was" } else { "s were" }
         ));
     }

@@ -180,7 +180,11 @@ pub(super) fn write_tables(
         out,
         h,
         "BLOCK_RECORD",
-        super::sheets(document).len() + 1 + ids.dim_blocks.len() + ids.blocks.len(),
+        super::sheets(document).len()
+            + 1
+            + ids.dim_blocks.len()
+            + ids.table_blocks.len()
+            + ids.blocks.len(),
     );
     let block_record = |out: &mut Out, name: &str, handle: u32, layout: u32, units: i64| {
         record(out, "BLOCK_RECORD", owner, "AcDbBlockTableRecord", handle);
@@ -193,7 +197,11 @@ pub(super) fn write_tables(
         block_record(out, &block_name(i), ids.records[i], ids.layouts[i], 0);
     }
     // In handle order, so the same drawing always writes the same file.
-    let mut dim_blocks: Vec<_> = ids.dim_blocks.values().collect();
+    let mut dim_blocks: Vec<_> = ids
+        .dim_blocks
+        .values()
+        .chain(ids.table_blocks.values())
+        .collect();
     dim_blocks.sort_by_key(|(_, handle)| *handle);
     for (name, record_handle) in dim_blocks {
         block_record(out, name, *record_handle, 0, 0);

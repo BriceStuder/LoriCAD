@@ -48,7 +48,7 @@ Gate commits on the real exit codes (don't pipe cargo into grep and then commit)
 
 ## Known gaps
 The full list, by area, is `docs/parking_lot.md`; check it before saying something is or is not built. The gaps that change how you work:
-- DWG is import only (no export, no layouts); DXF writes R12, or R2000 for layouts, blocks, ellipses, splines, hatches and text. The DXF we write for dimensions, multileaders, attributes and blocks has been checked with ezdxf, not opened in AutoCAD.
+- DWG is import only (no export, no layouts); DXF writes R12, or R2000 for layouts, blocks, ellipses, splines, hatches and text. The DXF we write for dimensions, multileaders, tables, attributes and blocks has been checked with ezdxf, not opened in AutoCAD.
 - Dimensions, multileaders (`MLEADER`), legacy `LEADER`, dynamic blocks beyond the parameter kinds in the parking lot, hatch gradients and associative arrays are baseline: the parking lot says what each lacks.
 - Fillet/chamfer variables are per user, not saved in the drawing.
 - Linux has been run only on Linux Mint; nothing has been seen on a real Wayland session (dialogs and panels never pop out as windows there: `session::pops_out`).

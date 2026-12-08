@@ -17,14 +17,11 @@ pub(super) fn is_real(d: &Dimension) -> bool {
         }
 }
 
-/// The drawing with each dimension that is not [`is_real`], and each table
-/// (DXF has no table we write yet), replaced by its picture, and how many
-/// dimensions were replaced. A drawing with none is borrowed,
-/// not copied.
+/// The drawing with each dimension that is not [`is_real`] replaced by its
+/// picture, and how many were replaced. A drawing with none is borrowed, not
+/// copied.
 pub(super) fn exploded(document: &Document) -> (Cow<'_, Document>, usize) {
-    let unsupported = |entity: &Entity| {
-        matches!(entity, Entity::Table(_)) || matches!(entity, Entity::Dimension(d) if !is_real(d))
-    };
+    let unsupported = |entity: &Entity| matches!(entity, Entity::Dimension(d) if !is_real(d));
     if !document.objects().iter().any(|o| unsupported(&o.entity)) {
         return (Cow::Borrowed(document), 0);
     }
@@ -39,12 +36,7 @@ pub(super) fn exploded(document: &Document) -> (Cow<'_, Document>, usize) {
                 .collect()
         })
     });
-    let tables = document
-        .objects()
-        .iter()
-        .filter(|o| matches!(o.entity, Entity::Table(_)))
-        .count();
-    (Cow::Owned(flat), replaced - tables)
+    (Cow::Owned(flat), replaced)
 }
 
 #[cfg(test)]
