@@ -1,8 +1,11 @@
 //! Table styles saved in the drawing (TABLESTYLE).
 
 use loricad_core::TableStyle;
-use loricad_core::{Document, TextStyleId};
+use loricad_core::{CellStyle, Document, TextStyleId};
 use serde::{Deserialize, Serialize};
+
+use super::attr_dto::ColorDto;
+use super::table_border::{cell_of, dto_of, BorderDto};
 
 #[derive(Serialize, Deserialize)]
 pub(super) struct TableStyleDto {
@@ -11,6 +14,22 @@ pub(super) struct TableStyleDto {
     text_height: f64,
     row_height: f64,
     column_width: f64,
+    /// The fill of the data, title and header cell styles; left out when
+    /// none has one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    fills: Vec<Option<ColorDto>>,
+    /// The six borders of each cell style, in the same order; left out when
+    /// all are plain.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    borders: Vec<Vec<BorderDto>>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    title_suppressed: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    header_suppressed: bool,
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
 }
 
 impl From<&TableStyle> for TableStyleDto {
@@ -21,6 +40,18 @@ impl From<&TableStyle> for TableStyleDto {
             text_height: s.text_height,
             row_height: s.row_height,
             column_width: s.column_width,
+            fills: if s.cells.iter().all(|c| c.fill.is_none()) {
+                Vec::new()
+            } else {
+                s.cells.iter().map(|c| c.fill.map(Into::into)).collect()
+            },
+            borders: if s.borders_for().is_none() {
+                Vec::new()
+            } else {
+                s.cells.iter().map(|c| dto_of(&c.borders)).collect()
+            },
+            title_suppressed: s.title_suppressed,
+            header_suppressed: s.header_suppressed,
         }
     }
 }
@@ -33,6 +64,12 @@ impl From<TableStyleDto> for TableStyle {
             text_height: dto.text_height,
             row_height: dto.row_height,
             column_width: dto.column_width,
+            cells: std::array::from_fn(|i| CellStyle {
+                fill: dto.fills.get(i).copied().flatten().map(Into::into),
+                borders: dto.borders.get(i).map(|b| cell_of(b)).unwrap_or_default(),
+            }),
+            title_suppressed: dto.title_suppressed,
+            header_suppressed: dto.header_suppressed,
         }
     }
 }
@@ -67,6 +104,16 @@ mod tests {
             text_height: 3.5,
             ..TableStyle::standard()
         };
+        let mut parts = parts;
+        parts.cells[0].fill = Some(loricad_core::Color::Rgb(0, 0, 255));
+        parts.cells[2].fill = Some(loricad_core::Color::Foreground);
+        parts.cells[0].borders[loricad_core::border::TOP] = loricad_core::Border {
+            visible: true,
+            weight: Some(loricad_core::Lineweight(70)),
+            colour: Some(loricad_core::Color::Rgb(255, 0, 0)),
+        };
+        parts.cells[1].borders[loricad_core::border::INSIDE_V].visible = false;
+        parts.header_suppressed = true;
         document.set_table_styles(vec![TableStyle::standard(), parts], "Parts");
         assert_eq!(roundtrip(&document), document);
     }

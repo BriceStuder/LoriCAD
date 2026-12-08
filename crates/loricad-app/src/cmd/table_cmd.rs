@@ -1,11 +1,11 @@
-//! TABLE: the number of columns and rows, the width of a column and the
-//! height of a row, then the top left corner. One undo step. The cells are
-//! empty; editing them, and a Table Style, are not built yet (see
-//! `docs/parking_lot.md`).
+//! TABLE: the Insert Table dialog (a table style, the number of columns and
+//! rows, the width of a column and the height of a row, and a point or a
+//! window to put it at), and `-TABLE`, which asks the same at the command
+//! line. One undo step. The cells are empty.
 
 use loricad_commands::{Cancelled, Editor, NumberOptions, PointOptions, Wording};
 use loricad_core::table::{MAX_COLUMNS, MAX_ROWS};
-use loricad_core::{Entity, Point, Table, TableStyle};
+use loricad_core::{Entity, Point, Table, TableInsertDraft, TableStyle};
 use loricad_ui::key;
 
 use crate::draw::add;
@@ -44,32 +44,86 @@ fn ask_size(ed: &Editor, prompt: &'static str, default: f64) -> Result<f64, Canc
     }
 }
 
-/// TABLE: the shape and size, then where it goes. It is in the current
+/// A table of `rows` by `columns` with its top left corner at `origin`, in `style`.
+fn table_at(
+    style: &TableStyle,
+    origin: Point,
+    rows: usize,
+    columns: usize,
+    height: f64,
+    width: f64,
+) -> Table {
+    style.applied_to(&Table::new(
+        origin,
+        rows,
+        columns,
+        height,
+        width,
+        style.text_height,
+        style.text_style,
+    ))
+}
+
+/// TABLE: the Insert Table dialog, then the point or window it asks for. The
+/// dialog starts on the current table style and its sizes.
+pub fn draw_table(ed: &mut Editor) -> Result<(), Cancelled> {
+    let style = ed.read(|doc| doc.current_table_style().clone())?;
+    let draft = ed.ask_table_insert(TableInsertDraft {
+        style: style.name.clone(),
+        window: false,
+        columns: COLUMNS,
+        column_width: style.column_width,
+        rows: ROWS,
+        row_height: style.row_height,
+    })?;
+    let chosen = draft.style.clone();
+    let style = ed
+        .read(move |doc| doc.table_style(&chosen).cloned())?
+        .unwrap_or(style);
+    let (rows, columns) = (draft.rows, draft.columns);
+    if !draft.window {
+        let (width, height) = (draft.column_width, draft.row_height);
+        let ghost_style = style.clone();
+        let origin = ed.get_point(PointOptions::new(key!("Specify insertion point")).ghost(
+            move |origin| {
+                let table = table_at(&ghost_style, origin, rows, columns, height, width);
+                vec![Entity::Table(Box::new(table))]
+            },
+        ))?;
+        let table = table_at(&style, origin, rows, columns, height, width);
+        return add(ed, Entity::Table(Box::new(table)), "Table");
+    }
+    let first = ed.get_point(PointOptions::new(key!("Specify first corner")))?;
+    let second = ed.get_corner(first, PointOptions::new(key!("Specify second corner")))?;
+    let (width, height) = ((second.x - first.x).abs(), (second.y - first.y).abs());
+    if width <= 0.0 || height <= 0.0 {
+        ed.say(key!("The window has no width or no height."));
+        return Err(Cancelled);
+    }
+    let (column_width, row_height) = draft.sizes_in(width, height);
+    let origin = Point::new(first.x.min(second.x), first.y.max(second.y));
+    let table = table_at(&style, origin, rows, columns, row_height, column_width);
+    add(ed, Entity::Table(Box::new(table)), "Table")
+}
+
+/// -TABLE: the shape and size, then where it goes. It is in the current
 /// table style, with its text style and height, and its sizes are
 /// what the width and height prompts start with.
-pub fn draw_table(ed: &mut Editor) -> Result<(), Cancelled> {
+pub fn draw_table_line(ed: &mut Editor) -> Result<(), Cancelled> {
     let style = ed.read(|doc| doc.current_table_style().clone())?;
     let columns = ask_count(ed, key!("Enter number of columns"), COLUMNS, MAX_COLUMNS)?;
     let rows = ask_count(ed, key!("Enter number of rows"), ROWS, MAX_ROWS)?;
     let width = ask_size(ed, key!("Specify column width"), style.column_width)?;
     let height = ask_size(ed, key!("Specify row height"), style.row_height)?;
     let ghost_style = style.clone();
-    let at = move |style: &TableStyle, origin: Point| {
-        style.applied_to(&Table::new(
-            origin,
-            rows,
-            columns,
-            height,
-            width,
-            style.text_height,
-            style.text_style,
-        ))
-    };
-    let origin = ed.get_point(
-        PointOptions::new(key!("Specify insertion point"))
-            .ghost(move |origin| vec![Entity::Table(Box::new(at(&ghost_style, origin)))]),
-    )?;
-    add(ed, Entity::Table(Box::new(at(&style, origin))), "Table")
+    let origin = ed.get_point(PointOptions::new(key!("Specify insertion point")).ghost(
+        move |origin| {
+            let table = table_at(&ghost_style, origin, rows, columns, height, width);
+            vec![Entity::Table(Box::new(table))]
+        },
+    ))?;
+    let table = table_at(&style, origin, rows, columns, height, width);
+    add(ed, Entity::Table(Box::new(table)), "Table")
 }
 
 #[cfg(test)]
@@ -81,13 +135,83 @@ mod tests {
 
     fn run(answers: &[Reply]) -> AppState {
         let mut state = AppState::new();
-        state.start_command("TABLE", draw_table);
+        state.start_command("-TABLE", draw_table_line);
         state.settle_command();
         for answer in answers {
             state.reply(answer.clone());
             state.settle_command();
         }
         state
+    }
+
+    fn dialog(window: bool) -> Reply {
+        Reply::TableInsert(Box::new(TableInsertDraft {
+            style: "Standard".to_owned(),
+            window,
+            columns: 4,
+            column_width: 20.0,
+            rows: 2,
+            row_height: 5.0,
+        }))
+    }
+
+    fn one_table(state: &AppState) -> Table {
+        let objects = state.session().document().objects();
+        assert_eq!(objects.len(), 1);
+        let Entity::Table(t) = &objects[0].entity else {
+            panic!("not a table");
+        };
+        (**t).clone()
+    }
+
+    #[test]
+    fn the_dialog_then_a_point_makes_one_table() {
+        let mut state = AppState::new();
+        state.start_command("TABLE", draw_table);
+        state.settle_command();
+        for answer in [dialog(false), Reply::Point(Point::new(10.0, 40.0))] {
+            state.reply(answer);
+            state.settle_command();
+        }
+        let t = one_table(&state);
+        assert_eq!((t.columns.len(), t.rows.len()), (4, 2));
+        assert_eq!((t.columns[0], t.rows[0]), (20.0, 5.0));
+        assert_eq!(t.origin, Point::new(10.0, 40.0));
+    }
+
+    #[test]
+    fn a_window_sets_the_sizes_and_the_top_left_corner() {
+        let mut state = AppState::new();
+        state.start_command("TABLE", draw_table);
+        state.settle_command();
+        // The corners are given bottom right first, then top left.
+        for answer in [
+            dialog(true),
+            Reply::Point(Point::new(100.0, 0.0)),
+            Reply::Point(Point::new(20.0, 30.0)),
+        ] {
+            state.reply(answer);
+            state.settle_command();
+        }
+        let t = one_table(&state);
+        assert_eq!((t.columns[0], t.rows[0]), (20.0, 15.0));
+        assert_eq!(t.origin, Point::new(20.0, 30.0));
+    }
+
+    #[test]
+    fn a_window_with_no_height_makes_nothing() {
+        let mut state = AppState::new();
+        state.start_command("TABLE", draw_table);
+        state.settle_command();
+        for answer in [
+            dialog(true),
+            Reply::Point(Point::new(0.0, 5.0)),
+            Reply::Point(Point::new(50.0, 5.0)),
+        ] {
+            state.reply(answer);
+            state.settle_command();
+        }
+        assert!(state.session().document().objects().is_empty());
     }
 
     #[test]
@@ -122,7 +246,7 @@ mod tests {
         };
         state.table_style_new(style).unwrap();
         state.table_style_set_current("Parts");
-        state.start_command("TABLE", draw_table);
+        state.start_command("-TABLE", draw_table_line);
         state.settle_command();
         // Columns and rows typed, the sizes accepted as offered.
         for answer in [

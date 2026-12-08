@@ -5,13 +5,14 @@
 //! The first corner is the top left of the table; the columns run along the
 //! table's own x direction and the rows downward from it, so a rotated table
 //! turns about that corner. Cells can be merged (`Merge`, in `table_merge.rs`).
-//! Not built: cell styles, borders of their own, a title or header row,
-//! formulas and data links, and several lines of text in a cell.
+//! Each cell's text sits at one of nine alignments (`CellAlign`). Not built:
+//! cell styles, borders of their own, a title or header row, formulas and
+//! data links, and several lines of text in a cell.
 
 use std::fmt;
 
 pub use crate::table_merge::Merge;
-use crate::{Bounds, Entity, Point, TextStyleId};
+use crate::{Bounds, CellAlign, Color, Entity, Point, TextStyleId};
 
 pub const MAX_ROWS: usize = 10_000;
 pub const MAX_COLUMNS: usize = 1_000;
@@ -37,6 +38,15 @@ pub struct Table {
     pub style: String,
     /// The blocks of cells made one, none overlapping (see [`Merge`]).
     pub merges: Vec<Merge>,
+    /// How each cell's text sits in it, row by row: empty (every cell at the
+    /// middle left) or one for each cell.
+    pub aligns: Vec<CellAlign>,
+    /// The fill of each cell, row by row: empty (no cell is filled) or one
+    /// for each cell. A merged block takes its top left cell's.
+    pub fills: Vec<Option<Color>>,
+    /// The borders its style gave it, by the kind of each row; none draws
+    /// the plain grid in the table's own colour and lineweight.
+    pub borders: Option<crate::TableBorders>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,6 +107,9 @@ impl Table {
             text_style,
             style: crate::document::table_styles::STANDARD.to_owned(),
             merges: Vec::new(),
+            aligns: Vec::new(),
+            fills: Vec::new(),
+            borders: None,
         }
     }
 
@@ -123,6 +136,11 @@ impl Table {
             || self.rows.iter().any(|h| *h <= 0.0)
         {
             return Err(TableError::BadSize);
+        }
+        if (!self.aligns.is_empty() && self.aligns.len() != self.cells.len())
+            || (!self.fills.is_empty() && self.fills.len() != self.cells.len())
+        {
+            return Err(TableError::BadCells);
         }
         if self.cells.len() != self.rows.len() * self.columns.len() {
             return Err(TableError::BadCells);

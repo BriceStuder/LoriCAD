@@ -1,6 +1,6 @@
 //! Asking the app to open the image dialogs.
 
-use loricad_core::{ImageAdjustDraft, ImageAttachDraft};
+use loricad_core::{ImageAdjustDraft, ImageAttachDraft, TableInsertDraft};
 
 use loricad_core::key;
 
@@ -25,6 +25,17 @@ impl Editor {
         prompt.image_adjust = Some(Box::new(draft));
         match self.ask(prompt)? {
             Reply::ImageAdjust(draft) => Ok(*draft),
+            _ => Err(Cancelled),
+        }
+    }
+
+    /// Open the Insert Table dialog on `draft`; the answer is what OK held.
+    pub fn ask_table_insert(&self, draft: TableInsertDraft) -> Result<TableInsertDraft, Cancelled> {
+        let options = Options::<()>::new(key!("Insert Table"));
+        let mut prompt = Prompt::new(Wants::TableInsertDialog, &options, None);
+        prompt.table_insert = Some(Box::new(draft));
+        match self.ask(prompt)? {
+            Reply::TableInsert(draft) => Ok(*draft),
             _ => Err(Cancelled),
         }
     }

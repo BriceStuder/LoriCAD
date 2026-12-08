@@ -47,6 +47,9 @@ pub(super) fn write_objects(
     if leaders {
         entries.push(("ACAD_MLEADERSTYLE".to_owned(), ids.mleader_dict));
     }
+    if !ids.table_styles.is_empty() {
+        entries.push(("ACAD_TABLESTYLE".to_owned(), ids.table_dict));
+    }
     if let Some((handle, _)) = marker {
         entries.push((crate::dxf::block_file::MARKER_KEY.to_owned(), handle));
     }
@@ -116,6 +119,9 @@ pub(super) fn write_objects(
     }
     if leaders {
         super::mleader::styles(out, ids, document, root)?;
+    }
+    if !ids.table_styles.is_empty() {
+        super::table_style::write(out, ids, document, root)?;
     }
     for (id, handles) in &ids.clips {
         let Some(object) = document.object(*id) else {

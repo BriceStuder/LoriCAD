@@ -51,6 +51,7 @@ mod select_paint;
 mod snap_choice;
 mod snap_marker;
 mod sweep;
+mod table_paint;
 mod text_paint;
 #[cfg(test)]
 mod text_paint_tests;

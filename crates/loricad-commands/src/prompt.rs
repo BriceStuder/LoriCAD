@@ -9,8 +9,8 @@ use loricad_core::block::block_draft::BlockDraft;
 use loricad_core::block::values_draft::ValuesDraft;
 use loricad_core::block::FieldDraft;
 use loricad_core::{
-    overkill, Entity, EntityId, ImageAdjustDraft, ImageAttachDraft, MText, Point, XrefAttachDraft,
-    XrefLoadRequest,
+    overkill, Entity, EntityId, ImageAdjustDraft, ImageAttachDraft, MText, Point, TableInsertDraft,
+    XrefAttachDraft, XrefLoadRequest,
 };
 
 pub use crate::answer::{Answer, NumberOrPoint, Picked, Swept};
@@ -399,10 +399,10 @@ pub struct Prompt {
     pub xref_load: Option<Box<XrefLoadRequest>>,
     /// For [`Wants::XrefAttachDialog`]: what it opens with.
     pub xref_attach: Option<Box<XrefAttachDraft>>,
-    /// For [`Wants::ImageAttachDialog`]: what it opens with.
+    /// For the Image Attach, Image Adjust and Insert Table dialogs: what each opens with.
     pub image_attach: Option<Box<ImageAttachDraft>>,
-    /// For [`Wants::ImageAdjustDialog`]: what it opens with.
     pub image_adjust: Option<Box<ImageAdjustDraft>>,
+    pub table_insert: Option<Box<TableInsertDraft>>,
 }
 
 impl Prompt {
@@ -444,6 +444,7 @@ impl Prompt {
             xref_attach: None,
             image_attach: None,
             image_adjust: None,
+            table_insert: None,
         }
     }
 }

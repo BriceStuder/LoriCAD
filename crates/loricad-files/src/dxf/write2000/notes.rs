@@ -19,7 +19,14 @@ pub(super) fn notes(document: &Document) -> Vec<String> {
         .objects()
         .iter()
         .any(|o| matches!(o.entity, Entity::MText(_) | Entity::Text(_)));
+    let tables = document
+        .objects()
+        .iter()
+        .any(|o| matches!(o.entity, Entity::Table(_)));
     let why = match (document.layouts().is_empty(), has(false), has(true)) {
+        (true, false, false) if tables && !hatches => {
+            "Written as DXF 2000 so that tables are kept (DXF R12 has none)."
+        }
         (true, false, false) if !document.blocks().is_empty() && !texts && !hatches => {
             "Written as DXF 2000 so that blocks are kept (DXF R12 has no BLOCK_RECORD table)."
         }

@@ -3,7 +3,7 @@
 use loricad_commands::Command;
 
 use crate::state::AppState;
-use crate::table_cmd::draw_table;
+use crate::table_cmd::{draw_table, draw_table_line};
 use crate::table_edit_cmd::edit_table_cell;
 use crate::table_merge_cmd::{merge_table_cells, unmerge_table_cell};
 use crate::table_shape_cmd::{table_column, table_row};
@@ -14,6 +14,11 @@ pub fn commands() -> Vec<Command<AppState>> {
             s.start_command("TABLE", draw_table)
         })
         .checked(|s| s.is_running("TABLE"))
+        .transparent(),
+        Command::new("annotate.table_line", "-TABLE", |s: &mut AppState| {
+            s.start_command("-TABLE", draw_table_line)
+        })
+        .checked(|s| s.is_running("-TABLE"))
         .transparent(),
         Command::new(
             "annotate.tableedit",
