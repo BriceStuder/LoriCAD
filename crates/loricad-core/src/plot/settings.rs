@@ -11,10 +11,9 @@ pub(super) fn apply(mut sheet: PlotSheet, settings: &PlotSettings) -> Result<Plo
     if identity_layout(settings, &sheet) {
         return Ok(sheet);
     }
-    let paper = Bounds::from_points(
-        Point::new(0.0, 0.0),
-        Point::new(settings.paper_width_mm, settings.paper_height_mm),
-    );
+    // What lies outside the printable area is cut off, as on a printer: the
+    // plot leaves the margins blank, whatever the drawing reaches into them.
+    let paper = printable_on_media(settings);
     let source = source_bounds(&sheet, settings)?;
     let (at, factor) = placement(settings, &source);
     let map = |p: Point| {
@@ -233,17 +232,23 @@ fn geometry_bounds(sheet: &PlotSheet) -> Option<Bounds> {
     })
 }
 
+/// The printable area on the physical media: the paper less its margins.
+fn printable_on_media(settings: &PlotSettings) -> Bounds {
+    let [left, bottom, right, top] = settings.margins_mm;
+    Bounds::from_points(
+        Point::new(left, bottom),
+        Point::new(
+            settings.paper_width_mm - right,
+            settings.paper_height_mm - top,
+        ),
+    )
+}
+
 /// The printable area as the drawing sees it: the drawing is placed upright
 /// in the printable area turned back by the rotation, then each point is
 /// turned onto the physical media.
 fn upright_printable(settings: &PlotSettings) -> Bounds {
-    let printable = Bounds::from_points(
-        Point::new(settings.margins_mm[0], settings.margins_mm[1]),
-        Point::new(
-            settings.paper_width_mm - settings.margins_mm[2],
-            settings.paper_height_mm - settings.margins_mm[3],
-        ),
-    );
+    let printable = printable_on_media(settings);
     Bounds::from_points(
         unrotate(settings, printable.min),
         unrotate(settings, printable.max),
@@ -412,6 +417,20 @@ mod tests {
             apply(empty, &settings),
             Err(PlotError::Invalid(PlotValidationError::NothingToPlot))
         );
+    }
+
+    #[test]
+    fn what_reaches_into_the_margins_is_cut_off() {
+        // A line across the whole sheet, plotted at 1:1 on paper of the same
+        // size with 5 mm margins on the left and 10 mm on the right: it stops
+        // at the printable area, as the preview's dashed frame shows.
+        let mut settings = PlotSettings::for_layout(100.0, 50.0);
+        settings.margins_mm = [5.0, 5.0, 10.0, 5.0];
+        let mut across = sheet();
+        across.paths[0].points = vec![Point::new(-20.0, 10.0), Point::new(120.0, 10.0)];
+        let plotted = apply(across, &settings).unwrap();
+        let xs: Vec<f64> = plotted.paths[0].points.iter().map(|p| p.x).collect();
+        assert_eq!(xs, vec![5.0, 90.0]);
     }
 
     #[test]
