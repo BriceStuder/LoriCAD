@@ -3,6 +3,7 @@
 
 use crate::table::{Table, TableError, MAX_COLUMNS, MAX_ROWS};
 use crate::table_merge::kept;
+use crate::CellAlign;
 
 impl Table {
     /// A new empty row of `height` at `at` (0 is above the first row, the
@@ -17,6 +18,10 @@ impl Table {
         let width = self.columns.len();
         out.cells
             .splice(at * width..at * width, vec![String::new(); width]);
+        if !out.aligns.is_empty() {
+            out.aligns
+                .splice(at * width..at * width, vec![CellAlign::default(); width]);
+        }
         out.merges = kept(self.merges.iter().map(|m| m.with_row_inserted(at)));
         out.validate().map(|()| out)
     }
@@ -36,6 +41,17 @@ impl Table {
                 line
             })
             .collect();
+        if !self.aligns.is_empty() {
+            out.aligns = self
+                .aligns
+                .chunks(old)
+                .flat_map(|line| {
+                    let mut line = line.to_vec();
+                    line.insert(at, CellAlign::default());
+                    line
+                })
+                .collect();
+        }
         out.merges = kept(self.merges.iter().map(|m| m.with_column_inserted(at)));
         out.validate().map(|()| out)
     }
@@ -49,6 +65,9 @@ impl Table {
         out.rows.remove(at);
         let width = self.columns.len();
         out.cells.drain(at * width..(at + 1) * width);
+        if !out.aligns.is_empty() {
+            out.aligns.drain(at * width..(at + 1) * width);
+        }
         out.merges = kept(self.merges.iter().filter_map(|m| m.with_row_removed(at)));
         out.validate().map(|()| out)
     }
@@ -70,6 +89,17 @@ impl Table {
                 line
             })
             .collect();
+        if !self.aligns.is_empty() {
+            out.aligns = self
+                .aligns
+                .chunks(old)
+                .flat_map(|line| {
+                    let mut line = line.to_vec();
+                    line.remove(at);
+                    line
+                })
+                .collect();
+        }
         out.merges = kept(self.merges.iter().filter_map(|m| m.with_column_removed(at)));
         out.validate().map(|()| out)
     }
@@ -78,13 +108,44 @@ impl Table {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Point, TextStyleId};
+    use crate::{CellAlign, Point, TextStyleId};
 
     /// Rows a, b and columns 1, 2: cells a1 a2 / b1 b2.
     fn table() -> Table {
         let mut t = Table::new(Point::new(0.0, 0.0), 2, 2, 8.0, 30.0, 2.5, TextStyleId(0));
         t.cells = ["a1", "a2", "b1", "b2"].map(String::from).to_vec();
         t
+    }
+
+    /// The table with a1 at the top right, a2 at the bottom left, b1 at the
+    /// bottom right and b2 left as it is.
+    fn aligned() -> Table {
+        let t = table().with_align(0, 0, CellAlign::TopRight).unwrap();
+        let t = t.with_align(0, 1, CellAlign::BottomLeft).unwrap();
+        t.with_align(1, 0, CellAlign::BottomRight).unwrap()
+    }
+
+    fn codes(t: &Table) -> Vec<u8> {
+        t.aligns.iter().map(|a| a.code()).collect()
+    }
+
+    #[test]
+    fn rows_and_columns_going_in_or_out_take_the_alignments_with_them() {
+        // The middle left (4) is what a cell has until it is aligned.
+        assert_eq!(codes(&aligned()), [3, 7, 9, 4]);
+        let row = aligned().with_row_inserted(1, 5.0).unwrap();
+        assert_eq!(codes(&row), [3, 7, 4, 4, 9, 4]);
+        let column = aligned().with_column_inserted(1, 5.0).unwrap();
+        assert_eq!(codes(&column), [3, 4, 7, 9, 4, 4]);
+        let row = aligned().with_row_removed(0).unwrap();
+        assert_eq!(codes(&row), [9, 4]);
+        let column = aligned().with_column_removed(0).unwrap();
+        assert_eq!(codes(&column), [7, 4]);
+        for t in [&row, &column] {
+            assert!(t.validate().is_ok());
+        }
+        // A table with no alignments of its own still has none.
+        assert!(table().with_row_inserted(0, 5.0).unwrap().aligns.is_empty());
     }
 
     #[test]
