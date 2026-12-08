@@ -1,7 +1,7 @@
 //! The native format's description of a table.
 
 use loricad_core::table::Merge;
-use loricad_core::{Table, TextStyleId};
+use loricad_core::{CellAlign, Table, TextStyleId};
 use serde::{Deserialize, Serialize};
 
 use super::entity::{from_point, invalid, point, PointDto};
@@ -24,6 +24,10 @@ pub(super) struct TableDto {
     /// Merged blocks as row, column, rows, columns.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     merges: Vec<[usize; 4]>,
+    /// Each cell's alignment as AutoCAD's 1 to 9, row by row; left out when
+    /// every cell has the default.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    aligns: Vec<u8>,
 }
 
 fn standard() -> String {
@@ -57,10 +61,19 @@ impl TableDto {
                 .iter()
                 .map(|m| [m.row, m.column, m.rows, m.columns])
                 .collect(),
+            aligns: t.aligns.iter().map(|a| a.code()).collect(),
         })
     }
 
     pub(super) fn to_table(&self) -> Result<Table, FileError> {
+        let Some(aligns) = self
+            .aligns
+            .iter()
+            .map(|&code| CellAlign::from_code(i64::from(code)))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return invalid("a table has a cell alignment that is not 1 to 9".to_owned());
+        };
         let t = Table {
             origin: from_point(self.origin)?,
             rotation: self.rotation,
@@ -80,6 +93,7 @@ impl TableDto {
                     columns,
                 })
                 .collect(),
+            aligns,
         };
         match t.validate() {
             Ok(()) => Ok(t),
@@ -110,10 +124,31 @@ mod tests {
         table.rotation = 0.5;
         table.style = "Parts".to_owned();
         table = table.with_merged((0, 0), (1, 0)).unwrap();
+        table = table
+            .with_align(2, 1, loricad_core::CellAlign::BottomRight)
+            .unwrap();
         table.cells[3] = "Part".to_owned();
         let mut document = Document::default();
         document.add(Entity::Table(Box::new(table)));
         assert_eq!(roundtrip(&document), document);
+    }
+
+    #[test]
+    fn a_table_with_an_alignment_that_is_not_one_to_nine_is_refused() {
+        let mut dto = TableDto::from_table(&Table::new(
+            Point::new(0.0, 0.0),
+            1,
+            2,
+            8.0,
+            30.0,
+            2.5,
+            TextStyleId::STANDARD,
+        ))
+        .unwrap();
+        dto.aligns = vec![5, 10];
+        assert!(dto.to_table().is_err());
+        dto.aligns = vec![5];
+        assert!(dto.to_table().is_err());
     }
 
     #[test]

@@ -135,8 +135,8 @@ impl Table {
     pub fn cell_text(&self, row: usize, column: usize) -> Option<SingleLineText> {
         let (row, column) = self.anchor_of(row, column);
         let text = self.cell(row, column)?;
-        let (left, top, width, height) = self.extent_of(row, column);
-        Some(self.text_in(text, left, top, width, height))
+        let extent = self.extent_of(row, column);
+        Some(self.text_in(text, extent, self.align_of(row, column)))
     }
 
     /// The table with a cell's text changed; refused when the cell is not
