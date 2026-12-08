@@ -17,7 +17,7 @@ pub struct TableStyle {
     pub row_height: f64,
     pub column_width: f64,
     /// The data, title and header cell styles, in that order (see
-    /// [`RowKind`]).
+    /// [`RowKind`](crate::RowKind)).
     pub cells: [CellStyle; 3],
     /// The first row is a data row, not a title.
     pub title_suppressed: bool,
