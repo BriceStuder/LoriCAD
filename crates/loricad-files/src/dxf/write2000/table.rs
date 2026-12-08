@@ -6,15 +6,22 @@
 //! origin. Not yet reopened in AutoCAD itself.
 //!
 //! Kept: the shape, the cells' text, merges and alignments, the style by
-//! name. Not written: the cell values' type (all are text), fills, borders,
-//! rotated text and number formats, which the model has none of. A cell's
+//! name. The table style carries its fills and borders (`table_style.rs`),
+//! and the block draws them as solid hatches and coloured, weighted lines.
+//! Not written: the cell values' type (all are text), rotated text and
+//! number formats, which the model has none of. A cell's
 //! alignment is always written, so the table reopens as it was drawn here
 //! (AutoCAD's own cells without one are centred). Proxy graphics (groups 160
 //! and 310) are left out; AutoCAD makes its own. The group 93 to 96 values
 //! are those of AutoCAD's own tables, which say none of the rows is a
 //! suppressed title or header.
 
-use loricad_core::{table_style_key, Document, Entity, EntityId, Object, Point, Table};
+use loricad_core::hatch::{
+    HatchBoundary, HatchEntity, HatchFill, HatchLoop, HatchLoopFlags, HatchPolyline,
+};
+use loricad_core::{
+    table_style_key, Attr, Color, Document, Entity, EntityId, Object, Point, Table,
+};
 
 use super::text::escaped;
 use super::{hex, Ids};
@@ -49,11 +56,45 @@ pub(super) fn block_pieces(object: &Object, table: &Table) -> Vec<Object> {
         rotation: 0.0,
         ..table.clone()
     };
-    local
-        .picture()
-        .into_iter()
-        .map(|piece| Object::new(EntityId(0), piece, object.attrs.clone(), None))
-        .collect()
+    let own = |entity: Entity| Object::new(EntityId(0), entity, object.attrs.clone(), None);
+    let mut pieces = Vec::new();
+    // As AutoCAD draws them: each filled cell as a solid hatch, then the
+    // lines, each border with its own colour and lineweight.
+    for (corners, colour) in local.fill_quads() {
+        let ring = HatchPolyline {
+            vertices: corners.to_vec(),
+            bulges: Vec::new(),
+            closed: true,
+        };
+        let loop_ = HatchLoop {
+            flags: HatchLoopFlags(HatchLoopFlags::EXTERNAL | HatchLoopFlags::POLYLINE),
+            boundary: HatchBoundary::Polyline(ring),
+            sources: Vec::new(),
+        };
+        let mut piece = own(Entity::Hatch(Box::new(HatchEntity::new(
+            vec![loop_],
+            HatchFill::Solid,
+        ))));
+        if let Color::Rgb(..) = colour {
+            piece.attrs.color = Attr::Set(colour);
+        }
+        pieces.push(piece);
+    }
+    for stroke in local.border_strokes() {
+        let mut piece = own(Entity::Line {
+            start: stroke.start,
+            end: stroke.end,
+        });
+        if let Some(colour @ Color::Rgb(..)) = stroke.colour {
+            piece.attrs.color = Attr::Set(colour);
+        }
+        if let Some(weight) = stroke.weight {
+            piece.attrs.lineweight = Attr::Set(weight);
+        }
+        pieces.push(piece);
+    }
+    pieces.extend(local.plain_picture().into_iter().map(own));
+    pieces
 }
 
 /// What follows the entity header: the whole of the table's own data.
@@ -229,6 +270,40 @@ mod tests {
         // The picture is the block's: lines and text, none in model space.
         let blocks = text.split("BLOCKS").nth(1).unwrap_or_default();
         assert!(blocks.contains("LINE") && blocks.contains("MTEXT"));
+    }
+
+    #[test]
+    fn a_style_with_fills_and_borders_comes_back_with_them_and_the_block_draws_them() {
+        use loricad_core::{border, Color, Lineweight, RowKind, TableStyle};
+        let mut style = TableStyle {
+            name: "Plan".into(),
+            header_suppressed: true,
+            ..TableStyle::standard()
+        };
+        style.cells[RowKind::Data.index()].fill = Some(Color::Rgb(0, 0, 255));
+        style.cells[RowKind::Title.index()].fill = Some(Color::Rgb(255, 0, 0));
+        let heavy = &mut style.cells[RowKind::Data.index()].borders[border::TOP];
+        heavy.weight = Some(Lineweight(70));
+        heavy.colour = Some(Color::Rgb(255, 0, 0));
+        style.cells[RowKind::Data.index()].borders[border::INSIDE_V].visible = false;
+        let mut document = Document::default();
+        document.set_table_styles(vec![TableStyle::standard(), style.clone()], "Plan");
+        let drawn = style.applied_to(&table());
+        document.add(Entity::Table(Box::new(drawn.clone())));
+        let encoded = write2000::write(&document).unwrap();
+        let text = String::from_utf8_lossy(&encoded.bytes);
+        let blocks = text.split("BLOCKS").nth(1).unwrap_or_default();
+        assert!(blocks.contains("HATCH"), "the fills are solid hatches");
+        let back = read_back(&document);
+        let got = back.table_style("Plan").expect("the style is written");
+        assert_eq!(got.cells, style.cells);
+        assert!(got.header_suppressed && !got.title_suppressed);
+        let Entity::Table(t) = &back.objects()[0].entity else {
+            panic!("a table");
+        };
+        assert_eq!(t.style, "Plan");
+        assert_eq!(t.fills, drawn.fills);
+        assert_eq!(t.borders, drawn.borders);
     }
 
     #[test]
