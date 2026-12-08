@@ -3,7 +3,7 @@
 //! Modify open a form under the list; each button is one undo step.
 
 use eframe::egui;
-use loricad_core::{TableStyle, TextStyleId};
+use loricad_core::{RowKind, TableStyle, TextStyleId};
 use loricad_ui::widgets;
 use rust_i18n::t;
 
@@ -30,6 +30,8 @@ struct Form {
     /// Frames left in which the name field is asked to take the keyboard.
     focus: u8,
     style: TableStyle,
+    /// The kind of row whose cell style is shown.
+    cell: RowKind,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -100,6 +102,7 @@ impl LoriCADApp {
                     editing: None,
                     focus: FOCUS_FRAMES,
                     style,
+                    cell: RowKind::Data,
                 });
                 manager.problem = None;
             }
@@ -109,6 +112,7 @@ impl LoriCADApp {
                         editing: Some(name),
                         focus: FOCUS_FRAMES,
                         style,
+                        cell: RowKind::Data,
                     });
                     manager.problem = None;
                 }
@@ -274,6 +278,7 @@ fn form(
                 ui.end_row();
             }
         });
+    super::table_style_cells::cell_styles(ui, theme, &mut form.style, &mut form.cell);
     let named = !form.style.name.trim().is_empty();
     enter = enter && ui.input(|i| i.key_pressed(egui::Key::Enter));
     ui.add_space(2.0);
@@ -354,6 +359,7 @@ impl LoriCADApp {
             form: Some(Form {
                 editing: None,
                 focus: 0,
+                cell: RowKind::Data,
                 style: TableStyle {
                     name: "Bill of materials for the ground floor plan".into(),
                     ..TableStyle::standard()
