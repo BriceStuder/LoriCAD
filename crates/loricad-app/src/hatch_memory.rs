@@ -5,17 +5,28 @@
 
 use loricad_commands::{Kind, SysVar, Value};
 use loricad_core::hatch::{
-    builtin, HatchEntity, HatchFill, HatchLoop, HatchPattern, HatchStyle, PatternType,
+    builtin, HatchEntity, HatchFill, HatchLoop, HatchPattern, HatchStyle, PatternDef, PatternType,
+    MAX_NAME,
 };
 use loricad_core::{Ccs, Point};
 use loricad_ui::key;
 
+use crate::content_library::LibraryHandle;
 use crate::state::AppState;
+
+/// The definition of pattern `name` (any case): a built-in one, or one of the
+/// library's hatch patterns.
+pub fn pattern_def(library: &LibraryHandle, name: &str) -> Option<PatternDef> {
+    builtin()
+        .find(name)
+        .cloned()
+        .or_else(|| library.with(|lib| lib.find_pattern(name)).ok().flatten())
+}
 
 /// What fills the area.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FillChoice {
-    /// A pattern of the catalog, by name (upper case).
+    /// A built-in or library pattern, by name (upper case).
     Named(String),
     /// Parallel lines of a given spacing.
     UserDefined,
@@ -78,6 +89,13 @@ impl Memory {
         }
     }
 
+    /// Chooses a fill by name, the library's patterns included.
+    pub fn choice_named_in(name: &str, library: &LibraryHandle) -> Option<FillChoice> {
+        Memory::choice_named(name).or_else(|| {
+            pattern_def(library, name.trim()).map(|d| FillChoice::Named(d.name.to_uppercase()))
+        })
+    }
+
     /// A hatch of `loops` in the remembered style, fill, angle, scale and
     /// origin, or why there is none. The angle and origin are read in `ccs`,
     /// the coordinate system in force; a named pattern is sized for a drawing
@@ -87,6 +105,7 @@ impl Memory {
         loops: Vec<HatchLoop>,
         ccs: Ccs,
         metric: bool,
+        library: &LibraryHandle,
     ) -> Result<HatchEntity, String> {
         let (angle, origin) = (ccs.angle_to_world(self.angle), ccs.to_world(self.origin));
         let fill = match &self.fill {
@@ -96,8 +115,7 @@ impl Memory {
                     .map_err(|e| e.to_string())?,
             ),
             FillChoice::Named(name) => {
-                let def = builtin()
-                    .find(name)
+                let def = pattern_def(library, name)
                     .ok_or_else(|| format!("The pattern {name} is not known."))?;
                 HatchFill::Pattern(
                     HatchPattern::from_definition(
@@ -138,7 +156,16 @@ pub fn load(storage: Option<&dyn eframe::Storage>) -> Memory {
             .and_then(|v| v.parse::<f64>().ok())
             .filter(|v| v.is_finite())
     };
-    if let Some(choice) = text(KEYS[0]).and_then(|n| Memory::choice_named(&n)) {
+    // A name that is not built in may be a library pattern's, which is not
+    // open yet: it is kept, and HATCH says so if it is not there.
+    let named = |n: String| {
+        Memory::choice_named(&n).or_else(|| {
+            let n = n.trim();
+            (!n.is_empty() && n.chars().count() <= MAX_NAME)
+                .then(|| FillChoice::Named(n.to_uppercase()))
+        })
+    };
+    if let Some(choice) = text(KEYS[0]).and_then(named) {
         m.fill = choice;
     }
     if let Some(a) = real(KEYS[1]) {
@@ -198,7 +225,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
             get: |st| Value::Text(st.defaults().hatch.get().name()),
             set: |st, v| {
                 let Value::Text(name) = v else { return Ok(()) };
-                let choice = Memory::choice_named(&name)
+                let choice = Memory::choice_named_in(&name, &st.defaults().library)
                     .ok_or_else(|| format!("The pattern \"{name}\" is not known."))?;
                 st.defaults().hatch.change(|m| m.fill = choice);
                 Ok(())
@@ -311,7 +338,10 @@ mod tests {
         save(&before, &mut saved);
         assert_eq!(load(Some(&saved)), before);
         use eframe::Storage;
-        saved.set_string("hatch_name", "NOSUCH".into());
+        // A name that is not built in may be a library pattern's: it is kept.
+        saved.set_string("hatch_name", "Brick".into());
+        assert_eq!(load(Some(&saved)).fill, FillChoice::Named("BRICK".into()));
+        saved.set_string("hatch_name", "A_NAME_FAR_TOO_LONG_FOR_A_PATTERN".into());
         saved.set_string("hatch_scale", "-4".into());
         saved.set_string("hatch_style", "9".into());
         saved.set_string("hatch_angle", "nan".into());
@@ -354,7 +384,9 @@ mod tests {
             style: HatchStyle::Outer,
             ..Memory::default()
         };
-        let h = m.hatch(Vec::new(), Ccs::WORLD, false).unwrap();
+        let h = m
+            .hatch(Vec::new(), Ccs::WORLD, false, &LibraryHandle::default())
+            .unwrap();
         assert_eq!(h.style, HatchStyle::Outer);
         let HatchFill::Pattern(p) = &h.fill else {
             panic!("pattern");
@@ -363,18 +395,24 @@ mod tests {
         assert!((p.lines[0].offset[0] + 1.25).abs() < 1e-12);
         m.fill = FillChoice::Solid;
         assert_eq!(
-            m.hatch(Vec::new(), Ccs::WORLD, false).unwrap().fill,
+            m.hatch(Vec::new(), Ccs::WORLD, false, &LibraryHandle::default())
+                .unwrap()
+                .fill,
             HatchFill::Solid
         );
         m.fill = FillChoice::Named("NOSUCH".into());
-        assert!(m.hatch(Vec::new(), Ccs::WORLD, false).is_err());
+        assert!(m
+            .hatch(Vec::new(), Ccs::WORLD, false, &LibraryHandle::default())
+            .is_err());
     }
 
     #[test]
     fn a_pattern_is_sized_for_a_metric_drawing() {
         let mut m = Memory::default();
         let gap = |m: &Memory, metric: bool| {
-            let h = m.hatch(Vec::new(), Ccs::WORLD, metric).unwrap();
+            let h = m
+                .hatch(Vec::new(), Ccs::WORLD, metric, &LibraryHandle::default())
+                .unwrap();
             let HatchFill::Pattern(p) = &h.fill else {
                 panic!("pattern");
             };

@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use eframe::egui::{pos2, Color32, Painter, Rect, Stroke};
 use loricad_core::hatch::{
-    builtin, loops_and_sources, HatchEntity, HatchFill, HatchLimits, HatchPattern, PatternType,
+    builtin, loops_and_sources, HatchEntity, HatchFill, HatchLimits, HatchPattern, PatternDef,
+    PatternError, PatternType,
 };
 use loricad_core::{Entity, Point};
 
@@ -48,16 +49,26 @@ pub fn picture(fill: &FillChoice, side: f64) -> Picture {
             HatchPattern::user_defined(side / 10.0, 0.0, false, Point::default())
         }
         FillChoice::Named(name) => match builtin().find(name) {
-            Some(def) => HatchPattern::from_definition(
-                &def.for_drawing(false),
-                PatternType::Predefined,
-                1.0,
-                0.0,
-                Point::default(),
-            ),
+            Some(def) => return picture_of(def, side),
             None => return Picture::default(),
         },
     };
+    drawn(pattern, side)
+}
+
+/// `def` drawn as [`picture`] draws a named pattern: a library pattern, say.
+pub fn picture_of(def: &PatternDef, side: f64) -> Picture {
+    let pattern = HatchPattern::from_definition(
+        &def.for_drawing(false),
+        PatternType::Predefined,
+        1.0,
+        0.0,
+        Point::default(),
+    );
+    drawn(pattern, side)
+}
+
+fn drawn(pattern: Result<HatchPattern, PatternError>, side: f64) -> Picture {
     let Ok(pattern) = pattern else {
         return Picture::default();
     };
@@ -87,15 +98,15 @@ pub fn picture(fill: &FillChoice, side: f64) -> Picture {
 
 type Cache = Mutex<HashMap<(String, u64), Arc<Picture>>>;
 
-/// `picture`, kept once made.
-fn cached(fill: &FillChoice, side: f64) -> Arc<Picture> {
+/// A picture, kept once made: by `key`, which says what it shows.
+fn cached(key: String, side: f64, make: impl FnOnce() -> Picture) -> Arc<Picture> {
     static CACHE: OnceLock<Cache> = OnceLock::new();
-    let key = (format!("{fill:?}"), side.to_bits());
+    let key = (key, side.to_bits());
     let cache = CACHE.get_or_init(Cache::default);
     if let Some(found) = cache.lock().ok().and_then(|c| c.get(&key).cloned()) {
         return found;
     }
-    let made = Arc::new(picture(fill, side));
+    let made = Arc::new(make());
     if let Ok(mut c) = cache.lock() {
         c.insert(key, made.clone());
     }
@@ -104,7 +115,20 @@ fn cached(fill: &FillChoice, side: f64) -> Arc<Picture> {
 
 /// Paint `fill`'s picture into `rect`, in `color`.
 pub fn paint(painter: &Painter, rect: Rect, fill: &FillChoice, color: Color32) {
-    let picture = cached(fill, side_for(rect.width()));
+    let side = side_for(rect.width());
+    let picture = cached(format!("{fill:?}"), side, || picture(fill, side));
+    paint_picture(painter, rect, &picture, color);
+}
+
+/// Paint the picture of pattern `def` (a library pattern's) into `rect`.
+pub fn paint_def(painter: &Painter, rect: Rect, def: &PatternDef, color: Color32) {
+    let side = side_for(rect.width());
+    let key = format!("def {} {}", def.metric, def.to_pat());
+    let picture = cached(key, side, || picture_of(def, side));
+    paint_picture(painter, rect, &picture, color);
+}
+
+fn paint_picture(painter: &Painter, rect: Rect, picture: &Picture, color: Color32) {
     if picture.solid {
         painter.rect_filled(rect, 0.0, color);
         return;

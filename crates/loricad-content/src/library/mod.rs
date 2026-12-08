@@ -31,6 +31,8 @@ mod import;
 mod info;
 mod legacy;
 mod organise;
+mod pattern_edits;
+mod patterns;
 mod search;
 mod state;
 mod trash;
@@ -39,6 +41,7 @@ pub use capture::{CaptureRequest, Captured, NameTaken};
 pub use error::LibraryError;
 pub use import::{importable, Candidate, ImportReport};
 pub use info::BlockInfo;
+pub use patterns::{check_pattern_name, PatternImport, PatternInfo};
 pub use search::{fold, Query};
 pub use state::{TrashRecord, MAX_RECENTS, TRASH_DAYS};
 

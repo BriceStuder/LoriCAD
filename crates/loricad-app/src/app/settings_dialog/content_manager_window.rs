@@ -49,6 +49,13 @@ impl LoriCADApp {
                 Request::InsertDrawingBlock(name) => self.state.insert_drawing_block(&name),
                 Request::AddObjects => self.state.start_command("LIBADD", library_add),
                 Request::PickImport => self.state.pick_blocks_to_import(),
+                Request::PickPatternFile => self.state.pick_patterns_to_import(),
+                Request::Hatch(name) => {
+                    let fill = crate::hatch_memory::FillChoice::Named(name.to_uppercase());
+                    defaults.hatch.change(|m| m.fill = fill);
+                    self.state
+                        .start_command("Hatch", crate::hatch_cmd::hatch_objects);
+                }
                 Request::Export(which) => {
                     if let Some(said) = self.state.export_block(which) {
                         self.state.command_dialogs.content.say(said);

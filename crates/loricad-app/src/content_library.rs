@@ -120,6 +120,27 @@ impl crate::state::AppState {
         }
     }
 
+    /// Asks for a `.pat` file and offers its hatch patterns to the Content
+    /// Manager for import.
+    pub(crate) fn pick_patterns_to_import(&mut self) {
+        const PAT: crate::picker::Filter = ("Hatch patterns", &["pat"]);
+        let title = rust_i18n::t!("Import hatch patterns");
+        let Some(path) = self.picker.open_file(&title, None, PAT) else {
+            return;
+        };
+        let file = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let content = &mut self.command_dialogs.content;
+        match std::fs::read(&path) {
+            // A .pat file written on Windows may not be UTF-8: its
+            // descriptions are what could be lost, never the numbers.
+            Ok(bytes) => content.start_pattern_import(&file, &String::from_utf8_lossy(&bytes)),
+            Err(error) => content.say(format!("Could not read {file}: {error}")),
+        }
+    }
+
     pub(crate) fn use_folders_of(&mut self, settings: &crate::settings::Settings) {
         use crate::locations::Location;
         self.templates_dir = Location::Templates.resolve(settings);

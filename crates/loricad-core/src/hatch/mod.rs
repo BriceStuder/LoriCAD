@@ -34,7 +34,7 @@ mod transform;
 mod validate;
 
 pub use build::{loops_and_sources, loops_from_entities, BuildError};
-pub use catalog::{builtin, PatternCatalog, PatternDef, PatternDefLine};
+pub use catalog::{builtin, is_built_in, PatternCatalog, PatternDef, PatternDefLine, MAX_NAME};
 pub use error::HatchError;
 pub use eval::{EvaluatedHatch, HatchLimits};
 pub use follow::{follow, Follow};

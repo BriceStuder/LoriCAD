@@ -12,7 +12,7 @@
 use eframe::egui;
 use loricad_content::blocks_payload::BlockUuid;
 use loricad_core::{BlockId, Document};
-use loricad_ui::{icons, Theme};
+use loricad_ui::Theme;
 
 use crate::content_library::LibraryHandle;
 
@@ -26,13 +26,14 @@ mod filter;
 mod import;
 mod list;
 mod name_edit;
+pub(crate) mod patterns;
 mod snapshot;
 pub(crate) mod thumbnails;
+mod toolbar;
 mod tree;
 mod unit_menu;
 
 use actions::Action;
-use loricad_ui::key;
 use rust_i18n::t;
 use snapshot::Snapshot;
 
@@ -45,6 +46,8 @@ pub enum Place {
     Favourites,
     Recent,
     Trash,
+    /// A place of the hatch patterns' part of the tree.
+    Patterns(patterns::PatternPlace),
 }
 
 impl Default for Place {
@@ -100,6 +103,10 @@ pub enum Request {
     SetDrawingBlockUnit(BlockId, loricad_core::InsertUnits),
     /// Ask where to write this block and write it, as WBLOCK does.
     Export(crate::block_export::Exported),
+    /// Start HATCH with the pattern of this name.
+    Hatch(String),
+    /// Ask for a `.pat` file and offer its patterns for import.
+    PickPatternFile,
 }
 
 /// What the window reads of the app.
@@ -130,6 +137,7 @@ pub struct Window {
     import: Option<import::ImportDraft>,
     /// The list of units of a drawing block's details is open.
     unit_menu: bool,
+    patterns: patterns::PatternState,
 }
 
 impl Window {
@@ -184,7 +192,7 @@ impl Window {
     /// Whether the window has the keys: a name is being typed (a block's or
     /// a folder's), or the list of units is open.
     pub fn typing_a_name(&self) -> bool {
-        self.open && (self.editing.is_some() || self.unit_menu)
+        self.open && (self.editing.is_some() || self.unit_menu || self.patterns.editing.is_some())
     }
 
     /// Takes the app's answer to [`Request::SetDrawingBlockUnit`]: what to
@@ -267,6 +275,8 @@ impl Window {
         }
         self.selected = Selected::Nothing;
         self.editing = None;
+        self.patterns.chosen = None;
+        self.patterns.editing = None;
     }
 
     /// Draws the window if it is open and says what the user asked the app to do.
@@ -306,11 +316,19 @@ impl Window {
         snap: &Snapshot,
         actions: &mut Vec<Action>,
     ) {
+        let pattern_place = match &self.place {
+            Place::Patterns(p) => Some(p.clone()),
+            _ => None,
+        };
+        let shown = pattern_place
+            .clone()
+            .unwrap_or(patterns::PatternPlace::BuiltIn);
+        let patterns = patterns::PatternSnap::take(&shown, &self.patterns, &self.search, env);
         egui::Panel::top("cm_toolbar").show(ui, |ui| {
             self.toolbar(ui, theme, &snap.units, actions);
         });
         egui::Panel::bottom("cm_status").show(ui, |ui| {
-            self.status_bar(ui, snap, actions);
+            self.status_bar(ui, snap, &patterns, actions);
         });
         egui::Panel::left("cm_tree")
             .default_size(190.0)
@@ -318,116 +336,25 @@ impl Window {
             .show(ui, |ui| {
                 egui::ScrollArea::both().show(ui, |ui| {
                     tree::show(ui, theme, &self.place, snap, actions);
+                    patterns::tree::show(ui, theme, &self.place, &patterns, actions);
                 });
             });
         egui::Panel::bottom("cm_details")
             .exact_size(150.0)
             .resizable(false)
             .frame(room(ui, 4))
-            .show(ui, |ui| {
-                self.details_pane(ui, theme, env, snap, actions);
+            .show(ui, |ui| match &pattern_place {
+                Some(_) => self.pattern_details(ui, theme, &patterns, actions),
+                None => self.details_pane(ui, theme, env, snap, actions),
             });
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::central_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, 4)),
             )
-            .show(ui, |ui| {
-                self.contents_pane(ui, theme, env, snap, actions);
+            .show(ui, |ui| match &pattern_place {
+                Some(place) => self.pattern_contents(ui, theme, place, &patterns, actions),
+                None => self.contents_pane(ui, theme, env, snap, actions),
             });
-    }
-
-    fn toolbar(
-        &mut self,
-        ui: &mut egui::Ui,
-        theme: &Theme,
-        units: &[loricad_core::InsertUnits],
-        actions: &mut Vec<Action>,
-    ) {
-        ui.add_space(2.0);
-        ui.horizontal(|ui| {
-            let up = matches!(&self.place, Place::Mine(p) if !p.is_empty());
-            let nav = [
-                (
-                    icons::CONTENT_BACK,
-                    !self.back.is_empty(),
-                    key!("Back"),
-                    Action::Back,
-                ),
-                (
-                    icons::CONTENT_FORWARD,
-                    !self.forward.is_empty(),
-                    key!("Forward"),
-                    Action::Forward,
-                ),
-                (icons::CONTENT_UP, up, key!("Up one level"), Action::Up),
-            ];
-            for (icon, enabled, tip, action) in nav {
-                if chrome::icon_button(ui, theme, icon, false, enabled, tip).clicked() {
-                    actions.push(action);
-                }
-            }
-            ui.add_space(6.0);
-            ui.allocate_ui(egui::vec2(240.0, 24.0), |ui| {
-                loricad_ui::widgets::text_field(ui, theme, &mut self.search, &t!("Search blocks"));
-            });
-            self.filter.menu(ui, theme, units);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .button(t!("Import"))
-                    .on_hover_text(t!("Add blocks from a drawing file: .lcad, DXF or DWG"))
-                    .clicked()
-                {
-                    actions.push(Action::ImportFile);
-                }
-                if ui
-                    .button(t!("Add to library"))
-                    .on_hover_text(t!(
-                        "Add the selected objects, or a block of this drawing (LIBADD)"
-                    ))
-                    .clicked()
-                {
-                    actions.push(Action::AddObjects);
-                }
-                ui.add_space(6.0);
-                chrome::segmented(
-                    ui,
-                    theme,
-                    &mut self.view,
-                    &[
-                        (View::List, icons::HOME_VIEW_LIST, key!("List")),
-                        (View::Grid, icons::HOME_VIEW_GRID, key!("Thumbnails")),
-                    ],
-                );
-            });
-        });
-        ui.add_space(2.0);
-    }
-
-    fn status_bar(&mut self, ui: &mut egui::Ui, snap: &Snapshot, actions: &mut Vec<Action>) {
-        ui.horizontal(|ui| {
-            if let Some(name) = self.taken.clone() {
-                ui.label(t!("The library already has \"%{name}\":", name = name));
-                if ui.button(t!("Keep both")).clicked() {
-                    actions.push(Action::AddFromDrawing(
-                        name.clone(),
-                        actions::Taken::KeepBoth,
-                    ));
-                }
-                if ui.button(t!("Replace it")).clicked() {
-                    actions.push(Action::AddFromDrawing(
-                        name.clone(),
-                        actions::Taken::Replace,
-                    ));
-                }
-                if ui.button(t!("Cancel")).clicked() {
-                    actions.push(Action::DropOffer);
-                }
-            } else if self.status.is_empty() {
-                ui.weak(snap.count_text(self));
-            } else {
-                ui.label(&self.status);
-            }
-        });
     }
 }
 

@@ -78,6 +78,7 @@ impl Window {
             Place::Favourites => t!("Favourites").into_owned(),
             Place::Recent => t!("Recent").into_owned(),
             Place::Trash => t!("Trash (kept for 30 days)").into_owned(),
+            Place::Patterns(_) => String::new(),
         }
     }
 
@@ -293,6 +294,8 @@ pub(super) enum Picture<'a> {
     /// Not made yet this frame.
     Pending,
     Folder,
+    /// A hatch pattern, drawn from its definition.
+    Hatch(&'a loricad_core::hatch::PatternDef),
 }
 
 /// One block or folder: a picture over a name, highlighted when chosen.
@@ -334,6 +337,12 @@ pub(super) fn tile(
                 egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
                 egui::Color32::WHITE,
             );
+        }
+        Picture::Hatch(def) => {
+            painter.rect_filled(area, 2.0, c.canvas_bg);
+            let square =
+                egui::Rect::from_center_size(area.center(), egui::Vec2::splat(area.height() - 6.0));
+            crate::hatch_thumbs::paint_def(painter, square, def, c.text);
         }
         Picture::Folder => {
             painter.text(

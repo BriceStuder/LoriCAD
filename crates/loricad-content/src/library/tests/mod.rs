@@ -7,6 +7,7 @@ use crate::test_support::{drawing_with, drawing_with_nested};
 
 mod capture;
 mod organise;
+mod patterns;
 mod search;
 mod trash;
 
