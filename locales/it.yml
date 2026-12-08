@@ -2551,3 +2551,5 @@
 "The column width must be above zero.": "La larghezza della colonna deve essere maggiore di zero."
 "The row height must be above zero.": "L'altezza della riga deve essere maggiore di zero."
 "$-TABLE": "-TABELLA"
+"$AIMLEADEREDITADD": "AGGIUNGIDIRETTRICE"
+"$AIMLEADEREDITREMOVE": "RIMUOVIDIRETTRICE"

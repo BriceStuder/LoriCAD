@@ -3871,3 +3871,5 @@
 "The column width must be above zero.": "La largeur de colonne doit être supérieure à zéro."
 "The row height must be above zero.": "La hauteur de ligne doit être supérieure à zéro."
 "$-TABLE": "-TABLEAU"
+"$AIMLEADEREDITADD": "AJOUTERLIGNEDEREPMULT"
+"$AIMLEADEREDITREMOVE": "SUPPRIMERLIGNEDEREPMULT"

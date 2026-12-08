@@ -158,6 +158,16 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("TABLESTYLE", "TABLESTYLE", "annotate.tablestyle"),
     ("MLEADER", "MLEADER", "annotate.mleader"),
     ("MLEADERSTYLE", "MLEADERSTYLE", "annotate.mleaderstyle"),
+    (
+        "AIMLEADEREDITADD",
+        "AIMLEADEREDITADD",
+        "annotate.mleader_add",
+    ),
+    (
+        "AIMLEADEREDITREMOVE",
+        "AIMLEADEREDITREMOVE",
+        "annotate.mleader_remove",
+    ),
     ("SC", "SCALE", "modify.scale"),
     ("TR", "TRIM", "modify.trim"),
     ("EX", "EXTEND", "modify.extend"),
