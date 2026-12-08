@@ -12,9 +12,10 @@
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 
-use loricad_core::{Attr, Color, Document, LayerId, Layout, Lineweight};
+use loricad_core::{Attr, Color, Document, Entity, LayerId, Layout, Lineweight};
 
 mod blocks;
+mod classes;
 mod clip;
 mod dimension;
 mod encode;
@@ -27,6 +28,8 @@ mod mleader;
 mod notes;
 mod objects;
 mod outlines;
+mod table;
+mod table_style;
 mod tables;
 mod text;
 
@@ -69,6 +72,12 @@ struct Ids {
     /// The `ACAD_MLEADERSTYLE` dictionary and one per multileader style.
     mleader_dict: u32,
     mleader_styles: Vec<u32>,
+    /// The `ACAD_TABLESTYLE` dictionary and one per table style (none when
+    /// the drawing has no table).
+    table_dict: u32,
+    table_styles: Vec<u32>,
+    /// Each table's anonymous block name and block record.
+    table_blocks: HashMap<loricad_core::EntityId, (String, u32)>,
     /// The text a leader annotates, which a leader names by handle.
     annotations: HashMap<loricad_core::EntityId, u32>,
     /// Each dimension's anonymous block name and block record.
@@ -125,6 +134,7 @@ pub fn write(document: &Document) -> Result<Encoded, FileError> {
 pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<Encoded, FileError> {
     let layouts = sheets(document);
     let mut h = Handles(0x0F);
+    let has_tables = table::count(document) > 0;
     let mut ids = Ids {
         model_record: h.next(),
         model_layout: h.next(),
@@ -137,6 +147,14 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
         bylayer_ltype: h.next(),
         mleader_dict: h.next(),
         mleader_styles: document.mleader_styles().iter().map(|_| h.next()).collect(),
+        table_dict: if has_tables { h.next() } else { 0 },
+        table_styles: document
+            .table_styles()
+            .iter()
+            .filter(|_| has_tables)
+            .map(|_| h.next())
+            .collect(),
+        table_blocks: HashMap::new(),
         annotations: HashMap::new(),
         dim_blocks: HashMap::new(),
         dim_styles: document.dim_styles().iter().map(|_| h.next()).collect(),
@@ -151,6 +169,9 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     ids.clips = clip::handles(document, &mut h);
     for (id, name) in dimension::block_names(document) {
         ids.dim_blocks.insert(id, (name, h.next()));
+    }
+    for (id, name) in table::block_names(document) {
+        ids.table_blocks.insert(id, (name, h.next()));
     }
     for id in leader::annotation_ids(document) {
         ids.annotations.insert(id, h.next());
@@ -174,71 +195,18 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     linetypes.extend(super::linetypes::table_names(document));
     linetypes.remove("CONTINUOUS");
 
-    let mut classes = Out::new();
-    classes.section("CLASSES");
-    // Files from 2004 on say how many objects each class has (group 91).
     let multileaders = document
         .objects()
         .iter()
         .filter(|o| matches!(o.entity, loricad_core::Entity::MLeader(_)))
         .count();
-    for (name, class, app, flags, count, entity) in [
-        (
-            "ACDBDICTIONARYWDFLT",
-            "AcDbDictionaryWithDefault",
-            "ObjectDBX Classes",
-            0,
-            1,
-            0,
-        ),
-        (
-            "ACDBPLACEHOLDER",
-            "AcDbPlaceHolder",
-            "ObjectDBX Classes",
-            0,
-            1,
-            0,
-        ),
-        (
-            "LAYOUT",
-            "AcDbLayout",
-            "ObjectDBX Classes",
-            0,
-            layouts.len() + 1,
-            0,
-        ),
-        (
-            "MLEADERSTYLE",
-            "AcDbMLeaderStyle",
-            "ACDB_MLEADERSTYLE_CLASS",
-            4095,
-            document.mleader_styles().len(),
-            0,
-        ),
-        (
-            "MULTILEADER",
-            "AcDbMLeader",
-            "ACDB_MLEADER_CLASS",
-            1025,
-            multileaders,
-            1,
-        ),
-    ] {
-        if name.starts_with('M') && !leaders {
-            continue;
-        }
-        classes.pair(0, "CLASS");
-        classes.pair(1, name);
-        classes.pair(2, class);
-        classes.pair(3, app);
-        classes.pair(90, flags);
-        if leaders {
-            classes.pair(91, count);
-        }
-        classes.pair(280, 0);
-        classes.pair(281, entity);
-    }
-    classes.end_section();
+    let classes = classes::section(&classes::Counts {
+        layouts: layouts.len() + 1,
+        mleader_styles: document.mleader_styles().len(),
+        multileaders,
+        tables: table::count(document),
+        table_styles: ids.table_styles.len(),
+    });
 
     let mut tables = Out::new();
     write_tables(&mut tables, &mut h, &ids, document, &linetypes);
@@ -302,6 +270,19 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
             Ok(())
         })?;
     }
+    for object in document.objects() {
+        let (Entity::Table(t), Some((name, record))) =
+            (&object.entity, ids.table_blocks.get(&object.id))
+        else {
+            continue;
+        };
+        block(&mut blocks, &mut h, name, *record, |out, h| {
+            for piece in table::block_pieces(object, t) {
+                write_object(out, h, &ids, document, &piece, *record, false)?;
+            }
+            Ok(())
+        })?;
+    }
     for def in document.blocks() {
         blocks::write_definition(&mut blocks, &mut h, &ids, document, def)?;
     }
@@ -328,7 +309,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
         1,
         if has_clips {
             "AC1024"
-        } else if leaders {
+        } else if leaders || has_tables {
             "AC1021"
         } else {
             "AC1015"
@@ -408,7 +389,7 @@ fn block(
         h,
         (name, ""),
         (record, loricad_core::Point::default()),
-        i32::from(name.starts_with("*D")),
+        i32::from(name.starts_with("*D") || name.starts_with("*T")),
         "",
         body,
     )
