@@ -99,6 +99,7 @@ mod table_align;
 mod table_border;
 mod table_cell_style;
 mod table_edit;
+mod table_insert;
 mod table_merge;
 mod table_picture;
 mod table_shape;
@@ -176,6 +177,7 @@ pub mod border {
 }
 pub use table_border::{Border, BorderStroke, CellBorders, TableBorders};
 pub use table_cell_style::{CellStyle, RowKind};
+pub use table_insert::TableInsertDraft;
 pub use tangent::tangent_circle;
 pub use tangent_three::{circle_tangent_to_three, touchable_by_tangent_circle};
 pub use text_style::{

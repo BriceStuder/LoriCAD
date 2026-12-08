@@ -58,6 +58,8 @@ pub enum Wants {
     ImageAttachDialog,
     /// The Image Adjust dialog, opened on [`Prompt::image_adjust`].
     ImageAdjustDialog,
+    /// The Insert Table dialog, opened on [`Prompt::table_insert`].
+    TableInsertDialog,
 }
 
 /// The default a prompt offers, left as a value so the UI can write it in the
