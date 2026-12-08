@@ -23,14 +23,18 @@ impl AppState {
     }
 
     /// Add `ids` to the selection, or remove them when `remove` is set.
+    /// A clipped viewport's outline picks (or drops) its viewport too: to
+    /// the user they are one window.
     pub fn select_ids(&mut self, ids: impl IntoIterator<Item = EntityId>, remove: bool) {
+        let ids: Vec<EntityId> = ids.into_iter().collect();
         let selection = &mut self.docs[self.active].selection;
-        for i in ids {
+        for i in &ids {
             if remove {
-                selection.remove(&i);
+                selection.remove(i);
             } else {
-                selection.insert(i);
+                selection.insert(*i);
             }
         }
+        self.pick_clipped_viewports(&ids, remove);
     }
 }

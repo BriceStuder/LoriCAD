@@ -76,21 +76,35 @@ pub fn stretch_objects(ed: &mut Editor) -> Result<(), Cancelled> {
     let region = Region::Crossing(ask_region(ed)?);
     let sheet = {
         let region = region.clone();
-        ed.read(move |doc| -> Option<(LayoutId, Vec<Viewport>)> {
+        ed.read(move |doc| -> Option<(LayoutId, Vec<(Viewport, bool)>)> {
             let layout = doc.layout(doc.active_layout()?)?;
-            // A clipped viewport stays: its outline would not follow.
-            let caught = (layout.viewports.iter()).filter(|v| v.is_valid() && v.clip.is_none());
-            let caught = caught.filter(|v| v.stretched(|p| region.contains(p), 0.0, 0.0).is_some());
-            Some((layout.id, caught.cloned().collect()))
+            let caught = (layout.viewports.iter()).filter(|v| v.is_valid());
+            // With whether it is clipped: a clipped viewport moves, view and
+            // all, when its whole outline is caught; caught in part, only the
+            // outline is stretched and the viewport reshaped after it
+            // (`loricad_commands`' `viewport_outlines`).
+            let caught = caught.filter_map(|v| match doc.viewport_outline(layout.id, v) {
+                Some(outline) => outline
+                    .iter()
+                    .all(|p| region.contains(*p))
+                    .then(|| (v.clone(), true)),
+                None => (v.stretched(|p| region.contains(p), 0.0, 0.0)).map(|_| (v.clone(), false)),
+            });
+            Some((layout.id, caught.collect()))
         })?
     };
     let (layout, frames) = sheet.unwrap_or((LayoutId(0), Vec::new()));
     let frames_to = {
         let region = region.clone();
-        move |dx: f64, dy: f64| -> Vec<Viewport> {
+        move |dx: f64, dy: f64| -> Vec<(Viewport, bool)> {
             frames
                 .iter()
-                .filter_map(|v| v.stretched(|p| region.contains(p), dx, dy))
+                .filter_map(|(v, clipped)| match clipped {
+                    true => Some((v.moved_by(dx, dy), true)),
+                    false => v
+                        .stretched(|p| region.contains(p), dx, dy)
+                        .map(|v| (v, false)),
+                })
                 .collect()
         }
     };
@@ -127,7 +141,10 @@ pub fn stretch_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             let objects = shown
                 .iter()
                 .filter_map(|(_, e)| e.stretched(|p| inside.contains(p), dx, dy));
-            let windows = framed(dx, dy).into_iter().map(|v| outline(&v));
+            // A clipped viewport's outline shows among the objects.
+            let windows = (framed(dx, dy).into_iter())
+                .filter(|(_, clipped)| !clipped)
+                .map(|(v, _)| outline(&v));
             objects.chain(windows).collect()
         });
     // Enter alone takes the base point as the displacement from the origin.
@@ -137,12 +154,14 @@ pub fn stretch_objects(ed: &mut Editor) -> Result<(), Cancelled> {
     };
     let changes = moves(dx, dy);
     let windows = frames_to(dx, dy);
-    let count = changes.len() + windows.len();
+    // A clipped viewport and its outline count as one.
+    let rectangles = windows.iter().filter(|(_, clipped)| !clipped).count();
+    let count = changes.len() + rectangles;
     ed.transaction("Stretch", move |tx| {
         for (id, entity) in changes {
             tx.modify(id, move |_| entity);
         }
-        for vp in windows {
+        for (vp, _) in windows {
             record_viewport(tx, "Stretch", layout, vp);
         }
         Ok(())

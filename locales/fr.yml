@@ -3434,6 +3434,7 @@
 "step: Lock viewport": "Fenêtre verrouillée"
 "step: Unlock viewport": "Fenêtre déverrouillée"
 "step: Erase viewport": "Fenêtre effacée"
+"step: Reshape viewport": "Fenêtre remodelée"
 "step: Do not plot layer": "Calque non imprimable"
 "step: Layers": "Calques"
 "step: New layout": "Nouvelle présentation"

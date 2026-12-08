@@ -231,6 +231,8 @@ mod view_twist_cmd;
 mod viewport_edit;
 #[cfg(test)]
 mod viewport_edit_tests;
+#[cfg(test)]
+mod viewport_follow_tests;
 mod vpclip_commands;
 mod wblock_cmd;
 mod whats_new;

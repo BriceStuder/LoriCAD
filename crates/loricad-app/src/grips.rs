@@ -389,8 +389,18 @@ fn edit_grips(ed: &mut Editor, hits: &[GripHit], units_per_pixel: f64) -> Result
             return Ok(());
         }
         let name = mode.name();
+        let shift = match (mode, given) {
+            (Mode::Move, Given::At(at)) => Some((at.x - base.x, at.y - base.y)),
+            _ => None,
+        };
         ed.transaction(name, move |tx| {
+            // A clipped viewport's outline moves with its viewport and view.
+            let ids: Vec<EntityId> = changes.iter().map(|(h, _)| h.id).collect();
+            let frames = crate::viewport_frames::record_shift(tx, name, &ids, shift, copy);
             for (h, made) in changes {
+                if frames.contains(&h.id) {
+                    continue;
+                }
                 if copy {
                     tx.add_with(vec![(made, h.attrs)]);
                 } else {
