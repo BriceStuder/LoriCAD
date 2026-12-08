@@ -1747,6 +1747,25 @@ needs `@loricad.on("panel.clicked")` to hear it. The Python side is
 change: a layout holding the tab shows its "No plugin has a panel" message until
 a plugin has one.
 
+Stage 6d (`loricad-core/src/ext_data.rs`, `loricad-commands/src/ext_action.rs`,
+`loricad-files/src/native/groups.rs`, `plugins/call.rs`): **extension data**.
+A plugin keeps any JSON (up to 64 KiB, as text) on an object, under its own
+plugin id: `Document` holds an `ExtTable` keyed by (object, owner), read with
+`ext_get` and written with `set_ext`, and the core never looks inside. A plugin
+reaches only its own data, because the owner is the plugin's id, taken from its
+connection and never from a request. `SetExt` is the undoable `Action`
+(reported as the object having changed, so an edit is never empty); a plugin's
+changes are held with its added entities and go in on `plugin.finish` in the
+same transaction, so one command is one undo step and a cancel or a raise
+changes nothing. In Python, `cmd.get_data(entity_id)` and
+`cmd.set_data(entity_id, value)` (`None` forgets), usable only inside a command
+(a read sees the command's own earlier changes; setting needs write
+permission, and the object must exist). The `.lcad` file gets an optional `ext`
+list of `{entity, owner, data}` that is left out when empty, with no version
+bump (development phase); only entries for objects still in the drawing are
+saved, and loading drops over-long ones. Data goes with its object when it is
+erased.
+
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
@@ -1765,7 +1784,7 @@ a plugin has one.
    below; 4c, the per-plugin venv and dependencies: built, see below).
 5. One bundled example plugin (built).
 6. (a) Ribbon buttons for plugin commands (built); (b) events a plugin can
-   subscribe to (built); (c) panels (built); (d) extension data on entities.
+   subscribe to (built); (c) panels (built); (d) extension data on entities (built).
 
 What the app must keep true so the API is cheap to add later:
 

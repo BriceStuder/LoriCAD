@@ -279,6 +279,9 @@ struct DrawingDto {
     arrays: array::TableDto,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     groups: Vec<groups::GroupDto>,
+    /// What plugins keep on objects.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    ext: Vec<groups::ExtDto>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     table_styles: Vec<table_styles::TableStyleDto>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -422,6 +425,15 @@ impl DrawingDto {
                 .groups()
                 .iter()
                 .map(groups::GroupDto::from)
+                .collect(),
+            ext: document
+                .ext_entries()
+                .into_iter()
+                .map(|(id, owner, data)| groups::ExtDto {
+                    entity: id.0,
+                    owner: owner.to_owned(),
+                    data: data.to_owned(),
+                })
                 .collect(),
             table_styles,
             current_table_style,

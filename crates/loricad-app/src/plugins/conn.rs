@@ -6,8 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use loricad_api::plugin_ops::{
-    self as ops, AddArgs, FinishArgs, NextCallArgs, PanelRemoveArgs, PanelSetArgs, PromptArgs,
-    RegisterArgs, SayArgs, SubscribeArgs, ENTITIES_MAX, NEXT_CALL_WAIT_MAX_MS,
+    self as ops, AddArgs, ExtGetArgs, ExtSetArgs, FinishArgs, NextCallArgs, PanelRemoveArgs,
+    PanelSetArgs, PromptArgs, RegisterArgs, SayArgs, SubscribeArgs, ENTITIES_MAX,
+    NEXT_CALL_WAIT_MAX_MS,
 };
 use loricad_api::{ApiError, ErrorCode, Request, Response};
 use serde::de::DeserializeOwned;
@@ -88,6 +89,20 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
                 ));
             }
             port.step(args.call_id, What::Add(args.entities))
+        }
+        ops::EXT_GET => {
+            let args: ExtGetArgs = arguments(request)?;
+            port.step(args.call_id, What::ExtGet(args.entity_id))
+        }
+        ops::EXT_SET => {
+            let args: ExtSetArgs = arguments(request)?;
+            if !port.can_write {
+                return Err(ApiError::new(
+                    ErrorCode::ScopeDenied,
+                    "This plugin did not ask to change drawings (permissions.write in plugin.toml).",
+                ));
+            }
+            port.step(args.call_id, What::ExtSet(args.entity_id, args.value))
         }
         ops::SAY => {
             let args: SayArgs = arguments(request)?;

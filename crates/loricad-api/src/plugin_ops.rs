@@ -8,6 +8,7 @@
 use serde::Deserialize;
 
 use crate::entity::PointDto;
+use crate::ids::WireId;
 use crate::write::NewEntity;
 
 pub const REGISTER_COMMAND: &str = "plugin.register_command";
@@ -17,6 +18,12 @@ pub const ADD: &str = "plugin.add";
 pub const SAY: &str = "plugin.say";
 pub const FINISH: &str = "plugin.finish";
 pub const SUBSCRIBE: &str = "plugin.subscribe";
+pub const EXT_GET: &str = "plugin.ext_get";
+pub const EXT_SET: &str = "plugin.ext_set";
+
+/// Most extension-data changes one command may make.
+pub const EXT_SETS_MAX: usize = 10_000;
+
 pub const PANEL_SET: &str = "plugin.panel_set";
 pub const PANEL_REMOVE: &str = "plugin.panel_remove";
 
@@ -156,6 +163,24 @@ pub struct PromptArgs {
 pub struct AddArgs {
     pub call_id: u64,
     pub entities: Vec<NewEntity>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtGetArgs {
+    pub call_id: u64,
+    pub entity_id: WireId,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtSetArgs {
+    pub call_id: u64,
+    pub entity_id: WireId,
+    /// Any JSON, kept as text up to `loricad_core::EXT_VALUE_MAX`; `null`
+    /// removes what the plugin kept.
+    #[serde(default)]
+    pub value: Option<serde_json::Value>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

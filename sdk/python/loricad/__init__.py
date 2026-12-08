@@ -80,6 +80,8 @@ SCOPES = {
     "plugin.say": _READ,
     "plugin.finish": _READ,
     "plugin.subscribe": _READ,
+    "plugin.ext_get": _READ,
+    "plugin.ext_set": _READ,
     "plugin.panel_set": _READ,
     "plugin.panel_remove": _READ,
     "selection.set": "ui.selection",
@@ -301,6 +303,25 @@ class Command:
     def say(self, text):
         """Print a line on the command line."""
         self._connection.call("plugin.say", {"call_id": self._id, "text": str(text)})
+
+    def get_data(self, entity_id):
+        """What this plugin keeps on the object ``entity_id`` (an id from
+        ``entities()``): any JSON value, or ``None`` when there is nothing. Data
+        is the plugin's own, saved in the drawing's file, and goes with the
+        object. A change made earlier in this command is seen."""
+        reply = self._connection.call(
+            "plugin.ext_get", {"call_id": self._id, "entity_id": str(entity_id)}
+        )
+        return reply["value"]
+
+    def set_data(self, entity_id, value):
+        """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on the
+        object ``entity_id``. It is saved with the drawing, with the rest of
+        this command's changes as one undo step. Needs write permission."""
+        self._connection.call(
+            "plugin.ext_set",
+            {"call_id": self._id, "entity_id": str(entity_id), "value": value},
+        )
 
     def add(self, *entities):
         """Add entities, each a dict as ``entities.apply_batch`` takes:

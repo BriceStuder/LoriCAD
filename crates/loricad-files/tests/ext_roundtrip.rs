@@ -1,0 +1,47 @@
+//! What a plugin keeps on an object comes back from a native file, and a
+//! file without any is unchanged (there is no field for it).
+
+use loricad_core::{Document, Entity, Point};
+
+fn line(doc: &mut Document, x: f64) -> loricad_core::EntityId {
+    doc.add(Entity::Line {
+        start: Point::new(x, 0.0),
+        end: Point::new(x, 1.0),
+    })
+}
+
+#[test]
+fn extension_data_survives_the_native_format_and_only_for_objects_that_remain() {
+    let mut doc = Document::default();
+    let (a, b) = (line(&mut doc, 0.0), line(&mut doc, 1.0));
+    doc.set_ext(a, "acme.tags", Some(r#"{"part":"A-1"}"#.into()));
+    doc.set_ext(a, "other", Some("2".into()));
+    doc.set_ext(b, "acme.tags", Some("gone".into()));
+    doc.remove(b);
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("ext.lcad");
+    loricad_files::save(&path, &doc).expect("saves");
+    let back = loricad_files::load(&path).expect("loads").document;
+    assert_eq!(back.ext_get(a, "acme.tags"), Some(r#"{"part":"A-1"}"#));
+    assert_eq!(back.ext_get(a, "other"), Some("2"));
+    assert_eq!(
+        back.ext_entries().len(),
+        2,
+        "nothing is kept for the removed line"
+    );
+}
+
+#[test]
+fn a_drawing_without_extension_data_writes_no_field_for_it() {
+    let mut doc = Document::default();
+    line(&mut doc, 0.0);
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("plain.lcad");
+    loricad_files::save(&path, &doc).expect("saves");
+    let text = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
+    assert!(
+        !text.contains("\"ext\""),
+        "{}",
+        &text[..text.len().min(200)]
+    );
+}

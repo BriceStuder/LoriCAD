@@ -10,6 +10,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
+use loricad_api::ids::WireId;
 use loricad_api::plugin_ops::{PromptArgs, EVENTS_QUEUE_MAX};
 use loricad_api::write::NewEntity;
 use loricad_api::{ApiError, ErrorCode};
@@ -40,6 +41,10 @@ pub enum Next {
 pub enum What {
     Prompt(PromptArgs),
     Add(Vec<NewEntity>),
+    /// What this plugin keeps on an object.
+    ExtGet(WireId),
+    /// Keep (or, with `None`, forget) it, when the command finishes.
+    ExtSet(WireId, Option<Value>),
     Say(String),
     /// The function ended; with its error, if it failed.
     Finish(Option<String>),
