@@ -54,7 +54,7 @@ pub struct Program {
 /// The folders a package may have put `python/` and `sdk/` in: beside the
 /// program (the zip, the tar.gz and the MSI) or in `../lib/loricad` (the
 /// `.deb` and the AppImage, which keep the program in `bin`).
-fn runtime_homes(exe_dir: Option<&Path>) -> Vec<PathBuf> {
+pub(super) fn runtime_homes(exe_dir: Option<&Path>) -> Vec<PathBuf> {
     exe_dir
         .map(|d| vec![d.to_path_buf(), d.join("../lib/loricad")])
         .unwrap_or_default()

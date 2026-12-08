@@ -233,3 +233,55 @@ fn a_plugin_that_stops_takes_its_commands_with_it() {
     rig.runner.sync(&[], &[], core, &rig.env);
     assert!(hub.find("DRAWIT").is_none());
 }
+
+/// The plugin that ships with the program: its folder is a valid package, and
+/// both commands draw what their prompts describe, each in one undo step.
+#[test]
+fn the_bundled_example_is_a_valid_plugin_and_its_commands_draw() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+    let found = super::discover(Some(&folder), None);
+    let example = found.iter().find(|p| p.id == "example").unwrap();
+    assert_eq!(example.problem(), None);
+    let manifest = example.manifest.as_ref().unwrap();
+    assert!(manifest.permissions.write && !manifest.permissions.read);
+    assert!(example.dir.join(&manifest.icon).is_file());
+    let script = std::fs::read_to_string(example.dir.join(&manifest.entry)).unwrap();
+    let Some(mut rig) = rig(
+        "example",
+        "[permissions]
+write = true
+",
+        &script,
+    ) else {
+        return;
+    };
+    // Numbers are typed; points and the distance (a second point) are clicked.
+    let run = |rig: &mut Rig, name: &str, count: &str| {
+        rig.type_command(name);
+        let limit = Instant::now() + Duration::from_secs(30);
+        let mut clicks = [Point::new(0.0, 0.0), Point::new(10.0, 0.0)].into_iter();
+        while rig.state.command_running() {
+            assert!(Instant::now() < limit, "the command did not end");
+            rig.state.pump_command();
+            match rig.state.waiting().map(|a| a.message.clone()) {
+                Some(m) if m.starts_with("Number") => assert!(rig.state.answer_typed(count)),
+                Some(_) => rig.state.answer_point(clicks.next().unwrap()),
+                None => std::thread::sleep(Duration::from_millis(2)),
+            }
+        }
+    };
+    run(&mut rig, "RAYS", "6");
+    let drawn = rig.entities();
+    assert_eq!(drawn.len(), 6, "{drawn:?}");
+    assert!(drawn
+        .iter()
+        .all(|e| matches!(e, Entity::Line { start, .. } if start.x.abs() < 1e-9)));
+    run(&mut rig, "STAR", "5");
+    let drawn = rig.entities();
+    assert_eq!(drawn.len(), 7);
+    assert!(
+        matches!(&drawn[6], Entity::Polyline { points, closed: true, .. } if points.len() == 10)
+    );
+    rig.state.undo();
+    assert_eq!(rig.entities().len(), 6, "the star was one undo step");
+}

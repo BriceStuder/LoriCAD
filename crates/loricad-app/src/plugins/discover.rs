@@ -48,9 +48,20 @@ impl Plugin {
     }
 }
 
-/// The folder of plugins that ship with the program.
+/// The folder of plugins that ship with the program: `plugins/` beside it or
+/// in `../lib/loricad` (see `launch::runtime_homes`), and in a development
+/// build the repository's own.
 pub fn bundled_dir() -> Option<PathBuf> {
-    Some(std::env::current_exe().ok()?.parent()?.join("plugins"))
+    let exe = std::env::current_exe().ok()?;
+    let exe_dir = exe.parent()?;
+    let shipped = super::launch::runtime_homes(Some(exe_dir))
+        .into_iter()
+        .map(|home| home.join("plugins"))
+        .find(|dir| dir.is_dir());
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+    shipped
+        .or_else(|| (cfg!(debug_assertions) && source.is_dir()).then_some(source))
+        .or_else(|| Some(exe_dir.join("plugins")))
 }
 
 /// The folder the user installs plugins into.

@@ -37,8 +37,10 @@ case "$os" in windows) py="$runtime/python/python.exe" ;; *) py="$runtime/python
 # The shipped interpreter must start and the package must import under it,
 # or the release would carry plugins that cannot run.
 PYTHONPATH="$runtime/sdk" "$py" -c "import loricad, socket, json, venv, ssl; print('plugins: Python', loricad.API_VERSION)"
+# The plugins that ship with the program (plugins/ in the repository).
+cp -r plugins "$runtime/plugins"
 find "$runtime/sdk" -name __pycache__ -prune -exec rm -rf {} +
-cp -r "$runtime/python" "$runtime/sdk" "dist/${name}/"
+cp -r "$runtime/python" "$runtime/sdk" "$runtime/plugins" "dist/${name}/"
 # The Windows installer lists these files in a fragment of its own.
 if [ "$os" = windows ]; then
   "$py" scripts/wix_runtime.py "$runtime" dist/plugin_runtime.wxi

@@ -113,6 +113,7 @@ icons = [
 resources = [
     { src = "../../dist/plugin-runtime/python", target = "python" },
     { src = "../../dist/plugin-runtime/sdk", target = "sdk" },
+    { src = "../../dist/plugin-runtime/plugins", target = "plugins" },
 ]
 formats = ["wix"]
 binaries = [

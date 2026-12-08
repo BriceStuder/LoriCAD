@@ -1681,6 +1681,19 @@ after 15 minutes; a failure removes the half-made venv and shows pip's last
 three lines on the page. Removing a plugin deletes its venv, not its
 `plugin_data`.
 
+Stage 5 (`plugins/example/` in the repository): **the bundled example**. It
+adds `RAYS` (a centre, a length and a count, then lines out from the centre) and
+`STAR` (a centre, a radius and a count, then one closed polyline), asks only to
+write, and is commented as the template to copy. The folder holds a manifest
+with the package fields, `main.py`, `icon.png` and a README. `package.sh` stages
+`plugins/` with the Python and the SDK, so every package carries it, and the
+`.deb` and AppImage get it through a third `resources` entry.
+`discover::bundled_dir` looks in `plugins/` beside the program, then
+`../lib/loricad/plugins`, and in a debug build the repository's own folder, so
+`cargo run` lists it. It is off until switched on, like any plugin. A test runs
+its real `main.py` through the runner, types both commands and checks what they
+draw and that each is one undo step.
+
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
@@ -1697,7 +1710,7 @@ three lines on the page. Removing a plugin deletes its venv, not its
 4. Bundling the interpreter (4a, the `.zip` and `.tar.gz` built by
    `scripts/package.sh`: built; 4b, the MSI, `.deb` and AppImage: built, see
    below; 4c, the per-plugin venv and dependencies: built, see below).
-5. One bundled example plugin.
+5. One bundled example plugin (built).
 6. Ribbon items, panels, events and extension data.
 
 What the app must keep true so the API is cheap to add later:
