@@ -1464,13 +1464,38 @@ JavaScript, Rhai and Rust dynamic libraries (no stable ABI).
 
 ### Packaging
 
-- A plugin is a folder: `plugin.toml` (id, name, version, author, `api`
-  version, `entry`, permissions, optional dependencies), its scripts and
-  optional icons.
+- A plugin is a folder: `plugin.toml`, its scripts, an optional icon and any
+  other files it ships with (images, JSON, blocks, templates: they are just
+  files in the folder).
+- **Manifest metadata** (`plugin.toml`): id, name, version, `api`, `entry`,
+  permissions and dependencies as built, plus (stage 3) `format = 1` (the
+  package schema, separate from `api`), `description`, `author`, `homepage`,
+  `repository`, `licence` (an SPDX id), `icon` (a path inside the plugin),
+  `categories` (a few tags) and `app_version` (the oldest LoriCAD that runs it).
+  The Plugins page shows the icon (PNG or SVG, drawn at about 32 px, with a
+  letter tile when there is none), name, version, author and licence.
 - **Bundled** plugins live in `plugins/` beside the exe; **user** plugins in
-  `plugins/` in the per-user config folder. Install is from a folder or a `.zip`
-  through the Plugins tab (Blender's way). A user plugin never replaces a
+  `plugins/` in the per-user data folder. A user plugin never replaces a
   bundled one of the same id unless the user chooses it.
+- **The package is a zip named `.lcplugin`** (as `.lcad` and `.lcblock` are
+  this program's own files), installed from the Plugins tab (Blender's way) or
+  by opening the file. `plugin.toml` sits at the zip's root or inside one
+  top-level folder, since people zip folders both ways. Layout:
+  `plugin.toml`, `icon.png` or `icon.svg`, `README.md` and `LICENSE` (optional,
+  the README shown on the plugin's page), the entry script, and any other
+  folders (`assets/`, `data/`). Installing unpacks it to
+  `<profile>/plugins/<id>/`; a newer version replaces the old one, and an older
+  one, or one that would take a bundled plugin's id, asks first.
+- **Extra content.** A plugin finds its own read-only files with
+  `loricad.plugin_dir()` and keeps what it writes in `loricad.data_dir()`, which
+  is in the profile's data folder and not in the plugin's folder, so updating or
+  reinstalling never wipes a user's settings. Reserved for later: a `[content]`
+  table that names folders the app itself reads (for example
+  `blocks = "blocks/"`, whose `.lcblock` files the Content Manager would offer).
+- **Install safety.** The unpacker refuses `..` and absolute paths and
+  symlinks (zip-slip), and caps the file count, the unpacked size and the
+  compression ratio. Install shows a "runs as you, with no sandbox" warning with
+  the permissions the plugin asks for. There is no signing.
 - **Interpreter.** We ship a trimmed relocatable CPython from
   python-build-standalone in `python/` beside the exe, on Windows and Linux
   alike. A release script fetches the pinned build, checks its SHA-256 and
@@ -1590,7 +1615,10 @@ then serves calls until the app stops it) and a `Command` with `get_point`,
    (b) Commands a plugin registers, run by the user, with prompts (`get_point`
    and the rest) forwarded to the command line and canvas, and a plugin's
    edits as one undo step (built).
-3. Install from a folder or `.zip`, remove, reload, per-plugin venv.
+3. The `.lcplugin` package: the new manifest fields and icon on the page,
+   install from a folder or a `.lcplugin` (needs the `zip` crate, MIT or
+   Apache), remove, reload, `plugin_dir()` and `data_dir()` in the Python
+   package, per-plugin venv.
 4. Bundling the interpreter in the release script and CI (a smoke plugin on
    Windows and Linux).
 5. One bundled example plugin.
