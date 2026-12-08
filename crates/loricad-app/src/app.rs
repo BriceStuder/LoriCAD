@@ -52,6 +52,7 @@ mod overkill_dialog;
 mod page_setup_dialog;
 mod panels;
 mod plot_dialog;
+mod plot_start;
 mod power_select_dialog;
 mod properties_dialog;
 pub(crate) mod purge_dialog;
