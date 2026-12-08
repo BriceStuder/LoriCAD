@@ -80,8 +80,14 @@ impl Memory {
 
     /// A hatch of `loops` in the remembered style, fill, angle, scale and
     /// origin, or why there is none. The angle and origin are read in `ccs`,
-    /// the coordinate system in force.
-    pub fn hatch(&self, loops: Vec<HatchLoop>, ccs: Ccs) -> Result<HatchEntity, String> {
+    /// the coordinate system in force; a named pattern is sized for a drawing
+    /// that is `metric` or not (`MEASUREMENT`).
+    pub fn hatch(
+        &self,
+        loops: Vec<HatchLoop>,
+        ccs: Ccs,
+        metric: bool,
+    ) -> Result<HatchEntity, String> {
         let (angle, origin) = (ccs.angle_to_world(self.angle), ccs.to_world(self.origin));
         let fill = match &self.fill {
             FillChoice::Solid => HatchFill::Solid,
@@ -95,7 +101,7 @@ impl Memory {
                     .ok_or_else(|| format!("The pattern {name} is not known."))?;
                 HatchFill::Pattern(
                     HatchPattern::from_definition(
-                        def,
+                        &def.for_drawing(metric),
                         PatternType::Predefined,
                         self.scale,
                         angle,
@@ -348,7 +354,7 @@ mod tests {
             style: HatchStyle::Outer,
             ..Memory::default()
         };
-        let h = m.hatch(Vec::new(), Ccs::WORLD).unwrap();
+        let h = m.hatch(Vec::new(), Ccs::WORLD, false).unwrap();
         assert_eq!(h.style, HatchStyle::Outer);
         let HatchFill::Pattern(p) = &h.fill else {
             panic!("pattern");
@@ -357,10 +363,33 @@ mod tests {
         assert!((p.lines[0].offset[0] + 1.25).abs() < 1e-12);
         m.fill = FillChoice::Solid;
         assert_eq!(
-            m.hatch(Vec::new(), Ccs::WORLD).unwrap().fill,
+            m.hatch(Vec::new(), Ccs::WORLD, false).unwrap().fill,
             HatchFill::Solid
         );
         m.fill = FillChoice::Named("NOSUCH".into());
-        assert!(m.hatch(Vec::new(), Ccs::WORLD).is_err());
+        assert!(m.hatch(Vec::new(), Ccs::WORLD, false).is_err());
+    }
+
+    #[test]
+    fn a_pattern_is_sized_for_a_metric_drawing() {
+        let mut m = Memory::default();
+        let gap = |m: &Memory, metric: bool| {
+            let h = m.hatch(Vec::new(), Ccs::WORLD, metric).unwrap();
+            let HatchFill::Pattern(p) = &h.fill else {
+                panic!("pattern");
+            };
+            (
+                p.lines[0].offset[0].hypot(p.lines[0].offset[1]),
+                p.scale_or_spacing,
+            )
+        };
+        m.fill = FillChoice::Named("ANSI31".into());
+        // acadiso.pat's ANSI31: 3.175 mm at scale 1, and the scale stays 1.
+        assert!((gap(&m, true).0 - 3.175).abs() < 1e-12);
+        assert_eq!(gap(&m, true).1, 1.0);
+        assert!((gap(&m, false).0 - 0.125).abs() < 1e-12);
+        m.fill = FillChoice::Named("STANDARD".into());
+        assert!((gap(&m, true).0 - 2.0).abs() < 1e-12);
+        assert!((gap(&m, false).0 - 2.0 / 25.4).abs() < 1e-12);
     }
 }
