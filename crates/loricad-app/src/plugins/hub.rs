@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use loricad_api::plugin_ops::{COMMANDS_MAX, LABEL_MAX, NAME_MAX};
+use loricad_api::plugin_ops::{COMMANDS_MAX, EVENTS, LABEL_MAX, NAME_MAX};
 use loricad_api::{ApiError, ErrorCode};
 
 use super::port::Port;
@@ -26,6 +26,8 @@ pub struct Registered {
 #[derive(Default)]
 pub struct Hub {
     commands: Mutex<Vec<Registered>>,
+    /// Plugins that asked to hear about events.
+    listeners: Mutex<Vec<Arc<Port>>>,
     /// Text the ribbon needs for the rest of the run, kept once each however
     /// often a plugin starts again.
     kept: Mutex<std::collections::HashSet<&'static str>>,
@@ -119,9 +121,51 @@ impl Hub {
         self.lock().iter().find(|c| c.name == typed).cloned()
     }
 
-    /// A plugin stopped: its commands go.
+    /// A plugin stopped: its commands go, and it hears nothing more.
     pub fn remove_port(&self, id: &str) {
         self.lock().retain(|c| c.port.id != id);
+        self.listeners().retain(|p| p.id != id);
+    }
+
+    fn listeners(&self) -> std::sync::MutexGuard<'_, Vec<Arc<Port>>> {
+        self.listeners.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Let `port` hear about `names` (replacing what it asked for before).
+    /// Only a plugin that may read is told about drawings, and only the
+    /// events there are.
+    pub fn subscribe(&self, port: &Arc<Port>, names: &[String]) -> Result<(), ApiError> {
+        if !port.can_read {
+            return Err(ApiError::new(
+                ErrorCode::ScopeDenied,
+                "This plugin did not ask to read drawings (permissions.read in plugin.toml), so it cannot hear about them.",
+            ));
+        }
+        if let Some(bad) = names.iter().find(|n| !EVENTS.contains(&n.as_str())) {
+            return Err(refuse(format!(
+                "There is no event called \"{bad}\". The events are {}.",
+                EVENTS.join(", ")
+            )));
+        }
+        port.subscribe(names.to_vec());
+        let mut listeners = self.listeners();
+        listeners.retain(|p| p.id != port.id);
+        if !names.is_empty() {
+            listeners.push(Arc::clone(port));
+        }
+        Ok(())
+    }
+
+    /// Whether any plugin is listening, so the app can skip looking.
+    pub fn has_listeners(&self) -> bool {
+        !self.listeners().is_empty()
+    }
+
+    /// Tell every plugin that subscribed to `name`.
+    pub fn publish(&self, name: &'static str, data: &serde_json::Value) {
+        for port in self.listeners().iter() {
+            port.publish(name, data);
+        }
     }
 }
 

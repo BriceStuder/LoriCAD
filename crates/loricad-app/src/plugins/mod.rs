@@ -8,6 +8,7 @@ mod call;
 mod command_tests;
 mod conn;
 mod discover;
+pub mod events;
 mod hub;
 pub mod icons;
 mod launch;

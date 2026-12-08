@@ -1708,6 +1708,26 @@ often a plugin starts again. `chrome.rs` rebuilds the ribbon when the list of
 tab goes when the last plugin stops. There is no way yet for a plugin to choose
 its tab, panel or icon.
 
+Stage 6b (`plugins/events.rs`, `port.rs`, `hub.rs`; the names are
+`loricad-api/src/plugin_ops.rs`'s `EVENTS`): **events**. A plugin calls
+`plugin.subscribe` with names from `document.opened`, `document.closed`,
+`document.activated`, `document.saved`, `selection.changed`, `command.started`
+and `command.ended`, and in Python marks functions with `@loricad.on(name)`;
+`run()` subscribes to the names it has handlers for. Events travel on the reply
+of `plugin.next_call` (`{"call": null, "event": {name, data}}`), so a plugin
+still has one loop, and a command the user ran is handed over before an event.
+Handlers run one at a time on that thread, so an event during a command is
+heard after its function returns. `data` carries `document_id` (the wire id)
+and a title, count or command name, never drawing content. Nothing in the app
+announces events, so `Watcher::update` (called each frame from
+`update_plugins`) compares a `Snapshot` (open drawings, the one in view, whether
+each has unsaved changes, its selection, the running command) with the last one
+and publishes the difference to the `Hub`'s listeners; it looks at nothing while
+no plugin listens, and its first look after one subscribes is only the
+baseline. A `Port` keeps at most 256 events per plugin (the oldest go) and
+drops events it did not subscribe to. A plugin needs the read scope (every
+plugin has it today) to subscribe.
+
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
@@ -1726,7 +1746,7 @@ its tab, panel or icon.
    below; 4c, the per-plugin venv and dependencies: built, see below).
 5. One bundled example plugin (built).
 6. (a) Ribbon buttons for plugin commands (built); (b) events a plugin can
-   subscribe to; (c) panels; (d) extension data on entities.
+   subscribe to (built); (c) panels; (d) extension data on entities.
 
 What the app must keep true so the API is cheap to add later:
 

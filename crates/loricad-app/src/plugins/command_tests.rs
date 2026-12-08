@@ -285,3 +285,43 @@ write = true
     rig.state.undo();
     assert_eq!(rig.entities().len(), 6, "the star was one undo step");
 }
+
+const LISTENS: &str = r#"
+import loricad
+
+@loricad.on("document.opened")
+def opened(event):
+    with open(loricad.plugin_dir() + "/heard.txt", "w") as out:
+        out.write(event.data["title"])
+
+loricad.run()
+"#;
+
+#[test]
+fn a_plugin_hears_an_event_it_subscribed_to() {
+    let Some(mut rig) = rig(
+        "events",
+        "[permissions]
+read = true
+",
+        LISTENS,
+    ) else {
+        return;
+    };
+    let hub = Arc::clone(&rig.state.automation.plugin_hub);
+    until("the plugin to subscribe", || {
+        rig.runner.poll();
+        hub.has_listeners()
+    });
+    let mut watcher = super::events::Watcher::default();
+    watcher.update(&rig.state, "inst", &hub);
+    rig.state.new_document();
+    let heard = rig.root.join("plug/heard.txt");
+    until("the plugin to hear it", || {
+        watcher.update(&rig.state, "inst", &hub);
+        heard.is_file()
+    });
+    assert!(!std::fs::read_to_string(&heard).unwrap().is_empty());
+    let _ = &rig.core;
+    let _ = &rig.env;
+}

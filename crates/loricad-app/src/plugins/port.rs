@@ -5,12 +5,12 @@
 //! [`Step`], and the answer comes back the same way. Nothing here touches the
 //! drawing or the UI: those are the command thread's, through its `Editor`.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
-use loricad_api::plugin_ops::PromptArgs;
+use loricad_api::plugin_ops::{PromptArgs, EVENTS_QUEUE_MAX};
 use loricad_api::write::NewEntity;
 use loricad_api::{ApiError, ErrorCode};
 use serde_json::Value;
@@ -20,6 +20,20 @@ use serde_json::Value;
 pub struct Call {
     pub call_id: u64,
     pub command: String,
+}
+
+/// Something that happened in the app that the plugin subscribed to.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Event {
+    pub name: &'static str,
+    pub data: Value,
+}
+
+/// What a waiting plugin is told next: a command the user ran, else an event.
+#[derive(Debug, PartialEq)]
+pub enum Next {
+    Call(Call),
+    Event(Event),
 }
 
 /// What a plugin asks of a command that is running.
@@ -40,6 +54,8 @@ pub struct Step {
 #[derive(Default)]
 struct State {
     pending: VecDeque<Call>,
+    events: VecDeque<Event>,
+    subscribed: HashSet<String>,
     sessions: HashMap<u64, Sender<Step>>,
     closed: bool,
     last_call: u64,
@@ -51,6 +67,8 @@ pub struct Port {
     pub name: String,
     /// It may add to drawings.
     pub can_write: bool,
+    /// It may read drawings, so it may hear about them.
+    pub can_read: bool,
     state: Mutex<State>,
     wake: Condvar,
 }
@@ -70,9 +88,47 @@ impl Port {
             id: id.to_owned(),
             name: name.to_owned(),
             can_write,
+            can_read: false,
             state: Mutex::default(),
             wake: Condvar::new(),
         }
+    }
+
+    /// The same port, for a plugin that may read.
+    pub fn reading(mut self, can_read: bool) -> Port {
+        self.can_read = can_read;
+        self
+    }
+
+    /// The events this plugin hears about from now on, instead of any before.
+    pub fn subscribe(&self, names: Vec<String>) {
+        let mut state = self.lock();
+        state.subscribed = names.into_iter().collect();
+        let keep = state.subscribed.clone();
+        state.events.retain(|e| keep.contains(e.name));
+    }
+
+    #[cfg(test)]
+    fn is_subscribed(&self) -> bool {
+        !self.lock().subscribed.is_empty()
+    }
+
+    /// Tell the plugin `name` happened, if it subscribed. Past the queue's
+    /// limit the oldest event is dropped, so a busy plugin never grows memory.
+    pub fn publish(&self, name: &'static str, data: &Value) {
+        let mut state = self.lock();
+        if state.closed || !state.subscribed.contains(name) {
+            return;
+        }
+        if state.events.len() >= EVENTS_QUEUE_MAX {
+            state.events.pop_front();
+        }
+        state.events.push_back(Event {
+            name,
+            data: data.clone(),
+        });
+        drop(state);
+        self.wake.notify_all();
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -106,14 +162,29 @@ impl Port {
         state.pending.retain(|c| c.call_id != call_id);
     }
 
-    /// The next command the user has run, waiting up to `wait` for one.
-    pub fn next_call(&self, wait: Duration) -> Option<Call> {
+    /// The next thing to tell the plugin, waiting up to `wait`: a command the
+    /// user ran first, else an event.
+    pub fn next(&self, wait: Duration) -> Option<Next> {
         let state = self.lock();
         let (mut state, _) = self
             .wake
-            .wait_timeout_while(state, wait, |s| s.pending.is_empty() && !s.closed)
+            .wait_timeout_while(state, wait, |s| {
+                s.pending.is_empty() && s.events.is_empty() && !s.closed
+            })
             .unwrap_or_else(|e| e.into_inner());
-        state.pending.pop_front()
+        match state.pending.pop_front() {
+            Some(call) => Some(Next::Call(call)),
+            None => state.events.pop_front().map(Next::Event),
+        }
+    }
+
+    /// The next command only (the tests' shorthand).
+    #[cfg(test)]
+    fn next_call(&self, wait: Duration) -> Option<Call> {
+        match self.next(wait) {
+            Some(Next::Call(call)) => Some(call),
+            _ => None,
+        }
     }
 
     /// Hand the running command one request from the plugin and wait for its
@@ -136,6 +207,7 @@ impl Port {
         let mut state = self.lock();
         state.closed = true;
         state.pending.clear();
+        state.events.clear();
         state.sessions.clear();
         drop(state);
         self.wake.notify_all();
@@ -166,6 +238,38 @@ mod tests {
             plugin.join().unwrap().unwrap(),
             serde_json::json!({"ok": true})
         );
+    }
+
+    #[test]
+    fn only_subscribed_events_arrive_after_calls_and_the_queue_is_bounded() {
+        let port = Port::new("p", "P", false).reading(true);
+        port.publish("document.opened", &serde_json::json!({}));
+        assert!(
+            port.next(Duration::from_millis(10)).is_none(),
+            "not subscribed"
+        );
+        port.subscribe(vec!["document.opened".into(), "selection.changed".into()]);
+        port.publish("command.started", &serde_json::json!({}));
+        port.publish("document.opened", &serde_json::json!({"n": 1}));
+        let (id, _steps) = port.begin("X").unwrap();
+        // The call comes before the event that happened first.
+        assert!(
+            matches!(port.next(Duration::from_secs(1)), Some(Next::Call(c)) if c.call_id == id)
+        );
+        assert!(matches!(
+            port.next(Duration::from_secs(1)),
+            Some(Next::Event(e)) if e.name == "document.opened" && e.data["n"] == 1
+        ));
+        for _ in 0..EVENTS_QUEUE_MAX + 10 {
+            port.publish("selection.changed", &serde_json::json!({}));
+        }
+        let mut heard = 0;
+        while port.next(Duration::from_millis(1)).is_some() {
+            heard += 1;
+        }
+        assert_eq!(heard, EVENTS_QUEUE_MAX);
+        port.subscribe(Vec::new());
+        assert!(!port.is_subscribed());
     }
 
     #[test]

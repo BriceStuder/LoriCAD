@@ -268,11 +268,14 @@ fn launch(
     loricad_api::instance::create_private_dir(run_dir)
         .map_err(|e| Failure(format!("The runtime folder cannot be made: {e}")))?;
     let scopes = scopes_of(&manifest.permissions);
-    let port = Arc::new(Port::new(
-        &plugin.id,
-        &manifest.name,
-        scopes.contains(&loricad_api::Scope::DrawingWrite),
-    ));
+    let port = Arc::new(
+        Port::new(
+            &plugin.id,
+            &manifest.name,
+            scopes.contains(&loricad_api::Scope::DrawingWrite),
+        )
+        .reading(scopes.contains(&loricad_api::Scope::DrawingRead)),
+    );
     let socket =
         SocketServer::start_plugin(run_dir, core, scopes, Arc::clone(&port), Arc::clone(hub))
             .map_err(|e| Failure(format!("The plugin's socket cannot be made: {e}")))?;

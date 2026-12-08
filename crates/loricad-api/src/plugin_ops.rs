@@ -16,6 +16,26 @@ pub const PROMPT: &str = "plugin.prompt";
 pub const ADD: &str = "plugin.add";
 pub const SAY: &str = "plugin.say";
 pub const FINISH: &str = "plugin.finish";
+pub const SUBSCRIBE: &str = "plugin.subscribe";
+
+/// The events a plugin may subscribe to, and what each carries in `data`.
+pub const EVENTS: &[&str] = &[
+    // { document_id, title }
+    "document.opened",
+    // { document_id }
+    "document.closed",
+    // { document_id }: the drawing in view changed
+    "document.activated",
+    // { document_id }: it had unsaved changes and now has none
+    "document.saved",
+    // { document_id, count }: the selection of the drawing in view changed
+    "selection.changed",
+    // { name }: a command (any, a plugin's too) began or ended
+    "command.started",
+    "command.ended",
+];
+/// Events kept for a plugin that is busy; the oldest go first.
+pub const EVENTS_QUEUE_MAX: usize = 256;
 
 /// Longest a `plugin.next_call` waits before answering "nothing yet".
 pub const NEXT_CALL_WAIT_MAX_MS: u64 = 25_000;
@@ -47,6 +67,13 @@ pub struct NextCallArgs {
     /// How long to wait, at most (`NEXT_CALL_WAIT_MAX_MS`).
     #[serde(default)]
     pub wait_ms: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SubscribeArgs {
+    /// Names from [`EVENTS`]. Replaces what the plugin subscribed to before.
+    pub events: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

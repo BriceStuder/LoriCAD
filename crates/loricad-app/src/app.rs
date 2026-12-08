@@ -107,6 +107,8 @@ pub struct LoriCADApp {
     plugin_env: crate::plugins::Env,
     /// The plugin commands the ribbon's Plugins tab was built for.
     ribbon_plugins: Vec<(&'static str, &'static str)>,
+    /// Tells the plugins that subscribed what changed on screen.
+    plugin_events: crate::plugins::events::Watcher,
     plugin_icons: std::cell::RefCell<crate::plugins::icons::Icons>,
     /// While Direction Control is open: the base angle to restore on Cancel.
     units_direction: Option<f64>,
@@ -222,6 +224,7 @@ impl LoriCADApp {
             )),
             plugin_env: crate::plugins::Env::detect(),
             ribbon_plugins: Vec::new(),
+            plugin_events: Default::default(),
             plugin_icons: Default::default(),
             units_direction: None,
             linetype_draft: None,

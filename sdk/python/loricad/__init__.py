@@ -23,6 +23,7 @@ __all__ = [
     "Cancelled",
     "Command",
     "Connection",
+    "Event",
     "LoriCADError",
     "Point",
     "call",
@@ -32,6 +33,7 @@ __all__ = [
     "documents",
     "entities",
     "layers",
+    "on",
     "plugin_dir",
     "run",
     "selection",
@@ -71,6 +73,7 @@ SCOPES = {
     "plugin.add": _READ,
     "plugin.say": _READ,
     "plugin.finish": _READ,
+    "plugin.subscribe": _READ,
     "selection.set": "ui.selection",
     "selection.request": "ui.selection",
     "commands.invoke": "command.invoke",
@@ -332,6 +335,36 @@ def data_dir():
     return os.environ.get("LORICAD_DATA_DIR")
 
 
+Event = collections.namedtuple("Event", "name data")
+Event.__doc__ = "Something that happened in LoriCAD: its ``name`` and a ``data`` dict."
+
+# Handlers by event name, in the order they were registered.
+_handlers = collections.defaultdict(list)
+
+
+def on(name):
+    """Call the function when the event ``name`` happens, with an ``Event``::
+
+        @loricad.on("document.opened")
+        def opened(event):
+            print("opened", event.data["title"])
+
+    The events are ``document.opened`` (title), ``document.closed``,
+    ``document.activated``, ``document.saved`` (the drawing had unsaved
+    changes and has none), ``selection.changed`` (count), ``command.started``
+    and ``command.ended`` (name). Each carries ``document_id`` where it is
+    about a drawing. The plugin must have read permission. Handlers run one at
+    a time, on the plugin's one thread, so an event that happens while a
+    command is running is heard when the command's function returns.
+    """
+
+    def register(function):
+        _handlers[name].append(function)
+        return function
+
+    return register
+
+
 def command(name, label=None):
     """Register a function as the command ``name`` (what the user types)::
 
@@ -370,11 +403,22 @@ def _run_call(connection, call):
         pass
 
 
+def _run_event(raw):
+    event = Event(raw["name"], raw.get("data") or {})
+    for handler in list(_handlers.get(event.name, ())):
+        try:
+            handler(event)
+        except Exception:  # a plugin's bug must not stop the plugin
+            traceback.print_exc(file=sys.stderr)
+
+
 def run():
     """Register the commands and serve them until LoriCAD stops this program."""
     connection = connect()
     for name, (label, _) in _commands.items():
         connection.call("plugin.register_command", {"name": name, "label": label})
+    if _handlers:
+        connection.call("plugin.subscribe", {"events": sorted(_handlers)})
     while True:
         try:
             reply = connection.call("plugin.next_call", {"wait_ms": 20000})
@@ -384,3 +428,5 @@ def run():
             raise
         if reply.get("call"):
             _run_call(connection, reply["call"])
+        elif reply.get("event"):
+            _run_event(reply["event"])

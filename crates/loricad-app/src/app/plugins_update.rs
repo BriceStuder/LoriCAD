@@ -21,6 +21,11 @@ impl LoriCADApp {
             &self.automation.core,
             &self.plugin_env,
         );
+        self.plugin_events.update(
+            &self.state,
+            self.automation.core.instance_id(),
+            &self.state.automation.plugin_hub,
+        );
         if !self.state.settings.plugins_enabled.is_empty() {
             ctx.request_repaint_after(WATCH);
         }
