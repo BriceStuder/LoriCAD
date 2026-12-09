@@ -27,7 +27,8 @@ impl Window {
         snap: &PatternSnap,
         actions: &mut Vec<Action>,
     ) {
-        if let (Some(problem), false) = (&snap.problem, *place == PatternPlace::BuiltIn) {
+        let without_library = matches!(place, PatternPlace::BuiltIn | PatternPlace::Drawing);
+        if let (Some(problem), false) = (&snap.problem, without_library) {
             ui.add_space(20.0);
             ui.vertical_centered(|ui| {
                 ui.label(problem);
@@ -260,6 +261,7 @@ impl Window {
                 ));
                 ui.horizontal(|ui| hatch_and_favourite(ui, item, actions));
             }
+            Chosen::Drawing(_) => self.drawn_facts(ui, theme, item, actions),
             Chosen::Trashed(id) => {
                 ui.strong(&name);
                 ui.label(&item.def.description);
@@ -304,7 +306,7 @@ fn interactions(response: &egui::Response, item: &Item, actions: &mut Vec<Action
     }
     let trashed = matches!(item.chosen, Chosen::Trashed(_));
     if response.double_clicked() && !trashed {
-        actions.push(act(PatternAction::Hatch(item.def.name.clone())));
+        actions.push(act(hatch_with(item)));
     }
     if let Chosen::Library(id) = item.chosen {
         if response.drag_started() {
@@ -318,6 +320,10 @@ fn interactions(response: &egui::Response, item: &Item, actions: &mut Vec<Action
                     actions.push(act(PatternAction::Restore(id)));
                     ui.close();
                 }
+                return;
+            }
+            Chosen::Drawing(_) => {
+                super::drawing::menu(ui, item, actions);
                 return;
             }
             Chosen::Library(_) | Chosen::BuiltIn(_) => {}
@@ -355,6 +361,15 @@ fn interactions(response: &egui::Response, item: &Item, actions: &mut Vec<Action
     });
 }
 
+/// What hatching with `item` asks for: a pattern of the drawing is taken
+/// with its own lines.
+pub(super) fn hatch_with(item: &Item) -> PatternAction {
+    match &item.chosen {
+        Chosen::Drawing(name) => PatternAction::HatchDrawing(name.clone()),
+        _ => PatternAction::Hatch(item.def.name.clone()),
+    }
+}
+
 fn hatch_and_favourite(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
     if ui.button(t!("Hatch with it")).clicked() {
         actions.push(act(PatternAction::Hatch(item.def.name.clone())));
@@ -372,7 +387,7 @@ fn hatch_and_favourite(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>
     }
 }
 
-fn unit_name(metric: bool) -> String {
+pub(super) fn unit_name(metric: bool) -> String {
     if metric {
         t!("millimetres").into_owned()
     } else {
