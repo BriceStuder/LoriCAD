@@ -8,7 +8,7 @@ use std::cell::RefCell;
 
 use super::icons::Icons;
 use super::page_row::{row, weak};
-use super::{Plugin, Runner};
+use super::{Plugin, Runner, Status};
 use crate::settings::Settings;
 
 /// What the user asked for on the page; the dialog does it once the page has
@@ -56,6 +56,42 @@ pub fn page(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings, view: &View)
             list(ui, theme, draft, &shown, view);
         }
     });
+}
+
+/// What pressing OK or Apply will do to the plugins, in a sentence for the foot
+/// of the Settings dialog: which will start and which will stop. `None` when
+/// what is switched on already matches what is running.
+pub fn pending(found: &[Plugin], runner: &Runner, draft: &Settings) -> Option<String> {
+    let (mut start, mut stop) = (Vec::new(), Vec::new());
+    for plugin in found.iter().filter(|p| p.problem().is_none()) {
+        let wanted = draft.plugins_enabled.contains(&plugin.id);
+        let going = !matches!(runner.status(&plugin.id), Status::Stopped);
+        match (wanted, going) {
+            (true, false) => start.push(plugin.title()),
+            (false, true) => stop.push(plugin.title()),
+            _ => {}
+        }
+    }
+    let mut parts = Vec::new();
+    if !start.is_empty() {
+        parts.push(format!("start {}", names(&start)));
+    }
+    if !stop.is_empty() {
+        parts.push(format!("stop {}", names(&stop)));
+    }
+    (!parts.is_empty()).then(|| {
+        let what = parts.join(" and ");
+        t!("Will %{what} when you press OK or Apply.", what = what).to_string()
+    })
+}
+
+/// One or two names, or a count when there are more.
+fn names(list: &[&str]) -> String {
+    match list {
+        [one] => (*one).to_string(),
+        [a, b] => format!("{a} and {b}"),
+        _ => crate::text::plural(list.len(), "plugin"),
+    }
 }
 
 /// The search box, the Enabled only filter and the Install menu. Returns what

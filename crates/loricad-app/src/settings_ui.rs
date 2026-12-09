@@ -24,6 +24,8 @@ pub enum FolderRequest {
 /// The page titles, in the interface language.
 /// The Drafting page, which the snap menus open.
 pub const DRAFTING_TAB: usize = 2;
+/// The Plugins page, whose pending changes the dialog's footer says.
+pub const PLUGINS_TAB: usize = 6;
 
 pub fn tabs() -> [std::borrow::Cow<'static, str>; 8] {
     use rust_i18n::t;
@@ -55,7 +57,7 @@ pub fn page(
         3 => files(ui, theme, draft, request),
         4 => crate::performance_settings::page(ui, theme, draft),
         5 => crate::automation::settings_page(ui, theme, draft, connections, request),
-        6 => crate::plugins::page::page(ui, theme, draft, plugins),
+        PLUGINS_TAB => crate::plugins::page::page(ui, theme, draft, plugins),
         _ => updates(ui, theme, draft),
     }
 }

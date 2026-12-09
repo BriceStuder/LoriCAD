@@ -1,6 +1,6 @@
 //! One plugin in the Plugins page's list: a line that opens to its details.
 
-use eframe::egui::{self, collapsing_header::CollapsingState};
+use eframe::egui;
 use loricad_ui::{widgets, Theme};
 use rust_i18n::t;
 
@@ -11,94 +11,122 @@ use crate::settings::Settings;
 /// A failed plugin's dot and message.
 const FAILED: egui::Color32 = egui::Color32::from_rgb(224, 108, 108);
 
-/// The line for one plugin: an arrow that opens its details, the switch, the
-/// picture, the name with its first line of description, and at the right how
-/// it is running. A plugin that failed stays open to show why.
+/// The side of a plugin's picture.
+const ICON: f32 = 44.0;
+
+/// The line for one plugin. The picture and the name lead; under the name its
+/// first line of description, then the version and where it came from in small
+/// type. At the right the switch, with how the plugin is running beside it. The
+/// name, the description or Details opens the rest; a plugin that failed stays
+/// open to show why.
 pub fn row(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings, plugin: &Plugin, view: &View) {
     let id = ui.make_persistent_id(("plugin-row", &plugin.id));
-    let mut state = CollapsingState::load_with_default_open(ui.ctx(), id, false);
-    if matches!(view.runner.status(&plugin.id), Status::Failed(_)) {
-        state.set_open(true);
-    }
-    let open = state.is_open();
     let problem = plugin.problem();
+    let failed = matches!(view.runner.status(&plugin.id), Status::Failed(_));
+    let mut asked = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    let open = asked || failed || problem.is_some();
     let was_on = draft.plugins_enabled.contains(&plugin.id) && problem.is_none();
     let mut on = was_on;
-    state
-        .show_header(ui, |ui| {
-            egui::Sides::new().shrink_left().truncate().show(
-                ui,
-                |ui| {
-                    let usable = problem.is_none();
-                    ui.add_enabled(usable, egui::Checkbox::without_text(&mut on));
-                    icon(ui, theme, plugin, view);
-                    ui.vertical(|ui| title(ui, theme, plugin, was_on, open));
-                },
-                |ui| {
-                    if problem.is_none() {
-                        status(ui, theme, plugin, view, was_on);
-                    }
-                },
-            );
-        })
-        .body(|ui| {
-            // Level with the name, past the switch and the picture.
-            egui::Frame::new()
-                .inner_margin(egui::Margin {
-                    left: 74,
-                    ..Default::default()
-                })
-                .show(ui, |ui| match (&problem, &plugin.manifest) {
-                    (Some(problem), _) => {
-                        ui.label(egui::RichText::new(problem).color(theme.colors.text));
-                    }
-                    (None, Ok(m)) => details(ui, theme, plugin, m, view),
-                    (None, Err(_)) => {}
-                });
-        });
+    let mut clicked = false;
+    ui.add_space(6.0);
+    egui::Sides::new()
+        .shrink_left()
+        .truncate()
+        .height(ICON)
+        .show(
+            ui,
+            |ui| {
+                icon(ui, theme, plugin, view, was_on);
+                ui.vertical(|ui| clicked = title(ui, theme, plugin, open));
+            },
+            |ui| {
+                widgets::switch(ui, theme, &mut on, problem.is_none());
+                if problem.is_none() {
+                    status(ui, theme, plugin, view);
+                }
+            },
+        );
+    if clicked {
+        asked = !asked;
+        ui.data_mut(|d| d.insert_temp(id, asked));
+    }
+    if open {
+        // Level with the name, past the picture.
+        let left = ICON + ui.spacing().item_spacing.x;
+        egui::Frame::new()
+            .inner_margin(egui::Margin {
+                left: left as i8,
+                ..Default::default()
+            })
+            .show(ui, |ui| match (&problem, &plugin.manifest) {
+                (Some(problem), _) => {
+                    ui.label(egui::RichText::new(problem).color(theme.colors.text));
+                }
+                (None, Ok(m)) => details(ui, theme, plugin, m, view),
+                (None, Err(_)) => {}
+            });
+    }
+    ui.add_space(6.0);
     if on != was_on {
         set_enabled(draft, &plugin.id, on);
     }
 }
 
-/// The name and where it came from, and the first line of what it does.
-fn title(ui: &mut egui::Ui, theme: &Theme, plugin: &Plugin, on: bool, open: bool) {
-    let colour = if on {
-        theme.colors.text
-    } else {
-        theme.colors.text_weak
+/// The name, its first line of description and a small line with the version,
+/// where it came from and the Details link. True when one of them was clicked.
+fn title(ui: &mut egui::Ui, theme: &Theme, plugin: &Plugin, open: bool) -> bool {
+    let c = &theme.colors;
+    let mut clicked = false;
+    clicked |= link(
+        ui,
+        egui::RichText::new(plugin.title())
+            .size(theme.font_size_body + 2.5)
+            .strong()
+            .color(c.text),
+    );
+    let Ok(m) = &plugin.manifest else {
+        return clicked;
     };
+    // Open, the whole description is below, so the line would only repeat it.
+    if !open {
+        let line = m.description.lines().next().unwrap_or_default();
+        let label = egui::Label::new(egui::RichText::new(line).color(c.text_weak)).truncate();
+        clicked |= ui
+            .add(label.sense(egui::Sense::click()))
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .clicked();
+    }
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(plugin.title()).strong().color(colour));
         let source = match plugin.source {
             Source::Bundled => t!("Bundled"),
             Source::User => t!("Installed by you"),
         };
-        let version = plugin
-            .manifest
-            .as_ref()
-            .map(|m| format!("{} · ", m.version))
-            .unwrap_or_default();
-        weak(ui, theme, &format!("{version}{source}"));
-    });
-    // Open, the whole description is below, so the line would only repeat it.
-    if let (Ok(m), false) = (&plugin.manifest, open) {
-        let line = m.description.lines().next().unwrap_or_default();
-        ui.add(
-            egui::Label::new(
-                egui::RichText::new(line)
-                    .size(theme.font_size_small)
-                    .color(theme.colors.text_weak),
-            )
-            .truncate(),
+        weak(ui, theme, &format!("{} · {source}", m.version));
+        let word = if open {
+            t!("Hide details")
+        } else {
+            t!("Details")
+        };
+        clicked |= link(
+            ui,
+            egui::RichText::new(word)
+                .size(theme.font_size_small)
+                .color(c.accent_text),
         );
-    }
+    });
+    clicked
 }
 
-/// How the plugin is running, and what pressing OK will change; the button
-/// that goes with it (Restart, or Try again after a failure). Added right to
+/// A piece of text that can be clicked; true when it was.
+fn link(ui: &mut egui::Ui, text: egui::RichText) -> bool {
+    ui.add(egui::Label::new(text).sense(egui::Sense::click()))
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
+}
+
+/// How the plugin is running; the button that goes with it (Restart, or Try again after a failure). Added right to
 /// left: the button first, then the words beside it.
-fn status(ui: &mut egui::Ui, theme: &Theme, plugin: &Plugin, view: &View, on: bool) {
+fn status(ui: &mut egui::Ui, theme: &Theme, plugin: &Plugin, view: &View) {
     let again = |ui: &mut egui::Ui, label: &str| {
         if widgets::secondary_button(ui, theme, label).clicked() {
             *view.request.borrow_mut() = Some(Request::Restart(plugin.id.clone()));
@@ -108,9 +136,6 @@ fn status(ui: &mut egui::Ui, theme: &Theme, plugin: &Plugin, view: &View, on: bo
         Status::Running => {
             again(ui, &t!("Restart"));
             dot_label(ui, theme, &t!("Running"), Some(theme.colors.accent));
-            if !on {
-                weak(ui, theme, &t!("Stops when you press OK"));
-            }
         }
         Status::Failed(_) => {
             again(ui, &t!("Try again"));
@@ -118,7 +143,6 @@ fn status(ui: &mut egui::Ui, theme: &Theme, plugin: &Plugin, view: &View, on: bo
         }
         Status::Preparing => dot_label(ui, theme, &t!("Installing packages…"), None),
         Status::Finished => dot_label(ui, theme, &t!("Finished"), None),
-        Status::Stopped if on => weak(ui, theme, &t!("Starts when you press OK")),
         Status::Stopped => {}
     }
 }
@@ -181,21 +205,31 @@ fn chip(ui: &mut egui::Ui, theme: &Theme, text: &str) {
         .show(ui, |ui| weak(ui, theme, text));
 }
 
-/// The plugin's picture, or its first letter in a tile when it has none.
-fn icon(ui: &mut egui::Ui, theme: &Theme, plugin: &Plugin, view: &View) {
-    let side = egui::vec2(32.0, 32.0);
+/// The plugin's picture, or its first letter in a tile when it has none; dimmed
+/// while the plugin is off, so what is switched on stands out in the list.
+fn icon(ui: &mut egui::Ui, theme: &Theme, plugin: &Plugin, view: &View, on: bool) {
+    let side = egui::vec2(ICON, ICON);
     if let Some(texture) = view.icons.borrow_mut().get(ui.ctx(), plugin) {
-        ui.add(egui::Image::new(texture).fit_to_exact_size(side));
+        let tint = if on {
+            egui::Color32::WHITE
+        } else {
+            egui::Color32::from_white_alpha(110)
+        };
+        ui.add(egui::Image::new(texture).fit_to_exact_size(side).tint(tint));
         return;
     }
     let (rect, _) = ui.allocate_exact_size(side, egui::Sense::hover());
-    ui.painter().rect_filled(rect, 4.0, theme.colors.surface);
+    ui.painter().rect_filled(rect, 6.0, theme.colors.surface);
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
         plugin.title().chars().next().unwrap_or('?').to_uppercase(),
-        egui::FontId::proportional(theme.font_size_small + 3.0),
-        theme.colors.text_weak,
+        egui::FontId::proportional(theme.font_size_heading + 6.0),
+        if on {
+            theme.colors.text
+        } else {
+            theme.colors.text_weak
+        },
     );
 }
 

@@ -1542,10 +1542,14 @@ the folders beside the exe (`plugins/`) and in the profile's data folder
 `plugin.toml`, listing a broken manifest with its reason, and refusing a user
 plugin whose id a bundled one has; `page.rs` and `page_row.rs` are the Plugins page (tab 6, between
 Automation and Updates): a search box, an Enabled only filter and an Install
-menu over one list with a line per plugin (switch, picture, name, version, source, the first line of its
-description, and at the right how it is running with Restart or Try again); a
-line opens to the whole description, credits, what it asks for as tags, the
-failure message and Remove (a failed plugin stays open). The two plugin folders
+menu over one list with a row per plugin: the picture (44 px, dimmed while off)
+and the name lead, then the first line of its description and a small line
+with the version, source and a Details link; at the right `widgets::switch` (the
+on/off switch) with how it is running and Restart or Try again beside it. What pressing OK
+or Apply will start and stop is one sentence at the bottom left of the dialog
+(`page::pending`, drawn by `settings_footer`), not a label on each row. Details
+(or the name or description) opens the whole description, credits, what it asks
+for as tags, the failure message and Remove (a failed plugin stays open). The two plugin folders
 with Open folder are a "Plugin folders" group on the Files tab
 (`page::folders`, laid out like the Folders group). The ticks are `Settings::plugins_enabled` (ids). The list is read
 when the Settings dialog opens, so a plugin added meanwhile shows after
