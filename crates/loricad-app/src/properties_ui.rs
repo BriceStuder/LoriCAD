@@ -263,7 +263,8 @@ pub(crate) fn row_frame(ui: &mut Ui, theme: &Theme, label: &str) -> (Rect, Rect)
     let painter = ui.painter();
     painter.rect_filled(rect, 0.0, c.panel_bg);
     let line = Stroke::new(1.0_f32, c.divider);
-    painter.hline(rect.x_range(), rect.max.y, line);
+    // Inside the row: on its edge the next row's background would hide half.
+    painter.hline(rect.x_range(), rect.max.y - 0.5, line);
     painter.vline(split, rect.y_range(), line);
     painter.text(
         label_cell.left_center() + egui::vec2(8.0, 0.0),
@@ -351,17 +352,29 @@ pub(crate) fn text_cell(
         .then(|| ui.data(|d| d.get_temp::<String>(id)))
         .flatten()
         .unwrap_or_else(|| shown.to_owned());
-    let response = ui.put(
-        cell.shrink2(egui::vec2(1.0, 1.0)),
+    // The field must fit the row exactly: egui's floor on a text field's
+    // height (`interact_size`) is lowered to the row's, and the field goes in
+    // a child that does not move the row cursor, so every row keeps the same
+    // height whether its value is editable or not.
+    let inner = cell.shrink(1.0);
+    let font = FontId::proportional(theme.font_size_body);
+    let text_height = ui.fonts_mut(|f| f.row_height(&font));
+    let pad = ((inner.height() - text_height) / 2.0)
+        .floor()
+        .clamp(0.0, 3.0) as i8;
+    let mut field = ui.new_child(egui::UiBuilder::new().max_rect(inner));
+    field.spacing_mut().interact_size.y = inner.height();
+    let response = field.add(
         egui::TextEdit::singleline(&mut text)
             .id(id)
+            .font(font)
             .frame(egui::Frame::NONE)
             .hint_text(
                 egui::RichText::new(tr(crate::attr_rows::VARIES)).color(theme.colors.text_weak),
             )
-            .margin(egui::Margin::symmetric(6, 3))
+            .margin(egui::Margin::symmetric(6, pad))
             .align(egui::Align2::LEFT_CENTER)
-            .desired_width(cell.width()),
+            .desired_width(inner.width()),
     );
     if response.gained_focus() {
         // Select everything so typing replaces the value.
