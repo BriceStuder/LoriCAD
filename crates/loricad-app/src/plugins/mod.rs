@@ -15,6 +15,7 @@ mod launch;
 mod manifest;
 pub mod package;
 pub mod page;
+mod page_row;
 mod port;
 pub mod ribbon;
 mod runner;

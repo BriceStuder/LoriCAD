@@ -141,23 +141,7 @@ impl LoriCADApp {
                 },
             );
             ui.add_space(12.0);
-            // Wrapped in horizontal so the right-to-left layout is one row
-            // tall instead of stretching the dialog.
-            ui.horizontal(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add_enabled_ui(dirty, |ui| {
-                        if widgets::secondary_button(ui, &self.theme, &t!("Apply")).clicked() {
-                            action = Some(DialogAction::Apply);
-                        }
-                    });
-                    if widgets::secondary_button(ui, &self.theme, &t!("Cancel")).clicked() {
-                        action = Some(DialogAction::Cancel);
-                    }
-                    if widgets::primary_button(ui, &self.theme, &t!("OK")).clicked() {
-                        action = Some(DialogAction::Ok);
-                    }
-                });
-            });
+            action = self.settings_footer(ui, tab, &draft, dirty).or(action);
         });
 
         self.settings_tab = tab;
@@ -195,6 +179,50 @@ impl LoriCADApp {
             }
             None => self.settings_draft = Some(draft),
         }
+    }
+
+    /// The row of buttons under the pages. On the Plugins page its left says
+    /// what OK will start and stop. The button pressed, if one was.
+    fn settings_footer(
+        &self,
+        ui: &mut egui::Ui,
+        tab: usize,
+        draft: &crate::settings::Settings,
+        dirty: bool,
+    ) -> Option<DialogAction> {
+        let note = (tab == settings_ui::PLUGINS_TAB)
+            .then(|| crate::plugins::page::pending(&self.plugins_known, &self.plugin_runner, draft))
+            .flatten();
+        let mut action = None;
+        egui::Sides::new().shrink_left().truncate().show(
+            ui,
+            |ui| {
+                if let Some(note) = note {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(note)
+                                .size(self.theme.font_size_small)
+                                .color(self.theme.colors.text_weak),
+                        )
+                        .truncate(),
+                    );
+                }
+            },
+            |ui| {
+                ui.add_enabled_ui(dirty, |ui| {
+                    if widgets::secondary_button(ui, &self.theme, &t!("Apply")).clicked() {
+                        action = Some(DialogAction::Apply);
+                    }
+                });
+                if widgets::secondary_button(ui, &self.theme, &t!("Cancel")).clicked() {
+                    action = Some(DialogAction::Cancel);
+                }
+                if widgets::primary_button(ui, &self.theme, &t!("OK")).clicked() {
+                    action = Some(DialogAction::Ok);
+                }
+            },
+        );
+        action
     }
 
     /// The write, command and file switches are the user's, and take effect
