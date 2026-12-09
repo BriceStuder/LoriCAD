@@ -40,6 +40,10 @@ PYTHONPATH="$runtime/sdk" "$py" -c "import loricad, socket, json, venv, ssl; pri
 # The plugins that ship with the program (plugins/ in the repository).
 cp -r plugins "$runtime/plugins"
 find "$runtime/sdk" -name __pycache__ -prune -exec rm -rf {} +
+# Compile the package here, so its .pyc files are part of what is installed: Python would
+# otherwise write them on first use, files the MSI does not know and so leaves behind on
+# uninstall. Checked-hash files stay valid whatever the installer does to file times.
+"$py" -m compileall -q --invalidation-mode checked-hash "$runtime/sdk"
 cp -r "$runtime/python" "$runtime/sdk" "$runtime/plugins" "dist/${name}/"
 # The Windows installer lists these files in a fragment of its own.
 if [ "$os" = windows ]; then
