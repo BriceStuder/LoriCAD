@@ -1,13 +1,16 @@
 //! The pattern gallery of the Hatch Creation tab: one row of pictures as
-//! wide as the ribbon leaves room for, the chosen one outlined, and a button
-//! at its end that opens every pattern in a larger list under the ribbon,
-//! with their names and a filter. Choosing a pattern closes the list.
+//! wide as the ribbon leaves room for (SOLID, USER, the favourites, then the
+//! built-in patterns), the chosen one outlined, and a button at its end that
+//! opens every pattern, the library's included, in a larger list under the
+//! ribbon, by group, with their names and a filter. Choosing a pattern closes
+//! the list. The Properties panel's Pattern row opens the same list.
 
 use eframe::egui::{self, pos2, vec2, Align2, FontId, Id, Rect, Sense, Stroke, Ui};
-use loricad_core::hatch::builtin;
 use loricad_ui::{icons, Theme};
 use rust_i18n::t;
 
+use crate::content_library::LibraryHandle;
+use crate::hatch_choices::{entries, matches, row_order, shown, Entry};
 use crate::hatch_memory::FillChoice;
 use crate::hatch_tab::HatchTabEdit;
 use crate::hatch_thumbs;
@@ -20,58 +23,6 @@ const MORE_W: f32 = 16.0;
 /// Side of a picture in the list, and how many a row holds.
 const BIG: f32 = 64.0;
 const PER_ROW: usize = 5;
-
-/// One choice of the gallery.
-pub struct Entry {
-    /// As typed at the pattern prompt.
-    pub name: String,
-    pub fill: FillChoice,
-    pub description: String,
-}
-
-/// SOLID, USER, then the patterns of the catalog.
-pub fn entries() -> Vec<Entry> {
-    let mut all = vec![
-        Entry {
-            name: "SOLID".into(),
-            fill: FillChoice::Solid,
-            description: t!("Solid fill").into_owned(),
-        },
-        Entry {
-            name: "USER".into(),
-            fill: FillChoice::UserDefined,
-            description: t!("Parallel lines, by spacing").into_owned(),
-        },
-    ];
-    all.extend(builtin().patterns.iter().map(|p| Entry {
-        name: p.name.to_uppercase(),
-        fill: FillChoice::Named(p.name.to_uppercase()),
-        description: p.description.clone(),
-    }));
-    all
-}
-
-/// The indexes of `entries` the row shows when it holds `room` pictures:
-/// the first ones, with the chosen one in the last place if it would not be
-/// seen otherwise.
-pub fn shown(entries: &[Entry], chosen: &FillChoice, room: usize) -> Vec<usize> {
-    let mut shown: Vec<usize> = (0..entries.len().min(room)).collect();
-    let at = entries.iter().position(|e| &e.fill == chosen);
-    if let (Some(at), Some(last)) = (at, shown.last_mut()) {
-        if at >= room {
-            *last = at;
-        }
-    }
-    shown
-}
-
-/// Whether `entry` is kept by the filter `text` (in its name or description).
-pub fn matches(entry: &Entry, text: &str) -> bool {
-    let text = text.trim().to_lowercase();
-    text.is_empty()
-        || entry.name.to_lowercase().contains(&text)
-        || entry.description.to_lowercase().contains(&text)
-}
 
 /// One picture, outlined when chosen; returns whether it was clicked.
 fn picture(ui: &mut Ui, theme: &Theme, rect: Rect, entry: &Entry, chosen: bool) -> bool {
@@ -86,7 +37,10 @@ fn picture(ui: &mut Ui, theme: &Theme, rect: Rect, entry: &Entry, chosen: bool) 
     let enabled = ui.is_enabled();
     ui.painter().rect_filled(rect, 2.0, c.input_bg);
     let ink = if enabled { c.text } else { c.text_disabled };
-    hatch_thumbs::paint(ui.painter(), rect.shrink(3.0), &entry.fill, ink);
+    match &entry.def {
+        Some(def) => hatch_thumbs::paint_def(ui.painter(), rect.shrink(3.0), def, ink, false),
+        None => hatch_thumbs::paint(ui.painter(), rect.shrink(3.0), &entry.fill, ink),
+    }
     let border = if chosen {
         Stroke::new(2.0, c.accent)
     } else if response.hovered() && enabled {
@@ -100,15 +54,22 @@ fn picture(ui: &mut Ui, theme: &Theme, rect: Rect, entry: &Entry, chosen: bool) 
 }
 
 /// The row in the ribbon slot `ui.max_rect()`, and the list when it is open.
-pub fn show(ui: &mut Ui, theme: &Theme, id: Id, chosen: &FillChoice) -> Option<HatchTabEdit> {
-    let all = entries();
+pub fn show(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: Id,
+    chosen: &FillChoice,
+    library: &LibraryHandle,
+) -> Option<HatchTabEdit> {
+    let all = entries(library);
+    let order = row_order(&all);
     let rect = ui.max_rect();
     let room = ((rect.width() - MORE_W - GAP) / (SWATCH + GAP))
         .floor()
         .max(1.0) as usize;
     let top = rect.center().y - SWATCH / 2.0;
     let mut edit = None;
-    for (slot, index) in shown(&all, chosen, room).into_iter().enumerate() {
+    for (slot, index) in shown(&all, &order, chosen, room).into_iter().enumerate() {
         let left = rect.left() + slot as f32 * (SWATCH + GAP);
         let place = Rect::from_min_size(pos2(left, top), vec2(SWATCH, SWATCH));
         let entry = &all[index];
@@ -148,16 +109,10 @@ pub fn show(ui: &mut Ui, theme: &Theme, id: Id, chosen: &FillChoice) -> Option<H
         open = !open;
     }
     if open && ui.is_enabled() {
-        let (picked, still_open) = list(
-            ui,
-            theme,
-            id,
-            pos2(rect.left(), rect.bottom() + 6.0),
-            &all,
-            chosen,
-        );
+        let at = pos2(rect.left(), rect.bottom() + 6.0);
+        let (picked, still_open) = list(ui, theme, id, at, &all, chosen);
         open = still_open && picked.is_none();
-        edit = picked.or(edit);
+        edit = picked.map(HatchTabEdit::Pattern).or(edit);
     } else {
         open = false;
     }
@@ -165,16 +120,16 @@ pub fn show(ui: &mut Ui, theme: &Theme, id: Id, chosen: &FillChoice) -> Option<H
     edit
 }
 
-/// The list of every pattern, under the ribbon at `at`. Returns the pattern
-/// picked and whether the list stays open.
-fn list(
+/// The list of the patterns `all`, at `at`, under a heading per group.
+/// Returns the name of the pattern picked and whether the list stays open.
+pub fn list(
     ui: &mut Ui,
     theme: &Theme,
     id: Id,
     at: egui::Pos2,
     all: &[Entry],
     chosen: &FillChoice,
-) -> (Option<HatchTabEdit>, bool) {
+) -> (Option<String>, bool) {
     let c = &theme.colors;
     let filter_id = id.with("filter");
     let mut filter = ui.data(|d| d.get_temp::<String>(filter_id).unwrap_or_default());
@@ -206,16 +161,21 @@ fn list(
                     egui::ScrollArea::vertical()
                         .max_height(320.0)
                         .show(ui, |ui| {
-                            for row in kept.chunks(PER_ROW) {
-                                ui.horizontal(|ui| {
-                                    for entry in row {
-                                        if cell(ui, theme, entry, &entry.fill == chosen) {
-                                            picked =
-                                                Some(HatchTabEdit::Pattern(entry.name.clone()));
+                            for group in kept.chunk_by(|a, b| a.group == b.group) {
+                                if all.iter().any(|e| e.group != group[0].group) {
+                                    ui.weak(group[0].group.heading());
+                                    ui.add_space(2.0);
+                                }
+                                for row in group.chunks(PER_ROW) {
+                                    ui.horizontal(|ui| {
+                                        for entry in row {
+                                            if cell(ui, theme, entry, &entry.fill == chosen) {
+                                                picked = Some(entry.name.clone());
+                                            }
                                         }
-                                    }
-                                });
-                                ui.add_space(GAP);
+                                    });
+                                    ui.add_space(GAP);
+                                }
                             }
                         });
                     picked
@@ -252,50 +212,4 @@ fn cell(ui: &mut Ui, theme: &Theme, entry: &Entry, chosen: bool) -> bool {
         color,
     );
     clicked
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn names(entries: &[Entry], at: &[usize]) -> Vec<String> {
-        at.iter().map(|&i| entries[i].name.clone()).collect()
-    }
-
-    #[test]
-    fn solid_and_user_come_first_then_every_pattern() {
-        let all = entries();
-        assert_eq!(all[0].fill, FillChoice::Solid);
-        assert_eq!(all[1].fill, FillChoice::UserDefined);
-        assert_eq!(all.len(), 2 + builtin().patterns.len());
-    }
-
-    #[test]
-    fn the_chosen_pattern_is_always_in_the_row() {
-        let all = entries();
-        let last = all.last().map(|e| e.fill.clone()).unwrap();
-        let row = shown(&all, &last, 3);
-        assert_eq!(row.len(), 3);
-        assert_eq!(names(&all, &row)[..2], ["SOLID", "USER"]);
-        assert_eq!(row[2], all.len() - 1);
-        // Already seen: the row is left as it is.
-        assert_eq!(shown(&all, &FillChoice::Solid, 3), [0, 1, 2]);
-        // Room for all of them.
-        assert_eq!(shown(&all, &last, 100).len(), all.len());
-    }
-
-    #[test]
-    fn the_filter_looks_at_names_and_descriptions() {
-        let all = entries();
-        let kept = |text: &str| -> Vec<String> {
-            all.iter()
-                .filter(|e| matches(e, text))
-                .map(|e| e.name.clone())
-                .collect()
-        };
-        assert_eq!(kept("").len(), all.len());
-        assert_eq!(kept("ansi3"), ["ANSI31", "ANSI32", "ANSI37"]);
-        assert_eq!(kept("steel"), ["ANGLE", "ANSI32"]);
-        assert!(kept("nothing like this").is_empty());
-    }
 }

@@ -45,7 +45,9 @@ pub fn show(
     }
     let memory = state.defaults().hatch.get();
     match slot {
-        PATTERN_GALLERY => crate::hatch_gallery::show(ui, theme, id, &memory.fill),
+        PATTERN_GALLERY => {
+            crate::hatch_gallery::show(ui, theme, id, &memory.fill, &state.defaults().library)
+        }
         HATCH_PROPERTIES => properties(ui, theme, id, &memory, &state.reading()),
         HATCH_OPTIONS => options(ui, theme, id, &memory),
         _ => None,
