@@ -10,7 +10,7 @@ use loricad_ui::{icons, Theme};
 use rust_i18n::t;
 
 use crate::content_library::LibraryHandle;
-use crate::hatch_choices::{entries, matches, row_order, shown, Entry};
+use crate::hatch_choices::{entries, matches, row_order, shown, Entry, Group};
 use crate::hatch_memory::FillChoice;
 use crate::hatch_tab::HatchTabEdit;
 use crate::hatch_thumbs;
@@ -161,10 +161,10 @@ pub fn list(
                     egui::ScrollArea::vertical()
                         .max_height(320.0)
                         .show(ui, |ui| {
+                            let grouped = all.iter().any(|e| e.group != all[0].group);
                             for group in kept.chunk_by(|a, b| a.group == b.group) {
-                                if all.iter().any(|e| e.group != group[0].group) {
-                                    ui.weak(group[0].group.heading());
-                                    ui.add_space(2.0);
+                                if grouped && folded(ui, theme, &group[0].group, &filter) {
+                                    continue;
                                 }
                                 for row in group.chunks(PER_ROW) {
                                     ui.horizontal(|ui| {
@@ -193,7 +193,56 @@ pub fn list(
     (area.inner, !outside && !escape)
 }
 
-/// A picture of the list with its name under it.
+/// The heading of a group of the list, with an arrow that folds or unfolds
+/// it; returns whether it is folded. The ribbon's list and the Properties
+/// panel's share what is folded; while filtering every group is open.
+fn folded(ui: &mut Ui, theme: &Theme, group: &Group, filter: &str) -> bool {
+    let key = Id::unique(("hatch_list_folded", group.heading()));
+    let mut closed = ui.data(|d| d.get_temp::<bool>(key).unwrap_or(false));
+    let filtering = !filter.trim().is_empty();
+    let size = vec2(ui.available_width(), 18.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if response.clicked() && !filtering {
+        closed = !closed;
+        ui.data_mut(|d| d.insert_temp(key, closed));
+    }
+    let shut = closed && !filtering;
+    let c = &theme.colors;
+    let color = if response.hovered() {
+        c.text
+    } else {
+        c.text_weak
+    };
+    let mid = pos2(rect.left() + 6.0, rect.center().y);
+    let tip = if shut {
+        vec![
+            mid + vec2(-2.5, -4.0),
+            mid + vec2(3.0, 0.0),
+            mid + vec2(-2.5, 4.0),
+        ]
+    } else {
+        vec![
+            mid + vec2(-4.0, -2.5),
+            mid + vec2(4.0, -2.5),
+            mid + vec2(0.0, 3.0),
+        ]
+    };
+    ui.painter()
+        .add(egui::Shape::convex_polygon(tip, color, Stroke::NONE));
+    ui.painter().text(
+        pos2(rect.left() + 16.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        group.heading(),
+        FontId::proportional(theme.font_size_body),
+        color,
+    );
+    ui.add_space(2.0);
+    shut
+}
+
+/// A picture of the list with its name under it, cut short with "…" when it
+/// is wider than the picture (the tooltip gives it whole).
 fn cell(ui: &mut Ui, theme: &Theme, entry: &Entry, chosen: bool) -> bool {
     let size = vec2(BIG + 3.0 * GAP, BIG + 18.0);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -204,12 +253,22 @@ fn cell(ui: &mut Ui, theme: &Theme, entry: &Entry, chosen: bool) -> bool {
     } else {
         theme.colors.text
     };
-    ui.painter().text(
-        pos2(rect.center().x, picture_rect.bottom() + 9.0),
-        Align2::CENTER_CENTER,
-        &entry.name,
+    let mut job = egui::text::LayoutJob::simple_singleline(
+        entry.name.clone(),
         FontId::proportional(11.0),
         color,
     );
+    job.wrap = egui::text::TextWrapping {
+        max_width: rect.width() - 2.0,
+        max_rows: 1,
+        break_anywhere: true,
+        overflow_character: Some('\u{2026}'),
+    };
+    let galley = ui.painter().layout_job(job);
+    let at = pos2(
+        rect.center().x - galley.size().x / 2.0,
+        picture_rect.bottom() + 9.0 - galley.size().y / 2.0,
+    );
+    ui.painter().galley(at, galley, color);
     clicked
 }
