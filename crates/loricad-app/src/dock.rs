@@ -33,6 +33,8 @@ pub enum PanelTab {
     CommandLine,
     Assistant,
     Blocks,
+    /// The panels plugins put up, one section each.
+    PluginPanels,
 }
 
 impl PanelTab {
@@ -46,6 +48,7 @@ impl PanelTab {
             PanelTab::CommandLine => key!("Command Line"),
             PanelTab::Assistant => key!("Assistant"),
             PanelTab::Blocks => key!("Blocks"),
+            PanelTab::PluginPanels => key!("Plugin Panels"),
         }
     }
 
@@ -277,7 +280,7 @@ fn restore(dock: &mut DockState<PanelTab>, panel: PanelTab) {
     // tabs beside Layers, the tallest place in the column.
     if matches!(
         panel,
-        PanelTab::Assistant | PanelTab::Xrefs | PanelTab::Blocks
+        PanelTab::Assistant | PanelTab::Xrefs | PanelTab::Blocks | PanelTab::PluginPanels
     ) {
         if let Some(egui_dock::TabPath { surface, node, .. }) = dock.find_tab(&PanelTab::Layers) {
             dock.set_focused_node_and_surface(egui_dock::NodePath::new(surface, node));
@@ -381,6 +384,7 @@ pub fn panel_of(command: &str) -> Option<PanelTab> {
         "view.command_line" => Some(PanelTab::CommandLine),
         "view.assistant" => Some(PanelTab::Assistant),
         "block.palette" => Some(PanelTab::Blocks),
+        "view.plugin_panels" => Some(PanelTab::PluginPanels),
         _ => None,
     }
 }
@@ -404,6 +408,9 @@ pub fn commands() -> Vec<Command<AppState>> {
         .key("Ctrl+9"),
         toggle("view.assistant", "Assistant", |s| {
             s.layout_request = Some(LayoutRequest::Toggle(PanelTab::Assistant))
+        }),
+        toggle("view.plugin_panels", "Plugin Panels", |s| {
+            s.layout_request = Some(LayoutRequest::Toggle(PanelTab::PluginPanels))
         }),
         toggle("view.reset_layout", "Reset Layout", |s| {
             s.layout_request = Some(LayoutRequest::Reset)

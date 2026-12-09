@@ -1444,7 +1444,7 @@ The pieces under raster images are built: `IMAGEATTACH` places a picture and the
 - **The Image Manager** (`IMAGE`, alias `IM`, ribbon id `raster.manager`; automation `Denied`, a window) is a dialog (`app/image_manager.rs`) listing the drawing's picture definitions: name, status (Unloaded, Loading, Loaded, or why it cannot be shown), size in pixels, how many pictures show it and the saved path. Its buttons act on the selected line, each as one undo step through `AppState` methods in `raster_manage.rs` (testable without the window): **Unload** and **Load** flip the definition's `loaded` flag (its pictures stay, frame only, and the file is not read while unloaded); **Reload** loads it if needed and has the cache read the file again (`RasterCache::reload` forgets every texture made of it); **Detach** removes the definition and every picture that shows it; **Path...** points it at another file, which must be a picture of the same size (the drawing's pictures are placed by pixels) and is saved in the form `REFPATHTYPE` gives. The status of a definition no picture has drawn yet is found by looking for its file.
 - **The Raster tab** (`loricad-app/src/ribbon_def/raster.rs`, after Insert; an ordinary tab, not contextual) holds Attach and Image Manager (Reference), Clip, Adjust and Transparency (Edit), Frame and Quality (Display), named after AutoCAD's image commands. Attach runs `IMAGEATTACH` (the dialog), Image Manager runs `IMAGE`, Clip runs `IMAGECLIP`, Adjust runs `IMAGEADJUST`, Frame runs `IMAGEFRAME` and Quality runs `IMAGEQUALITY`; the other items show dimmed until their commands exist: `NOT_BUILT` in that file's test lists them, as on the Home tab, and the test fails when an item is both registered and listed or neither. Its icons are `RASTER_*` in `loricad-ui/src/icons.rs`.
 
-## Plugins (design decision, planned 08-12-2026, not yet implemented)
+## Plugins (designed 08-12-2026; stages 1, 2a and 2b built: plugins run, add commands and draw)
 
 Plugins are written in **Python**: the likeliest authors already know it, and
 the whole PyPI ecosystem (ezdxf, numpy, shapely) is available to them. They run
@@ -1464,13 +1464,38 @@ JavaScript, Rhai and Rust dynamic libraries (no stable ABI).
 
 ### Packaging
 
-- A plugin is a folder: `plugin.toml` (id, name, version, author, `api`
-  version, `entry`, permissions, optional dependencies), its scripts and
-  optional icons.
+- A plugin is a folder: `plugin.toml`, its scripts, an optional icon and any
+  other files it ships with (images, JSON, blocks, templates: they are just
+  files in the folder).
+- **Manifest metadata** (`plugin.toml`): id, name, version, `api`, `entry`,
+  permissions and dependencies as built, plus (stage 3) `format = 1` (the
+  package schema, separate from `api`), `description`, `author`, `homepage`,
+  `repository`, `licence` (an SPDX id), `icon` (a path inside the plugin),
+  `categories` (a few tags) and `app_version` (the oldest LoriCAD that runs it).
+  The Plugins page shows the icon (PNG or SVG, drawn at about 32 px, with a
+  letter tile when there is none), name, version, author and licence.
 - **Bundled** plugins live in `plugins/` beside the exe; **user** plugins in
-  `plugins/` in the per-user config folder. Install is from a folder or a `.zip`
-  through the Plugins tab (Blender's way). A user plugin never replaces a
+  `plugins/` in the per-user data folder. A user plugin never replaces a
   bundled one of the same id unless the user chooses it.
+- **The package is a zip named `.lcplugin`** (as `.lcad` and `.lcblock` are
+  this program's own files), installed from the Plugins tab (Blender's way) or
+  by opening the file. `plugin.toml` sits at the zip's root or inside one
+  top-level folder, since people zip folders both ways. Layout:
+  `plugin.toml`, `icon.png` or `icon.svg`, `README.md` and `LICENSE` (optional,
+  the README shown on the plugin's page), the entry script, and any other
+  folders (`assets/`, `data/`). Installing unpacks it to
+  `<profile>/plugins/<id>/`; a newer version replaces the old one, and an older
+  one, or one that would take a bundled plugin's id, asks first.
+- **Extra content.** A plugin finds its own read-only files with
+  `loricad.plugin_dir()` and keeps what it writes in `loricad.data_dir()`, which
+  is in the profile's data folder and not in the plugin's folder, so updating or
+  reinstalling never wipes a user's settings. Reserved for later: a `[content]`
+  table that names folders the app itself reads (for example
+  `blocks = "blocks/"`, whose `.lcblock` files the Content Manager would offer).
+- **Install safety.** The unpacker refuses `..` and absolute paths and
+  symlinks (zip-slip), and caps the file count, the unpacked size and the
+  compression ratio. Install shows a "runs as you, with no sandbox" warning with
+  the permissions the plugin asks for. There is no signing.
 - **Interpreter.** We ship a trimmed relocatable CPython from
   python-build-standalone in `python/` beside the exe, on Windows and Linux
   alike. A release script fetches the pinned build, checks its SHA-256 and
@@ -1506,17 +1531,260 @@ source (Bundled or User) and status (Running, Stopped, Error), a permissions
 line per plugin, and Install, Remove, Reload and Open folder. It follows the
 other pages (`settings_ui.rs`, a page file of its own).
 
+### Built so far
+
+Stage 1 (`loricad-app/src/plugins/`): `manifest.rs` reads and checks
+`plugin.toml` (the `toml` crate; unknown fields, a bad id, an entry outside the
+folder, or `api` 0 are refused with a sentence, `ManifestError`; `API_VERSION`
+is 1 and a newer `api` is read but marked incompatible); `discover.rs` lists
+the folders beside the exe (`plugins/`) and in the profile's data folder
+(`plugins/`), bundled first, each by name, skipping folders with no
+`plugin.toml`, listing a broken manifest with its reason, and refusing a user
+plugin whose id a bundled one has; `page.rs` is the Plugins page (tab 6, between
+Automation and Updates): a tick box per plugin, version, source, description,
+what it asks for, the reason when it cannot be used, and the two folders with
+Open folder. The ticks are `Settings::plugins_enabled` (ids). The list is read
+when the Settings dialog opens, so a plugin added meanwhile shows after
+reopening it.
+
+Stage 2a (`plugins/launch.rs`, `runner.rs`; the package is `sdk/python/loricad/`):
+a plugin that is switched on and usable is started when the setting is applied
+(and at start-up) as a program of its own and stopped when it is switched off or
+the app closes (`Live`'s `Drop` kills it). A `.py` entry runs as
+`python -u entry` in the plugin's folder; anything else is run as it is. The
+Python is `LORICAD_PYTHON`, else `python/` beside the exe, else the system's
+`python`/`python3`; the `loricad` package is found by `LORICAD_SDK`, else `sdk/`
+beside the exe, else (development builds only) the repository's `sdk/python`,
+and is put on `PYTHONPATH`. Each plugin gets **a socket of its own**
+(`SocketServer::start_plugin`, not published, so MCP clients never see it) and
+is handed `LORICAD_ENDPOINT`, `LORICAD_TOKEN` and `LORICAD_PLUGIN_ID` in its
+environment. The socket decides who connects: whatever name the hello carries,
+the connection is that plugin's, with the scopes its manifest asks for
+(`launch::scopes_of`: read always; `write` is drawing changes and selection;
+`commands`; `files`, still limited to the approved folders), as a `Grant` with
+`plugin: true` (left out of the Automation page's list and kept when the MCP
+socket stops). A plugin therefore uses the same operations as an MCP client,
+through the same checks. Its output is kept (40 lines) and the page shows
+Running, Finished, or Failed with the exit code and the last three lines. A
+plugin that ended is not restarted until it is switched off and on. The Python
+package speaks the frames of `loricad-api` over a named pipe or Unix socket,
+picks each operation's scope, and has `call`, `documents`, `entities`, `layers`
+and `selection`.
+
+Stage 2b (`plugins/port.rs`, `hub.rs`, `call.rs`, `conn.rs`; the wire types are
+`loricad-api/src/plugin_ops.rs`): **plugin commands**. Built-in commands are
+`fn` pointers with `'static` ids, so a plugin's are not in the registry: a
+plugin registers a name (`plugin.register_command`: capitals, digits, `-`, `_`,
+up to 32, at most 32 per plugin) in the `Hub` (kept in `AutomationState`), and
+`cmd_submit` looks a typed name up there after the built-in names and system
+variables, so a built-in name always wins and a taken name is refused. The
+`plugin.*` operations are answered on the plugin's own connection thread
+(`conn::handle`, called from `connection.rs` before the core's queue), not on
+the UI thread. The plugin waits in `plugin.next_call` (up to 25 s at a time);
+when the user types its command, `AppState::start_plugin_command` starts an
+ordinary command thread through `start_command` with `call::run`, which hands the
+plugin a call and then serves its steps one at a time through the `Port`
+(an `mpsc` pair per call, each step carrying its reply channel):
+`plugin.prompt` asks the user through the `Editor` (`get_point`, `get_distance`,
+`get_angle`, `get_number`, `get_string`, `get_keyword`; a base point gives the
+rubber band), `plugin.say` prints on the command line, and `plugin.add`
+collects entities. **Nothing is drawn until `plugin.finish`**: the entities
+(validated as they arrive with the `entity_from_new` and `attributes_from` of the
+wire contract, hatches refused, at most 10,000) go in with the batch operation's
+own `add` inside one `ed.transaction`, so a command is **one undo step** named
+by its label, and Esc, the plugin dying, or its function raising leaves the
+drawing as it was (a raise says why on the command line). Esc during a prompt
+answers the plugin's pending call with the code `cancelled` (the SDK raises
+`loricad.Cancelled`) and ends the command; a step for a call that has ended gets
+the same answer. A command thread waiting on a plugin looks every 250 ms
+whether it was cancelled (an `ed.read` fails once it is), so a hung plugin
+costs Esc, not the app. A plugin that may not write (`permissions.write`) is
+refused at `plugin.add`. When a plugin stops, `Live`'s `Drop` removes its
+commands and closes its port, which ends any command it was running. The
+Python side is `@loricad.command(name, label)`, `loricad.run()` (registers,
+then serves calls until the app stops it) and a `Command` with `get_point`,
+`get_distance`, `get_angle`, `get_number`, `get_string`, `get_keyword`, `say`,
+`add`, `add_line`, `add_circle`, `add_polyline`, `add_rectangle`.
+
+Stage 3 (`plugins/package.rs`, `icons.rs`, the page's buttons, and
+`app/plugins_update.rs`): **the `.lcplugin` package**. `package::install` takes
+a `.lcplugin` (zip) or a folder and unpacks it into a hidden `.installing-*`
+folder beside the plugins, never straight into place: every zip entry goes
+through `enclosed_name` (no `..`, no absolute paths), symlinks are refused in
+both forms, and the unpack is held to budgets (2,000 files, 200 MiB unpacked,
+100 MiB a file, an expansion ratio of 200 once a file passes 1 MiB), so a zip
+bomb stops early. The manifest is read at the root or in the one top folder, and
+must be format 1, a compatible API, no newer `app_version` than this build, and
+its entry and icon must exist. A bundled id is refused, an older version than
+the installed one is refused, and a newer one replaces it with a rollback if the
+move fails; the staging folder is always removed. `package::remove` deletes only
+inside the user's plugins folder. The page shows the icon (a PNG, shrunk to 64
+px on first use and cached in `Icons`; a letter tile without one), author and
+licence, **Install from file…**, **Install from folder…**, **Remove** (two
+clicks; user plugins only) and **Restart** (a running plugin). The page only
+records a `Request`; `plugin_request` does it once the page is drawn, rescans
+and says the result on the command line. A newly installed plugin is not
+switched on. Each plugin gets `LORICAD_PLUGIN_DIR` and `LORICAD_DATA_DIR` (made
+at `<profile>/plugin_data/<id>`, kept when the plugin is removed or updated),
+read in Python with `loricad.plugin_dir()` and `loricad.data_dir()`.
+
+Stage 4a (`scripts/fetch_python.sh`, `scripts/package.sh`): the release
+archive carries `python/` and `sdk/loricad/` beside the program, where
+`launch::python` and `sdk_dir` already look. `fetch_python.sh` downloads the
+pinned python-build-standalone build (CPython 3.12.16, tag 20261201,
+`install_only_stripped`), checks its SHA-256 against the three values in the
+script (Windows x86-64, Linux x86-64 and aarch64), caches the download in
+`target/python-cache` and removes tests, IDLE, Tk, demos, `lib2to3`,
+`pydoc_data`, headers and the bundled `site-packages`; `ensurepip` and `venv`
+stay so a plugin's venv gets its own pip. **Measured: 39 MB unpacked on Windows**
+(the plan guessed 10), and the archive grew to 35 MB, mostly OpenSSL and SQLite
+DLLs and the standard library. To move Python, change the tag, version and three
+sums together. `package.sh` then starts the shipped interpreter with
+`PYTHONPATH=sdk` and imports `loricad`, `socket`, `json`, `venv` and `ssl`, so a
+release that cannot run plugins fails there (the release workflow runs it on
+both systems).
+
+Stage 4b: the installers carry the same runtime. `package.sh` stages it once in
+`dist/plugin-runtime/{python,sdk}` and copies it into the archive. For the
+`.deb` and AppImage, `[package.metadata.packager] resources` in
+`crates/loricad-app/Cargo.toml` copies those folders to `usr/lib/loricad/`
+(cargo-packager's resource folder, named after the main binary), and
+`launch::runtime_homes` looks beside the program and in `../lib/loricad`, so the
+program in `usr/bin` finds `usr/lib/loricad/python` and `sdk`. For the MSI,
+cargo-packager's own resource components do not satisfy the per-user rules
+(ICE38, ICE64), so `scripts/wix_runtime.py` writes `dist/plugin_runtime.wxi`: one
+component per folder, keyed on a registry value, removed on uninstall, with a
+GUID made from the folder's path so upgrades replace files in place.
+`installer/windows/main.wxs` includes it through
+`$(env.CARGO_PACKAGER_LORICAD_RUNTIME)`: the packager clears the environment for
+WiX and keeps only `CARGO_PACKAGER_*` variables, so the name must start with
+that. Building the MSI by hand needs that variable set to the file's Windows path
+after `scripts/package.sh` has run. `test_deb.sh` and `test_appimage.sh` check
+the packaged Python starts and imports the package.
+
+Stage 4c (`plugins/venv.rs`, and `Runner::begin` in `runner.rs`):
+**dependencies**. A manifest's `dependencies` are plain pip requirements, at
+most 20 of at most 100 characters made of letters, digits and ` ._-[],<>=!~*`:
+web addresses, paths, options (`-r`, `--index-url`), `@` and markers are
+refused when the manifest is read, so a manifest cannot point pip elsewhere. A
+plugin without dependencies runs on the shipped Python as before. One with them
+gets a venv at `<profile>/plugin_venvs/<id>`, made by `python -m venv` from the
+shipped Python and filled by `pip install` the first time it is switched on
+(needs the internet). It runs on a thread, the page shows "Preparing", and the
+runner starts the plugin on the venv's Python when the thread reports. A plugin
+that brings a `wheels/` folder with `.whl` files installs from it alone
+(`--no-index --find-links`), so it works offline. A stamp file in the venv holds
+the base Python's path and the requirement list; if either differs the venv is
+made again (moving the install folder, or a new Python, does this). One
+environment is made at a time (a lock in the `Runner`); each step is cut off
+after 15 minutes; a failure removes the half-made venv and shows pip's last
+three lines on the page. Removing a plugin deletes its venv, not its
+`plugin_data`.
+
+Stage 5 (`plugins/example/` in the repository): **the bundled example**. It
+adds `RAYS` (a centre, a length and a count, then lines out from the centre) and
+`STAR` (a centre, a radius and a count, then one closed polyline), asks only to
+write, and is commented as the template to copy. The folder holds a manifest
+with the package fields, `main.py`, `icon.png` and a README. `package.sh` stages
+`plugins/` with the Python and the SDK, so every package carries it, and the
+`.deb` and AppImage get it through a third `resources` entry.
+`discover::bundled_dir` looks in `plugins/` beside the program, then
+`../lib/loricad/plugins`, and in a debug build the repository's own folder, so
+`cargo run` lists it. It is off until switched on, like any plugin. A test runs
+its real `main.py` through the runner, types both commands and checks what they
+draw and that each is one undo step.
+
+Stage 6a (`plugins/ribbon.rs`): **ribbon buttons**. While any plugin has a
+registered command, the ribbon gets a **Plugins** tab after the usual tabs and
+before a contextual one, with a panel per plugin (titled with its name) and a
+small button per command, stacked three to a column, with the command-line icon
+and the command's label. A button's id is `plugin:` and the command name, which
+`LoriCADApp::run` turns into what typing the name does
+(`start_plugin_command`); `Source::is_enabled` keeps it dimmed on the Home page
+or when the plugin has gone. The ribbon wants `&'static str` for ids, labels and
+titles, so the `Hub` keeps one leaked copy of each (`Hub::keep`, a set), however
+often a plugin starts again. `chrome.rs` rebuilds the ribbon when the list of
+(id, label) pairs changes, as it does for the Block Editor and hatch tabs; the
+tab goes when the last plugin stops. There is no way yet for a plugin to choose
+its tab, panel or icon.
+
+Stage 6b (`plugins/events.rs`, `port.rs`, `hub.rs`; the names are
+`loricad-api/src/plugin_ops.rs`'s `EVENTS`): **events**. A plugin calls
+`plugin.subscribe` with names from `document.opened`, `document.closed`,
+`document.activated`, `document.saved`, `selection.changed`, `command.started`
+and `command.ended`, and in Python marks functions with `@loricad.on(name)`;
+`run()` subscribes to the names it has handlers for. Events travel on the reply
+of `plugin.next_call` (`{"call": null, "event": {name, data}}`), so a plugin
+still has one loop, and a command the user ran is handed over before an event.
+Handlers run one at a time on that thread, so an event during a command is
+heard after its function returns. `data` carries `document_id` (the wire id)
+and a title, count or command name, never drawing content. Nothing in the app
+announces events, so `Watcher::update` (called each frame from
+`update_plugins`) compares a `Snapshot` (open drawings, the one in view, whether
+each has unsaved changes, its selection, the running command) with the last one
+and publishes the difference to the `Hub`'s listeners; it looks at nothing while
+no plugin listens, and its first look after one subscribes is only the
+baseline. A `Port` keeps at most 256 events per plugin (the oldest go) and
+drops events it did not subscribe to. A plugin needs the read scope (every
+plugin has it today) to subscribe.
+
+Stage 6c (`plugins/hub.rs`, `app/plugin_panels.rs`, `dock.rs`): **panels**.
+A plugin cannot draw with egui, so it describes a panel as data:
+`plugin.panel_set` takes a panel id, a title and up to 100 items (`heading`,
+`text`, `button` with an id and label, `separator`; text up to 2,000
+characters), up to eight panels a plugin, and setting an id again replaces it.
+The `Hub` keeps them (`PanelState`) and drops a plugin's panels when it stops.
+There is one new dock tab, `PanelTab::PluginPanels` ("Plugin Panels", placed
+beside Layers like the Assistant and Blocks), toggled by `view.plugin_panels`
+(a View tab button), which draws a collapsing section per panel, headed with
+the plugin's name and the panel's title. The tab opens by itself the first time
+a panel appears in a run (`Hub::take_new_panel`, read in `update_plugins`), and
+can be closed and reopened like any other. A button press publishes the
+`panel.clicked` event, `{panel, button}`, to that plugin only, so the plugin
+needs `@loricad.on("panel.clicked")` to hear it. The Python side is
+`loricad.set_panel(id, title, items)`, `remove_panel(id)` and the item helpers
+`heading`, `text`, `button` and `separator`. The saved dock layout needs no
+change: a layout holding the tab shows its "No plugin has a panel" message until
+a plugin has one.
+
+Stage 6d (`loricad-core/src/ext_data.rs`, `loricad-commands/src/ext_action.rs`,
+`loricad-files/src/native/groups.rs`, `plugins/call.rs`): **extension data**.
+A plugin keeps any JSON (up to 64 KiB, as text) on an object, under its own
+plugin id: `Document` holds an `ExtTable` keyed by (object, owner), read with
+`ext_get` and written with `set_ext`, and the core never looks inside. A plugin
+reaches only its own data, because the owner is the plugin's id, taken from its
+connection and never from a request. `SetExt` is the undoable `Action`
+(reported as the object having changed, so an edit is never empty); a plugin's
+changes are held with its added entities and go in on `plugin.finish` in the
+same transaction, so one command is one undo step and a cancel or a raise
+changes nothing. In Python, `cmd.get_data(entity_id)` and
+`cmd.set_data(entity_id, value)` (`None` forgets), usable only inside a command
+(a read sees the command's own earlier changes; setting needs write
+permission, and the object must exist). The `.lcad` file gets an optional `ext`
+list of `{entity, owner, data}` that is left out when empty, with no version
+bump (development phase); only entries for objects still in the drawing are
+saved, and loading drops over-long ones. Data goes with its object when it is
+erased.
+
 ### Stages (one pull request each)
 
 1. Manifest parsing, discovery of the two folders and the Plugins page, with the
-   enable flag saved in settings and nothing running yet.
-2. The runner and the `loricad` package: spawn, token, commands and prompts
-   over the existing host, status and errors shown in the page.
-3. Install from a folder or `.zip`, remove, reload, per-plugin venv.
-4. Bundling the interpreter in the release script and CI (a smoke plugin on
-   Windows and Linux).
-5. One bundled example plugin.
-6. Ribbon items, panels, events and extension data.
+   enable flag saved in settings and nothing running yet (built).
+2. (a) The runner and the `loricad` package: spawn, a socket and token per
+   plugin, the existing operations, status and errors in the page (built).
+   (b) Commands a plugin registers, run by the user, with prompts (`get_point`
+   and the rest) forwarded to the command line and canvas, and a plugin's
+   edits as one undo step (built).
+3. The `.lcplugin` package: the new manifest fields and icon on the page,
+   install from a folder or a `.lcplugin`, remove, restart, `plugin_dir()` and
+   `data_dir()` in the Python package (built, except the per-plugin venv,
+   which waits for stage 4's bundled interpreter).
+4. Bundling the interpreter (4a, the `.zip` and `.tar.gz` built by
+   `scripts/package.sh`: built; 4b, the MSI, `.deb` and AppImage: built, see
+   below; 4c, the per-plugin venv and dependencies: built, see below).
+5. One bundled example plugin (built).
+6. (a) Ribbon buttons for plugin commands (built); (b) events a plugin can
+   subscribe to (built); (c) panels (built); (d) extension data on entities (built).
 
 What the app must keep true so the API is cheap to add later:
 

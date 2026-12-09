@@ -146,7 +146,10 @@ fn handshake<S: Read + Write>(socket: &Socket, stream: &mut S, frame: &[u8]) -> 
             .detail("app_versions", API_VERSION),
         );
     };
-    let (grant_id, scopes) = socket.link.register(&hello.client_name, false)?;
+    let (grant_id, scopes) = match &socket.plugin {
+        Some(plugin) => socket.link.register_plugin(&plugin.name, &plugin.scopes)?,
+        None => socket.link.register(&hello.client_name, false)?,
+    };
     let reply = HelloReply {
         ok: true,
         api_version: Some(version),
@@ -172,5 +175,10 @@ fn respond(socket: &Socket, grant_id: u64, frame: &[u8]) -> Response {
             ),
         );
     };
+    if let Some(plugin) = &socket.plugin {
+        if loricad_api::plugin_ops::is_plugin_operation(&request.operation) {
+            return crate::plugins::handle_operation(&plugin.port, &plugin.hub, &request);
+        }
+    }
     socket.link.submit(grant_id, request)
 }

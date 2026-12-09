@@ -18,6 +18,9 @@ pub(super) struct Source<'a> {
 
 impl CommandSource for Source<'_> {
     fn is_enabled(&self, command: &str) -> bool {
+        if let Some(name) = command.strip_prefix(crate::plugins::ribbon::PREFIX) {
+            return !self.state.home && self.state.automation.plugin_hub.find(name).is_some();
+        }
         self.registry.is_enabled(command, self.state)
     }
 

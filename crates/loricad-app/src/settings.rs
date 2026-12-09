@@ -149,6 +149,8 @@ pub struct Settings {
     /// Folders automation may open and write files in. Nothing outside
     /// them is reachable, and there are none until the user adds one.
     pub automation_roots: Vec<std::path::PathBuf>,
+    /// Ids of the plugins the user has switched on (the Plugins page).
+    pub plugins_enabled: Vec<String>,
     /// Folders chosen on the Files page; none means the default (see
     /// `locations.rs`).
     pub templates_dir: Option<std::path::PathBuf>,
@@ -213,6 +215,7 @@ impl Default for Settings {
             plot_margins_mm: 5.0,
             automation_enabled: false,
             automation_roots: Vec::new(),
+            plugins_enabled: Vec::new(),
             templates_dir: None,
             recovery_dir: None,
             library_dir: None,
@@ -555,6 +558,7 @@ mod tests {
             plot_margins_mm: 2.5,
             automation_enabled: true,
             automation_roots: vec!["/tmp/a".into(), "C:\\Plans".into()],
+            plugins_enabled: vec!["hello".into()],
             templates_dir: Some("D:\\Templates".into()),
             recovery_dir: Some("D:\\Recovery".into()),
             library_dir: Some("D:\\Library".into()),

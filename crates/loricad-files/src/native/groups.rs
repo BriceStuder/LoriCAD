@@ -1,6 +1,14 @@
 use loricad_core::{EntityId, ObjectGroup};
 use serde::{Deserialize, Serialize};
 
+/// One thing a plugin keeps on an object.
+#[derive(Serialize, Deserialize)]
+pub(super) struct ExtDto {
+    pub(super) entity: u64,
+    pub(super) owner: String,
+    pub(super) data: String,
+}
+
 #[derive(Serialize, Deserialize)]
 pub(super) struct GroupDto {
     name: String,
