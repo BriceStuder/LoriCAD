@@ -18,7 +18,7 @@ def rays(cmd):
     centre = cmd.get_point("Centre of the rays")
     # `base` makes the app draw a rubber band from the centre while it waits.
     length = cmd.get_distance("Length of a ray", base=centre)
-    count = int(cmd.get_number("Number of rays <12>", default=12))
+    count = int(cmd.get_number("Number of rays", default=12))
     if count < 1 or count > 360:
         cmd.say("Give a number of rays from 1 to 360.")
         return
@@ -33,7 +33,7 @@ def rays(cmd):
 def star(cmd):
     centre = cmd.get_point("Centre of the star")
     outer = cmd.get_distance("Outer radius", base=centre)
-    points = int(cmd.get_number("Number of points <5>", default=5))
+    points = int(cmd.get_number("Number of points", default=5))
     if points < 3 or points > 100:
         cmd.say("Give a number of points from 3 to 100.")
         return
