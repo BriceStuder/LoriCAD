@@ -57,15 +57,40 @@ pub fn picture(fill: &FillChoice, side: f64) -> Picture {
 }
 
 /// `def` drawn as [`picture`] draws a named pattern: a library pattern, say.
+/// A pattern too coarse to show a few repeats in the square (blockwork at
+/// 200 mm, say) is drawn smaller, so the picture still says what it is.
 pub fn picture_of(def: &PatternDef, side: f64) -> Picture {
+    let inches = def.for_drawing(false);
     let pattern = HatchPattern::from_definition(
-        &def.for_drawing(false),
+        &inches,
         PatternType::Predefined,
-        1.0,
+        fit_scale(&inches, side),
         0.0,
         Point::default(),
     );
     drawn(pattern, side)
+}
+
+/// How many repeats of a pattern a picture shows at least.
+const REPEATS: f64 = 3.0;
+
+/// The scale that fits [`REPEATS`] repeats of `def` in a square `side` wide:
+/// 1 when they already fit. A repeat is the larger of a line family's
+/// spacing and the length of its dash sequence.
+fn fit_scale(def: &PatternDef, side: f64) -> f64 {
+    let repeat = def
+        .lines
+        .iter()
+        .map(|l| {
+            let dashes: f64 = l.dashes.iter().map(|d| d.abs()).sum();
+            l.delta.1.abs().max(dashes)
+        })
+        .fold(0.0, f64::max);
+    if repeat * REPEATS > side {
+        side / (repeat * REPEATS)
+    } else {
+        1.0
+    }
 }
 
 fn drawn(pattern: Result<HatchPattern, PatternError>, side: f64) -> Picture {
@@ -169,6 +194,28 @@ mod tests {
             }
         }
         assert!(picture(&FillChoice::Solid, 1.0).solid);
+    }
+
+    #[test]
+    fn a_coarse_pattern_is_drawn_smaller_to_show_a_few_repeats() {
+        let blocks = loricad_core::hatch::PatternCatalog::parse(
+            "*BLOCKS, 390 x 190
+0, 0,0, 0,200
+90, 0,0, 200,200, 200,-200
+",
+        )
+        .in_millimetres();
+        let def = &blocks.patterns[0];
+        // 200 mm is about 7.9 inches, far wider than the square.
+        let p = picture_of(def, 1.0);
+        let horizontal = p.strokes.iter().filter(|[a, b]| a.y == b.y).count();
+        assert!(horizontal >= 3, "{horizontal} rows of blocks");
+        // A fine pattern keeps its size.
+        let fine = builtin()
+            .find("ANSI31")
+            .cloned()
+            .map(|d| fit_scale(&d, 1.0));
+        assert_eq!(fine, Some(1.0));
     }
 
     #[test]
