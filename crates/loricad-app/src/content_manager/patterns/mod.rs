@@ -13,6 +13,7 @@ use loricad_core::hatch::{builtin, PatternDef};
 use super::Env;
 
 mod import;
+mod import_window;
 mod pane;
 mod run;
 pub(super) mod tree;

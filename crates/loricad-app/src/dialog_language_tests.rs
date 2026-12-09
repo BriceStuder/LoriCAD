@@ -55,6 +55,7 @@ const MARKED: &[&str] = &[
     "content_manager/mod",
     "content_manager/name_edit",
     "content_manager/patterns/import",
+    "content_manager/patterns/import_window",
     "content_manager/patterns/mod",
     "content_manager/patterns/pane",
     "content_manager/patterns/run",

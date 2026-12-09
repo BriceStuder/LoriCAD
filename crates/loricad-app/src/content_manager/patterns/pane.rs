@@ -27,12 +27,6 @@ impl Window {
         snap: &PatternSnap,
         actions: &mut Vec<Action>,
     ) {
-        if self.patterns.import.is_some() {
-            let mut asked = Vec::new();
-            self.pattern_import_panel(ui, &mut asked);
-            actions.extend(asked.into_iter().map(act));
-            return;
-        }
         if let (Some(problem), false) = (&snap.problem, *place == PatternPlace::BuiltIn) {
             ui.add_space(20.0);
             ui.vertical_centered(|ui| {

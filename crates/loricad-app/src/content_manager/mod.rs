@@ -305,6 +305,8 @@ impl Window {
             .collapsible(false)
             .show(ctx, |ui| self.ui(ui, theme, env, &snapshot, &mut actions));
         self.open = open;
+        let asked = self.show_pattern_import(ctx, theme, env);
+        actions.extend(asked.into_iter().map(Action::Pattern));
         self.apply(actions, env)
     }
 
