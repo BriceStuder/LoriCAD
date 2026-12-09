@@ -158,9 +158,9 @@ pub fn show(
             }
             if response.hovered() && over_level(&response, &gizmo, ui) {
                 let tip = if busy {
-                    "Finish the running command to level the view"
+                    t!("Finish the running command to level the view")
                 } else {
-                    "Level the view on two points"
+                    t!("Level the view on two points")
                 };
                 response.clone().on_hover_text(tip);
             }

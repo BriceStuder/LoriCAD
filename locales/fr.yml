@@ -3605,6 +3605,8 @@
 "%{objects} hidden in %{place}.": "%{objects} masqué(s) dans %{place}."
 "Changed %{label}": "%{label} modifié"
 "Plan view of the current coordinate system": "Orienter la vue sur le système de coordonnées courant"
+"Level the view on two points": "Mettre la vue de niveau sur deux points"
+"Finish the running command to level the view": "Terminez la commande en cours pour mettre la vue de niveau"
 "The library has no blocks. Add one with LIBADD first.": "La bibliothèque ne contient aucun bloc. Ajoutez-en un d'abord avec AJOUTBIBLIO."
 "The block it replaced is in the library's Trash.": "Le bloc remplacé est dans la corbeille de la bibliothèque."
 "Enter a finite numeric value before locking this field.": "Entrez une valeur numérique finie avant de verrouiller ce champ."
