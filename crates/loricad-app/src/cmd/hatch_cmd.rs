@@ -113,7 +113,7 @@ fn ask_pattern(ed: &Editor) -> Result<(), Cancelled> {
         } else {
             text
         };
-        match Memory::choice_named(name) {
+        match Memory::choice_named_in(name, &ed.defaults().library) {
             Some(choice) => {
                 ed.defaults().hatch.change(|m| m.fill = choice);
                 return Ok(());
@@ -253,7 +253,7 @@ fn hatch_of(ed: &Editor, areas: &Areas) -> Result<Result<Option<HatchEntity>, St
     }
     let (ccs, metric) = ed.read(|doc| (doc.ccs(), doc.units().metric))?;
     let memory = ed.defaults().hatch.get();
-    let mut hatch = match memory.hatch(loops, ccs, metric) {
+    let mut hatch = match memory.hatch(loops, ccs, metric, &ed.defaults().library) {
         Ok(h) => h,
         Err(why) => return Ok(Err(why.to_string())),
     };

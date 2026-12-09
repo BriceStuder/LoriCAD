@@ -24,7 +24,13 @@ pub enum ImportTaken {
 }
 
 impl ImportTaken {
-    fn policy(self) -> NameTaken {
+    pub(super) const ALL: [ImportTaken; 3] = [
+        ImportTaken::Skip,
+        ImportTaken::KeepBoth,
+        ImportTaken::Replace,
+    ];
+
+    pub(super) fn policy(self) -> NameTaken {
         match self {
             ImportTaken::Skip => NameTaken::Cancel,
             ImportTaken::KeepBoth => NameTaken::KeepBoth,
@@ -32,7 +38,7 @@ impl ImportTaken {
         }
     }
 
-    fn label(self) -> &'static str {
+    pub(super) fn label(self) -> &'static str {
         match self {
             ImportTaken::Skip => key!("Leave it out"),
             ImportTaken::KeepBoth => key!("Add under a new name"),

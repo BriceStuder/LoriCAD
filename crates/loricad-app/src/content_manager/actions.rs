@@ -5,6 +5,7 @@ use loricad_content::blocks_payload::BlockUuid;
 use loricad_content::library::{CaptureRequest, Library, LibraryError, NameTaken};
 use loricad_core::BlockId;
 
+use super::patterns::PatternPlace;
 use super::{Editing, Env, Place, Request, Selected, Window};
 use crate::content_library::now;
 use rust_i18n::t;
@@ -52,6 +53,8 @@ pub enum Action {
     DeleteFolder(String),
     Restore(u64),
     EmptyTrash,
+    /// Something done to a hatch pattern.
+    Pattern(super::patterns::PatternAction),
 }
 
 impl Window {
@@ -75,12 +78,18 @@ impl Window {
                         self.selected = Selected::Nothing;
                     }
                 }
-                Action::Up => {
-                    if let Place::Mine(path) = &self.place {
+                Action::Up => match &self.place {
+                    Place::Mine(path) => {
                         let up = folder::parent(path).to_owned();
                         self.go(Place::Mine(up));
                     }
-                }
+                    Place::Patterns(PatternPlace::Mine(path)) => {
+                        let up = folder::parent(path).to_owned();
+                        self.go(Place::Patterns(PatternPlace::Mine(up)));
+                    }
+                    _ => {}
+                },
+                Action::Pattern(action) => requests.extend(self.pattern_action(action, env)),
                 Action::Select(selected) => {
                     // A block's name field belongs to the block it was opened on.
                     let renaming = matches!(

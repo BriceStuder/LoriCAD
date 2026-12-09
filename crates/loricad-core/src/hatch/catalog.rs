@@ -58,6 +58,35 @@ impl PatternDef {
             ..self.clone()
         }
     }
+
+    /// The definition as `.pat` text (one pattern; the unit is not written,
+    /// as a `.pat` file does not say it).
+    pub fn to_pat(&self) -> String {
+        let mut text = format!("*{}", self.name);
+        if !self.description.is_empty() {
+            text.push_str(", ");
+            text.push_str(&self.description);
+        }
+        text.push('\n');
+        for l in &self.lines {
+            let mut numbers = vec![l.angle, l.origin.0, l.origin.1, l.delta.0, l.delta.1];
+            numbers.extend(&l.dashes);
+            let numbers: Vec<String> = numbers.iter().map(|n| n.to_string()).collect();
+            text.push_str(&numbers.join(","));
+            text.push('\n');
+        }
+        text
+    }
+}
+
+/// Whether `name` (any case) is a fill or pattern that is built in: SOLID,
+/// USER, `_USER` or one of [`builtin`]'s.
+pub fn is_built_in(name: &str) -> bool {
+    let name = name.trim();
+    ["SOLID", "USER", "_USER"]
+        .iter()
+        .any(|n| n.eq_ignore_ascii_case(name))
+        || builtin().find(name).is_some()
 }
 
 /// A set of pattern definitions, looked up by name ignoring case.
@@ -67,7 +96,7 @@ pub struct PatternCatalog {
 }
 
 /// Longest pattern name AutoCAD allows.
-const MAX_NAME: usize = 31;
+pub const MAX_NAME: usize = 31;
 /// Most dashes one definition line may have in a file read here.
 const MAX_DASHES: usize = 64;
 /// Most lines one pattern may have.
@@ -243,6 +272,16 @@ mod tests {
             assert!(catalog.find(name).is_some(), "{name}");
         }
         assert_eq!(catalog.find("ANSI37").unwrap().lines.len(), 2);
+    }
+
+    #[test]
+    fn a_definition_reads_back_from_its_pat_text() {
+        let text = "*DASHY, Dashed lines\n30, 1,2.5, 0.5,1, 3,-1,0\n90, 0,0, 0,0.25\n";
+        let def = PatternCatalog::parse(text).patterns.remove(0);
+        let again = PatternCatalog::parse(&def.to_pat()).patterns.remove(0);
+        assert_eq!(again, def);
+        assert!(is_built_in("solid") && is_built_in("_user") && is_built_in("ansi31"));
+        assert!(!is_built_in("DASHY"));
     }
 
     #[test]

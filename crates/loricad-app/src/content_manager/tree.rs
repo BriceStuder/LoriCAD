@@ -137,8 +137,9 @@ fn folder_node(
         });
 }
 
-/// A block dragged from the contents and dropped on a folder moves there.
-fn drop_target(
+/// A block dragged from the contents and dropped on a folder (in the tree or
+/// among the contents) moves there.
+pub(super) fn drop_target(
     ui: &egui::Ui,
     theme: &Theme,
     response: &egui::Response,

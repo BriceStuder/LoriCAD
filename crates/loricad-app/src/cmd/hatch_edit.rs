@@ -8,6 +8,7 @@
 //! fills from the hatch and puts back afterwards, so editing a hatch does
 //! not change what the next HATCH starts with.
 
+use crate::content_library::LibraryHandle;
 use loricad_commands::{Answer, Cancelled, Editor, Options, Picked, PointOptions};
 use loricad_core::hatch::{HatchEntity, HatchFill, HatchLimits, PatternType};
 use loricad_core::{Ccs, Entity, EntityId};
@@ -29,7 +30,12 @@ impl Drop for Restore {
 
 /// The settings that describe `h` in the coordinate system `ccs`, or why they
 /// cannot (a pattern that is not in the catalog cannot be rebuilt from its name).
-fn settings_of(h: &HatchEntity, mut m: Memory, ccs: Ccs) -> Result<Memory, String> {
+fn settings_of(
+    h: &HatchEntity,
+    mut m: Memory,
+    ccs: Ccs,
+    library: &LibraryHandle,
+) -> Result<Memory, String> {
     m.style = h.style;
     match &h.fill {
         HatchFill::Solid => m.fill = FillChoice::Solid,
@@ -44,7 +50,7 @@ fn settings_of(h: &HatchEntity, mut m: Memory, ccs: Ccs) -> Result<Memory, Strin
                 m.spacing = p.scale_or_spacing;
                 m.double = p.double;
             } else {
-                m.fill = Memory::choice_named(&p.name)
+                m.fill = Memory::choice_named_in(&p.name, library)
                     .filter(|c| matches!(c, FillChoice::Named(_)))
                     .ok_or_else(|| {
                         format!(
@@ -65,8 +71,9 @@ fn edited(
     settings: &Memory,
     ccs: Ccs,
     metric: bool,
+    library: &LibraryHandle,
 ) -> Result<HatchEntity, String> {
-    let fresh = settings.hatch(h.loops.clone(), ccs, metric)?;
+    let fresh = settings.hatch(h.loops.clone(), ccs, metric, library)?;
     Ok(HatchEntity {
         elevation: h.elevation,
         associative: h.associative,
@@ -112,7 +119,8 @@ pub fn hatch_edit(ed: &mut Editor) -> Result<(), Cancelled> {
     let (id, hatch) = choose(ed)?;
     let _restore = Restore(ed.defaults(), ed.defaults().hatch.get());
     let (ccs, metric) = ed.read(|doc| (doc.ccs(), doc.units().metric))?;
-    match settings_of(&hatch, ed.defaults().hatch.get(), ccs) {
+    let defaults = ed.defaults();
+    match settings_of(&hatch, defaults.hatch.get(), ccs, &defaults.library) {
         Ok(m) => ed.defaults().hatch.change(|now| *now = m),
         Err(why) => {
             ed.say(why);
@@ -121,7 +129,7 @@ pub fn hatch_edit(ed: &mut Editor) -> Result<(), Cancelled> {
     }
     loop {
         let settings = ed.defaults().hatch.get();
-        let new = match edited(&hatch, &settings, ccs, metric) {
+        let new = match edited(&hatch, &settings, ccs, metric, &defaults.library) {
             Ok(h) => h,
             Err(why) => {
                 ed.say(crate::message_language::because(
