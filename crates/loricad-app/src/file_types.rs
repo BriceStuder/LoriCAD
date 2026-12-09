@@ -40,31 +40,57 @@ pub fn card(ui: &mut egui::Ui, theme: &Theme) {
     let _ = (ui, theme);
 }
 
+/// One row: what is the case now, then the button that changes it, with a note beneath.
+/// Returns whether the button was clicked.
+fn row(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    status: &str,
+    button: &str,
+    enabled: bool,
+    note: &str,
+) -> bool {
+    let mut clicked = false;
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_enabled_ui(enabled, |ui| {
+                clicked = widgets::secondary_button(ui, theme, button).clicked();
+            });
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(status).truncate());
+            });
+        });
+    });
+    ui.label(
+        egui::RichText::new(note)
+            .size(theme.font_size_small)
+            .color(theme.colors.text_weak),
+    );
+    clicked
+}
+
 #[cfg(windows)]
 fn windows_card(ui: &mut egui::Ui, theme: &Theme) {
     ui.add_space(6.0);
     widgets::group_box(ui, theme, &t!("DWG and DXF files"), |ui| {
-        ui.label(
-            egui::RichText::new(t!(
-                "LoriCAD is offered in Open with for .dwg and .dxf files. Windows keeps the choice of the default program for you to make."
-            ))
-            .size(theme.font_size_small)
-            .color(theme.colors.text_weak),
+        let note = t!(
+            "Windows leaves the choice of the default program to you. LoriCAD reads DWG files but saves them as .lcad or .dxf."
         );
-        ui.add_space(4.0);
-        if widgets::secondary_button(ui, theme, &t!("Default apps...")).clicked() {
-            // Best effort: if Settings does not open, nothing else is lost.
+        if row(
+            ui,
+            theme,
+            &t!("LoriCAD is offered in Open with for these files."),
+            &t!("Default apps..."),
+            true,
+            &note,
+        ) {
+            // Through explorer: its window came up above the main window, where opening the
+            // address through the shell left it behind. Best effort: if it does not open,
+            // nothing else is lost.
             let _ = std::process::Command::new("explorer")
                 .arg("ms-settings:defaultapps")
                 .spawn();
         }
-        ui.label(
-            egui::RichText::new(t!(
-                "LoriCAD reads DWG files but saves them as .lcad or .dxf."
-            ))
-            .size(theme.font_size_small)
-            .color(theme.colors.text_weak),
-        );
     });
 }
 
@@ -86,30 +112,29 @@ fn linux_card(ui: &mut egui::Ui, theme: &Theme) {
     ui.add_space(6.0);
     widgets::group_box(ui, theme, &t!("DWG and DXF files"), |ui| {
         let all = defaults.iter().all(|&on| on);
-        let text = if all {
+        let status = if all {
             t!("LoriCAD opens .dwg and .dxf files.")
         } else {
-            t!("Another program opens .dwg or .dxf files. LoriCAD is offered in Open With.")
+            t!("Another program opens .dwg or .dxf files.")
         };
-        ui.label(egui::RichText::new(text).color(theme.colors.text_weak));
-        ui.add_space(4.0);
-        ui.add_enabled_ui(!all, |ui| {
-            if widgets::secondary_button(ui, theme, &t!("Make LoriCAD the default")).clicked() {
-                for mime in TYPES {
-                    let _ = std::process::Command::new("xdg-mime")
-                        .args(set_default_args(mime))
-                        .status();
-                }
-                defaults = TYPES.iter().map(|mime| is_default(mime)).collect();
-            }
-        });
-        ui.label(
-            egui::RichText::new(t!(
-                "LoriCAD reads DWG files but saves them as .lcad or .dxf."
-            ))
-            .size(theme.font_size_small)
-            .color(theme.colors.text_weak),
+        let note = t!(
+            "LoriCAD is offered in Open With either way. It reads DWG files but saves them as .lcad or .dxf."
         );
+        if row(
+            ui,
+            theme,
+            &status,
+            &t!("Make LoriCAD the default"),
+            !all,
+            &note,
+        ) {
+            for mime in TYPES {
+                let _ = std::process::Command::new("xdg-mime")
+                    .args(set_default_args(mime))
+                    .status();
+            }
+            defaults = TYPES.iter().map(|mime| is_default(mime)).collect();
+        }
     });
     ui.data_mut(|d| d.insert_temp(state, defaults));
 }
