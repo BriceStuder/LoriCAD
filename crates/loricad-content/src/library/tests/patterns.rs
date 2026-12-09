@@ -49,7 +49,8 @@ fn a_taken_name_is_left_out_kept_beside_or_replaced() {
     let report = add(&mut lib, "", NameTaken::Cancel);
     assert!(report.added.is_empty());
     let report = add(&mut lib, "", NameTaken::KeepBoth);
-    assert_eq!(report.added, ["BRICK_2"]);
+    // A built-in name is kept under a new name too.
+    assert_eq!(report.added, ["BRICK_2", "ANSI31_2"]);
     let first = lib
         .patterns()
         .iter()
@@ -58,7 +59,7 @@ fn a_taken_name_is_left_out_kept_beside_or_replaced() {
         .id;
     let report = add(&mut lib, "", NameTaken::Replace);
     assert_eq!(report.added, ["BRICK"]);
-    assert_eq!(lib.patterns().len(), 2);
+    assert_eq!(lib.patterns().len(), 3);
     assert_eq!(lib.pattern_trash().len(), 1);
     assert_eq!(lib.pattern_trash()[0].id, first);
 }

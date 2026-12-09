@@ -28,6 +28,7 @@ mod eval;
 mod follow;
 mod graph;
 mod pattern;
+mod recover;
 mod topology;
 mod trace;
 mod transform;

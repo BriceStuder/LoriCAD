@@ -6,7 +6,7 @@ use loricad_core::Entity;
 use loricad_ui::icons;
 use rust_i18n::t;
 
-use super::{LoriCADApp, Row};
+use super::{Action, Kind, LoriCADApp, Row};
 
 /// What the selection holds of blocks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -42,12 +42,17 @@ pub(super) fn rows(blocks: Blocks) -> Vec<Row> {
 }
 
 impl LoriCADApp {
-    /// The block rows for the selection; none in the Block Editor itself.
+    /// The block rows for the selection, then Add Pattern to Library when
+    /// it holds a patterned hatch; none in the Block Editor itself.
     pub(super) fn block_rows(&self) -> Vec<Row> {
         if self.state.in_block_editor() {
             return Vec::new();
         }
         let document = self.state.session().document();
+        let patterns = crate::content_manager::patterns::selected_pattern_names(
+            document,
+            self.state.selection(),
+        );
         let mut blocks = Blocks::default();
         for id in self.state.selection() {
             if let Some(Entity::Insert(insert)) = document.get(*id) {
@@ -55,7 +60,16 @@ impl LoriCADApp {
                 blocks.dynamic |= insert.block.is_dynamic();
             }
         }
-        rows(blocks)
+        let mut rows = rows(blocks);
+        if !patterns.is_empty() {
+            rows.push(Row::new(
+                None,
+                t!("Add Pattern to Library"),
+                Kind::Item(Action::AddPatterns),
+            ));
+            rows.push(Row::rule());
+        }
+        rows
     }
 }
 

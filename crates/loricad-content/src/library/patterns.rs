@@ -176,17 +176,17 @@ pub(super) fn live_id(tx: &Transaction, name: &str) -> Result<Option<i64>, Libra
     }
 }
 
-/// `name`, or `name_2`, `name_3`... the first that no live pattern has,
-/// shortened to stay within 31 characters.
+/// `name`, or `name_2`, `name_3`... the first that no live pattern has and
+/// that is not built in, shortened to stay within 31 characters.
 pub(super) fn free_name(tx: &Transaction, name: &str) -> Result<String, LibraryError> {
-    if live_id(tx, name)?.is_none() {
+    if live_id(tx, name)?.is_none() && !is_built_in(name) {
         return Ok(name.to_owned());
     }
     for n in 2..1000 {
         let tail = format!("_{n}");
         let head: String = name.chars().take(MAX_NAME - tail.len()).collect();
         let candidate = format!("{head}{tail}");
-        if live_id(tx, &candidate)?.is_none() {
+        if live_id(tx, &candidate)?.is_none() && !is_built_in(&candidate) {
             return Ok(candidate);
         }
     }
@@ -307,6 +307,15 @@ impl Library {
             let mut report = PatternImport::default();
             for def in patterns {
                 let name = def.name.trim();
+                // A built-in name is taken for good: kept under a new name
+                // when asked to.
+                let renamed;
+                let name = if is_built_in(name) && if_taken == NameTaken::KeepBoth {
+                    renamed = free_name(tx, name)?;
+                    renamed.as_str()
+                } else {
+                    name
+                };
                 if let Err(why) = check_pattern_name(name) {
                     report.skipped.push((name.to_owned(), why.to_string()));
                     continue;

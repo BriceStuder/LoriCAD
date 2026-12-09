@@ -107,6 +107,9 @@ impl Window {
         actions: &mut Vec<Action>,
     ) {
         ui.horizontal(|ui| {
+            if self.pattern_taken_bar(ui, actions) {
+                return;
+            }
             if let Some(name) = self.taken.clone() {
                 ui.label(t!("The library already has \"%{name}\":", name = name));
                 if ui.button(t!("Keep both")).clicked() {

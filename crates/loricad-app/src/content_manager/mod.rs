@@ -85,7 +85,7 @@ pub enum Editing {
 }
 
 /// What the window asks of the app, which owns the commands.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Request {
     /// Start LIBINSERT on this block.
     Insert(BlockUuid),
@@ -105,6 +105,9 @@ pub enum Request {
     Export(crate::block_export::Exported),
     /// Start HATCH with the pattern of this name.
     Hatch(String),
+    /// Start HATCH with this pattern of the open drawing, its own lines
+    /// rather than those of the built-in or library pattern of its name.
+    HatchDrawing(loricad_core::hatch::PatternDef),
     /// Ask for a `.pat` file and offer its patterns for import.
     PickPatternFile,
 }

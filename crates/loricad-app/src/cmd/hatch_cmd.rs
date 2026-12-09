@@ -116,7 +116,7 @@ fn ask_pattern(ed: &Editor) -> Result<(), Cancelled> {
         };
         match Memory::choice_named_in(name, &ed.defaults().library) {
             Some(choice) => {
-                ed.defaults().hatch.change(|m| m.fill = choice);
+                ed.defaults().hatch.change(|m| m.set_fill(choice));
                 return Ok(());
             }
             None => ed.say(Wording::new(
