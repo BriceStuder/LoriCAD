@@ -170,4 +170,5 @@ depends = [
     "libwayland-egl1",
 ]
 desktop-template = "../../installer/linux/loricad.desktop"
-files = { "../../installer/linux/loricad.xml" = "usr/share/mime/packages/loricad.xml" }
+# The drawing icon is named after the MIME type, which is where file managers look for it.
+files = { "../../installer/linux/loricad.xml" = "usr/share/mime/packages/loricad.xml", "../../assets/file-icons/lcad-icon.png" = "usr/share/icons/hicolor/512x512/mimetypes/application-x-loricad-drawing.png" }
