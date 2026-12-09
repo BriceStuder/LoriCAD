@@ -20,9 +20,14 @@ const SWATCH: f32 = 40.0;
 const GAP: f32 = 4.0;
 /// Width of the button that opens the list.
 const MORE_W: f32 = 16.0;
-/// Side of a picture in the list, and how many a row holds.
+/// Side of a picture in the list, and the width of one with its name.
 const BIG: f32 = 64.0;
-const PER_ROW: usize = 5;
+const CELL_W: f32 = BIG + 3.0 * GAP;
+/// The list's width and the height of its pictures: at first (five
+/// pictures a row), and the least and most the grip makes them.
+const DEFAULT_SIZE: egui::Vec2 = vec2(5.0 * CELL_W + 2.0 * GAP, 320.0);
+const MIN_SIZE: egui::Vec2 = vec2(2.0 * CELL_W + 2.0 * GAP, 120.0);
+const MAX_SIZE: egui::Vec2 = vec2(14.0 * CELL_W + 2.0 * GAP, 900.0);
 
 /// One picture, outlined when chosen; returns whether it was clicked.
 fn picture(ui: &mut Ui, theme: &Theme, rect: Rect, entry: &Entry, chosen: bool) -> bool {
@@ -133,7 +138,10 @@ pub fn list(
     let c = &theme.colors;
     let filter_id = id.with("filter");
     let mut filter = ui.data(|d| d.get_temp::<String>(filter_id).unwrap_or_default());
-    let width = PER_ROW as f32 * (BIG + 3.0 * GAP) + 2.0 * GAP;
+    let mut size = list_size(ui.ctx());
+    let room = ui.ctx().content_rect().bottom() - at.y - 80.0;
+    let height = size.y.min(room.max(MIN_SIZE.y));
+    let per_row = ((size.x - 2.0 * GAP) / CELL_W).floor().max(1.0) as usize;
     let area = egui::Area::new(id.with("list"))
         .order(egui::Order::Foreground)
         .fixed_pos(at)
@@ -143,7 +151,7 @@ pub fn list(
                 .stroke(Stroke::new(1.0, c.border_strong))
                 .inner_margin(8)
                 .show(ui, |ui| {
-                    ui.set_width(width);
+                    ui.set_width(size.x);
                     let field = ui.add(
                         egui::TextEdit::singleline(&mut filter)
                             .hint_text(t!("Filter patterns"))
@@ -159,14 +167,16 @@ pub fn list(
                     }
                     let mut picked = None;
                     egui::ScrollArea::vertical()
-                        .max_height(320.0)
+                        .auto_shrink([false, false])
+                        .min_scrolled_height(height)
+                        .max_height(height)
                         .show(ui, |ui| {
                             let grouped = all.iter().any(|e| e.group != all[0].group);
                             for group in kept.chunk_by(|a, b| a.group == b.group) {
                                 if grouped && folded(ui, theme, &group[0].group, &filter) {
                                     continue;
                                 }
-                                for row in group.chunks(PER_ROW) {
+                                for row in group.chunks(per_row) {
                                     ui.horizontal(|ui| {
                                         for entry in row {
                                             if cell(ui, theme, entry, &entry.fill == chosen) {
@@ -178,6 +188,10 @@ pub fn list(
                                 }
                             }
                         });
+                    if let Some(moved) = grip(ui, theme, id) {
+                        size = (size + moved).clamp(MIN_SIZE, MAX_SIZE);
+                        ui.data_mut(|d| d.insert_persisted(size_key(), size));
+                    }
                     picked
                 })
                 .inner
@@ -191,6 +205,42 @@ pub fn list(
     });
     let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
     (area.inner, !outside && !escape)
+}
+
+/// The list's width and the height of its pictures, as the user last made
+/// them with its grip: kept between sessions, the same for the ribbon's list
+/// and the Properties panel's.
+fn list_size(ctx: &egui::Context) -> egui::Vec2 {
+    ctx.data_mut(|d| d.get_persisted::<egui::Vec2>(size_key()))
+        .unwrap_or(DEFAULT_SIZE)
+        .clamp(MIN_SIZE, MAX_SIZE)
+}
+
+fn size_key() -> Id {
+    Id::unique("hatch_list_size")
+}
+
+/// The grip in the list's bottom right corner; returns how far it was
+/// dragged this frame.
+fn grip(ui: &mut Ui, theme: &Theme, id: Id) -> Option<egui::Vec2> {
+    let corner = ui.min_rect().right_bottom() + vec2(6.0, 6.0);
+    let rect = Rect::from_min_max(corner - vec2(12.0, 12.0), corner);
+    let response = ui
+        .interact(rect, id.with("grip"), Sense::drag())
+        .on_hover_cursor(egui::CursorIcon::ResizeNwSe);
+    let c = &theme.colors;
+    let color = if response.hovered() || response.dragged() {
+        c.text
+    } else {
+        c.text_weak
+    };
+    for k in [3.0, 7.0, 11.0] {
+        ui.painter().line_segment(
+            [corner - vec2(k, 0.0), corner - vec2(0.0, k)],
+            Stroke::new(1.0, color),
+        );
+    }
+    response.dragged().then(|| response.drag_delta())
 }
 
 /// The heading of a group of the list, with an arrow that folds or unfolds
