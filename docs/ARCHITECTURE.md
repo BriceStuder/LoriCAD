@@ -1540,10 +1540,14 @@ is 1 and a newer `api` is read but marked incompatible); `discover.rs` lists
 the folders beside the exe (`plugins/`) and in the profile's data folder
 (`plugins/`), bundled first, each by name, skipping folders with no
 `plugin.toml`, listing a broken manifest with its reason, and refusing a user
-plugin whose id a bundled one has; `page.rs` is the Plugins page (tab 6, between
-Automation and Updates): a tick box per plugin, version, source, description,
-what it asks for, the reason when it cannot be used, and the two folders with
-Open folder. The ticks are `Settings::plugins_enabled` (ids). The list is read
+plugin whose id a bundled one has; `page.rs` and `page_row.rs` are the Plugins page (tab 6, between
+Automation and Updates): a search box, an Enabled only filter and an Install
+menu over one list with a line per plugin (switch, picture, name, version, source, the first line of its
+description, and at the right how it is running with Restart or Try again); a
+line opens to the whole description, credits, what it asks for as tags, the
+failure message and Remove (a failed plugin stays open). The two plugin folders
+with Open folder are a "Plugin folders" group on the Files tab
+(`page::folders`, laid out like the Folders group). The ticks are `Settings::plugins_enabled` (ids). The list is read
 when the Settings dialog opens, so a plugin added meanwhile shows after
 reopening it.
 

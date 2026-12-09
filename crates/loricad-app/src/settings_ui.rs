@@ -371,6 +371,10 @@ fn files(
         }
     });
     ui.add_space(6.0);
+    widgets::group_box(ui, theme, &t!("Plugin folders"), |ui| {
+        crate::plugins::page::folders(ui, theme, NAME_WIDTH);
+    });
+    ui.add_space(6.0);
     widgets::group_box(ui, theme, &t!("Autosave"), |ui| {
         widgets::field_label(
             ui,
