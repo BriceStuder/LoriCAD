@@ -412,10 +412,14 @@ impl LoriCADApp {
             || self.state.read_only_open().is_some()
             || self.typing_a_name_or_text()
             || !self.state.cmdline.input.is_empty()
-            || ctx.egui_wants_keyboard_input()
+            || (ctx.egui_wants_keyboard_input() && !command_line_focused(ctx))
         {
             return;
         }
+        // The empty command line keeps the keyboard after a command typed
+        // there, and a window dragged on the canvas is no click, so it keeps
+        // it still: Delete erases the selection then, no other shortcut fires.
+        let only_erase = ctx.egui_wants_keyboard_input();
         // Escape closes an open context menu before it cancels anything else.
         if self.state.pointer.context_menu.is_some()
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
@@ -423,7 +427,9 @@ impl LoriCADApp {
             self.state.pointer.context_menu = None;
             return;
         }
-        let clipboard = crate::clipboard::shortcut(ctx);
+        let clipboard = (!only_erase)
+            .then(|| crate::clipboard::shortcut(ctx))
+            .flatten();
         if let Some(id) = clipboard {
             return self.run(id);
         }
@@ -431,7 +437,9 @@ impl LoriCADApp {
             self.shortcuts
                 .iter()
                 .find(|(shortcut, id)| {
-                    crate::erase::may_fire(id, &self.state) && consume_shortcut(input, shortcut)
+                    (!only_erase || *id == "modify.erase")
+                        && crate::erase::may_fire(id, &self.state)
+                        && consume_shortcut(input, shortcut)
                 })
                 .map(|(_, id)| *id)
         });
@@ -439,4 +447,9 @@ impl LoriCADApp {
             self.run(id);
         }
     }
+}
+
+/// Whether the command line's input field has the keyboard.
+fn command_line_focused(ctx: &egui::Context) -> bool {
+    ctx.memory(|m| m.has_focus(egui::Id::unique("command_line_input")))
 }
