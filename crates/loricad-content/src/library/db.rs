@@ -69,7 +69,8 @@ pub(crate) struct Index {
     /// Most recent first.
     pub recents: Vec<BlockUuid>,
     pub trash: Vec<TrashRecord>,
-    pub patterns: super::patterns::PatternIndex,
+    pub patterns: super::shelf::Shelf<loricad_core::hatch::PatternDef>,
+    pub linetypes: super::shelf::Shelf<loricad_core::linetype::LinetypeDef>,
 }
 
 fn pragmas(conn: &Connection) -> rusqlite::Result<()> {
@@ -97,7 +98,8 @@ pub(super) fn open(path: &Path) -> Result<Connection, LibraryError> {
             conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
     }
-    super::patterns::ensure(&conn)?;
+    super::shelf::ensure::<loricad_core::hatch::PatternDef>(&conn)?;
+    super::shelf::ensure::<loricad_core::linetype::LinetypeDef>(&conn)?;
     Ok(conn)
 }
 
@@ -423,6 +425,7 @@ pub(super) fn load(conn: &Connection) -> Result<Index, LibraryError> {
             deleted: u64::try_from(deleted).unwrap_or(0),
         });
     }
-    index.patterns = super::patterns::load(conn)?;
+    index.patterns = super::shelf::load(conn)?;
+    index.linetypes = super::shelf::load(conn)?;
     Ok(index)
 }

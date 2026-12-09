@@ -8,6 +8,8 @@
 //! comes from and have no pattern of their own.
 
 pub mod dash;
+mod def;
+pub use def::{is_built_in, LinetypeDef};
 pub mod lin;
 mod load;
 pub use load::Loaded;
