@@ -25,6 +25,7 @@ impl eframe::App for LoriCADApp {
         self.state.pump_command();
         self.state.feed_hatch_steps();
         self.update_automation(ctx);
+        self.update_plugins(ctx);
         self.state.sync_mtext_editor();
         self.state.sync_xref_load();
         self.handle_files_and_exit(ctx);

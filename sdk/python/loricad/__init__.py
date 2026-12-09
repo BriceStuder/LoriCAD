@@ -1,0 +1,505 @@
+"""The LoriCAD plugin package.
+
+A plugin is a program LoriCAD starts. It finds the app through the
+environment, says hello with a token that is good for that one run, and then
+asks for things: ``loricad.call("documents.list")``. What it may do is what its
+``plugin.toml`` asked for and the user switched on; a request outside that comes
+back as a ``LoriCADError`` with the code ``scope_denied``.
+
+Only the standard library is used.
+"""
+
+import collections
+import itertools
+import json
+import os
+import socket
+import struct
+import sys
+import traceback
+
+__all__ = [
+    "API_VERSION",
+    "Cancelled",
+    "Command",
+    "Connection",
+    "Event",
+    "LoriCADError",
+    "Point",
+    "call",
+    "command",
+    "connect",
+    "data_dir",
+    "documents",
+    "entities",
+    "layers",
+    "button",
+    "heading",
+    "on",
+    "plugin_dir",
+    "run",
+    "selection",
+    "separator",
+    "set_panel",
+    "remove_panel",
+    "text",
+]
+
+API_VERSION = 1
+
+# The permission each operation needs (the app checks it again).
+_READ = "drawing.read"
+_WRITE = "drawing.write"
+SCOPES = {
+    "documents.list": _READ,
+    "document.get": _READ,
+    "entities.query": _READ,
+    "entities.get": _READ,
+    "layers.list": _READ,
+    "selection.get": _READ,
+    "geometry.measure": _READ,
+    "geometry.intersections": _READ,
+    "drawing.audit": _READ,
+    "drawing.summary": _READ,
+    "view.render": _READ,
+    "calculate.evaluate": _READ,
+    "commands.list": _READ,
+    "events.poll": _READ,
+    "operations.get": _READ,
+    "operations.cancel": _READ,
+    "entities.apply_batch": _WRITE,
+    "layers.apply_batch": _WRITE,
+    "entities.construct": _WRITE,
+    "history.undo": _WRITE,
+    "history.redo": _WRITE,
+    # Answered by the plugin's own connection; every plugin may read.
+    "plugin.register_command": _READ,
+    "plugin.next_call": _READ,
+    "plugin.prompt": _READ,
+    "plugin.add": _READ,
+    "plugin.say": _READ,
+    "plugin.finish": _READ,
+    "plugin.subscribe": _READ,
+    "plugin.ext_get": _READ,
+    "plugin.ext_set": _READ,
+    "plugin.panel_set": _READ,
+    "plugin.panel_remove": _READ,
+    "selection.set": "ui.selection",
+    "selection.request": "ui.selection",
+    "commands.invoke": "command.invoke",
+    "commands.start_interactive": "command.invoke",
+    "files.open": "file.read",
+    "files.save": "file.write",
+    "files.save_as": "file.write",
+    "files.export": "file.write",
+}
+
+_FRAME_MAX = 8 * 1024 * 1024
+
+
+class LoriCADError(Exception):
+    """The app refused or could not do what was asked."""
+
+    def __init__(self, code, message, retryable=False, details=None):
+        super().__init__(f"{code}: {message}")
+        self.code = code
+        self.message = message
+        self.retryable = retryable
+        self.details = details or {}
+
+
+def _open(endpoint):
+    """The app's local socket: a named pipe on Windows, a Unix socket elsewhere."""
+    if os.name == "nt":
+        return open("\\\\.\\pipe\\" + endpoint, "r+b", buffering=0)
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.connect(endpoint)
+    return sock.makefile("rwb", buffering=0)
+
+
+def _read_exactly(stream, count):
+    data = b""
+    while len(data) < count:
+        chunk = stream.read(count - len(data))
+        if not chunk:
+            raise LoriCADError("instance_gone", "LoriCAD closed the connection")
+        data += chunk
+    return data
+
+
+class Cancelled(LoriCADError):
+    """The user cancelled the command (Esc), or it ended: stop what you were doing."""
+
+
+class Connection:
+    """One connection to the running app, one request at a time."""
+
+    def __init__(self, endpoint=None, token=None, name=None):
+        endpoint = endpoint or os.environ.get("LORICAD_ENDPOINT")
+        token = token or os.environ.get("LORICAD_TOKEN")
+        name = name or os.environ.get("LORICAD_PLUGIN_ID") or "plugin"
+        if not endpoint or not token:
+            raise LoriCADError(
+                "instance_gone",
+                "LORICAD_ENDPOINT and LORICAD_TOKEN are not set: "
+                "this program must be started by LoriCAD",
+            )
+        self._stream = _open(endpoint)
+        self._ids = itertools.count(1)
+        self._send({"token": token, "api_versions": [API_VERSION], "client_name": name})
+        reply = self._receive()
+        if not reply.get("ok"):
+            error = reply.get("error") or {}
+            raise LoriCADError(
+                error.get("code", "scope_denied"), error.get("message", "hello refused")
+            )
+        self.api_version = reply["api_version"]
+        self.scopes = reply.get("scopes", [])
+
+    def _send(self, message):
+        payload = json.dumps(message).encode("utf-8")
+        if len(payload) > _FRAME_MAX:
+            raise LoriCADError("invalid_arguments", "the request is too large")
+        self._stream.write(struct.pack(">I", len(payload)) + payload)
+
+    def _receive(self):
+        (length,) = struct.unpack(">I", _read_exactly(self._stream, 4))
+        if length > _FRAME_MAX:
+            raise LoriCADError("result_too_large", "the answer is too large")
+        return json.loads(_read_exactly(self._stream, length).decode("utf-8"))
+
+    def call(self, operation, arguments=None, deadline_ms=None):
+        """Run one operation and return its result (the app's JSON, as Python)."""
+        scope = SCOPES.get(operation)
+        if scope is None:
+            raise LoriCADError("invalid_arguments", f"unknown operation {operation!r}")
+        request = {
+            "api_version": str(API_VERSION),
+            "request_id": f"p{next(self._ids)}",
+            "scope": scope,
+            "operation": operation,
+            "arguments": arguments or {},
+        }
+        if deadline_ms is not None:
+            request["deadline_ms"] = deadline_ms
+        self._send(request)
+        response = self._receive()
+        if response.get("ok"):
+            return response.get("result")
+        error = response.get("error") or {}
+        kind = Cancelled if error.get("code") == "cancelled" else LoriCADError
+        raise kind(
+            error.get("code", "internal_error"),
+            error.get("message", "the request failed"),
+            error.get("retryable", False),
+            error.get("details"),
+        )
+
+    def close(self):
+        try:
+            self._stream.close()
+        except OSError:
+            pass
+
+
+_connection = None
+
+
+def connect():
+    """The connection for this program, made on first use."""
+    global _connection
+    if _connection is None:
+        _connection = Connection()
+    return _connection
+
+
+def call(operation, **arguments):
+    """``call("entities.query", document_id=...)``: run one operation."""
+    return connect().call(operation, arguments)
+
+
+def documents():
+    """The open drawings."""
+    return call("documents.list")
+
+
+def entities(document_id, **filters):
+    """One page of a drawing's entities (``kinds``, ``layer_id``, ``cursor``...)."""
+    return call("entities.query", document_id=document_id, **filters)
+
+
+def layers(document_id):
+    """A drawing's layers."""
+    return call("layers.list", document_id=document_id)
+
+
+def selection(document_id):
+    """What is selected in a drawing."""
+    return call("selection.get", document_id=document_id)
+
+
+# ---------------------------------------------------------------------------
+# Commands: what the user types in LoriCAD, answered by a function here.
+
+Point = collections.namedtuple("Point", "x y")
+
+_commands = {}
+
+
+def _wire(point):
+    """A point as the app reads it: ``(x, y)``, a ``Point`` or ``{"x":, "y":}``."""
+    if isinstance(point, dict):
+        return {"x": float(point["x"]), "y": float(point["y"])}
+    x, y = point
+    return {"x": float(x), "y": float(y)}
+
+
+class Command:
+    """One run of a command: what the function receives. It asks the user
+    through the ``get_*`` methods (each waits for the answer) and adds to the
+    drawing with ``add``; everything added is put in the drawing as one undo
+    step when the function returns, and nothing is kept if it is cancelled or
+    raises."""
+
+    def __init__(self, connection, call_id):
+        self._connection = connection
+        self._id = call_id
+
+    def _ask(self, kind, message, **extra):
+        arguments = {"call_id": self._id, "kind": kind, "message": message}
+        arguments.update({k: v for k, v in extra.items() if v is not None})
+        return self._connection.call("plugin.prompt", arguments)
+
+    def get_point(self, message, base=None, default=None):
+        """Ask for a point; returns a ``Point``. ``base`` draws a rubber band."""
+        answer = self._ask(
+            "point",
+            message,
+            base=_wire(base) if base is not None else None,
+            default=_wire(default) if default is not None else None,
+        )
+        return Point(answer["point"]["x"], answer["point"]["y"])
+
+    def get_distance(self, message, base=None, default=None):
+        """Ask for a length (typed, or two points); returns a float."""
+        base = _wire(base) if base is not None else None
+        return self._ask("distance", message, base=base, default=default)["value"]
+
+    def get_angle(self, message, base=None, default=None):
+        """Ask for an angle; returns radians, counter-clockwise."""
+        base = _wire(base) if base is not None else None
+        return self._ask("angle", message, base=base, default=default)["value"]
+
+    def get_number(self, message, default=None):
+        return self._ask("number", message, default=default)["value"]
+
+    def get_string(self, message, default=None):
+        return self._ask("string", message, default=default)["value"]
+
+    def get_keyword(self, message, keywords, default=None):
+        """Ask the user to pick one of ``keywords``; returns the chosen one."""
+        return self._ask("keyword", message, keywords=list(keywords), default=default)["keyword"]
+
+    def say(self, text):
+        """Print a line on the command line."""
+        self._connection.call("plugin.say", {"call_id": self._id, "text": str(text)})
+
+    def get_data(self, entity_id):
+        """What this plugin keeps on the object ``entity_id`` (an id from
+        ``entities()``): any JSON value, or ``None`` when there is nothing. Data
+        is the plugin's own, saved in the drawing's file, and goes with the
+        object. A change made earlier in this command is seen."""
+        reply = self._connection.call(
+            "plugin.ext_get", {"call_id": self._id, "entity_id": str(entity_id)}
+        )
+        return reply["value"]
+
+    def set_data(self, entity_id, value):
+        """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on the
+        object ``entity_id``. It is saved with the drawing, with the rest of
+        this command's changes as one undo step. Needs write permission."""
+        self._connection.call(
+            "plugin.ext_set",
+            {"call_id": self._id, "entity_id": str(entity_id), "value": value},
+        )
+
+    def add(self, *entities):
+        """Add entities, each a dict as ``entities.apply_batch`` takes:
+        ``{"geometry": {"type": "line", ...}, "attributes": {...}}``."""
+        self._connection.call("plugin.add", {"call_id": self._id, "entities": list(entities)})
+
+    def add_line(self, start, end, **attributes):
+        self.add(_entity({"type": "line", "start": _wire(start), "end": _wire(end)}, attributes))
+
+    def add_circle(self, center, radius, **attributes):
+        self.add(_entity({"type": "circle", "center": _wire(center), "radius": radius}, attributes))
+
+    def add_polyline(self, points, closed=False, **attributes):
+        geometry = {"type": "polyline", "points": [_wire(p) for p in points], "closed": closed}
+        self.add(_entity(geometry, attributes))
+
+    def add_rectangle(self, corner, opposite, **attributes):
+        geometry = {"type": "rectangle", "min": _wire(corner), "max": _wire(opposite)}
+        self.add(_entity(geometry, attributes))
+
+
+def _entity(geometry, attributes):
+    entity = {"geometry": geometry}
+    if attributes:
+        entity["attributes"] = attributes
+    return entity
+
+
+def plugin_dir():
+    """The folder this plugin was installed in (read-only: an update replaces it)."""
+    return os.environ.get("LORICAD_PLUGIN_DIR") or os.getcwd()
+
+
+def data_dir():
+    """A folder of this plugin's own to keep settings and files in.
+
+    It is made before the plugin starts and kept when the plugin is updated or
+    removed from the list; ``None`` when the app could not make one.
+    """
+    return os.environ.get("LORICAD_DATA_DIR")
+
+
+Event = collections.namedtuple("Event", "name data")
+Event.__doc__ = "Something that happened in LoriCAD: its ``name`` and a ``data`` dict."
+
+# Handlers by event name, in the order they were registered.
+_handlers = collections.defaultdict(list)
+
+
+def on(name):
+    """Call the function when the event ``name`` happens, with an ``Event``::
+
+        @loricad.on("document.opened")
+        def opened(event):
+            print("opened", event.data["title"])
+
+    The events are ``document.opened`` (title), ``document.closed``,
+    ``document.activated``, ``document.saved`` (the drawing had unsaved
+    changes and has none), ``selection.changed`` (count), ``command.started``
+    and ``command.ended`` (name). Each carries ``document_id`` where it is
+    about a drawing. The plugin must have read permission. Handlers run one at
+    a time, on the plugin's one thread, so an event that happens while a
+    command is running is heard when the command's function returns.
+    """
+
+    def register(function):
+        _handlers[name].append(function)
+        return function
+
+    return register
+
+
+def heading(text):
+    """A bold line for ``set_panel``."""
+    return {"type": "heading", "text": str(text)}
+
+
+def text(text):
+    """A line of plain text for ``set_panel``."""
+    return {"type": "text", "text": str(text)}
+
+
+def button(button_id, label):
+    """A button for ``set_panel``; pressing it sends ``panel.clicked``."""
+    return {"type": "button", "id": str(button_id), "label": str(label)}
+
+
+def separator():
+    """A dividing line for ``set_panel``."""
+    return {"type": "separator"}
+
+
+def set_panel(panel_id, title, items):
+    """Show (or replace) a panel of your own in LoriCAD's Plugin Panels tab::
+
+        loricad.set_panel("tools", "Tools", [
+            loricad.heading("Rays"),
+            loricad.button("go", "Draw rays"),
+        ])
+
+        @loricad.on("panel.clicked")
+        def clicked(event):
+            print(event.data["panel"], event.data["button"])
+
+    ``items`` come from ``heading``, ``text``, ``button`` and ``separator``;
+    call it again to change what is shown. A plugin may have 8 panels of 100
+    items.
+    """
+    call("plugin.panel_set", panel=panel_id, title=title, items=list(items))
+
+
+def remove_panel(panel_id):
+    """Take one of this plugin's panels away."""
+    call("plugin.panel_remove", panel=panel_id)
+
+
+def command(name, label=None):
+    """Register a function as the command ``name`` (what the user types)::
+
+        @loricad.command("HELLO", "Say hello")
+        def hello(cmd):
+            cmd.say("Hello from a plugin")
+    """
+
+    def register(function):
+        _commands[name.strip().upper()] = (label or name, function)
+        return function
+
+    return register
+
+
+def _run_call(connection, call):
+    entry = _commands.get(call["command"].upper())
+    if entry is None:
+        connection.call("plugin.finish", {"call_id": call["call_id"], "error": "unknown command"})
+        return
+    cmd = Command(connection, call["call_id"])
+    try:
+        entry[1](cmd)
+    except Cancelled:
+        return  # the app has already ended the command
+    except Exception as error:  # a plugin's bug must not stop the plugin
+        traceback.print_exc(file=sys.stderr)
+        try:
+            connection.call("plugin.finish", {"call_id": call["call_id"], "error": str(error)})
+        except Cancelled:
+            pass
+        return
+    try:
+        connection.call("plugin.finish", {"call_id": call["call_id"]})
+    except Cancelled:
+        pass
+
+
+def _run_event(raw):
+    event = Event(raw["name"], raw.get("data") or {})
+    for handler in list(_handlers.get(event.name, ())):
+        try:
+            handler(event)
+        except Exception:  # a plugin's bug must not stop the plugin
+            traceback.print_exc(file=sys.stderr)
+
+
+def run():
+    """Register the commands and serve them until LoriCAD stops this program."""
+    connection = connect()
+    for name, (label, _) in _commands.items():
+        connection.call("plugin.register_command", {"name": name, "label": label})
+    if _handlers:
+        connection.call("plugin.subscribe", {"events": sorted(_handlers)})
+    while True:
+        try:
+            reply = connection.call("plugin.next_call", {"wait_ms": 20000})
+        except LoriCADError as error:
+            if error.code == "instance_gone":
+                return
+            raise
+        if reply.get("call"):
+            _run_call(connection, reply["call"])
+        elif reply.get("event"):
+            _run_event(reply["event"])

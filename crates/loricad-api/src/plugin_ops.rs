@@ -1,0 +1,201 @@
+//! The operations only a plugin's own connection may use: registering a
+//! command, waiting for the user to run it, and then, while it runs, asking
+//! the user for points and numbers and adding entities. They are answered by
+//! the connection itself (a plugin has a socket of its own), not through the
+//! queue the other operations use, so they carry no scope of their own: a
+//! plugin that may not change drawings is refused when it adds.
+
+use serde::Deserialize;
+
+use crate::entity::PointDto;
+use crate::ids::WireId;
+use crate::write::NewEntity;
+
+pub const REGISTER_COMMAND: &str = "plugin.register_command";
+pub const NEXT_CALL: &str = "plugin.next_call";
+pub const PROMPT: &str = "plugin.prompt";
+pub const ADD: &str = "plugin.add";
+pub const SAY: &str = "plugin.say";
+pub const FINISH: &str = "plugin.finish";
+pub const SUBSCRIBE: &str = "plugin.subscribe";
+pub const EXT_GET: &str = "plugin.ext_get";
+pub const EXT_SET: &str = "plugin.ext_set";
+
+/// Most extension-data changes one command may make.
+pub const EXT_SETS_MAX: usize = 10_000;
+
+pub const PANEL_SET: &str = "plugin.panel_set";
+pub const PANEL_REMOVE: &str = "plugin.panel_remove";
+
+/// Panels one plugin may have, items in a panel, and the longest text, id and
+/// title.
+pub const PANELS_MAX: usize = 8;
+pub const PANEL_ITEMS_MAX: usize = 100;
+pub const PANEL_TEXT_MAX: usize = 2000;
+pub const PANEL_ID_MAX: usize = 40;
+pub const PANEL_TITLE_MAX: usize = 40;
+
+/// The events a plugin may subscribe to, and what each carries in `data`.
+pub const EVENTS: &[&str] = &[
+    // { document_id, title }
+    "document.opened",
+    // { document_id }
+    "document.closed",
+    // { document_id }: the drawing in view changed
+    "document.activated",
+    // { document_id }: it had unsaved changes and now has none
+    "document.saved",
+    // { document_id, count }: the selection of the drawing in view changed
+    "selection.changed",
+    // { name }: a command (any, a plugin's too) began or ended
+    "command.started",
+    "command.ended",
+    // { panel, button }: a button in one of the plugin's own panels was pressed
+    "panel.clicked",
+];
+/// Events kept for a plugin that is busy; the oldest go first.
+pub const EVENTS_QUEUE_MAX: usize = 256;
+
+/// Longest a `plugin.next_call` waits before answering "nothing yet".
+pub const NEXT_CALL_WAIT_MAX_MS: u64 = 25_000;
+/// Most commands one plugin may register, and the longest name and label.
+pub const COMMANDS_MAX: usize = 32;
+pub const NAME_MAX: usize = 32;
+pub const LABEL_MAX: usize = 40;
+/// Most entities a command may have added before it finishes.
+pub const ENTITIES_MAX: usize = 10_000;
+
+/// Whether `operation` is one of these.
+pub fn is_plugin_operation(operation: &str) -> bool {
+    operation.starts_with("plugin.")
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegisterArgs {
+    /// What the user types: letters, digits, `-` and `_`, starting with a
+    /// letter; kept in capitals.
+    pub name: String,
+    /// What the undo list and the command line call it.
+    pub label: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NextCallArgs {
+    /// How long to wait, at most (`NEXT_CALL_WAIT_MAX_MS`).
+    #[serde(default)]
+    pub wait_ms: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SubscribeArgs {
+    /// Names from [`EVENTS`]. Replaces what the plugin subscribed to before.
+    pub events: Vec<String>,
+}
+
+/// One line of a plugin's panel.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PanelItem {
+    Heading {
+        text: String,
+    },
+    Text {
+        text: String,
+    },
+    /// Pressing it tells the plugin `panel.clicked` with the panel and button ids.
+    Button {
+        id: String,
+        label: String,
+    },
+    Separator,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PanelSetArgs {
+    /// The plugin's own name for the panel; setting it again replaces it.
+    pub panel: String,
+    pub title: String,
+    pub items: Vec<PanelItem>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PanelRemoveArgs {
+    pub panel: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PromptKind {
+    Point,
+    Distance,
+    /// Radians, counter-clockwise.
+    Angle,
+    Number,
+    String,
+    Keyword,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PromptArgs {
+    pub call_id: u64,
+    pub kind: PromptKind,
+    pub message: String,
+    /// Where a rubber band, a distance or an angle is measured from.
+    #[serde(default)]
+    pub base: Option<PointDto>,
+    /// The words that may be answered (a keyword prompt).
+    #[serde(default)]
+    pub keywords: Vec<String>,
+    /// Used when the user presses Enter: a number, a string, a keyword or a
+    /// point, to suit the kind.
+    #[serde(default)]
+    pub default: Option<serde_json::Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddArgs {
+    pub call_id: u64,
+    pub entities: Vec<NewEntity>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtGetArgs {
+    pub call_id: u64,
+    pub entity_id: WireId,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtSetArgs {
+    pub call_id: u64,
+    pub entity_id: WireId,
+    /// Any JSON, kept as text up to `loricad_core::EXT_VALUE_MAX`; `null`
+    /// removes what the plugin kept.
+    #[serde(default)]
+    pub value: Option<serde_json::Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SayArgs {
+    pub call_id: u64,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FinishArgs {
+    pub call_id: u64,
+    /// Set when the plugin's function failed: nothing it added is kept, and
+    /// the user is told.
+    #[serde(default)]
+    pub error: Option<String>,
+}

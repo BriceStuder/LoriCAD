@@ -27,6 +27,12 @@ loricad-raster.workspace = true
 base64 = "0.23"
 keyring = "4"
 serde_json = "1"
+# Reads a plugin's plugin.toml (MIT OR Apache-2.0; already in the lock file).
+toml = "1"
+# Reads a .lcplugin package (a zip). Deflate only: no encryption, no extra codecs.
+# Reads a plugin's PNG icon, and writes the pictures the IMAGEATTACH tests attach (the decoder crate already uses it).
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 interprocess = "2"
 getrandom = "0.3"
 # Tells whether a retried request carries the same arguments (MIT OR Apache-2.0; already in the lock file).
@@ -64,8 +70,6 @@ winit = { version = "0.30.13", default-features = false, features = ["x11"] }
 
 [dev-dependencies]
 tempfile = "3"
-# Writes the pictures the IMAGEATTACH tests attach; the decoder crate already uses it.
-image = { version = "0.25.10", default-features = false, features = ["png"] }
 
 [target.'cfg(windows)'.dependencies]
 # The Win32 clipboard adapter already used by arboard. Its safe API can set several formats.
@@ -102,6 +106,14 @@ icons = [
     "../../assets/app-icons/64x64.png",
     "../../assets/app-icons/128x128.png",
     "../../assets/app-icons/256x256.png",
+]
+# The Python and the loricad package plugins run on, staged by scripts/package.sh. The
+# .deb and AppImage put them in lib/loricad (the app looks there); the MSI takes them from
+# the WiX fragment scripts/wix_runtime.py writes, not from this list.
+resources = [
+    { src = "../../dist/plugin-runtime/python", target = "python" },
+    { src = "../../dist/plugin-runtime/sdk", target = "sdk" },
+    { src = "../../dist/plugin-runtime/plugins", target = "plugins" },
 ]
 formats = ["wix"]
 binaries = [

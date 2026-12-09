@@ -68,6 +68,11 @@ pub(super) fn view() -> Tab {
                         icons::VIEW_ASSISTANT,
                     )),
                     Column::Large(Item::new(
+                        "view.plugin_panels",
+                        "Plugin Panels",
+                        icons::VIEW_COMMAND_LINE,
+                    )),
+                    Column::Large(Item::new(
                         "view.reset_layout",
                         "Reset Layout",
                         icons::VIEW_RESET_LAYOUT,

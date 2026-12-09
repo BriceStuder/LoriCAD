@@ -296,6 +296,7 @@ impl Document {
             modify_settings: self.modify_settings,
             arrays: Vec::new(),
             groups: Default::default(),
+            ext: Default::default(),
             table_styles: self.table_styles.clone(),
             current_table_style: self.current_table_style.clone(),
             layer_states: Vec::new(),

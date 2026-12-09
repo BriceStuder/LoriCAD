@@ -59,6 +59,7 @@ mod mutate;
 mod mutate_parse;
 #[cfg(test)]
 mod mutate_tests;
+mod plugin_link;
 mod policy;
 mod query;
 mod read;
@@ -97,6 +98,7 @@ pub use file_state::FileOps;
 pub use guard::Caller;
 pub use host::SocketServer;
 pub use idempotency::Replays;
+pub(crate) use mutate::add as add_new_entity;
 pub use mutate::apply_batch;
 pub use policy::classified;
 pub use read::handle_read;
