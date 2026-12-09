@@ -1,5 +1,5 @@
 //! Hatch patterns in the Content Manager (issue #324): their own part of the
-//! tree (My patterns and its folders, Built-in, Favourites, Trash), their
+//! tree (My patterns and its folders, Built-in, Favourites, Recent, Trash), their
 //! pictures or list in the contents pane, their details, and the import of a
 //! `.pat` file. A double-click starts HATCH with the pattern.
 //!
@@ -9,6 +9,9 @@
 
 use loricad_content::library::{fold, Library};
 use loricad_core::hatch::{builtin, PatternDef};
+
+use loricad_ui::key;
+use rust_i18n::t;
 
 use super::Env;
 
@@ -28,7 +31,33 @@ pub enum PatternPlace {
     Mine(String),
     BuiltIn,
     Favourites,
+    /// The patterns last used to hatch.
+    Recent,
     Trash,
+}
+
+impl PatternPlace {
+    /// The heading of the contents pane.
+    fn title(&self) -> String {
+        match self {
+            Self::Mine(path) if path.is_empty() => t!("My patterns").into_owned(),
+            Self::Mine(path) => format!("{} / {}", t!("My patterns"), path.replace('/', " / ")),
+            Self::BuiltIn => t!("Built-in patterns").into_owned(),
+            Self::Favourites => t!("Favourite patterns").into_owned(),
+            Self::Recent => t!("Patterns used recently").into_owned(),
+            Self::Trash => t!("Patterns in the Trash").into_owned(),
+        }
+    }
+
+    /// What the contents pane says when the place is empty (an English key).
+    fn empty_text(&self) -> &'static str {
+        match self {
+            Self::Favourites => key!("No favourites yet: pick a pattern and choose Favourite."),
+            Self::Recent => key!("No pattern used yet: the patterns you hatch with come here."),
+            Self::Trash => key!("The Trash is empty."),
+            _ => key!("Nothing here yet. Add patterns from a .pat file with Import."),
+        }
+    }
 }
 
 /// A pattern the user picked.
@@ -95,6 +124,19 @@ fn library_item(p: &loricad_content::library::PatternInfo, lib: &Library) -> Ite
     }
 }
 
+/// The built-in or live library pattern `name` (any case), as a list of
+/// names (favourites, recents) holds it.
+fn named_item(name: &str, lib: &Library) -> Option<Item> {
+    match builtin().find(name) {
+        Some(def) => Some(built_in_item(def, Some(lib))),
+        None => lib
+            .patterns()
+            .iter()
+            .find(|p| p.name().eq_ignore_ascii_case(name))
+            .map(|p| library_item(p, lib)),
+    }
+}
+
 fn built_in_item(def: &PatternDef, lib: Option<&Library>) -> Item {
     Item {
         chosen: Chosen::BuiltIn(def.name.clone()),
@@ -146,14 +188,12 @@ impl PatternSnap {
                 PatternPlace::Favourites => lib
                     .pattern_favourites()
                     .iter()
-                    .filter_map(|name| match builtin().find(name) {
-                        Some(def) => Some(built_in_item(def, Some(lib))),
-                        None => lib
-                            .patterns()
-                            .iter()
-                            .find(|p| p.name().eq_ignore_ascii_case(name))
-                            .map(|p| library_item(p, lib)),
-                    })
+                    .filter_map(|name| named_item(name, lib))
+                    .collect(),
+                PatternPlace::Recent => lib
+                    .pattern_recents()
+                    .iter()
+                    .filter_map(|name| named_item(name, lib))
                     .collect(),
                 PatternPlace::Trash => lib
                     .pattern_trash()

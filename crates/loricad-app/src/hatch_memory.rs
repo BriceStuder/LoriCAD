@@ -23,6 +23,22 @@ pub fn pattern_def(library: &LibraryHandle, name: &str) -> Option<PatternDef> {
         .or_else(|| library.with(|lib| lib.find_pattern(name)).ok().flatten())
 }
 
+/// Notes that `fill` was just used to hatch: a named pattern goes to the
+/// front of the library's Recent patterns.
+pub fn note_used(library: &LibraryHandle, fill: &FillChoice) {
+    if let FillChoice::Named(name) = fill {
+        let _ = library.with(|lib| lib.touch_recent_pattern(name));
+    }
+}
+
+/// The names of the library's patterns, as the `?` of the pattern prompt
+/// lists them after the built-in ones.
+pub fn library_names(library: &LibraryHandle) -> Vec<String> {
+    library
+        .with(|lib| lib.patterns().iter().map(|p| p.name().to_owned()).collect())
+        .unwrap_or_default()
+}
+
 /// What fills the area.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FillChoice {

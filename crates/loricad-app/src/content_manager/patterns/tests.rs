@@ -91,6 +91,7 @@ fn every_pattern_place_and_view_draws_without_trouble() {
             (PatternPlace::Mine(String::new()), Chosen::Library(id)),
             (PatternPlace::BuiltIn, Chosen::BuiltIn("STANDARD".into())),
             (PatternPlace::Favourites, Chosen::BuiltIn("ANSI31".into())),
+            (PatternPlace::Recent, Chosen::BuiltIn("ANSI31".into())),
         ] {
             win.open_on(Place::Patterns(place));
             win.patterns.chosen = Some(chosen);

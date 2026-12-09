@@ -16,7 +16,7 @@ use loricad_ui::key;
 
 use crate::defaults::{CommandDefaults, EditorDefaults};
 use crate::hatch_cmd::{adjust, check_tolerance, summary, with_keywords};
-use crate::hatch_memory::{FillChoice, Memory};
+use crate::hatch_memory::{note_used, FillChoice, Memory};
 
 /// Puts HATCH's settings back when the command ends, however it ends.
 struct Restore(std::sync::Arc<CommandDefaults>, Memory);
@@ -120,13 +120,17 @@ pub fn hatch_edit(ed: &mut Editor) -> Result<(), Cancelled> {
     let _restore = Restore(ed.defaults(), ed.defaults().hatch.get());
     let (ccs, metric) = ed.read(|doc| (doc.ccs(), doc.units().metric))?;
     let defaults = ed.defaults();
-    match settings_of(&hatch, defaults.hatch.get(), ccs, &defaults.library) {
-        Ok(m) => ed.defaults().hatch.change(|now| *now = m),
+    let before = match settings_of(&hatch, defaults.hatch.get(), ccs, &defaults.library) {
+        Ok(m) => {
+            let fill = m.fill.clone();
+            ed.defaults().hatch.change(|now| *now = m);
+            fill
+        }
         Err(why) => {
             ed.say(why);
             return Ok(());
         }
-    }
+    };
     loop {
         let settings = ed.defaults().hatch.get();
         let new = match edited(&hatch, &settings, ccs, metric, &defaults.library) {
@@ -168,6 +172,9 @@ pub fn hatch_edit(ed: &mut Editor) -> Result<(), Cancelled> {
                     Ok(())
                 })?;
                 ed.say(key!("Hatch changed."));
+                if settings.fill != before {
+                    note_used(&defaults.library, &settings.fill);
+                }
                 return Ok(());
             }
         }
