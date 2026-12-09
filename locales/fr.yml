@@ -2699,6 +2699,8 @@
 "%{count} with text or shapes will be drawn as plain dashes.": "%{count} avec texte ou formes seront dessinés en simples tirets."
 "File...": "Fichier..."
 "Load or Reload Linetypes": "Charger ou recharger des types de ligne"
+"linetype: Loaded": "Chargé"
+"linetype: Replaces": "Remplace"
 "Select Linetype File": "Sélectionner un fichier de types de ligne"
 "Source:": "Source :"
 "Stock library": "Bibliothèque fournie"

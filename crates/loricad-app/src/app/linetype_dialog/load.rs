@@ -7,7 +7,8 @@
 use eframe::egui::{self, Sense};
 use loricad_core::linetype::{lin, stock, Loaded};
 use loricad_core::StrokeElement;
-use loricad_ui::widgets;
+use loricad_ui::i18n::tr_in;
+use loricad_ui::{key, widgets};
 
 use super::{paint_row, paint_sample, Choice, Draft, LIST_HEIGHT, LOAD_WIDTH, ROW_HEIGHT};
 use crate::app::LoriCADApp;
@@ -181,21 +182,24 @@ impl LoriCADApp {
                             if response.hovered() {
                                 ui.painter().rect_filled(rect, 2.0, theme.colors.hover);
                             }
-                            let tick = if *ticked { "\u{2611}" } else { "\u{2610}" };
                             let mark = match (changes, exists) {
-                                (false, _) => "loaded".to_owned(),
-                                (true, true) => format!("{tick} replaces"),
-                                (true, false) => tick.to_owned(),
+                                (false, _) => Some(tr_in(key!("linetype: Loaded"))),
+                                (true, true) => Some(tr_in(key!("linetype: Replaces"))),
+                                (true, false) => None,
                             };
+                            // The texts stop short of the box's column.
                             paint_row(
                                 ui,
                                 theme,
-                                rect,
+                                rect.with_max_x(rect.right() - BOX_COLUMN),
                                 &offer.name,
                                 &offer.description,
-                                Some(&mark),
+                                mark.as_deref(),
                             );
                             paint_sample(ui, theme, rect, &offer.elements);
+                            if changes {
+                                paint_box(ui, theme, rect, *ticked);
+                            }
                         }
                     });
                 notes(ui, theme, state);
@@ -214,6 +218,37 @@ impl LoriCADApp {
             choice = Some(Choice::LoadCancel);
         }
         choice
+    }
+}
+
+/// The width kept at a row's right for its tick box.
+const BOX_COLUMN: f32 = 26.0;
+
+/// A row's tick box, painted at its right: the row itself takes the click,
+/// so a font that lacks the ballot-box characters cannot leave it blank.
+fn paint_box(ui: &egui::Ui, theme: &loricad_ui::Theme, row: egui::Rect, ticked: bool) {
+    let side = 14.0;
+    let centre = egui::pos2(row.right() - 8.0 - side / 2.0, row.center().y);
+    let square = egui::Rect::from_center_size(centre, egui::vec2(side, side));
+    let painter = ui.painter();
+    if ticked {
+        painter.rect_filled(square, 3.0, theme.colors.accent);
+        let tick = vec![
+            centre + egui::vec2(-4.0, 0.0),
+            centre + egui::vec2(-1.0, 3.0),
+            centre + egui::vec2(4.5, -3.5),
+        ];
+        painter.add(egui::Shape::line(
+            tick,
+            egui::Stroke::new(2.0, theme.colors.text_on_accent),
+        ));
+    } else {
+        painter.rect_stroke(
+            square,
+            3.0,
+            egui::Stroke::new(1.0, theme.colors.border_strong),
+            egui::StrokeKind::Inside,
+        );
     }
 }
 
