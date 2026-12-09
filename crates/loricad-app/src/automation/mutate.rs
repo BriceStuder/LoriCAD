@@ -188,7 +188,7 @@ pub(super) fn resolve(
     }
 }
 
-fn add(
+pub(crate) fn add(
     tx: &mut loricad_commands::Transaction,
     entity: &NewEntity,
     added: &HashMap<String, EntityId>,

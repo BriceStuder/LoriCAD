@@ -53,6 +53,8 @@ mod page_setup_dialog;
 mod panels;
 mod plot_dialog;
 mod plot_start;
+mod plugin_panels;
+mod plugins_update;
 mod power_select_dialog;
 mod properties_dialog;
 pub(crate) mod purge_dialog;
@@ -99,6 +101,17 @@ pub struct LoriCADApp {
     /// Working copy edited by the Settings dialog while it is open.
     settings_draft: Option<Settings>,
     settings_tab: usize,
+    /// The plugins found at start and each time the Settings dialog opens.
+    plugins_known: Vec<crate::plugins::Plugin>,
+    /// Set when the dialog closes, so the next opening looks again.
+    plugins_rescan: bool,
+    plugin_runner: crate::plugins::Runner,
+    plugin_env: crate::plugins::Env,
+    /// The plugin commands the ribbon's Plugins tab was built for.
+    ribbon_plugins: Vec<(&'static str, &'static str)>,
+    /// Tells the plugins that subscribed what changed on screen.
+    plugin_events: crate::plugins::events::Watcher,
+    plugin_icons: std::cell::RefCell<crate::plugins::icons::Icons>,
     /// While Direction Control is open: the base angle to restore on Cancel.
     units_direction: Option<f64>,
     /// Working copy edited by the Linetype Manager while it is open.
@@ -203,6 +216,18 @@ impl LoriCADApp {
             theme,
             settings_draft: None,
             settings_tab: 0,
+            plugins_known: crate::plugins::discover(
+                crate::plugins::bundled_dir().as_deref(),
+                crate::plugins::user_dir().as_deref(),
+            ),
+            plugins_rescan: false,
+            plugin_runner: crate::plugins::Runner::new(std::sync::Arc::clone(
+                &state.automation.plugin_hub,
+            )),
+            plugin_env: crate::plugins::Env::detect(),
+            ribbon_plugins: Vec::new(),
+            plugin_events: Default::default(),
+            plugin_icons: Default::default(),
             units_direction: None,
             linetype_draft: None,
             text_style_draft: None,
@@ -236,6 +261,13 @@ impl LoriCADApp {
     /// Run a command by id, reporting commands that have no implementation yet.
     fn run(&mut self, id: &str) {
         use loricad_commands::ExecuteError;
+        if let Some(name) = id.strip_prefix(crate::plugins::ribbon::PREFIX) {
+            // A plugin's button does what typing its name does.
+            if let Some(command) = self.state.automation.plugin_hub.find(name) {
+                self.state.start_plugin_command(command);
+            }
+            return;
+        }
         let transparent = self.state.command_running();
         match self.registry.execute(id, &mut self.state) {
             Ok(()) => {

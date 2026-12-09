@@ -169,6 +169,7 @@ mod plot_run;
 mod plot_state;
 mod plot_target;
 mod plot_zoom;
+mod plugins;
 mod point_vars;
 mod pointer_state;
 mod power_select;

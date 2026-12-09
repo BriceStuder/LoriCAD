@@ -19,4 +19,6 @@ pub struct AutomationState {
     pub(crate) command_serial: u64,
     /// How the last few commands ended, by serial.
     pub(crate) command_ends: Vec<(u64, Outcome)>,
+    /// The commands the running plugins have registered.
+    pub(crate) plugin_hub: std::sync::Arc<crate::plugins::Hub>,
 }

@@ -52,6 +52,7 @@ impl Default for Document {
             modify_settings: Default::default(),
             arrays: Vec::new(),
             groups: Default::default(),
+            ext: Default::default(),
             table_styles: vec![crate::document::table_styles::TableStyle::standard()],
             current_table_style: crate::document::table_styles::STANDARD.to_owned(),
             layer_states: Vec::new(),

@@ -130,6 +130,9 @@ jobs:
         env:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
+          # The packager clears the environment for WiX but keeps CARGO_PACKAGER_*, so this is how
+          # installer/windows/main.wxs finds the fragment listing python/ and sdk/ (scripts/package.sh).
+          export CARGO_PACKAGER_LORICAD_RUNTIME="$(cygpath -w "$PWD/dist/plugin_runtime.wxi")"
           cargo packager --release -f wix
           cp "dist/packager/loricad_${VERSION}_x64_en-US.msi" "dist/LoriCAD-${VERSION}-windows-x64.msi"
       - name: Linux packages (.deb and AppImage)

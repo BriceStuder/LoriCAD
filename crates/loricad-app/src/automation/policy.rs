@@ -311,6 +311,7 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     ("view.panel_layers", Denied, Ui),
     ("view.command_line", Denied, Ui),
     ("view.assistant", Denied, Ui),
+    ("view.plugin_panels", Denied, Ui),
     ("view.reset_layout", Denied, Ui),
     ("view.bring_windows_back", Denied, Ui),
 ];
