@@ -1,5 +1,5 @@
 //! Changing the library's hatch patterns: renaming, describing, the unit,
-//! favourites, folders and the Trash. See `patterns.rs`.
+//! favourites, Recent, folders and the Trash. See `patterns.rs`.
 
 use rusqlite::params;
 
@@ -7,6 +7,7 @@ use loricad_core::hatch::{is_built_in, PatternDef};
 
 use super::error::LibraryError;
 use super::patterns::{add_folder, check_pattern_name, free_name, key, trash, write};
+use super::state::MAX_RECENTS;
 use super::Library;
 use crate::blocks_payload::folder;
 
@@ -43,10 +44,12 @@ impl Library {
         let renamed = name.clone();
         self.change_pattern(id, |def| def.name = renamed)?;
         self.edit(false, |tx, _| {
-            tx.execute(
-                "UPDATE pattern_favourites SET name_key = ?2 WHERE name_key = ?1",
-                params![key(old.name()), key(&name)],
-            )?;
+            for table in ["pattern_favourites", "pattern_recents"] {
+                tx.execute(
+                    &format!("UPDATE {table} SET name_key = ?2 WHERE name_key = ?1"),
+                    params![key(old.name()), key(&name)],
+                )?;
+            }
             Ok(())
         })
     }
@@ -89,6 +92,31 @@ impl Library {
                 tx.execute(
                     "DELETE FROM pattern_favourites WHERE name_key = ?1",
                     params![k],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Notes that `name` (a built-in or a library pattern) was just used to
+    /// hatch: it goes to the front of Recent. An unknown name changes nothing.
+    pub fn touch_recent_pattern(&mut self, name: &str) -> Result<(), LibraryError> {
+        let k = key(name);
+        if !is_built_in(name) && self.find_pattern(name).is_none() {
+            return Err(LibraryError::NotFound);
+        }
+        if self.index.patterns.recents.first() == Some(&k) {
+            return Ok(());
+        }
+        self.edit(false, |tx, index| {
+            let mut list = vec![k.clone()];
+            list.extend(index.patterns.recents.iter().filter(|r| **r != k).cloned());
+            list.truncate(MAX_RECENTS);
+            tx.execute("DELETE FROM pattern_recents", [])?;
+            for (position, name) in list.iter().enumerate() {
+                tx.execute(
+                    "INSERT INTO pattern_recents (position, name_key) VALUES (?1, ?2)",
+                    params![position as i64, name],
                 )?;
             }
             Ok(())

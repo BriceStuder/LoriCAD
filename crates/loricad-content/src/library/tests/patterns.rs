@@ -130,3 +130,21 @@ fn patterns_are_kept_when_the_library_is_opened_again() {
     assert_eq!(lib.patterns().len(), 1);
     assert!(lib.find_pattern("BRICK").unwrap().metric);
 }
+
+#[test]
+fn the_patterns_last_used_come_first_in_recent() {
+    let (_dir, mut lib) = open();
+    add(&mut lib, "Walls", NameTaken::Cancel);
+    lib.touch_recent_pattern("ANSI31").unwrap();
+    lib.touch_recent_pattern("brick").unwrap();
+    lib.touch_recent_pattern("ANSI31").unwrap();
+    assert_eq!(lib.pattern_recents(), ["ansi31", "brick"]);
+    assert!(lib.touch_recent_pattern("NOSUCH").is_err());
+    let id = lib.patterns()[0].id;
+    lib.rename_pattern(id, "WALL").unwrap();
+    assert_eq!(lib.pattern_recents(), ["ansi31", "wall"]);
+    let lib2 = super::reopen(&lib);
+    assert_eq!(lib2.pattern_recents(), ["ansi31", "wall"]);
+    lib.delete_pattern(id, NOW).unwrap();
+    assert_eq!(lib.pattern_recents(), ["ansi31"]);
+}

@@ -22,7 +22,7 @@ use loricad_ui::key;
 
 use crate::defaults::EditorDefaults;
 use crate::hatch_areas::{from_objects, from_point, swept_objects, Areas};
-use crate::hatch_memory::{FillChoice, Memory};
+use crate::hatch_memory::{note_used, FillChoice, Memory};
 use crate::message_language::because;
 use loricad_commands::Wording;
 
@@ -101,7 +101,8 @@ fn ask_pattern(ed: &Editor) -> Result<(), Cancelled> {
         )?;
         let text = typed.trim();
         if text == "?" {
-            let names: Vec<&str> = builtin().names().collect();
+            let mut names: Vec<String> = builtin().names().map(str::to_owned).collect();
+            names.extend(crate::hatch_memory::library_names(&ed.defaults().library));
             ed.say(Wording::new(
                 key!("Patterns: SOLID, USER, %{names}"),
                 &[("names", &names.join(", "))],
@@ -420,6 +421,7 @@ pub fn hatch_objects(ed: &mut Editor) -> Result<(), Cancelled> {
                     Ok(())
                 })?;
                 ed.say(key!("Hatch made."));
+                note_used(&ed.defaults().library, &ed.defaults().hatch.get().fill);
                 return Ok(());
             }
         }

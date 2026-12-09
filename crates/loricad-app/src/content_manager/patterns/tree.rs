@@ -1,5 +1,5 @@
 //! The patterns' part of the tree, under the blocks': My patterns with its
-//! folders, Built-in, Favourites and Trash.
+//! folders, Built-in, Favourites, Recent and Trash.
 
 use eframe::egui;
 use loricad_content::blocks_payload::folder;
@@ -42,6 +42,12 @@ pub fn show(
             icons::CONTENT_FAVOURITE,
             key!("Favourites"),
             Some(snap.favourites),
+        ),
+        (
+            PatternPlace::Recent,
+            icons::CONTENT_RECENT,
+            key!("Recent"),
+            None,
         ),
         (
             PatternPlace::Trash,

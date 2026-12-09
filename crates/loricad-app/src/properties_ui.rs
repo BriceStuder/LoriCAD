@@ -3,7 +3,7 @@
 //! Values look like plain text until hovered or focused.
 
 use eframe::egui::{self, Align2, FontId, Rect, Sense, Stroke, Ui};
-use loricad_core::{Document, Entity, EntityKind, Object, Units};
+use loricad_core::{Entity, EntityKind, Object, Units};
 use loricad_ui::i18n::tr;
 use loricad_ui::{icons, menu, Theme};
 use rust_i18n::t;
@@ -38,7 +38,7 @@ pub fn show(ui: &mut Ui, theme: &Theme, state: &AppState) -> Option<Edit> {
                     let selected: Vec<&Object> = crate::selected_objects::of(ui.ctx(), doc);
                     edit = match state.schema_pick() {
                         Some(item) => crate::schema_rows::body(ui, theme, document, item),
-                        None => body(ui, theme, document, &selected),
+                        None => body(ui, theme, state, &selected),
                     };
                 });
         });
@@ -48,7 +48,8 @@ pub fn show(ui: &mut Ui, theme: &Theme, state: &AppState) -> Option<Edit> {
 /// An entry in the selector: `None` is "All".
 type Choice = Option<EntityKind>;
 
-fn body(ui: &mut Ui, theme: &Theme, document: &Document, selected: &[&Object]) -> Option<Edit> {
+fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> Option<Edit> {
+    let document = state.docs[state.active].session.document();
     if selected.is_empty() {
         type_bar(ui, theme, &t!("No selection"), &[], None);
         return None;
@@ -112,9 +113,11 @@ fn body(ui: &mut Ui, theme: &Theme, document: &Document, selected: &[&Object]) -
     // Geometry rows: the ones every shown entity has, so a rectangle's sides
     // only when every polyline shown traces one.
     let rows = properties::common_rows(&entities);
+    let mut pattern = None;
     if !rows.is_empty() {
         let geometry = section(ui, theme, &t!("Geometry"), |ui| {
             crate::block_name_row::show(ui, theme, &entities, filter);
+            pattern = crate::hatch_pattern_row::show(ui, theme, &entities, state, filter);
             let mut edit = None;
             for row in &rows {
                 if let Some(value) = value_row(ui, theme, document.units(), &entities, row) {
@@ -132,6 +135,7 @@ fn body(ui: &mut Ui, theme: &Theme, document: &Document, selected: &[&Object]) -
             });
         }
     }
+    edit = pattern.or(edit);
     // The attributes of block references, when that is all that is shown.
     let inserts: Vec<&loricad_core::Insert> = shown
         .iter()

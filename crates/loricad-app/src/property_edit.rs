@@ -48,6 +48,11 @@ pub enum Edit {
         block: loricad_core::BlockId,
         kind: Option<EntityKind>,
     },
+    /// The pattern, by name, the selected hatches are to have.
+    HatchPattern {
+        name: String,
+        kind: Option<EntityKind>,
+    },
 }
 
 impl AppState {
@@ -71,6 +76,7 @@ impl AppState {
                 kind,
             } => self.set_dynamic_value(parameter, part, value, kind),
             Edit::Block { block, kind } => self.replace_block(block, kind),
+            Edit::HatchPattern { name, kind } => self.set_hatch_pattern(&name, kind),
         }
     }
 }

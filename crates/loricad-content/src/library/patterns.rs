@@ -5,8 +5,8 @@
 //! sizes are millimetres. Its folders are its own (`pattern_folders`), not
 //! the blocks'. A deleted pattern stays in its row with the time it was
 //! deleted, so the Trash is the deleted rows, and only live patterns must
-//! have different names. Favourites are kept by name, so a built-in pattern
-//! can be one too. The tables are made when a library is opened, so a library
+//! have different names. Favourites and the patterns last used (Recent) are
+//! kept by name, so a built-in pattern can be one too. The tables are made when a library is opened, so a library
 //! made before them simply gains them.
 //!
 //! A library pattern never has a built-in name (SOLID, USER or one of
@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS patterns (
 CREATE UNIQUE INDEX IF NOT EXISTS patterns_live_name ON patterns (name_key) WHERE deleted = 0;
 CREATE TABLE IF NOT EXISTS pattern_folders (path TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS pattern_favourites (
+    position INTEGER PRIMARY KEY,
+    name_key TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS pattern_recents (
     position INTEGER PRIMARY KEY,
     name_key TEXT NOT NULL UNIQUE
 );
@@ -65,6 +69,8 @@ pub(crate) struct PatternIndex {
     pub folders: Vec<String>,
     /// Names, in the order they were made favourites.
     pub favourites: Vec<String>,
+    /// Names, the one last used to hatch first.
+    pub recents: Vec<String>,
 }
 
 /// What an import did.
@@ -127,6 +133,10 @@ pub(super) fn load(conn: &Connection) -> Result<PatternIndex, LibraryError> {
         .collect::<Result<_, _>>()?;
     let mut stmt = conn.prepare("SELECT name_key FROM pattern_favourites ORDER BY position")?;
     index.favourites = stmt
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<Result<_, _>>()?;
+    let mut stmt = conn.prepare("SELECT name_key FROM pattern_recents ORDER BY position")?;
+    index.recents = stmt
         .query_map([], |r| r.get::<_, String>(0))?
         .collect::<Result<_, _>>()?;
     Ok(index)
@@ -209,10 +219,12 @@ pub(super) fn trash(tx: &Transaction, p: &PatternInfo, now: u64) -> Result<(), L
         "UPDATE patterns SET deleted = ?2 WHERE id = ?1",
         params![p.id, now.max(1) as i64],
     )?;
-    tx.execute(
-        "DELETE FROM pattern_favourites WHERE name_key = ?1",
-        params![key(p.name())],
-    )?;
+    for table in ["pattern_favourites", "pattern_recents"] {
+        tx.execute(
+            &format!("DELETE FROM {table} WHERE name_key = ?1"),
+            params![key(p.name())],
+        )?;
+    }
     Ok(())
 }
 
@@ -266,6 +278,12 @@ impl Library {
     /// order they were made favourites.
     pub fn pattern_favourites(&self) -> &[String] {
         &self.index.patterns.favourites
+    }
+
+    /// The names of the patterns last used to hatch, in lower case, the last
+    /// one first.
+    pub fn pattern_recents(&self) -> &[String] {
+        &self.index.patterns.recents
     }
 
     pub fn is_favourite_pattern(&self, name: &str) -> bool {

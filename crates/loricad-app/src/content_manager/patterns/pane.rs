@@ -40,7 +40,7 @@ impl Window {
         ui.add_space(2.0);
         ui.horizontal(|ui| {
             ui.label(
-                egui::RichText::new(title(place))
+                egui::RichText::new(place.title())
                     .size(theme.font_size_heading)
                     .color(theme.colors.text),
             );
@@ -68,13 +68,7 @@ impl Window {
         actions: &mut Vec<Action>,
     ) {
         if snap.subfolders.is_empty() && snap.items.is_empty() {
-            let text = match place {
-                PatternPlace::Favourites => {
-                    key!("No favourites yet: pick a pattern and choose Favourite.")
-                }
-                PatternPlace::Trash => key!("The Trash is empty."),
-                _ => key!("Nothing here yet. Add patterns from a .pat file with Import."),
-            };
+            let text = place.empty_text();
             let narrowed = !self.search.trim().is_empty();
             empty_state(ui, theme, narrowed, text);
             return;
@@ -383,15 +377,5 @@ fn unit_name(metric: bool) -> String {
         t!("millimetres").into_owned()
     } else {
         t!("inches").into_owned()
-    }
-}
-
-fn title(place: &PatternPlace) -> String {
-    match place {
-        PatternPlace::Mine(path) if path.is_empty() => t!("My patterns").into_owned(),
-        PatternPlace::Mine(path) => format!("{} / {}", t!("My patterns"), path.replace('/', " / ")),
-        PatternPlace::BuiltIn => t!("Built-in patterns").into_owned(),
-        PatternPlace::Favourites => t!("Favourite patterns").into_owned(),
-        PatternPlace::Trash => t!("Patterns in the Trash").into_owned(),
     }
 }
