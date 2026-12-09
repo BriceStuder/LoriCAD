@@ -22,9 +22,6 @@ use super::import::PatternDraft;
 use super::PatternAction;
 use crate::hatch_thumbs::paint_def;
 
-/// Room kept under the patterns for the settings and the buttons.
-const SETTINGS_HEIGHT: f32 = 120.0;
-
 impl Window {
     /// Draws the import window while an import is under way; says what the
     /// user asked for.
@@ -113,14 +110,14 @@ fn draft_ui(
         });
     });
     ui.separator();
-    let height = (ui.available_height() - SETTINGS_HEIGHT).max(80.0);
+    // The settings first, at the bottom, so the patterns take what is left
+    // of the window's height and never push it taller.
+    egui::Panel::bottom("cm_pattern_import_settings_panel")
+        .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 6)))
+        .show(ui, |ui| settings(ui, draft, actions));
     egui::ScrollArea::vertical()
-        .max_height(height)
-        .min_scrolled_height(height)
         .auto_shrink([false, false])
         .show(ui, |ui| patterns_shown(ui, theme, draft, known));
-    ui.separator();
-    settings(ui, draft, actions);
 }
 
 /// The file's patterns that the search leaves, as tiles or rows; a click
