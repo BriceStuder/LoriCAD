@@ -288,9 +288,22 @@ pub fn remove(dir: &Path, plugins: &Path) -> Result<(), InstallError> {
     if dir == plugins || !dir.starts_with(&plugins) {
         return refuse("Only a plugin you installed can be removed.");
     }
-    fs::remove_dir_all(&dir)
-        .map_err(|e| io_error("The plugin could not be removed (is it running?)", &e))
+    // A plugin that ran in its own environment is started through a launcher on Windows, so the
+    // real Python can outlive the launcher we killed by a moment and still hold the folder.
+    let mut result = fs::remove_dir_all(&dir);
+    for _ in 0..REMOVE_RETRIES {
+        if result.is_ok() || !dir.exists() {
+            return Ok(());
+        }
+        std::thread::sleep(REMOVE_WAIT);
+        result = fs::remove_dir_all(&dir);
+    }
+    result.map_err(|e| io_error("The plugin could not be removed (is it running?)", &e))
 }
+
+/// How often, and how long between tries, `remove` retries a folder that is still in use.
+const REMOVE_RETRIES: u32 = 10;
+const REMOVE_WAIT: std::time::Duration = std::time::Duration::from_millis(200);
 
 #[cfg(test)]
 mod tests {
