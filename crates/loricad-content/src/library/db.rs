@@ -60,7 +60,7 @@ CREATE TABLE trash (
 /// What is kept in memory of the file: everything but the blocks' bytes. It is
 /// read again after each change that was written.
 #[derive(Debug, Default)]
-pub(crate) struct Index {
+pub struct Index {
     pub blocks: Vec<BlockInfo>,
     /// The folders the user made, so one can exist with nothing in it.
     pub folders: Vec<String>,

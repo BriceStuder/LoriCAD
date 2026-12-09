@@ -6,18 +6,38 @@ use rusqlite::params;
 
 use super::capture::NameTaken;
 use super::error::LibraryError;
-use super::shelf::{add, add_folder, free_name, key, trash, write, Added, OnShelf, Shelved};
+use super::shelf::{add, add_folder, free_name, key, trash, write, Added, Shelved, Stored};
 use super::state::MAX_RECENTS;
 use super::Library;
 use crate::blocks_payload::folder;
 
 impl Library {
-    pub(crate) fn live<D: OnShelf>(&self) -> &[Shelved<D>] {
+    pub fn live<D: Stored>(&self) -> &[Shelved<D>] {
         &D::shelf(&self.index).live
     }
 
+    /// The definitions in the Trash, most recently deleted first.
+    pub fn trash_of<D: Stored>(&self) -> &[Shelved<D>] {
+        &D::shelf(&self.index).trash
+    }
+
+    /// The favourites' names in lower case, built-in or not, in the order
+    /// they were made favourites.
+    pub fn favourites_of<D: Stored>(&self) -> &[String] {
+        &D::shelf(&self.index).favourites
+    }
+
+    /// The names of the ones last used, in lower case, the last first.
+    pub fn recents_of<D: Stored>(&self) -> &[String] {
+        &D::shelf(&self.index).recents
+    }
+
+    pub fn is_favourite<D: Stored>(&self, name: &str) -> bool {
+        self.favourites_of::<D>().contains(&key(name))
+    }
+
     /// The folders made, and those live definitions are in, by name.
-    pub(crate) fn folders_of<D: OnShelf>(&self) -> Vec<String> {
+    pub fn folders_of<D: Stored>(&self) -> Vec<String> {
         let shelf = D::shelf(&self.index);
         let mut all = shelf.folders.clone();
         for p in &shelf.live {
@@ -30,7 +50,7 @@ impl Library {
     }
 
     /// The live definitions directly in `path` (`""` for the top).
-    pub(crate) fn shelved_in<D: OnShelf>(&self, path: &str) -> Vec<Shelved<D>> {
+    pub fn shelved_in<D: Stored>(&self, path: &str) -> Vec<Shelved<D>> {
         self.live::<D>()
             .iter()
             .filter(|p| folder::same(&p.folder, path))
@@ -40,7 +60,7 @@ impl Library {
 
     /// Adds `defs`, read from a file whose sizes are millimetres when
     /// `metric`, to `folder` (see `shelf::add`).
-    pub(crate) fn add_shelved<D: OnShelf>(
+    pub fn add_shelved<D: Stored>(
         &mut self,
         defs: &[D],
         folder: &str,
@@ -53,7 +73,7 @@ impl Library {
     }
 
     /// A definition, live or in the Trash.
-    pub(crate) fn shelved<D: OnShelf>(&self, id: i64) -> Option<Shelved<D>> {
+    pub fn shelved<D: Stored>(&self, id: i64) -> Option<Shelved<D>> {
         let shelf = D::shelf(&self.index);
         shelf
             .live
@@ -64,7 +84,7 @@ impl Library {
     }
 
     /// The live definition called `name` (any case).
-    pub(crate) fn find_live<D: OnShelf>(&self, name: &str) -> Option<D> {
+    pub fn find_live<D: Stored>(&self, name: &str) -> Option<D> {
         let wanted = key(name);
         self.live::<D>()
             .iter()
@@ -73,7 +93,7 @@ impl Library {
     }
 
     /// Changes a live definition with `change`, keeping its id.
-    fn change<D: OnShelf>(
+    fn change<D: Stored>(
         &mut self,
         id: i64,
         change: impl FnOnce(&mut D),
@@ -90,11 +110,7 @@ impl Library {
     }
 
     /// Renames a live definition; refused when another one has the name.
-    pub(crate) fn rename_shelved<D: OnShelf>(
-        &mut self,
-        id: i64,
-        name: &str,
-    ) -> Result<(), LibraryError> {
+    pub fn rename_shelved<D: Stored>(&mut self, id: i64, name: &str) -> Result<(), LibraryError> {
         let name = name.trim().to_owned();
         D::check_name(&name)?;
         let old = self.shelved::<D>(id).ok_or(LibraryError::NotFound)?;
@@ -118,17 +134,13 @@ impl Library {
         })
     }
 
-    pub(crate) fn describe_shelved<D: OnShelf>(
-        &mut self,
-        id: i64,
-        text: &str,
-    ) -> Result<(), LibraryError> {
+    pub fn describe_shelved<D: Stored>(&mut self, id: i64, text: &str) -> Result<(), LibraryError> {
         let text = text.trim().replace(['\r', '\n'], " ");
         self.change::<D>(id, |def| def.set_description(text))
     }
 
     /// Says whether the definition's sizes are millimetres (or inches).
-    pub(crate) fn set_shelved_metric<D: OnShelf>(
+    pub fn set_shelved_metric<D: Stored>(
         &mut self,
         id: i64,
         metric: bool,
@@ -136,11 +148,7 @@ impl Library {
         self.change::<D>(id, |def| def.set_metric(metric))
     }
 
-    pub(crate) fn move_shelved<D: OnShelf>(
-        &mut self,
-        id: i64,
-        to: &str,
-    ) -> Result<(), LibraryError> {
+    pub fn move_shelved<D: Stored>(&mut self, id: i64, to: &str) -> Result<(), LibraryError> {
         folder::check_path(to, folder::MAX_LIBRARY_DEPTH)?;
         self.shelved::<D>(id).ok_or(LibraryError::NotFound)?;
         self.edit(false, |tx, _| {
@@ -153,7 +161,7 @@ impl Library {
     }
 
     /// Makes `name` (a built-in or a library one) a favourite or not.
-    pub(crate) fn set_shelved_favourite<D: OnShelf>(
+    pub fn set_shelved_favourite<D: Stored>(
         &mut self,
         name: &str,
         on: bool,
@@ -176,7 +184,7 @@ impl Library {
 
     /// Notes that `name` (a built-in or a library one) was just used: it goes
     /// to the front of Recent. An unknown name changes nothing.
-    pub(crate) fn touch_shelved<D: OnShelf>(&mut self, name: &str) -> Result<(), LibraryError> {
+    pub fn touch_shelved<D: Stored>(&mut self, name: &str) -> Result<(), LibraryError> {
         let k = key(name);
         if !D::is_built_in(name) && self.find_live::<D>(name).is_none() {
             return Err(LibraryError::NotFound);
@@ -201,11 +209,7 @@ impl Library {
     }
 
     /// Sends a live definition to the Trash.
-    pub(crate) fn delete_shelved<D: OnShelf>(
-        &mut self,
-        id: i64,
-        now: u64,
-    ) -> Result<(), LibraryError> {
+    pub fn delete_shelved<D: Stored>(&mut self, id: i64, now: u64) -> Result<(), LibraryError> {
         let p = self
             .live::<D>()
             .iter()
@@ -219,7 +223,7 @@ impl Library {
 
     /// Puts a definition of the Trash back in its folder, under a new name
     /// when a live one has taken its own. Returns the name it has.
-    pub(crate) fn restore_shelved<D: OnShelf>(&mut self, id: i64) -> Result<String, LibraryError> {
+    pub fn restore_shelved<D: Stored>(&mut self, id: i64) -> Result<String, LibraryError> {
         let p = D::shelf(&self.index)
             .trash
             .iter()
@@ -241,15 +245,12 @@ impl Library {
     }
 
     /// Removes the definitions of the Trash for good; returns how many.
-    pub(crate) fn empty_shelved_trash<D: OnShelf>(&mut self) -> Result<usize, LibraryError> {
+    pub fn empty_shelved_trash<D: Stored>(&mut self) -> Result<usize, LibraryError> {
         let sql = format!("DELETE FROM {} WHERE deleted > 0", D::KIND.items);
         self.edit(false, |tx, _| Ok(tx.execute(&sql, [])?))
     }
 
-    pub(crate) fn create_shelved_folder<D: OnShelf>(
-        &mut self,
-        path: &str,
-    ) -> Result<(), LibraryError> {
+    pub fn create_shelved_folder<D: Stored>(&mut self, path: &str) -> Result<(), LibraryError> {
         if path.is_empty() {
             return Err(LibraryError::Folder(folder::FolderError::BadName(
                 String::new(),
@@ -260,7 +261,7 @@ impl Library {
     }
 
     /// Renames or moves a folder with what it holds.
-    pub(crate) fn rename_shelved_folder<D: OnShelf>(
+    pub fn rename_shelved_folder<D: Stored>(
         &mut self,
         from: &str,
         to: &str,
@@ -306,7 +307,7 @@ impl Library {
 
     /// Sends the definitions of a folder, and of the folders inside it, to
     /// the Trash and removes the folders.
-    pub(crate) fn delete_shelved_folder<D: OnShelf>(
+    pub fn delete_shelved_folder<D: Stored>(
         &mut self,
         path: &str,
         now: u64,

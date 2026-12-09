@@ -11,7 +11,7 @@ use loricad_core::hatch::{is_built_in, PatternCatalog, PatternDef, MAX_NAME};
 use super::capture::NameTaken;
 use super::db::Index;
 use super::error::LibraryError;
-use super::shelf::{self, Kind, OnShelf, Shelf, Shelved, Stored};
+use super::shelf::{self, Kind, Shelf, Shelved, Stored};
 use super::Library;
 
 /// A pattern of the library.
@@ -64,9 +64,9 @@ impl Stored for PatternDef {
     fn is_built_in(name: &str) -> bool {
         is_built_in(name)
     }
-}
-
-impl OnShelf for PatternDef {
+    fn description(&self) -> &str {
+        &self.description
+    }
     fn shelf(index: &Index) -> &Shelf<Self> {
         &index.patterns
     }

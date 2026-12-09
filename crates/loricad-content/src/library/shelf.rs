@@ -59,7 +59,7 @@ impl Kind {
 }
 
 /// A kind of definition the library keeps.
-pub trait Stored: Clone {
+pub trait Stored: Clone + 'static {
     const KIND: Kind;
     /// The longest name, in characters.
     const MAX_NAME: usize;
@@ -78,10 +78,9 @@ pub trait Stored: Clone {
     /// Whether `name` is one of the app's own, which a favourite or Recent
     /// may be without being in the library.
     fn is_built_in(name: &str) -> bool;
-}
-
-/// Where in the index a kind is kept.
-pub(crate) trait OnShelf: Stored {
+    fn description(&self) -> &str;
+    /// Where in the library's index the kind is kept.
+    #[doc(hidden)]
     fn shelf(index: &Index) -> &Shelf<Self>;
 }
 
@@ -98,16 +97,16 @@ pub struct Shelved<D> {
 
 /// What the library holds of one kind, read again after each change.
 #[derive(Debug)]
-pub(crate) struct Shelf<D> {
+pub struct Shelf<D> {
     /// Live ones, by name.
-    pub live: Vec<Shelved<D>>,
+    pub(crate) live: Vec<Shelved<D>>,
     /// Deleted ones, most recently deleted first.
-    pub trash: Vec<Shelved<D>>,
-    pub folders: Vec<String>,
+    pub(crate) trash: Vec<Shelved<D>>,
+    pub(crate) folders: Vec<String>,
     /// Names, in the order they were made favourites.
-    pub favourites: Vec<String>,
+    pub(crate) favourites: Vec<String>,
     /// Names, the one last used first.
-    pub recents: Vec<String>,
+    pub(crate) recents: Vec<String>,
 }
 
 impl<D> Default for Shelf<D> {

@@ -1,5 +1,5 @@
-//! Linetypes in the library: the same keeping as patterns (`shelf.rs`), with
-//! a linetype's own names and its whole `.lin` entry kept.
+//! Linetypes in the library: the same keeping as patterns (`shelf.rs`), through
+//! the shared calls, with a linetype's own names and its whole `.lin` entry.
 
 use loricad_core::linetype::{lin, LinetypeDef};
 
@@ -26,8 +26,7 @@ fn defs() -> Vec<LinetypeDef> {
 }
 
 fn add(lib: &mut Library, taken: NameTaken) -> crate::library::Added {
-    lib.add_linetypes(&defs(), "Site", false, taken, NOW)
-        .unwrap()
+    lib.add_shelved(&defs(), "Site", false, taken, NOW).unwrap()
 }
 
 #[test]
@@ -37,10 +36,10 @@ fn an_import_keeps_good_linetypes_whole_and_leaves_built_in_names_out() {
     assert_eq!(report.added, ["FENCE"]);
     let skipped: Vec<&str> = report.skipped.iter().map(|(n, _)| n.as_str()).collect();
     assert_eq!(skipped, ["CENTER", "BAD|NAME"]);
-    let fence = lib.find_linetype("fence").unwrap();
+    let fence = lib.find_live::<LinetypeDef>("fence").unwrap();
     assert!(fence.complex && !fence.metric);
     assert!(fence.source.contains("[\"x\",STANDARD"));
-    assert_eq!(lib.linetype_folders(), ["Site"]);
+    assert_eq!(lib.folders_of::<LinetypeDef>(), ["Site"]);
     assert!(lib.patterns().is_empty(), "linetypes are not patterns");
 }
 
@@ -48,19 +47,27 @@ fn an_import_keeps_good_linetypes_whole_and_leaves_built_in_names_out() {
 fn a_linetype_is_renamed_made_favourite_and_restored_from_the_trash() {
     let (_dir, mut lib) = open();
     add(&mut lib, NameTaken::Cancel);
-    let id = lib.linetypes()[0].id;
-    lib.set_linetype_favourite("FENCE", true).unwrap();
-    lib.set_linetype_favourite("hidden2", true).unwrap();
-    lib.rename_linetype(id, "FENCE_POST").unwrap();
-    assert_eq!(lib.linetype_favourites(), ["fence_post", "hidden2"]);
-    assert!(lib.rename_linetype(id, "DASHED").is_err());
-    lib.set_linetype_metric(id, true).unwrap();
-    assert!(lib.find_linetype("FENCE_POST").unwrap().metric);
-    lib.delete_linetype(id, NOW).unwrap();
-    assert!(lib.linetypes().is_empty());
-    assert_eq!(lib.linetype_favourites(), ["hidden2"]);
-    assert_eq!(lib.restore_linetype(id).unwrap(), "FENCE_POST");
-    assert_eq!(lib.empty_linetype_trash().unwrap(), 0);
+    let id = lib.live::<LinetypeDef>()[0].id;
+    lib.set_shelved_favourite::<LinetypeDef>("FENCE", true)
+        .unwrap();
+    lib.set_shelved_favourite::<LinetypeDef>("hidden2", true)
+        .unwrap();
+    lib.rename_shelved::<LinetypeDef>(id, "FENCE_POST").unwrap();
+    assert_eq!(
+        lib.favourites_of::<LinetypeDef>(),
+        ["fence_post", "hidden2"]
+    );
+    assert!(lib.rename_shelved::<LinetypeDef>(id, "DASHED").is_err());
+    lib.set_shelved_metric::<LinetypeDef>(id, true).unwrap();
+    assert!(lib.find_live::<LinetypeDef>("FENCE_POST").unwrap().metric);
+    lib.delete_shelved::<LinetypeDef>(id, NOW).unwrap();
+    assert!(lib.live::<LinetypeDef>().is_empty());
+    assert_eq!(lib.favourites_of::<LinetypeDef>(), ["hidden2"]);
+    assert_eq!(
+        lib.restore_shelved::<LinetypeDef>(id).unwrap(),
+        "FENCE_POST"
+    );
+    assert_eq!(lib.empty_shelved_trash::<LinetypeDef>().unwrap(), 0);
 }
 
 #[test]
@@ -69,13 +76,15 @@ fn a_taken_name_is_kept_beside_and_folders_move_with_their_linetypes() {
     add(&mut lib, NameTaken::Cancel);
     let report = add(&mut lib, NameTaken::KeepBoth);
     assert_eq!(report.added, ["FENCE_2", "CENTER_2"]);
-    lib.rename_linetype_folder("Site", "Outside/Site").unwrap();
-    assert_eq!(lib.linetypes_in("Outside/Site").len(), 3);
-    lib.touch_recent_linetype("FENCE_2").unwrap();
-    lib.touch_recent_linetype("DASHED").unwrap();
-    assert_eq!(lib.linetype_recents(), ["dashed", "fence_2"]);
-    lib.delete_linetype_folder("Outside", NOW).unwrap();
-    assert!(lib.linetypes().is_empty());
-    assert_eq!(lib.linetype_trash().len(), 3);
-    assert_eq!(lib.linetype_recents(), ["dashed"]);
+    lib.rename_shelved_folder::<LinetypeDef>("Site", "Outside/Site")
+        .unwrap();
+    assert_eq!(lib.shelved_in::<LinetypeDef>("Outside/Site").len(), 3);
+    lib.touch_shelved::<LinetypeDef>("FENCE_2").unwrap();
+    lib.touch_shelved::<LinetypeDef>("DASHED").unwrap();
+    assert_eq!(lib.recents_of::<LinetypeDef>(), ["dashed", "fence_2"]);
+    lib.delete_shelved_folder::<LinetypeDef>("Outside", NOW)
+        .unwrap();
+    assert!(lib.live::<LinetypeDef>().is_empty());
+    assert_eq!(lib.trash_of::<LinetypeDef>().len(), 3);
+    assert_eq!(lib.recents_of::<LinetypeDef>(), ["dashed"]);
 }

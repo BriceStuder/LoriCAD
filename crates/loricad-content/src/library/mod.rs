@@ -46,7 +46,7 @@ pub use info::BlockInfo;
 pub use linetypes::{check_linetype_name, LinetypeInfo};
 pub use patterns::{check_pattern_name, PatternImport, PatternInfo};
 pub use search::{fold, Query};
-pub use shelf::{Added, Shelved};
+pub use shelf::{Added, Shelved, Stored};
 pub use state::{TrashRecord, MAX_RECENTS, TRASH_DAYS};
 
 use db::Index;
