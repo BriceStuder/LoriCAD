@@ -53,6 +53,8 @@ impl LoriCADApp {
                 Request::Hatch(name) => {
                     let fill = crate::hatch_memory::FillChoice::Named(name.to_uppercase());
                     defaults.hatch.change(|m| m.fill = fill);
+                    // The window would hide the drawing the user picks in.
+                    self.state.command_dialogs.content.open = false;
                     self.state
                         .start_command("Hatch", crate::hatch_cmd::hatch_objects);
                 }
