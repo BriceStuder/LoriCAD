@@ -211,17 +211,18 @@ pub(super) fn live_id<D: Stored>(
     }
 }
 
-/// `name`, or `name_2`, `name_3`... the first that no live one has,
+/// `name`, or `name_2`, `name_3`... the first that no live one has and
+/// that is not built in,
 /// shortened to stay within the kind's longest name.
 pub(super) fn free_name<D: Stored>(tx: &Transaction, name: &str) -> Result<String, LibraryError> {
-    if live_id::<D>(tx, name)?.is_none() {
+    if live_id::<D>(tx, name)?.is_none() && !D::is_built_in(name) {
         return Ok(name.to_owned());
     }
     for n in 2..1000 {
         let tail = format!("_{n}");
         let head: String = name.chars().take(D::MAX_NAME - tail.len()).collect();
         let candidate = format!("{head}{tail}");
-        if live_id::<D>(tx, &candidate)?.is_none() {
+        if live_id::<D>(tx, &candidate)?.is_none() && !D::is_built_in(&candidate) {
             return Ok(candidate);
         }
     }
@@ -293,6 +294,15 @@ pub(super) fn add<D: Stored>(
     let mut report = Added::default();
     for def in defs {
         let name = def.name().trim();
+        // A built-in name is taken for good: kept under a new name when
+        // asked to.
+        let renamed;
+        let name = if D::is_built_in(name) && if_taken == NameTaken::KeepBoth {
+            renamed = free_name::<D>(tx, name)?;
+            renamed.as_str()
+        } else {
+            name
+        };
         if let Err(why) = D::check_name(name) {
             report.skipped.push((name.to_owned(), why.to_string()));
             continue;

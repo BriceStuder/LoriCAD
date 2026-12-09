@@ -68,14 +68,14 @@ fn a_taken_name_is_kept_beside_and_folders_move_with_their_linetypes() {
     let (_dir, mut lib) = open();
     add(&mut lib, NameTaken::Cancel);
     let report = add(&mut lib, NameTaken::KeepBoth);
-    assert_eq!(report.added, ["FENCE_2"]);
+    assert_eq!(report.added, ["FENCE_2", "CENTER_2"]);
     lib.rename_linetype_folder("Site", "Outside/Site").unwrap();
-    assert_eq!(lib.linetypes_in("Outside/Site").len(), 2);
+    assert_eq!(lib.linetypes_in("Outside/Site").len(), 3);
     lib.touch_recent_linetype("FENCE_2").unwrap();
     lib.touch_recent_linetype("DASHED").unwrap();
     assert_eq!(lib.linetype_recents(), ["dashed", "fence_2"]);
     lib.delete_linetype_folder("Outside", NOW).unwrap();
     assert!(lib.linetypes().is_empty());
-    assert_eq!(lib.linetype_trash().len(), 2);
+    assert_eq!(lib.linetype_trash().len(), 3);
     assert_eq!(lib.linetype_recents(), ["dashed"]);
 }
