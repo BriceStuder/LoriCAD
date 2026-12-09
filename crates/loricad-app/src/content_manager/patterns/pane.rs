@@ -10,7 +10,7 @@ use super::super::contents::{tile, Picture};
 use super::super::list::{empty_state, list_header, list_row, list_widths};
 use super::super::name_edit::{name_line, NameEdit};
 use super::super::{View, Window};
-use super::tree::DraggedPattern;
+use super::tree::{drop_target, DraggedPattern};
 use super::{Chosen, Item, PatternAction, PatternEditing, PatternPlace, PatternSnap};
 use crate::hatch_thumbs::paint_def;
 
@@ -86,6 +86,7 @@ impl Window {
                     ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
                     for path in &snap.subfolders {
                         let go = tile(ui, theme, folder::name(path), false, Picture::Folder);
+                        drop_target(ui, theme, &go, path, actions);
                         if go.double_clicked() {
                             actions.push(Action::Go(super::super::Place::Patterns(
                                 PatternPlace::Mine(path.clone()),
@@ -123,6 +124,7 @@ impl Window {
                         [folder::name(path), &kind, ""],
                         Some(icons::CONTENT_FOLDER),
                     );
+                    drop_target(ui, theme, &row, path, actions);
                     if row.double_clicked() {
                         actions.push(Action::Go(super::super::Place::Patterns(
                             PatternPlace::Mine(path.clone()),

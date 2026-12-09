@@ -10,6 +10,7 @@ use super::actions::Action;
 use super::block_menu::library_menu;
 use super::list::{empty_state, list_header, list_row, list_widths, shown_folder};
 use super::snapshot::Snapshot;
+use super::tree::drop_target;
 use super::{Editing, Env, Place, Selected, View, Window};
 use loricad_ui::i18n::tr;
 use loricad_ui::key;
@@ -149,6 +150,7 @@ impl Window {
                     ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
                     for path in folders {
                         let go = tile(ui, theme, folder::name(path), false, Picture::Folder);
+                        drop_target(ui, theme, &go, path, actions);
                         if go.double_clicked() {
                             actions.push(Action::Go(Place::Mine(path.clone())));
                         }
@@ -176,6 +178,7 @@ impl Window {
                         [folder::name(path), &kind, ""],
                         Some(icons::CONTENT_FOLDER),
                     );
+                    drop_target(ui, theme, &row, path, actions);
                     if row.double_clicked() {
                         actions.push(Action::Go(Place::Mine(path.clone())));
                     }
