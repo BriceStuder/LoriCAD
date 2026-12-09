@@ -295,7 +295,8 @@ pub(super) enum Picture<'a> {
     Pending,
     Folder,
     /// A hatch pattern, drawn from its definition.
-    Hatch(&'a loricad_core::hatch::PatternDef),
+    /// At its real size when the flag is set (see `hatch_thumbs::paint_def`).
+    Hatch(&'a loricad_core::hatch::PatternDef, bool),
 }
 
 /// One block or folder: a picture over a name, highlighted when chosen.
@@ -338,11 +339,11 @@ pub(super) fn tile(
                 egui::Color32::WHITE,
             );
         }
-        Picture::Hatch(def) => {
+        Picture::Hatch(def, true_size) => {
             painter.rect_filled(area, 2.0, c.canvas_bg);
             let square =
                 egui::Rect::from_center_size(area.center(), egui::Vec2::splat(area.height() - 6.0));
-            crate::hatch_thumbs::paint_def(painter, square, def, c.text);
+            crate::hatch_thumbs::paint_def(painter, square, def, c.text, true_size);
         }
         Picture::Folder => {
             painter.text(

@@ -99,7 +99,8 @@ impl Window {
                             item.def.name.clone()
                         };
                         let on = chosen.as_ref() == Some(&item.chosen);
-                        let response = tile(ui, theme, &label, on, Picture::Hatch(&item.def));
+                        let response =
+                            tile(ui, theme, &label, on, Picture::Hatch(&item.def, false));
                         interactions(&response, item, actions);
                     }
                 });
@@ -194,7 +195,7 @@ impl Window {
             let (rect, _) = ui.allocate_exact_size(egui::vec2(120.0, 120.0), egui::Sense::hover());
             let c = &theme.colors;
             ui.painter().rect_filled(rect, 3.0, c.canvas_bg);
-            paint_def(ui.painter(), rect.shrink(4.0), &item.def, c.text);
+            paint_def(ui.painter(), rect.shrink(4.0), &item.def, c.text, false);
             ui.add_space(8.0);
             ui.vertical(|ui| self.pattern_facts(ui, theme, item, actions));
         });

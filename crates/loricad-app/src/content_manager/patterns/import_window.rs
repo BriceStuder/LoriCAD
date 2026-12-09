@@ -32,6 +32,7 @@ impl Window {
         env: &Env,
     ) -> Vec<PatternAction> {
         let mut actions = Vec::new();
+        let true_size = &mut self.patterns.true_size;
         let Some(draft) = &mut self.patterns.import else {
             return actions;
         };
@@ -52,7 +53,9 @@ impl Window {
             .min_size([520.0, 380.0])
             .resizable(true)
             .collapsible(false)
-            .show(ctx, |ui| draft_ui(ui, theme, draft, &known, &mut actions));
+            .show(ctx, |ui| {
+                draft_ui(ui, theme, draft, true_size, &known, &mut actions)
+            });
         if !open {
             actions.push(PatternAction::CancelImport);
         }
@@ -73,6 +76,7 @@ fn draft_ui(
     ui: &mut egui::Ui,
     theme: &Theme,
     draft: &mut PatternDraft,
+    true_size: &mut bool,
     known: &HashSet<String>,
     actions: &mut Vec<PatternAction>,
 ) {
@@ -107,6 +111,9 @@ fn draft_ui(
                     (View::Grid, icons::HOME_VIEW_GRID, key!("Thumbnails")),
                 ],
             );
+            ui.checkbox(true_size, t!("Real size")).on_hover_text(t!(
+                "Off: a pattern too coarse to show a few repeats is drawn smaller."
+            ));
         });
     });
     ui.separator();
@@ -120,7 +127,7 @@ fn draft_ui(
         });
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
-        .show(ui, |ui| patterns_shown(ui, theme, draft, known));
+        .show(ui, |ui| patterns_shown(ui, theme, draft, *true_size, known));
 }
 
 /// The file's patterns that the search leaves, as tiles or rows; a click
@@ -129,6 +136,7 @@ fn patterns_shown(
     ui: &mut egui::Ui,
     theme: &Theme,
     draft: &mut PatternDraft,
+    true_size: bool,
     known: &HashSet<String>,
 ) {
     let metric = draft.metric;
@@ -157,7 +165,7 @@ fn patterns_shown(
         let mut seen = def.clone();
         seen.metric = metric;
         let response = if view == View::Grid {
-            let r = tile(ui, theme, &def.name, *on, Picture::Hatch(&seen));
+            let r = tile(ui, theme, &def.name, *on, Picture::Hatch(&seen, true_size));
             if *on {
                 paint_tick(ui.painter(), r.rect.min + egui::vec2(12.0, 12.0), theme);
             }
@@ -174,7 +182,7 @@ fn patterns_shown(
                 egui::Vec2::splat(r.rect.height() - 4.0),
             );
             ui.painter().rect_filled(thumb, 2.0, theme.colors.canvas_bg);
-            paint_def(ui.painter(), thumb, &seen, theme.colors.text);
+            paint_def(ui.painter(), thumb, &seen, theme.colors.text, true_size);
             r
         };
         if response.clicked() && !built_in {

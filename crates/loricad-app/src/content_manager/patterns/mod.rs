@@ -56,6 +56,9 @@ pub struct PatternState {
     pub import: Option<PatternDraft>,
     /// The description being typed, and the pattern it is for.
     pub description: Option<(i64, String)>,
+    /// The import window draws every pattern at its real size, a coarse one
+    /// included (else it is drawn smaller to show a few repeats).
+    pub true_size: bool,
 }
 
 /// One pattern to show.

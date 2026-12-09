@@ -60,11 +60,22 @@ pub fn picture(fill: &FillChoice, side: f64) -> Picture {
 /// A pattern too coarse to show a few repeats in the square (blockwork at
 /// 200 mm, say) is drawn smaller, so the picture still says what it is.
 pub fn picture_of(def: &PatternDef, side: f64) -> Picture {
+    picture_sized(def, side, false)
+}
+
+/// `def` drawn at its real size when `true_size`, however coarse it is;
+/// otherwise as [`picture_of`] draws it.
+fn picture_sized(def: &PatternDef, side: f64, true_size: bool) -> Picture {
     let inches = def.for_drawing(false);
+    let scale = if true_size {
+        1.0
+    } else {
+        fit_scale(&inches, side)
+    };
     let pattern = HatchPattern::from_definition(
         &inches,
         PatternType::Predefined,
-        fit_scale(&inches, side),
+        scale,
         0.0,
         Point::default(),
     );
@@ -145,11 +156,12 @@ pub fn paint(painter: &Painter, rect: Rect, fill: &FillChoice, color: Color32) {
     paint_picture(painter, rect, &picture, color);
 }
 
-/// Paint the picture of pattern `def` (a library pattern's) into `rect`.
-pub fn paint_def(painter: &Painter, rect: Rect, def: &PatternDef, color: Color32) {
+/// Paint the picture of pattern `def` (a library pattern's) into `rect`; at
+/// its real size when `true_size`, else a coarse one drawn smaller.
+pub fn paint_def(painter: &Painter, rect: Rect, def: &PatternDef, color: Color32, true_size: bool) {
     let side = side_for(rect.width());
-    let key = format!("def {} {}", def.metric, def.to_pat());
-    let picture = cached(key, side, || picture_of(def, side));
+    let key = format!("def {} {true_size} {}", def.metric, def.to_pat());
+    let picture = cached(key, side, || picture_sized(def, side, true_size));
     paint_picture(painter, rect, &picture, color);
 }
 
@@ -216,6 +228,9 @@ mod tests {
             .cloned()
             .map(|d| fit_scale(&d, 1.0));
         assert_eq!(fine, Some(1.0));
+        // At its real size, it shows one joint at most.
+        let real = picture_sized(def, 1.0, true);
+        assert!(real.strokes.iter().filter(|[a, b]| a.y == b.y).count() <= 1);
     }
 
     #[test]

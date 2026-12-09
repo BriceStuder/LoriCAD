@@ -3899,6 +3899,8 @@
 "No pattern matches the search.": "Aucun motif ne correspond à la recherche."
 "(no description)": "(sans description)"
 "Point at a pattern to read its description.": "Survolez un motif pour lire sa description."
+"Real size": "Taille réelle"
+"Off: a pattern too coarse to show a few repeats is drawn smaller.": "Décochée : un motif trop grand pour montrer quelques mailles est réduit."
 "Sizes in": "Dimensions en"
 "millimetres": "millimètres"
 "inches": "pouces"
