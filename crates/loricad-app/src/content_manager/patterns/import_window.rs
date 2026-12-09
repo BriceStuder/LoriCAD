@@ -114,7 +114,10 @@ fn draft_ui(
     // of the window's height and never push it taller.
     egui::Panel::bottom("cm_pattern_import_settings_panel")
         .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(0, 6)))
-        .show(ui, |ui| settings(ui, draft, actions));
+        .show(ui, |ui| {
+            focus_line(ui, draft);
+            settings(ui, draft, actions);
+        });
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| patterns_shown(ui, theme, draft, known));
@@ -140,6 +143,7 @@ fn patterns_shown(
         );
     }
     let mut shown = 0;
+    let mut hovered = None;
     let view = draft.view;
     let each = |ui: &mut egui::Ui, def: &PatternDef, on: &mut bool| {
         let built_in = is_built_in(&def.name);
@@ -157,11 +161,11 @@ fn patterns_shown(
             if *on {
                 paint_tick(ui.painter(), r.rect.min + egui::vec2(12.0, 12.0), theme);
             }
-            let mut tip = def.description.clone();
-            if !note.is_empty() {
-                tip = format!("{tip}\n({note})");
+            if note.is_empty() {
+                r
+            } else {
+                r.on_hover_text(note)
             }
-            r.on_hover_text(tip.trim())
         } else {
             let cells = [def.name.as_str(), note.as_str(), def.description.as_str()];
             let r = list_row(ui, theme, widths, *on, cells, None);
@@ -176,6 +180,7 @@ fn patterns_shown(
         if response.clicked() && !built_in {
             *on = !*on;
         }
+        response.hovered()
     };
     if view == View::Grid {
         ui.horizontal_wrapped(|ui| {
@@ -186,7 +191,9 @@ fn patterns_shown(
                 .filter(|(d, _)| matches(d, &search))
             {
                 shown += 1;
-                each(ui, def, on);
+                if each(ui, def, on) {
+                    hovered = Some(def.name.clone());
+                }
             }
         });
     } else {
@@ -196,8 +203,13 @@ fn patterns_shown(
             .filter(|(d, _)| matches(d, &search))
         {
             shown += 1;
-            each(ui, def, on);
+            if each(ui, def, on) {
+                hovered = Some(def.name.clone());
+            }
         }
+    }
+    if hovered.is_some() {
+        draft.focus = hovered;
     }
     if shown == 0 {
         ui.weak(t!("No pattern matches the search."));
@@ -265,4 +277,27 @@ fn paint_tick(painter: &egui::Painter, at: egui::Pos2, theme: &Theme) {
         at + egui::vec2(4.0, -3.0),
     ];
     painter.add(egui::Shape::line(points, stroke));
+}
+
+/// The name and description of the pattern last pointed at, so a
+/// description is read without opening the list view.
+fn focus_line(ui: &mut egui::Ui, draft: &PatternDraft) {
+    let focus = draft
+        .focus
+        .as_ref()
+        .and_then(|name| draft.patterns.iter().find(|(p, _)| &p.name == name));
+    ui.horizontal(|ui| match focus {
+        Some((def, _)) => {
+            ui.strong(&def.name);
+            if def.description.is_empty() {
+                ui.weak(t!("(no description)"));
+            } else {
+                ui.label(&def.description);
+            }
+        }
+        None => {
+            ui.weak(t!("Point at a pattern to read its description."));
+        }
+    });
+    ui.separator();
 }

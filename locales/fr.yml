@@ -3897,6 +3897,8 @@
 "built in, left out": "intégré, non importé"
 "already in the library": "déjà dans la bibliothèque"
 "No pattern matches the search.": "Aucun motif ne correspond à la recherche."
+"(no description)": "(sans description)"
+"Point at a pattern to read its description.": "Survolez un motif pour lire sa description."
 "Sizes in": "Dimensions en"
 "millimetres": "millimètres"
 "inches": "pouces"

@@ -21,6 +21,8 @@ pub struct PatternDraft {
     /// Words that narrow what is shown (not what is imported).
     pub(super) search: String,
     pub(super) view: super::super::View,
+    /// The pattern last pointed at, whose description is shown.
+    pub(super) focus: Option<String>,
 }
 
 /// Whether a `.pat` file of this name holds millimetre sizes, as AutoCAD's
@@ -56,6 +58,7 @@ impl Window {
             taken: ImportTaken::default(),
             search: String::new(),
             view: super::super::View::Grid,
+            focus: None,
         });
         self.open_on(Place::Patterns(PatternPlace::Mine(String::new())));
     }
