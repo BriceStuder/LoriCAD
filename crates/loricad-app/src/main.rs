@@ -102,8 +102,12 @@ mod file_open;
 mod files;
 mod frame_readout;
 mod grips;
+mod hatch_choices;
 mod hatch_gallery;
 mod hatch_memory;
+mod hatch_pattern_row;
+#[cfg(test)]
+mod hatch_pattern_tests;
 mod hatch_tab;
 mod hatch_tab_ui;
 mod hatch_thumbs;
