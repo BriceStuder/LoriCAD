@@ -90,6 +90,12 @@ fn windows_card(ui: &mut egui::Ui, theme: &Theme) {
             let _ = std::process::Command::new("explorer")
                 .arg("ms-settings:defaultapps")
                 .spawn();
+            // This dialog is a window kept above the main one; let it down so the page that
+            // opens is not hidden behind it (it is raised again when it is next focused).
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::WindowLevel(
+                    egui::WindowLevel::Normal,
+                ));
         }
     });
 }
