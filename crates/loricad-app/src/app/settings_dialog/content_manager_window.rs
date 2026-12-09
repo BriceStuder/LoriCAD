@@ -42,18 +42,23 @@ impl LoriCADApp {
         self.state.command_dialogs.content = window;
         for request in requests {
             match request {
+                // Placing a block or hatching closes the window, which would
+                // hide the drawing the user picks in.
                 Request::Insert(id) => {
                     defaults.library.queue_pick(id);
+                    self.state.command_dialogs.content.open = false;
                     self.state.start_command("LIBINSERT", library_insert);
                 }
-                Request::InsertDrawingBlock(name) => self.state.insert_drawing_block(&name),
+                Request::InsertDrawingBlock(name) => {
+                    self.state.command_dialogs.content.open = false;
+                    self.state.insert_drawing_block(&name);
+                }
                 Request::AddObjects => self.state.start_command("LIBADD", library_add),
                 Request::PickImport => self.state.pick_blocks_to_import(),
                 Request::PickPatternFile => self.state.pick_patterns_to_import(),
                 Request::Hatch(name) => {
                     let fill = crate::hatch_memory::FillChoice::Named(name.to_uppercase());
                     defaults.hatch.change(|m| m.fill = fill);
-                    // The window would hide the drawing the user picks in.
                     self.state.command_dialogs.content.open = false;
                     self.state
                         .start_command("Hatch", crate::hatch_cmd::hatch_objects);
