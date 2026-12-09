@@ -1,0 +1,120 @@
+//! A plugin's `plugin.*` requests, answered on its connection's own thread:
+//! none of them needs the UI thread, because a command's thread does the
+//! asking and the drawing (see `call.rs`).
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use loricad_api::plugin_ops::{
+    self as ops, AddArgs, ExtGetArgs, ExtSetArgs, FinishArgs, NextCallArgs, PanelRemoveArgs,
+    PanelSetArgs, PromptArgs, RegisterArgs, SayArgs, SubscribeArgs, ENTITIES_MAX,
+    NEXT_CALL_WAIT_MAX_MS,
+};
+use loricad_api::{ApiError, ErrorCode, Request, Response};
+use serde::de::DeserializeOwned;
+use serde_json::{json, Value};
+
+use super::hub::Hub;
+use super::port::{Next, Port, What};
+
+fn arguments<T: DeserializeOwned>(request: &Request) -> Result<T, ApiError> {
+    serde_json::from_value(request.arguments.clone()).map_err(|e| {
+        ApiError::new(
+            ErrorCode::InvalidArguments,
+            format!("The arguments could not be read: {e}"),
+        )
+    })
+}
+
+/// Answer one `plugin.*` request from the plugin that owns `port`.
+pub fn handle(port: &Arc<Port>, hub: &Hub, request: &Request) -> Response {
+    match run(port, hub, request) {
+        Ok(result) => Response::success(&request.request_id, result),
+        Err(error) => Response::failure(&request.request_id, error),
+    }
+}
+
+fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError> {
+    match request.operation.as_str() {
+        ops::REGISTER_COMMAND => {
+            let args: RegisterArgs = arguments(request)?;
+            let name = hub.register(port, &args.name, &args.label)?;
+            Ok(json!({ "name": name }))
+        }
+        ops::NEXT_CALL => {
+            let args: NextCallArgs = arguments(request)?;
+            let wait = args.wait_ms.unwrap_or(NEXT_CALL_WAIT_MAX_MS);
+            let wait = Duration::from_millis(wait.min(NEXT_CALL_WAIT_MAX_MS));
+            Ok(match port.next(wait) {
+                Some(Next::Call(call)) => {
+                    json!({ "call": { "call_id": call.call_id, "command": call.command } })
+                }
+                Some(Next::Event(event)) => {
+                    json!({ "call": null, "event": { "name": event.name, "data": event.data } })
+                }
+                None => json!({ "call": null }),
+            })
+        }
+        ops::PANEL_SET => {
+            let args: PanelSetArgs = arguments(request)?;
+            hub.panel_set(port, args)?;
+            Ok(json!({}))
+        }
+        ops::PANEL_REMOVE => {
+            let args: PanelRemoveArgs = arguments(request)?;
+            hub.panel_remove(port, &args.panel);
+            Ok(json!({}))
+        }
+        ops::SUBSCRIBE => {
+            let args: SubscribeArgs = arguments(request)?;
+            hub.subscribe(port, &args.events)?;
+            Ok(json!({ "events": args.events }))
+        }
+        ops::PROMPT => {
+            let args: PromptArgs = arguments(request)?;
+            port.step(args.call_id, What::Prompt(args))
+        }
+        ops::ADD => {
+            let args: AddArgs = arguments(request)?;
+            if !port.can_write {
+                return Err(ApiError::new(
+                    ErrorCode::ScopeDenied,
+                    "This plugin did not ask to change drawings (permissions.write in plugin.toml).",
+                ));
+            }
+            if args.entities.len() > ENTITIES_MAX {
+                return Err(ApiError::new(
+                    ErrorCode::PayloadTooLarge,
+                    format!("A command may add at most {ENTITIES_MAX} entities."),
+                ));
+            }
+            port.step(args.call_id, What::Add(args.entities))
+        }
+        ops::EXT_GET => {
+            let args: ExtGetArgs = arguments(request)?;
+            port.step(args.call_id, What::ExtGet(args.entity_id))
+        }
+        ops::EXT_SET => {
+            let args: ExtSetArgs = arguments(request)?;
+            if !port.can_write {
+                return Err(ApiError::new(
+                    ErrorCode::ScopeDenied,
+                    "This plugin did not ask to change drawings (permissions.write in plugin.toml).",
+                ));
+            }
+            port.step(args.call_id, What::ExtSet(args.entity_id, args.value))
+        }
+        ops::SAY => {
+            let args: SayArgs = arguments(request)?;
+            port.step(args.call_id, What::Say(args.text))
+        }
+        ops::FINISH => {
+            let args: FinishArgs = arguments(request)?;
+            port.step(args.call_id, What::Finish(args.error))
+        }
+        _ => Err(ApiError::new(
+            ErrorCode::InvalidArguments,
+            "Unknown plugin operation.",
+        )),
+    }
+}

@@ -273,6 +273,7 @@ mod tests {
         let at = |name: &str| tabs.iter().position(|t| t.as_ref() == name);
         assert_eq!(at("Performance"), Some(4));
         assert_eq!(at("Automation"), Some(5));
-        assert_eq!(at("Updates"), Some(6));
+        assert_eq!(at("Plugins"), Some(6));
+        assert_eq!(at("Updates"), Some(7));
     }
 }

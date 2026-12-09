@@ -134,6 +134,8 @@ pub struct Document {
     /// The associative arrays: what is needed to lay their items out again.
     arrays: Vec<crate::ArrayRecord>,
     pub(crate) groups: crate::groups::GroupTable,
+    /// What plugins keep on objects (see `ext_data.rs`).
+    pub(crate) ext: crate::ext_data::ExtTable,
     /// Table styles (TABLESTYLE), `Standard` first, and the one new tables use.
     pub(crate) table_styles: Vec<table_styles::TableStyle>,
     pub(crate) current_table_style: String,

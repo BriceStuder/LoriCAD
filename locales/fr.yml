@@ -3926,6 +3926,8 @@
 "Search patterns": "Rechercher des motifs"
 "Add hatch patterns from a .pat file": "Ajouter des motifs de hachure d'un fichier .pat"
 "Import hatch patterns": "Importer des motifs de hachure"
+"Plugin Panels": "Panneaux des extensions"
+"No plugin has a panel. A plugin puts one here when it starts.": "Aucune extension n'a de panneau. Une extension en place un ici à son démarrage."
 "Patterns of this drawing": "Motifs de ce dessin"
 "No hatch of this drawing has a pattern. Hatch with HATCH.": "Aucune hachure de ce dessin n'a de motif. Hachurez avec HACHURES."
 "Not in the library.": "Pas dans la bibliothèque."

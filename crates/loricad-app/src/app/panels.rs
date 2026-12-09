@@ -256,7 +256,10 @@ impl egui_dock::TabViewer for PanelViewer<'_> {
     }
 
     fn scroll_bars(&self, tab: &PanelTab) -> [bool; 2] {
-        [false, matches!(tab, PanelTab::Properties)]
+        [
+            false,
+            matches!(tab, PanelTab::Properties | PanelTab::PluginPanels),
+        ]
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut PanelTab) {
@@ -268,6 +271,7 @@ impl egui_dock::TabViewer for PanelViewer<'_> {
             PanelTab::Xrefs => self.xrefs(ui),
             PanelTab::CommandLine => self.command_line(ui),
             PanelTab::Assistant => self.assistant(ui),
+            PanelTab::PluginPanels => self.plugin_panels(ui),
         }
     }
 }

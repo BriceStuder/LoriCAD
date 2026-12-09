@@ -42,6 +42,10 @@ pub struct Grant {
     /// Settings page for outside connections leaves it out (its permissions
     /// are chosen where it is used).
     pub in_process: bool,
+    /// A plugin the app started: its scopes were fixed when it was started
+    /// (what its manifest asks and the user switched on), and the Settings
+    /// page for outside programs leaves it out.
+    pub plugin: bool,
     once: Vec<Arc<Approval>>,
     task: Option<Task>,
 }
@@ -111,9 +115,22 @@ impl Grant {
             client_name,
             scopes: vec![Scope::DrawingRead],
             in_process,
+            plugin: false,
             once: Vec::new(),
             task: None,
         }
+    }
+
+    /// The grant of a plugin: reading, and what else it was given.
+    pub(super) fn for_plugin(client_name: String, scopes: &[Scope]) -> Self {
+        let mut grant = Self::new(client_name, false);
+        grant.plugin = true;
+        for scope in scopes {
+            if !grant.scopes.contains(scope) {
+                grant.scopes.push(*scope);
+            }
+        }
+        grant
     }
 
     /// Whether the scope is held, switched on by the user or by a task.

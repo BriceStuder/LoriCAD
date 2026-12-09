@@ -45,7 +45,7 @@ pub(super) struct Inner {
     instance_id: String,
     jobs: SyncSender<Job>,
     pub(super) grants: Mutex<HashMap<u64, Grant>>,
-    next_grant: AtomicU64,
+    pub(super) next_grant: AtomicU64,
     /// Called whenever a request is queued, so the UI looks at it soon.
     waker: Box<dyn Fn() + Send + Sync>,
 }
@@ -84,10 +84,11 @@ impl Link {
         }
     }
 
-    /// Give back every grant of an outside program (the socket has stopped).
+    /// Give back every grant of an outside program (the socket has stopped);
+    /// a plugin's ends with its own socket.
     pub(super) fn release_outside(&self) {
         if let Ok(mut grants) = self.inner.grants.lock() {
-            grants.retain(|_, grant| grant.in_process);
+            grants.retain(|_, grant| grant.in_process || grant.plugin);
         }
     }
 

@@ -25,6 +25,12 @@ for lib in libxkbcommon-x11.so.0 libXcursor.so.1 libXi.so.6; do
   fi
 done
 
+# The AppImage carries the same Python and package as the .deb, in usr/lib/loricad.
+"$appimage" --appimage-extract >/dev/null
+test -x squashfs-root/usr/lib/loricad/python/bin/python3
+PYTHONPATH=squashfs-root/usr/lib/loricad/sdk squashfs-root/usr/lib/loricad/python/bin/python3 -c "import loricad, venv, ssl"
+rm -rf squashfs-root
+
 set +e
 timeout 20 xvfb-run -a "$appimage"
 code=$?

@@ -17,6 +17,9 @@ apt-get install -y --no-install-recommends "$deb" xvfb xauth libgl1-mesa-dri des
 # What the package should have installed.
 test -x /usr/bin/loricad
 test -x /usr/bin/loricad-mcp
+# The Python and the loricad package plugins run on (the app looks in ../lib/loricad).
+test -x /usr/lib/loricad/python/bin/python3
+PYTHONPATH=/usr/lib/loricad/sdk /usr/lib/loricad/python/bin/python3 -c "import loricad, venv, ssl"
 test -f /usr/share/applications/loricad.desktop
 test -f /usr/share/mime/packages/loricad.xml
 ls /usr/share/icons/hicolor/*/apps/loricad.png
