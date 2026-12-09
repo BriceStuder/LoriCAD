@@ -10,7 +10,7 @@ use eframe::egui;
 use loricad_ui::widgets;
 
 use super::page_setup_dialog::boxes::{options_box, paper_box, plot_box, Placed};
-use super::LoriCADApp;
+use super::{plot_start, LoriCADApp};
 use crate::plot_controls::control_state;
 use crate::plot_job::{PlotDialog, Printers, Target};
 use crate::plot_zoom::{self, Zoom};
@@ -46,9 +46,10 @@ impl LoriCADApp {
 
     pub(super) fn plot_dialog_window(&mut self, ctx: &egui::Context) {
         self.state.take_window_pick();
-        let Some(mut dialog) = self.state.command_dialogs.plot.take() else {
+        let Some(dialog) = self.state.command_dialogs.plot.take() else {
             // Closed: the next one opens on the whole page.
             self.state.command_dialogs.plot_zoom = Default::default();
+            plot_start::forget(ctx);
             return;
         };
         if dialog.picking.is_some() {
@@ -56,6 +57,13 @@ impl LoriCADApp {
             self.state.command_dialogs.plot = Some(dialog);
             return;
         }
+        self.state.command_dialogs.plot = Some(dialog);
+        if self.plot_starting(ctx) {
+            return;
+        }
+        let Some(mut dialog) = self.state.command_dialogs.plot.take() else {
+            return;
+        };
         let theme = &self.theme;
         dialog.printers.poll();
         dialog.settle();
@@ -168,9 +176,7 @@ impl LoriCADApp {
         match action {
             Some(Action::PickWindow) => self.state.plot_dialog_pick_window(),
             Some(Action::Apply) => self.state.plot_dialog_apply(),
-            Some(Action::Plot) => {
-                self.state.plot_dialog_run();
-            }
+            Some(Action::Plot) => plot_start::clicked(ctx),
             Some(Action::Cancel) => self.state.command_dialogs.plot = None,
             None => {}
         }
