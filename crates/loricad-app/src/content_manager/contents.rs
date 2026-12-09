@@ -79,7 +79,7 @@ impl Window {
             Place::Favourites => t!("Favourites").into_owned(),
             Place::Recent => t!("Recent").into_owned(),
             Place::Trash => t!("Trash (kept for 30 days)").into_owned(),
-            Place::Patterns(_) => String::new(),
+            Place::Patterns(_) | Place::Linetypes(_) => String::new(),
         }
     }
 
@@ -300,6 +300,8 @@ pub(super) enum Picture<'a> {
     /// A hatch pattern, drawn from its definition.
     /// At its real size when the flag is set (see `hatch_thumbs::paint_def`).
     Hatch(&'a loricad_core::hatch::PatternDef, bool),
+    /// Drawn by the kind it shows, in the area given, in the colour given.
+    Painted(&'a dyn Fn(&egui::Painter, egui::Rect, egui::Color32)),
 }
 
 /// One block or folder: a picture over a name, highlighted when chosen.
@@ -347,6 +349,10 @@ pub(super) fn tile(
             let square =
                 egui::Rect::from_center_size(area.center(), egui::Vec2::splat(area.height() - 6.0));
             crate::hatch_thumbs::paint_def(painter, square, def, c.text, true_size);
+        }
+        Picture::Painted(paint) => {
+            painter.rect_filled(area, 2.0, c.canvas_bg);
+            paint(painter, area.shrink(3.0), c.text);
         }
         Picture::Folder => {
             painter.text(

@@ -56,6 +56,11 @@ impl LoriCADApp {
                 Request::AddObjects => self.state.start_command("LIBADD", library_add),
                 Request::PickImport => self.state.pick_blocks_to_import(),
                 Request::PickPatternFile => self.state.pick_patterns_to_import(),
+                Request::PickLinetypeFile => self.state.pick_linetypes_to_import(),
+                Request::LoadLinetype(name, replace) => {
+                    let answer = self.state.load_library_linetype(&name, replace);
+                    self.state.command_dialogs.content.linetype_loaded(answer);
+                }
                 Request::Hatch(name) => {
                     let fill = crate::hatch_memory::FillChoice::Named(name.to_uppercase());
                     defaults.hatch.change(|m| m.fill = fill);

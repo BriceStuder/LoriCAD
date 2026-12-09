@@ -141,6 +141,7 @@ mod layouts;
 mod lcblock_doc;
 #[cfg(test)]
 mod library_cmd_tests;
+mod linetype_library;
 mod linetype_line;
 mod linetype_ui;
 mod linetype_vars;
