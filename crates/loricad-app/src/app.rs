@@ -53,6 +53,7 @@ mod page_setup_dialog;
 mod panels;
 mod plot_dialog;
 mod plot_start;
+mod plugin_bindings;
 mod plugin_form;
 mod plugin_panels;
 mod plugins_update;
@@ -113,6 +114,11 @@ pub struct LoriCADApp {
     plugin_env: crate::plugins::Env,
     /// The plugin commands the ribbon's Plugins tab was built for.
     ribbon_plugins: Vec<crate::plugins::ribbon::Declared>,
+    /// The plugin aliases and keys last handed to the hub, with the user's aliases they were checked against.
+    plugin_bindings: (
+        Vec<crate::plugins::Wanted>,
+        crate::alias_settings::AliasEdits,
+    ),
     /// The plugin form being filled in: its serial and the items as edited.
     plugin_form: Option<(u64, Vec<loricad_api::plugin_ops::PanelItem>)>,
     /// Tells the plugins that subscribed what changed on screen.
@@ -236,6 +242,7 @@ impl LoriCADApp {
             )),
             plugin_env: crate::plugins::Env::detect(),
             ribbon_plugins: Vec::new(),
+            plugin_bindings: Default::default(),
             plugin_form: None,
             plugin_events: Default::default(),
             plugin_icons: Default::default(),

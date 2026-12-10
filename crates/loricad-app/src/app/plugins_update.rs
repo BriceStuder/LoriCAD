@@ -27,6 +27,7 @@ impl LoriCADApp {
             ));
         }
         self.update_plugin_tabs();
+        self.update_plugin_bindings();
         self.plugin_events.update(
             &self.state,
             self.automation.core.instance_id(),

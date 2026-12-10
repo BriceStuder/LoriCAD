@@ -3,6 +3,8 @@
 //! starts each switched-on one as a program of its own (see "Plugins" in
 //! `docs/ARCHITECTURE.md`).
 
+mod binding_decl;
+mod bindings;
 mod call;
 #[cfg(test)]
 mod command_tests;
@@ -25,6 +27,9 @@ mod runner;
 mod runner_tests;
 pub mod venv;
 
+pub use bindings::{
+    resolve as resolve_bindings, wanted as wanted_bindings, Bindings, Taken, Wanted,
+};
 pub use call::run as run_command;
 pub(crate) use conn::handle as handle_operation;
 pub use discover::{bundled_dir, discover, user_dir, Plugin, Source};
