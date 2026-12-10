@@ -335,7 +335,7 @@ fn location_row(
                     location.set(draft, None);
                 }
             });
-            if widgets::secondary_button(ui, theme, &t!("Browse...")).clicked() {
+            if widgets::file_button(ui, theme, &t!("Browse...")) {
                 *request = Some(FolderRequest::Choose(location));
             }
             let color = if set {
