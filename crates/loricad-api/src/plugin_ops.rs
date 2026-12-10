@@ -184,6 +184,9 @@ pub struct PanelSetArgs {
     pub panel: String,
     pub title: String,
     pub items: Vec<PanelItem>,
+    /// Give the panel a dock tab of its own instead of a section in Plugin Panels.
+    #[serde(default)]
+    pub tab: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

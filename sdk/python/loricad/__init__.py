@@ -483,7 +483,7 @@ def row(*items):
     return {"type": "row", "items": list(items)}
 
 
-def set_panel(panel_id, title, items):
+def set_panel(panel_id, title, items, tab=False):
     """Show (or replace) a panel of your own in LoriCAD's Plugin Panels tab::
 
         loricad.set_panel("tools", "Tools", [
@@ -510,11 +510,16 @@ def set_panel(panel_id, title, items):
         def changed(event):
             print(event.data["item"], event.data["value"])
 
+    With ``tab=True`` the panel gets a dock tab of its own (beside Layers the
+    first time; the user can move or close it) instead of a section in the
+    shared Plugin Panels tab, which then only lists it with a Show button. The
+    tab goes when the plugin calls ``remove_panel`` or is switched off.
+
     Call it again to change what is shown. A control keeps what the user did
     to it when you send the value you sent before; send a different value to
     change it. A plugin may have 8 panels of 100 items.
     """
-    call("plugin.panel_set", panel=panel_id, title=title, items=list(items))
+    call("plugin.panel_set", panel=panel_id, title=title, items=list(items), tab=bool(tab))
 
 
 def remove_panel(panel_id):

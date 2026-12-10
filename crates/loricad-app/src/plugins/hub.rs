@@ -26,12 +26,18 @@ pub struct Registered {
     pub port: Arc<Port>,
 }
 
+type TabList = Mutex<Vec<(String, String)>>;
+
 #[derive(Default)]
 pub struct Hub {
     pub(super) panels: Mutex<Vec<PanelState>>,
     /// Set when a panel the app has not shown before appears, so the dock tab
     /// can open by itself the first time.
     pub(super) new_panel: std::sync::atomic::AtomicBool,
+    /// Panels that asked for a dock tab, and ones that had one and went, as
+    /// (plugin id, panel id), until the app has dealt with them.
+    pub(super) new_tabs: TabList,
+    pub(super) removed_tabs: TabList,
     commands: Mutex<Vec<Registered>>,
     /// Plugins that asked to hear about events.
     listeners: Mutex<Vec<Arc<Port>>>,
