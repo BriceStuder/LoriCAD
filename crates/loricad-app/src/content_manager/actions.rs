@@ -6,6 +6,7 @@ use loricad_content::library::{CaptureRequest, Library, LibraryError, NameTaken}
 use loricad_core::BlockId;
 
 use super::patterns::PatternPlace;
+use super::shelf::ShelfPlace;
 use super::{Editing, Env, Place, Request, Selected, Window};
 use crate::content_library::now;
 use rust_i18n::t;
@@ -55,6 +56,8 @@ pub enum Action {
     EmptyTrash,
     /// Something done to a hatch pattern.
     Pattern(super::patterns::PatternAction),
+    /// Something done to a linetype.
+    Linetype(super::shelf::ShelfAction),
 }
 
 impl Window {
@@ -87,9 +90,16 @@ impl Window {
                         let up = folder::parent(path).to_owned();
                         self.go(Place::Patterns(PatternPlace::Mine(up)));
                     }
+                    Place::Linetypes(ShelfPlace::Mine(path)) => {
+                        let up = folder::parent(path).to_owned();
+                        self.go(Place::Linetypes(ShelfPlace::Mine(up)));
+                    }
                     _ => {}
                 },
                 Action::Pattern(action) => requests.extend(self.pattern_action(action, env)),
+                Action::Linetype(action) => {
+                    requests.extend(self.shelf_action::<super::Linetypes>(action, env))
+                }
                 Action::Select(selected) => {
                     // A block's name field belongs to the block it was opened on.
                     let renaming = matches!(
