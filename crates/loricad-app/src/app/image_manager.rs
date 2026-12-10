@@ -101,7 +101,7 @@ impl LoriCADApp {
                         if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
                             choice = Some(Choice::PathOk);
                         }
-                        browse = widgets::secondary_button(ui, theme, &t!("Browse...")).clicked();
+                        browse = widgets::file_button(ui, theme, &t!("Browse..."));
                     });
                     if browse {
                         let dir = selected

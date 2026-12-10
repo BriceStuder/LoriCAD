@@ -149,7 +149,7 @@ fn name_and_path(
             ui.label(t!("Path:"));
             let mut browse = false;
             widgets::field_row(ui, &mut draft.source_path, |ui| {
-                browse = widgets::secondary_button(ui, theme, &t!("Browse...")).clicked();
+                browse = widgets::file_button(ui, theme, &t!("Browse..."));
             });
             if browse {
                 if let Some(path) =
