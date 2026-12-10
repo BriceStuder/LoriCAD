@@ -34,6 +34,7 @@ pub const STATUS_TEXT_MAX: usize = 40;
 pub const STATUS_TIP_MAX: usize = 200;
 pub const PANEL_SET: &str = "plugin.panel_set";
 pub const PANEL_REMOVE: &str = "plugin.panel_remove";
+pub const PANEL_SHOW: &str = "plugin.panel_show";
 
 /// Panels one plugin may have, items in a panel, and the longest text, id and
 /// title.
@@ -69,6 +70,8 @@ pub const EVENTS: &[&str] = &[
     // own panels (a checkbox at once, a text field on Enter or when it loses
     // focus, a number or slider when the drag or the edit ends)
     "panel.changed",
+    // { panel }: the user closed a panel that is a window
+    "panel.closed",
     // { item }: a status bar item of the plugin that has no command was clicked
     "status.clicked",
 ];
@@ -199,6 +202,11 @@ pub struct PanelSetArgs {
     /// Give the panel a dock tab of its own instead of a section in Plugin Panels.
     #[serde(default)]
     pub tab: bool,
+    /// Show it in a window of its own, over the drawing, that the user can move and
+    /// close and that does not stop anything: the drawing and the command line keep
+    /// working. Not with `tab`.
+    #[serde(default)]
+    pub window: bool,
 }
 
 /// An item a plugin keeps in the status bar, at the right: some text, with a

@@ -1852,6 +1852,19 @@ plugin `status.clicked` `{item}`. The `Hub` keeps them (`StatusItem`) and drops 
 plugin's when it stops. The bar repaints with the plugin watch (about once a
 second), so a change shows within a second.
 
+Stage 6i (`app/plugin_windows.rs`): **windows**. `set_panel(..., window=True)`
+makes the panel a floating window over the drawing instead of a section or a tab
+(a panel is one or the other, never both). It is a `widgets::dialog` that the user
+can move and close, drawn with the same items as a panel, and it stops nothing: it
+is not a modal, so a command can run and the command line keeps the keyboard.
+Two things differ from a dialog on purpose. It stays inside the main window even
+when dialogs pop out (`set_dialogs_in_windows` is switched off around it), because
+a window of its own would take the keyboard from the command line; and Esc does not
+close it (Esc cancels commands), only its close button does. Closing hides it and
+tells the plugin `panel.closed` `{panel}`; setting the panel again keeps it closed
+(`PanelState.open`), and `show_panel(id)` (`plugin.panel_show`) or the Show button in
+Plugin Panels opens it again. A window does not open the shared Plugin Panels tab.
+
 Stage 6d (`loricad-core/src/ext_data.rs`, `loricad-commands/src/ext_action.rs`,
 `loricad-files/src/native/groups.rs`, `plugins/call.rs`): **extension data**.
 A plugin keeps any JSON (up to 64 KiB, as text) on an object, under its own

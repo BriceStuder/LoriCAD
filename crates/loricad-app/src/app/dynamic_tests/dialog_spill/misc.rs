@@ -146,6 +146,31 @@ fn image_adjust_keeps_to_its_width() {
 }
 
 #[test]
+fn a_plugin_window_keeps_to_its_width() {
+    use loricad_api::plugin_ops::{PanelItem, PanelSetArgs};
+    let mut app = app();
+    let port = std::sync::Arc::new(crate::plugins::Port::new("p", "A plugin", false));
+    let hub = std::sync::Arc::clone(&app.state.automation.plugin_hub);
+    let long = "A long line of text that has to wrap rather than widen the window, however many words it holds.";
+    let args = PanelSetArgs {
+        panel: "w".into(),
+        title: "A window with a long title".into(),
+        items: vec![
+            PanelItem::Text { text: long.into() },
+            PanelItem::TextInput {
+                id: "t".into(),
+                label: "A long label for a text field".into(),
+                value: "x".repeat(200),
+            },
+        ],
+        tab: false,
+        window: true,
+    };
+    hub.panel_set(&port, args).unwrap();
+    keeps_to_its_width(&mut app, "A plugin: A window with a long title");
+}
+
+#[test]
 fn a_plugin_form_keeps_to_its_width() {
     use loricad_api::plugin_ops::{FormArgs, PanelItem};
     let mut app = app();

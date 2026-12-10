@@ -60,6 +60,11 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
             hub.panel_set(port, args)?;
             Ok(json!({}))
         }
+        ops::PANEL_SHOW => {
+            let args: PanelRemoveArgs = arguments(request)?;
+            hub.panel_show(port, &args.panel);
+            Ok(json!({}))
+        }
         ops::PANEL_REMOVE => {
             let args: PanelRemoveArgs = arguments(request)?;
             hub.panel_remove(port, &args.panel);

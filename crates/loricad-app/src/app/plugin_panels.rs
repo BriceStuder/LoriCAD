@@ -25,7 +25,7 @@ impl PanelViewer<'_> {
             );
             return;
         }
-        for panel in panels.iter().filter(|p| !p.tab) {
+        for panel in panels.iter().filter(|p| !p.tab && !p.window) {
             let header = format!("{} · {}", panel.port.name, panel.title);
             egui::CollapsingHeader::new(header)
                 .id_salt((&panel.port.id, &panel.id))
@@ -36,15 +36,20 @@ impl PanelViewer<'_> {
                     }
                 });
         }
-        // A panel with a tab of its own can be brought back here after the tab is closed.
-        for panel in panels.iter().filter(|p| p.tab) {
+        // A panel with a tab or a window of its own can be brought back here after it is closed.
+        for panel in panels.iter().filter(|p| p.tab || p.window) {
             ui.horizontal(|ui| {
                 ui.label(format!("{} · {}", panel.port.name, panel.title));
                 if loricad_ui::widgets::secondary_button(ui, self.theme, &rust_i18n::t!("Show"))
                     .clicked()
                 {
-                    let tab = PluginTab::new(&panel.port.id, &panel.id);
-                    self.state.layout_request = Some(LayoutRequest::Show(PanelTab::Plugin(tab)));
+                    if panel.window {
+                        hub.panel_show(&panel.port, &panel.id);
+                    } else {
+                        let tab = PluginTab::new(&panel.port.id, &panel.id);
+                        self.state.layout_request =
+                            Some(LayoutRequest::Show(PanelTab::Plugin(tab)));
+                    }
                 }
             });
         }
@@ -82,7 +87,13 @@ impl PanelViewer<'_> {
 }
 
 /// Draw one item. A control reports to the plugin when the user is done with it.
-fn draw(ui: &mut egui::Ui, theme: &Theme, hub: &Hub, panel: &PanelState, item: &PanelItem) {
+pub(super) fn draw(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    hub: &Hub,
+    panel: &PanelState,
+    item: &PanelItem,
+) {
     let weak = theme.colors.text_weak;
     let report =
         |control: &str, value: Value| hub.panel_edit(&panel.port, &panel.id, control, &value);
