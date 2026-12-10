@@ -52,6 +52,10 @@ modules:
       - install -Dm644 installer/linux/share/loricad.desktop /app/share/applications/${FLATPAK_ID}.desktop
       - desktop-file-edit --set-key=Icon --set-value=${FLATPAK_ID} --set-key=StartupWMClass --set-value=${FLATPAK_ID} /app/share/applications/${FLATPAK_ID}.desktop
       - install -Dm644 installer/linux/loricad.xml /app/share/mime/packages/${FLATPAK_ID}.xml
+      # Flatpak exports only icons named after the application id, so the drawing icon is
+      # named so and the MIME file is told to use it.
+      - sed -i "s|<comment>|<icon name=\"${FLATPAK_ID}.drawing\"/><comment>|" /app/share/mime/packages/${FLATPAK_ID}.xml
+      - install -Dm644 assets/file-icons/lcad-icon.png /app/share/icons/hicolor/512x512/mimetypes/${FLATPAK_ID}.drawing.png
       - install -Dm644 installer/linux/share/${FLATPAK_ID}.metainfo.xml /app/share/metainfo/${FLATPAK_ID}.metainfo.xml
       - |
         for size in 16 32 48 64 128 256; do

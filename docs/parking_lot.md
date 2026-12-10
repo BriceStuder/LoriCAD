@@ -231,6 +231,7 @@ Open: whether the palette and the window share one thumbnail cache; whether a `.
 
 - Linux on real machines, Flathub and the AUR: `docs/ROADMAP.md`, Phase 1, and `docs/linux.md`.
 - Windows code signing (MSI and exe), an icon and version information for `loricad-mcp.exe`, an upgrade over a zip install, per-machine install.
+- File-type icons (`assets/file-icons/`): `.lcad` has its own icon (the MSI installs `lcad-icon.ico` beside the program and the `LoriCAD.Drawing` class points at it; the `.deb`, Arch and Flatpak packages install `lcad-icon.png` as the MIME type's icon, 512 px only, and the Flatpak names it after its app id and adds it to the MIME file with `sed`). Not built: icons and associations for other types (`.lcadt`, `.lcplugin`, `.lcblock`), smaller PNG sizes for Linux, and the AppImage (it installs no MIME file). Checks still owed: the MSI built (09-12-2026) but was not installed, so Explorer's icon for a `.lcad` file (and after an upgrade, when Explorer may cache the old one) was not seen; the Linux packages and the Flatpak `sed` were not built here (CI checks the files are present); no file manager on Linux was looked at.
 - The licence notices shown inside the app; notices for the Linux system libraries loaded at run time.
 - Update checks: "Check now" while checks are off, a beta channel opt-in.
 - Whether `ring`'s licence (ISC with an OpenSSL-derived part) sits well with GPL-3.0-or-later: check before relying on it.

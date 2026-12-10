@@ -120,11 +120,18 @@
                 <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="Licences" Type="integer" Value="1" KeyPath="yes"/>
             </Component>
 
+            <!-- The picture Explorer shows for .lcad files, installed beside the program. A
+                 component with a file needs its own GUID, so it is not CMP_FileAssociation. -->
+            <Component Id="CMP_FileIcon" Guid="c0a3e7a1-5d2b-4c8e-9f41-7b6d2e8a1f30" Win64="$(var.Win64)">
+                <File Id="LcadIcon" Name="lcad-icon.ico" Source="..\..\..\..\..\assets\file-icons\lcad-icon.ico"/>
+                <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="FileIcon" Type="integer" Value="1" KeyPath="yes"/>
+            </Component>
+
             <!-- The .lcad file type. Non-advertised, so it is plain per-user registry entries
                  (Software\Classes) that uninstalling removes. -->
             <Component Id="CMP_FileAssociation" Guid="*">
                 <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="FileAssociation" Type="integer" Value="1" KeyPath="yes"/>
-                <ProgId Id="LoriCAD.Drawing" Description="LoriCAD drawing" Advertise="no" Icon="Path" IconIndex="0">
+                <ProgId Id="LoriCAD.Drawing" Description="LoriCAD drawing" Advertise="no" Icon="LcadIcon" IconIndex="0">
                     <Extension Id="lcad" Advertise="no">
                         <Verb Id="open" Command="Open" TargetFile="Path" Argument="&quot;%1&quot;"/>
                     </Extension>
@@ -164,6 +171,7 @@
             {{/each~}}
             <ComponentRef Id="CMP_Licences"/>
             <ComponentRef Id="CMP_FileAssociation"/>
+            <ComponentRef Id="CMP_FileIcon"/>
             <ComponentGroupRef Id="PluginRuntime"/>
             <ComponentRef Id="ApplicationShortcut"/>
         </Feature>
