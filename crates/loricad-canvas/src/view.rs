@@ -64,7 +64,9 @@ pub use viewport_picks::{viewports_in, ViewportGrip};
 mod wheel;
 mod xref_paint;
 pub use text_paint::paint_text;
+mod reference_context;
 mod types;
+pub(crate) use reference_context::ReferenceContext;
 
 use layout::LayoutInput;
 pub use layout::Space;
@@ -101,6 +103,8 @@ pub struct View {
     hidden: Option<EntityId>,
     hidden_cell: Option<(usize, usize)>,
     pub camera: Camera,
+    reference_context: Option<Arc<ReferenceContext>>,
+    reference_painter: Option<Box<View>>,
     /// Where the pointer was last seen mid-operation (the rubber band follows).
     trailing: Option<Point>,
     /// Screen start and current position of a selection box drag.
@@ -362,6 +366,7 @@ impl View {
                 self.paint_grid(&painter, rect, style, grid, document.ccs());
             }
             self.paint_axes(&painter, rect, style, document.ccs());
+            self.paint_reference_context(&painter, rect, style);
             self.paint_model(&painter, rect, style, document, selection, hover);
             self.paint_xref_markers(&painter, rect, style, document);
             self.paint_clip_frames(&painter, rect, style, document);

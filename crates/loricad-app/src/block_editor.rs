@@ -17,8 +17,8 @@ use loricad_canvas::View;
 use loricad_commands::{
     AddLayer, Cancelled, Editor, ModifyEntities, ModifyLayers, Session, SetBlocks,
 };
-use loricad_core::block::BlockEditSave;
-use loricad_core::{BlockId, Entity, EntityId};
+use loricad_core::block::{Affine, BlockEditSave};
+use loricad_core::{BlockId, Document, Entity, EntityId};
 
 use crate::insert_cmd::choose_block;
 use crate::state::{AppState, Doc};
@@ -28,6 +28,8 @@ use loricad_ui::key;
 /// A block being edited, and the drawing set aside meanwhile.
 pub struct BlockEdit {
     pub block: BlockId,
+    /// The selected insert's block-to-drawing map in REFEDIT.
+    pub reference_transform: Option<Affine>,
     pub name: String,
     /// The drawing's own session, untouched until a save.
     pub drawing: Session,
@@ -44,6 +46,8 @@ pub struct BlockEdit {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlockEditRequest {
     Open(BlockId),
+    OpenReference { doc: u64, entity: EntityId },
+    CloseReference { doc: u64, save: bool },
 }
 
 pub type BlockEditRequests = Arc<Mutex<Vec<BlockEditRequest>>>;
@@ -89,10 +93,15 @@ impl Doc {
             drawing,
             view,
             selection,
+            reference_transform,
             ..
         } = *self.block_edit.take()?;
         self.session = drawing;
+        let camera = self.view.camera;
         self.view = view;
+        if reference_transform.is_some() {
+            self.view.camera = camera;
+        }
         self.selection = selection;
         self.prune_selection();
         self.dynamic_input.clear();
@@ -154,24 +163,43 @@ impl AppState {
             return;
         };
         let name = block.name.clone();
+        self.begin_block_edit(id, name.clone(), editor, None);
+        self.tell(Wording::new(
+            key!("Editing block \"%{name}\". The origin is its base point. BSAVE saves it, BCLOSE closes the Block Editor."),
+            &[("name", &name)],
+        ));
+    }
+
+    fn begin_block_edit(
+        &mut self,
+        id: BlockId,
+        name: String,
+        editor: Document,
+        reference: Option<(EntityId, Affine)>,
+    ) {
+        self.abort_command();
+        let doc = &mut self.docs[self.active];
         let drawing = std::mem::replace(&mut doc.session, Session::with_document(editor));
         let view = std::mem::take(&mut doc.view);
         let selection = std::mem::take(&mut doc.selection);
         doc.dynamic_input.clear();
-        doc.view.request_zoom_extents();
+        if let Some((entity, _)) = reference {
+            doc.view.camera = view.camera;
+            doc.view
+                .set_reference_context(drawing.shared_document(), entity, drawing.draw_token());
+        } else {
+            doc.view.request_zoom_extents();
+        }
         doc.block_edit = Some(Box::new(BlockEdit {
             block: id,
-            name: name.clone(),
+            reference_transform: reference.map(|(_, transform)| transform),
+            name,
             drawing,
             view,
             selection,
             closing: false,
             save_as: None,
         }));
-        self.tell(Wording::new(
-            key!("Editing block \"%{name}\". The origin is its base point. BSAVE saves it, BCLOSE closes the Block Editor."),
-            &[("name", &name)],
-        ));
     }
 
     /// BSAVE: write the edited block back into the drawing, as one undo step
@@ -187,11 +215,13 @@ impl AppState {
         let Some(edit) = doc.block_edit.as_mut() else {
             return false;
         };
-        let save = match edit
-            .drawing
-            .document()
-            .block_edit_save(doc.session.document(), edit.block)
-        {
+        let drawing = edit.drawing.document();
+        let editor = doc.session.document();
+        let prepared = match edit.reference_transform {
+            Some(transform) => drawing.reference_edit_save(editor, edit.block, transform),
+            None => drawing.block_edit_save(editor, edit.block),
+        };
+        let save = match prepared {
             Ok(save) => save,
             Err(why) => {
                 self.tell(crate::why_language::wording(why));
@@ -275,57 +305,21 @@ impl AppState {
         true
     }
 
-    /// BCLOSE: leave the Block Editor, asking first whether to save
-    /// unsaved changes.
-    pub fn bclose(&mut self) {
-        let doc = &self.docs[self.active];
-        if doc.block_edit.is_none() {
-            return;
-        }
-        // A block file has nothing to go back to: closing the editor closes
-        // the tab, asking about unsaved changes as for a drawing.
-        if doc.lcblock.is_some() {
-            return self.request_close(self.active);
-        }
-        if !doc.session.is_modified() {
-            return self.close_block_editor(false);
-        }
-        self.ask_to_save_block(self.active);
-    }
-
-    /// Ask, in a dialog, what to do with the block's unsaved changes.
-    fn ask_to_save_block(&mut self, index: usize) {
-        self.abort_command();
-        if let Some(edit) = self.docs.get_mut(index).and_then(|d| d.block_edit.as_mut()) {
-            edit.closing = true;
-        }
-    }
-
-    /// The answer to that question: Save closes the Block Editor after
-    /// saving, Discard closes it without, Cancel stays in it.
-    pub fn answer_block_close(&mut self, choice: crate::files::Choice) {
-        use crate::files::Choice;
-        let Some(edit) = self.docs[self.active].block_edit.as_mut() else {
-            return;
-        };
-        edit.closing = false;
-        match choice {
-            Choice::Save => self.close_block_editor(true),
-            Choice::Discard => self.close_block_editor(false),
-            Choice::Cancel => {}
-        }
-    }
-
     /// Put the drawing back, saving the block first when `save` (and staying
     /// in the Block Editor if that fails).
     pub fn close_block_editor(&mut self, save: bool) {
-        if save && !self.bsave() {
+        let in_place = self.in_reference_editor();
+        if save && (!in_place || self.docs[self.active].session.is_modified()) && !self.bsave() {
             return;
         }
         self.abort_command();
         if let Some(name) = self.docs[self.active].end_block_edit() {
             self.set_message(Wording::new(
-                key!("Closed the Block Editor for \"%{name}\"."),
+                if in_place {
+                    key!("Closed reference editing for \"%{name}\".")
+                } else {
+                    key!("Closed the Block Editor for \"%{name}\".")
+                },
                 &[("name", &name)],
             ));
         }
@@ -364,6 +358,9 @@ impl AppState {
     /// Carry out what commands asked of the Block Editor. Called after the
     /// running command is polled.
     pub(crate) fn take_block_requests(&mut self) {
+        if self.is_running("REFEDIT") || self.is_running("REFCLOSE") {
+            return;
+        }
         let requests = match self.block_requests.lock() {
             Ok(mut list) => std::mem::take(&mut *list),
             Err(_) => return,
@@ -371,10 +368,24 @@ impl AppState {
         for request in requests {
             match request {
                 BlockEditRequest::Open(id) => self.open_block_editor(id),
+                BlockEditRequest::OpenReference { doc, entity }
+                    if self.docs[self.active].uid == doc =>
+                {
+                    self.open_reference_editor(entity);
+                }
+                BlockEditRequest::CloseReference { doc, save }
+                    if self.docs[self.active].uid == doc && self.in_reference_editor() =>
+                {
+                    self.close_block_editor(save);
+                }
+                _ => {}
             }
         }
     }
 }
+
+mod close;
+mod reference;
 
 #[cfg(test)]
 #[path = "block_editor_tests.rs"]

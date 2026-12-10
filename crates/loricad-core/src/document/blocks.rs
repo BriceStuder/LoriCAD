@@ -141,6 +141,31 @@ impl Document {
     /// Its current layer is 0.
     /// `None` for an unknown block.
     pub fn block_editor_document(&self, id: BlockId) -> Option<Document> {
+        self.block_working_document(id, None)
+    }
+
+    /// A local block's working set in drawing coordinates for REFEDIT.
+    pub fn reference_editor_document(
+        &self,
+        id: BlockId,
+        to_world: crate::block::Affine,
+    ) -> Option<Document> {
+        if to_world.inverse().is_none() || self.block(id)?.is_dynamic() {
+            return None;
+        }
+        let mut editor = self.block_working_document(id, Some(to_world.similarity()?))?;
+        editor.model_ccs = self.ccs();
+        editor.view_twist = self.view_twist;
+        editor.model_twist = self.model_twist;
+        editor.units = self.units;
+        Some(editor)
+    }
+
+    fn block_working_document(
+        &self,
+        id: BlockId,
+        to_world: Option<crate::block::Similarity>,
+    ) -> Option<Document> {
         // An external reference is edited in its source drawing.
         if self.is_xref_block(id) {
             return None;
@@ -184,7 +209,10 @@ impl Document {
             .as_deref()
             .map(|d| d.translated(-block.base.x, -block.base.y));
         for e in &block.entities {
-            let entity = e.entity.translated(-block.base.x, -block.base.y);
+            let entity = match to_world {
+                Some(map) => crate::block::similar(&e.entity, &map),
+                None => e.entity.translated(-block.base.x, -block.base.y),
+            };
             // An object keeps its block id as its id here, and BSAVE reads it
             // back, so an action that names it still does after an edit.
             doc.add_with_id(EntityId(e.id.0), entity, e.attrs.clone());
