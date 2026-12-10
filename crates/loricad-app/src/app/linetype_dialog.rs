@@ -257,7 +257,7 @@ impl LoriCADApp {
     /// The drawing's `MEASUREMENT`: whether stock and library linetypes are
     /// offered in millimetres.
     fn drawing_is_metric(&self) -> bool {
-        self.state.session().document().units().metric
+        self.state.session().document().units().metric()
     }
 
     /// For the width tests: the manager with its Load window up.
@@ -268,7 +268,7 @@ impl LoriCADApp {
             table: document.linetypes().clone(),
             scale: document.linetype_scale(),
             selected: None,
-            load: Some(LoadState::stock(document.units().metric)),
+            load: Some(LoadState::stock(document.units().metric())),
         };
         self.state.command_dialogs.linetypes = true;
         self.linetype_draft = Some(draft);
