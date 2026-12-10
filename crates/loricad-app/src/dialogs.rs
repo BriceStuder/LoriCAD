@@ -47,6 +47,8 @@ pub struct CommandDialogs {
     pub page_setup: Option<crate::layouts::PageDraft>,
     /// The Units dialog's working copy, while it is open.
     pub units: Option<loricad_core::Units>,
+    /// The Units dialog's direction of angle 0: an axis or the user's own.
+    pub units_direction: crate::units_pick::Direction,
     /// The Point Style dialog's working copy, while it is open.
     pub point_style: Option<crate::point_vars::Draft>,
     pub definition: Option<DefinitionDraft>,
@@ -100,7 +102,8 @@ impl AppState {
             || self.command_dialogs.aliases.is_some()
             || !self.opens.large.is_empty()
             || self.read_only_open().is_some()
-            || self.command_dialogs.units.is_some()
+            || (self.command_dialogs.units.is_some()
+                && self.command_dialogs.units_direction.picking.is_none())
             || self.command_dialogs.properties.is_some()
             || self.command_dialogs.point_style.is_some()
             || self.command_dialogs.power_select.open

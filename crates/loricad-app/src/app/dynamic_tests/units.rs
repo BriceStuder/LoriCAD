@@ -90,37 +90,29 @@ fn the_units_dialog_opens_and_escape_cancels_it() {
 }
 
 #[test]
-fn direction_control_restores_the_angle_on_cancel() {
+fn pick_hides_the_units_dialog_until_the_two_points_are_given() {
     let (mut app, ctx) = (app(), egui::Context::default());
     app.theme.apply(&ctx);
     app.state.command_dialogs.units = Some(app.state.units());
-    let run = |app: &mut LoriCADApp, events, time| {
-        let raw = RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 800.0))),
-            events,
-            time: Some(time),
-            ..Default::default()
-        };
-        ctx.run_pass(raw, |ctx| app.units_window(ctx))
-            .drop_without_applying_deltas();
+    app.state.command_dialogs.units_direction.custom = true;
+    app.state.units_dialog_pick_direction();
+    let raw = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 800.0))),
+        time: Some(0.0),
+        ..Default::default()
     };
-    run(&mut app, Vec::new(), 0.0);
-    app.state.command_dialogs.units.as_mut().unwrap().base_angle = 1.0;
-    app.units_direction = Some(0.25);
-    run(&mut app, Vec::new(), 0.1);
-    run(&mut app, key(Key::Escape), 0.2);
-    assert!(
-        app.units_direction.is_none(),
-        "only Direction Control closed"
-    );
+    let shown = ctx.run_pass(raw, |ctx| app.units_window(ctx));
+    let hidden = shown.shapes.is_empty();
+    shown.drop_without_applying_deltas();
+    assert!(hidden, "nothing drawn while picking");
     assert!(
         app.state.command_dialogs.units.is_some(),
-        "the main dialog stays open"
+        "the draft is kept"
     );
-    assert_eq!(
-        app.state.command_dialogs.units.as_ref().unwrap().base_angle,
-        0.25
-    );
+    app.state.cancel_command();
+    app.state.settle_command();
+    app.state.take_direction_pick();
+    assert!(app.state.modal_open(), "back after Escape");
 }
 
 #[test]
