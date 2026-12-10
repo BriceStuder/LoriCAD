@@ -1296,7 +1296,6 @@
 # In-place reference editing
 "Reference Edit: %{name}": "Referans Düzenleme – %{name}"
 "Edit Reference": "Referansı Düzenle"
-"Edit Reference in Place": "Referansı Yerinde Düzenle"
 "Close Reference Edit": "Referans Düzenlemeyi Kapat"
 "REFEDIT is available in model space.": "REFEDIT model alanında kullanılabilir."
 "Select reference": "Referans seçin"

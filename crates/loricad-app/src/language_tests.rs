@@ -198,6 +198,7 @@ fn ribbon_texts() -> BTreeSet<&'static str> {
         RibbonContext::Normal,
         RibbonContext::Layout,
         RibbonContext::BlockEditor,
+        RibbonContext::ReferenceEditor,
     ];
     for context in contexts {
         add_ribbon(&ribbon_for(context), &mut texts);
