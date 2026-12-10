@@ -392,10 +392,9 @@
 "Object snap (F3); right-click for the modes": "Objektfang (F3); Rechtsklick für die Modi"
 "Object snap tracking (F11)": "Objektfang-Spur (F11)"
 "Object Snap Settings...": "Objektfang-Einstellungen..."
-"Status bar settings": "Statusleisten-Einstellungen"
-"Dynamic Input (F12): on": "Dynamische Eingabe (F12): ein"
-"Dynamic Input (F12): off": "Dynamische Eingabe (F12): aus"
-"Drafting Settings...": "Zeicheneinstellungen..."
+"Dynamic Input (F12)": "Dynamische Eingabe (F12)"
+"Right-click: drafting settings": "Rechtsklick: Zeicheneinstellungen"
+"Drafting settings": "Zeicheneinstellungen"
 
 # Model and layout tabs
 "Model": "Modell"
