@@ -427,6 +427,9 @@ impl PanelViewer<'_> {
 
     fn properties(&mut self, ui: &mut egui::Ui) {
         if let Some(edit) = crate::properties_ui::show(ui, self.theme, self.state) {
+            if let crate::property_edit::Edit::ShowXref(block) = edit {
+                self.select_xref(ui.ctx(), block);
+            }
             self.state.apply_property_edit(edit);
         }
         self.block_pick(ui.ctx());

@@ -2177,6 +2177,8 @@
 "Enter xref name(s) to reload": "Entrez le ou les noms de références externes à recharger"
 "Enter xref name(s) to unload": "Entrez le ou les noms de références externes à décharger"
 "External References": "Références externes"
+"External reference": "Référence externe"
+"Show in the External References palette": "Afficher dans la palette Références externes"
 "External reference was not attached: %{why}": "La référence externe n'a pas été attachée : %{why}"
 "Full": "Complet"
 "Loaded": "Chargée"
