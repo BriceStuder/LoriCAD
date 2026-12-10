@@ -3823,6 +3823,26 @@
 
 # Command Alias Editor
 "$ALIASES": "ALIASES"
+"Command Alias Editor": "Éditeur d'alias de commande"
+"Discard unsaved alias changes?": "Abandonner les modifications d'alias non enregistrées ?"
+"Keep editing": "Continuer à modifier"
+"Restore all default aliases? Custom aliases will be removed when you save.": "Rétablir tous les alias par défaut ? Les alias personnalisés seront supprimés à l'enregistrement."
+"Reset All": "Tout rétablir"
+"Search aliases or commands": "Rechercher un alias ou une commande"
+"Alias": "Alias"
+"Command": "Commande"
+"Source": "Origine"
+"User (disabled)": "Utilisateur (désactivé)"
+"User": "Utilisateur"
+"Add Alias": "Ajouter l'alias"
+"Restore Default": "Rétablir par défaut"
+"Start with a letter or a hyphen followed by a letter. Use letters, numbers or underscores after that.": "Commencez par une lettre, ou par un tiret suivi d'une lettre. Utilisez ensuite des lettres, des chiffres ou des traits de soulignement."
+"This name is reserved for a command or system variable.": "Ce nom est réservé à une commande ou à une variable système."
+"Unknown command. Enter a full command name.": "Commande inconnue. Saisissez le nom complet de la commande."
+"This alias already runs %{command}.": "Cet alias lance déjà %{command}."
+"Edit Existing Alias": "Modifier l'alias existant"
+"Update Alias": "Mettre à jour l'alias"
+"Cancel Edit": "Annuler la modification"
 
 # Theme tab
 "Appearance": "Apparence"
