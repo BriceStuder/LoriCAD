@@ -160,6 +160,7 @@ impl LoriCADApp {
 
     pub(super) fn status_bar(&mut self, root: &mut egui::Ui) {
         let mut toggled = None;
+        let mut plugin_command = None;
         egui::Panel::bottom("status_bar")
             .frame(
                 egui::Frame::new()
@@ -196,11 +197,15 @@ impl LoriCADApp {
                                     .color(self.theme.colors.text_weak),
                             );
                         }
+                        plugin_command = self.plugin_status_items(ui);
                     });
                 });
             });
         if let Some(command) = toggled {
             self.run(command);
+        }
+        if let Some(command) = plugin_command {
+            self.run(&format!("{}{command}", crate::plugins::ribbon::PREFIX));
         }
     }
 

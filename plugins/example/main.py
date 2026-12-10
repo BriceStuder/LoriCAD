@@ -27,6 +27,8 @@ def rays(cmd):
         end = (centre.x + length * math.cos(angle), centre.y + length * math.sin(angle))
         cmd.add_line(centre, end)
     cmd.say(f"{count} rays drawn.")
+    # A status bar item the plugin keeps up to date; clicking it runs TARGET.
+    loricad.set_status("last", f"Example: {count} rays", "Click to draw a target", command="TARGET")
 
 
 @loricad.command("STAR", "Draw a star")

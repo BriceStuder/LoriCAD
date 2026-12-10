@@ -9,8 +9,10 @@ use loricad_api::{ApiError, ErrorCode};
 use super::port::Port;
 
 mod panels;
+mod status;
 pub use panels::PanelState;
 pub(super) use panels::{check_items, controls};
+pub use status::StatusItem;
 
 /// A command a plugin registered.
 #[derive(Clone)]
@@ -36,6 +38,8 @@ pub struct Hub {
     pub(super) new_tabs: TabList,
     pub(super) removed_tabs: TabList,
     commands: Mutex<Vec<Registered>>,
+    /// The status bar items plugins keep.
+    status: Mutex<Vec<StatusItem>>,
     /// The aliases and shortcuts the plugins that are on may use.
     bindings: Mutex<super::Bindings>,
     /// Plugins that asked to hear about events.
@@ -168,6 +172,10 @@ impl Hub {
         self.lock().retain(|c| c.port.id != id);
         self.listeners().retain(|p| p.id != id);
         self.panel_list().retain(|p| p.port.id != id);
+        self.status
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|i| i.port.id != id);
     }
 
     fn listeners(&self) -> std::sync::MutexGuard<'_, Vec<Arc<Port>>> {

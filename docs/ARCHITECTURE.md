@@ -1842,6 +1842,16 @@ kept for the run by `Hub::keep_text`), which runs as a ribbon button does; the r
 greyed until the plugin has registered the command. The menu does not open while a
 command is running, as before.
 
+Stage 6h (`plugins/hub/status.rs`, `app/plugin_status.rs`): **status bar items**.
+A running plugin keeps up to four items with `loricad.set_status(id, text, tooltip,
+command)` (`plugin.status_set`; text up to 40 characters, tooltip 200, set again to
+change, `remove_status` to take one away). They are drawn at the right of the status
+bar after the object count, each after a separator; a click runs the item's
+`command` (one of the plugin's, as a ribbon button does) or, with none, tells the
+plugin `status.clicked` `{item}`. The `Hub` keeps them (`StatusItem`) and drops a
+plugin's when it stops. The bar repaints with the plugin watch (about once a
+second), so a change shows within a second.
+
 Stage 6d (`loricad-core/src/ext_data.rs`, `loricad-commands/src/ext_action.rs`,
 `loricad-files/src/native/groups.rs`, `plugins/call.rs`): **extension data**.
 A plugin keeps any JSON (up to 64 KiB, as text) on an object, under its own
