@@ -56,6 +56,7 @@ mod plot_start;
 mod plugin_bindings;
 mod plugin_form;
 mod plugin_panels;
+mod plugin_ribbon;
 mod plugin_status;
 mod plugin_windows;
 mod plugins_update;

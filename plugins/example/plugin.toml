@@ -35,6 +35,25 @@ tab = "Example"
 panel = "Shapes"
 size = "large"
 
+# A contextual tab: it is only there while a circle (and nothing else) is selected.
+[[ribbon]]
+command = "RAYS"
+label = "Rays"
+tab = "Circle tools"
+panel = "Rays"
+size = "large"
+when = "selection"
+kinds = ["circle"]
+
+# A tab that starts hidden; TALLY shows it with loricad.show_ribbon_tab("Tally").
+[[ribbon]]
+command = "TALLY"
+label = "Tally"
+tab = "Tally"
+panel = "Window"
+size = "large"
+hidden = true
+
 # A short name for the command line, and a key. A name or key the program or another plugin
 # already uses is refused (the command line says so), never taken over.
 [[alias]]

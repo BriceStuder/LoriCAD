@@ -3,20 +3,7 @@
 //! it as a row, a plugin with more has a submenu named for it. A row is greyed
 //! until the plugin has registered the command.
 
-use loricad_core::EntityKind;
-
 use super::{Action, Kind, LoriCADApp, Row};
-
-/// The kinds of the selected objects, one for each object.
-fn kinds_selected(app: &LoriCADApp) -> Vec<EntityKind> {
-    let doc = &app.state.docs[app.state.active];
-    let document = doc.session.document();
-    app.state
-        .selection()
-        .iter()
-        .filter_map(|id| document.get(*id).map(|e| e.kind()))
-        .collect()
-}
 
 /// A command name read as a label: `RAYS` is "Rays".
 fn titled(command: &str) -> String {
@@ -45,7 +32,7 @@ impl LoriCADApp {
         if entries.is_empty() {
             return Vec::new();
         }
-        let selected = kinds_selected(self);
+        let selected = self.selected_kinds();
         let hub = &self.state.automation.plugin_hub;
         let mut rows: Vec<Row> = Vec::new();
         let mut plugins: Vec<&str> = Vec::new();

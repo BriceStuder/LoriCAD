@@ -93,6 +93,7 @@ SCOPES = {
     "plugin.panel_set": _READ,
     "plugin.panel_remove": _READ,
     "plugin.panel_show": _READ,
+    "plugin.ribbon_visible": _READ,
     "plugin.form": _READ,
     "plugin.status_set": _READ,
     "plugin.status_remove": _READ,
@@ -553,6 +554,14 @@ def set_panel(panel_id, title, items, tab=False, window=False):
         tab=bool(tab),
         window=bool(window),
     )
+
+
+def show_ribbon_tab(tab, visible=True):
+    """Show (or, with ``visible=False``, hide) the ribbon tab ``tab`` that your
+    ``plugin.toml`` declares with ``[[ribbon]]`` records, or your panel on a usual
+    tab of that title. A record with ``hidden = true`` starts hidden until you show
+    it. Records with ``when`` or ``kinds`` also follow the selection."""
+    call("plugin.ribbon_visible", tab=tab, visible=bool(visible))
 
 
 def show_panel(panel_id):
