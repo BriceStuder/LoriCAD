@@ -3608,6 +3608,7 @@
 "Changed %{label}": "%{label} modifié"
 "Plan view of the current coordinate system": "Orienter la vue sur le système de coordonnées courant"
 "Level the view on two points": "Mettre la vue de niveau sur deux points"
+"Viewport locked: the view cannot turn": "Fenêtre verrouillée : la vue ne peut pas tourner"
 "Paper space: double-click inside a viewport to work in it": "Espace papier : double-cliquez dans une fenêtre pour y travailler"
 "Finish the running command to level the view": "Terminez la commande en cours pour mettre la vue de niveau"
 "The library has no blocks. Add one with LIBADD first.": "La bibliothèque ne contient aucun bloc. Ajoutez-en un d'abord avec AJOUTBIBLIO."

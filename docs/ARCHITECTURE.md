@@ -934,7 +934,10 @@ only the camera turns.
   (`show_paper` in `loricad-app/src/nav_gizmo.rs`, drawn with shapes, tooltip
   "Paper space: double-click inside a viewport to work in it"), whatever
   `show_nav_gizmo` says, since it tells rather than acts; it clicks nothing.
-  Inside a viewport the sign goes and the gizmo comes back. The active
+  Inside a viewport the sign goes and the gizmo comes back; in a locked
+  viewport, where the view cannot turn, it is drawn greyed with a padlock on
+  its home button (`show_locked`, tooltip "Viewport locked: the view cannot
+  turn") and answers nothing else, so the corner always tells the space. The active
   viewport's border is 3.5 points wide (`ACTIVE_WIDTH` in
   `loricad-canvas/src/view/layout/window.rs`) in the window-selection colour
   (the theme accent unless the user chose it), edged on both sides by 1 point

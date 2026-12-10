@@ -7,6 +7,8 @@
 //!
 //! On a layout's sheet, where nothing turns, the same corner shows a sheet of
 //! paper instead, so the user sees at once that work goes on in paper space.
+//! In a locked viewport the gizmo is shown greyed, with a padlock for its home
+//! button, and answers nothing but its tooltip.
 
 use eframe::egui::{self, Color32, Id, Mesh, Pos2, Sense, Shape, Stroke};
 use loricad_canvas::nav_gizmo::{sector_of_twist, sector_twist, Gizmo, Part, RADIUS, SECTORS};
@@ -29,6 +31,8 @@ const HOME_ICON: f32 = 18.0;
 const LEVEL_ICON: f32 = 14.0;
 /// The radius of the paper space disc, in screen points.
 const PAPER_RADIUS: f32 = 30.0;
+/// How opaque a locked viewport's greyed gizmo is.
+const LOCKED_OPACITY: f32 = 0.55;
 
 /// Show the gizmo in the active drawing's canvas, if the setting is on and
 /// its space can turn, or the paper space sign on a layout's sheet (whatever
@@ -53,7 +57,8 @@ pub fn show_in(
     let busy = state.command_running();
     let doc = &mut state.docs[state.active];
     if !turns(doc.session.document(), doc.view.space()) {
-        return canvas;
+        show_locked(ctx, canvas, theme, doc.view.twist());
+        return strip;
     }
     let home = home_twist(doc.session.document());
     let level = show(ctx, canvas, theme, &mut doc.view, home, busy);
@@ -232,9 +237,24 @@ pub fn show(
                 Some(_) => ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand),
                 None => {}
             }
-            paint(ui, theme, &gizmo, twist, hot, busy);
+            paint(ui, theme, &gizmo, twist, hot, (busy, false));
         });
     level
+}
+
+/// The gizmo of a locked viewport: greyed, a padlock on its home button, and
+/// only a tooltip under the pointer.
+fn show_locked(ctx: &egui::Context, canvas: egui::Rect, theme: &Theme, twist: f64) {
+    let gizmo = Gizmo::in_corner(canvas, MARGIN);
+    egui::Area::new(Id::unique("nav_gizmo_locked"))
+        .order(egui::Order::Middle)
+        .fixed_pos(gizmo.centre - egui::Vec2::splat(RADIUS))
+        .constrain(false)
+        .show(ctx, |ui| {
+            let (_, response) = ui.allocate_exact_size(Gizmo::size(), Sense::hover());
+            response.on_hover_text(t!("Viewport locked: the view cannot turn"));
+            paint(ui, theme, &gizmo, twist, None, (true, true));
+        });
 }
 
 /// Whether the pointer is over the home button.
@@ -253,10 +273,27 @@ fn over_level(response: &egui::Response, gizmo: &Gizmo, ui: &egui::Ui) -> bool {
     at.is_some_and(|p| (p - gizmo.level_centre()).length() <= gizmo.level_radius())
 }
 
-/// Draw the sectors, the home button and the arrow.
-fn paint(ui: &egui::Ui, theme: &Theme, gizmo: &Gizmo, twist: f64, hot: Option<Part>, busy: bool) {
-    let painter = ui.painter();
+/// Draw the sectors, the home button and the arrow. `busy` dims the level
+/// button; `locked` greys the whole gizmo and puts a padlock on the home button.
+fn paint(
+    ui: &egui::Ui,
+    theme: &Theme,
+    gizmo: &Gizmo,
+    twist: f64,
+    hot: Option<Part>,
+    (busy, locked): (bool, bool),
+) {
+    let mut painter = ui.painter().clone();
+    if locked {
+        painter.set_opacity(LOCKED_OPACITY);
+    }
+    let painter = &painter;
     let colors = &theme.colors;
+    let (home_icon, home_colour) = if locked {
+        (icons::LAYOUT_VPLOCK, colors.text_weak)
+    } else {
+        (icons::NAV_GIZMO_HOME, colors.text)
+    };
     let outline = Stroke::new(1.0_f32, colors.border);
     let current = sector_of_twist(twist);
     for sector in 0..SECTORS {
@@ -275,9 +312,9 @@ fn paint(ui: &egui::Ui, theme: &Theme, gizmo: &Gizmo, twist: f64, hot: Option<Pa
         painter,
         gizmo.centre,
         egui::Align2::CENTER_CENTER,
-        icons::NAV_GIZMO_HOME,
+        home_icon,
         HOME_ICON,
-        colors.text,
+        home_colour,
     );
     let level = fill(theme, hot == Some(Part::Level), false);
     painter.circle(gizmo.level_centre(), gizmo.level_radius(), level, outline);
@@ -293,7 +330,9 @@ fn paint(ui: &egui::Ui, theme: &Theme, gizmo: &Gizmo, twist: f64, hot: Option<Pa
             colors.text
         },
     );
-    let arrow = if hot == Some(Part::Arrow) {
+    let arrow = if locked {
+        colors.text_disabled
+    } else if hot == Some(Part::Arrow) {
         colors.text
     } else {
         colors.text_weak
