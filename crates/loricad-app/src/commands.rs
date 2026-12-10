@@ -251,10 +251,14 @@ fn all() -> Vec<Command<AppState>> {
         cmd("block.save", "Save Block", |s| {
             s.bsave();
         })
-        .when(AppState::in_block_editor),
+        .when(AppState::in_isolated_block_editor),
         cmd("block.close", "Close Block Editor", |s| s.bclose())
-            .when(AppState::in_block_editor)
+            .when(AppState::in_isolated_block_editor)
             .checked(|s| s.is_running("BCLOSE")),
+        cmd("block.refedit", "Edit Reference in Place", |s| s.refedit())
+            .when(|s| !s.in_block_editor()),
+        cmd("block.refclose", "Close Reference Edit", |s| s.refclose())
+            .when(AppState::in_reference_editor),
         editor_command!("modify.stretch", "Stretch", stretch_objects),
         crate::erase::command(),
         cmd("layout.mspace", "MSPACE", |s| s.mspace()).when(|s| s.space().layout().is_some()),

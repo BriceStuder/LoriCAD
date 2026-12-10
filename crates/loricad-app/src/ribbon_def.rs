@@ -27,6 +27,7 @@ pub use layout::LAYOUT_TAB;
 
 /// The title of the contextual tab shown while the Block Editor is open.
 pub const BLOCK_EDITOR_TAB: &str = "Block Editor";
+const REFERENCE_EDITOR_TAB: &str = "Edit Reference";
 
 /// What the drawing on screen is doing, which decides the contextual tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,12 +36,15 @@ pub enum RibbonContext {
     Normal,
     Layout,
     BlockEditor,
+    ReferenceEditor,
 }
 
 impl RibbonContext {
     pub fn of(state: &AppState) -> Self {
         if state.home {
             Self::Normal
+        } else if state.in_reference_editor() {
+            Self::ReferenceEditor
         } else if state.in_block_editor() {
             Self::BlockEditor
         } else if state.space().layout().is_some() {
@@ -56,6 +60,7 @@ impl RibbonContext {
         let contextual = ribbon.tabs.iter().filter(|t| t.contextual);
         let found = contextual.map(|t| match t.title {
             BLOCK_EDITOR_TAB => Self::BlockEditor,
+            REFERENCE_EDITOR_TAB => Self::ReferenceEditor,
             LAYOUT_TAB => Self::Layout,
             _ => Self::Normal,
         });
@@ -84,6 +89,20 @@ pub fn ribbon_for(context: RibbonContext) -> Ribbon {
         RibbonContext::Normal => {}
         RibbonContext::Layout => tabs.push(layout::layout()),
         RibbonContext::BlockEditor => tabs.push(block_editor::block_editor()),
+        RibbonContext::ReferenceEditor => tabs.push(Tab {
+            title: REFERENCE_EDITOR_TAB,
+            panels: vec![Panel {
+                title: "Close",
+                columns: vec![Column::Large(Item::new(
+                    "block.refclose",
+                    "Close Reference Edit",
+                    icons::BLOCK_CLOSE,
+                ))],
+                ..Default::default()
+            }],
+            contextual: true,
+            collapse_first: vec![],
+        }),
     }
     Ribbon { tabs }
 }
@@ -97,7 +116,10 @@ pub fn tab_after_change(
     to: &Ribbon,
     context: RibbonContext,
 ) -> usize {
-    if context == RibbonContext::BlockEditor {
+    if matches!(
+        context,
+        RibbonContext::BlockEditor | RibbonContext::ReferenceEditor
+    ) {
         return to.tabs.len().saturating_sub(1);
     }
     from.tabs

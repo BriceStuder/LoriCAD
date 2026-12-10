@@ -150,6 +150,7 @@ impl View {
             tracks: Vec::new(),
             track: None,
             extra: self.snap_extra(),
+            reference_context: self.reference_context.clone(),
             ccs: document.ccs(),
             insist: self
                 .snap_cycle

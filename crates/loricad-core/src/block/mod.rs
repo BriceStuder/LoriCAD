@@ -53,7 +53,7 @@ pub mod values_draft;
 
 use std::sync::Arc;
 
-pub use affine::Affine;
+pub use affine::{Affine, Similarity};
 pub use attribute::{
     AttributeDefinition, AttributeDefinitionId, AttributeFlags, AttributeReference, AttributeText,
     TextHorizontal, TextVertical,
@@ -77,6 +77,7 @@ pub use field_draft::{FieldDraft, ObjectChoice};
 pub use field_eval::{update_all_fields, update_fields, FieldContext, FieldUpdate, ObjectProperty};
 pub use field_kinds::{FieldCategory, FieldKind, FieldTime, FormatChoice};
 pub use materialize::Materialized;
+pub(crate) use picture::similar;
 pub use picture::Piece;
 pub use table::{block_name_problem, Redefinition};
 
