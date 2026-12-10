@@ -779,8 +779,15 @@ an angle is radians counter-clockwise from east. Units only decide the text.
   opens a menu of the common units (one undo step through `set_units`; the
   drawing is not scaled) and "Unit settings...", the UNITS dialog.
 - **The dialog** (`app/units_dialog.rs`) edits a draft and OK commits it.
-  Direction... opens Direction Control (East, North, West, South and an angle).
-  Not built: the Pick button of Direction Control, the Lighting units (the app is
+  The Angle box holds everything about angles, with no second window: two
+  buttons for the direction angles turn in (counter-clockwise, clockwise), and
+  a compass (`app/units_compass.rs`) whose needle shows where angle 0 points,
+  with an X+ Y+ X- Y- button for each axis of the drawing's coordinate system.
+  Any other angle is a Custom angle: typed in degrees, or picked as two points
+  in the drawing (`units_pick.rs`: the dialog steps aside as the Plot dialog
+  does for its window, and Escape brings it back unchanged). -UNITS still asks
+  East/North/West/South on the command line.
+  Not built: the Lighting units (the app is
   2D), architectural display of areas (areas stay decimal), and a unit-aware
   grid spacing and Settings suffix (both still say `mm`).
 

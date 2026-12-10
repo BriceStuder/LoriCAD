@@ -12,37 +12,32 @@ use loricad_core::{
 };
 use loricad_ui::{widgets, Theme};
 
-use super::LoriCADApp;
+use super::{units_compass, LoriCADApp};
 use loricad_ui::i18n::tr;
-use loricad_ui::key;
 use rust_i18n::t;
 
 const WIDTH: f32 = 430.0;
-const DIRECTION_WIDTH: f32 = 260.0;
-/// The four compass directions of the base angle, in degrees.
-const COMPASS: [(&str, f64); 4] = [
-    (key!("East"), 0.0),
-    (key!("North"), 90.0),
-    (key!("West"), 180.0),
-    (key!("South"), 270.0),
-];
 
 #[derive(Clone, Copy)]
 enum Choice {
     Ok,
     Cancel,
-    Direction,
+    PickDirection,
 }
 
 impl LoriCADApp {
     /// The window opened by `format.units`.
     pub(super) fn units_window(&mut self, ctx: &egui::Context) {
+        self.state.take_direction_pick();
+        if self.state.command_dialogs.units_direction.picking.is_some() {
+            // Hidden while the drawing asks for the direction of angle 0.
+            return;
+        }
         let Some(mut draft) = self.state.command_dialogs.units.take() else {
-            self.units_direction = None;
             return;
         };
+        let mut custom = self.state.command_dialogs.units_direction.custom;
         let (mut open, mut choice) = (true, None);
-        let direction_open = self.units_direction.is_some();
         widgets::dialog(
             ctx,
             &self.theme,
@@ -50,91 +45,47 @@ impl LoriCADApp {
             &mut open,
             WIDTH,
             |ui| {
-                ui.add_enabled_ui(!direction_open, |ui| {
-                    ui.columns(2, |columns| {
-                        length_box(&mut columns[0], &self.theme, &mut draft);
-                        angle_box(&mut columns[1], &self.theme, &mut draft);
-                    });
-                    ui.add_space(6.0);
-                    insertion_box(ui, &self.theme, &mut draft);
-                    ui.add_space(6.0);
-                    widgets::group_box(ui, &self.theme, &t!("Sample Output"), |ui| {
+                let theme = &self.theme;
+                ui.columns(2, |columns| {
+                    // Length, insertion scale and sample on the left, beside
+                    // the taller Angle box.
+                    let left = &mut columns[0];
+                    length_box(left, theme, &mut draft);
+                    left.add_space(6.0);
+                    insertion_box(left, theme, &mut draft);
+                    left.add_space(6.0);
+                    widgets::group_box(left, theme, &t!("Sample Output"), |ui| {
                         for line in draft.sample_output() {
                             ui.label(line);
                         }
                     });
-                    ui.add_space(12.0);
-                    ui.horizontal(|ui| {
-                        let theme = &self.theme;
-                        if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
-                            choice = Some(Choice::Ok);
-                        }
-                        if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
-                            choice = Some(Choice::Cancel);
-                        }
-                        if widgets::secondary_button(ui, theme, &t!("Direction...")).clicked() {
-                            choice = Some(Choice::Direction);
-                        }
-                    });
-                });
-            },
-        );
-        if self.units_direction.is_some() {
-            self.direction_window(ctx, &mut draft);
-        } else if !open {
-            choice = Some(Choice::Cancel);
-        }
-        match choice {
-            Some(Choice::Ok) => self.state.set_units(draft),
-            Some(Choice::Cancel) => {}
-            Some(Choice::Direction) => {
-                self.units_direction = Some(draft.base_angle);
-                self.state.command_dialogs.units = Some(draft);
-            }
-            None => self.state.command_dialogs.units = Some(draft),
-        }
-    }
-
-    /// Direction Control: where angle 0 points. Cancel puts the angle the
-    /// dialog was opened with back.
-    fn direction_window(&mut self, ctx: &egui::Context, draft: &mut Units) {
-        let Some(before) = self.units_direction else {
-            return;
-        };
-        let (mut open, mut ok, mut cancel) = (true, false, false);
-        widgets::dialog(
-            ctx,
-            &self.theme,
-            &t!("Direction Control"),
-            &mut open,
-            DIRECTION_WIDTH,
-            |ui| {
-                let theme = &self.theme;
-                widgets::group_box(ui, theme, &t!("Angle 0 direction"), |ui| {
-                    let mut degrees = draft.base_angle.to_degrees().rem_euclid(360.0);
-                    for (label, at) in COMPASS {
-                        if ui.radio((degrees - at).abs() < 1e-9, tr(label)).clicked() {
-                            degrees = at;
-                        }
+                    if angle_box(&mut columns[1], theme, &mut draft, &mut custom) {
+                        choice = Some(Choice::PickDirection);
                     }
-                    ui.horizontal(|ui| {
-                        ui.label(t!("Angle:"));
-                        widgets::number_field(ui, theme, &mut degrees, "\u{b0}", 1.0);
-                    });
-                    draft.base_angle = degrees.rem_euclid(360.0).to_radians();
                 });
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
-                    ok = widgets::primary_button(ui, theme, &t!("OK")).clicked();
-                    cancel = widgets::secondary_button(ui, theme, &t!("Cancel")).clicked();
+                    if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
+                        choice = Some(Choice::Ok);
+                    }
+                    if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
+                        choice = Some(Choice::Cancel);
+                    }
                 });
             },
         );
-        if cancel || !open {
-            draft.base_angle = before;
+        if !open {
+            choice = Some(Choice::Cancel);
         }
-        if ok || cancel || !open {
-            self.units_direction = None;
+        self.state.command_dialogs.units_direction.custom = custom;
+        match choice {
+            Some(Choice::Ok) => self.state.set_units(draft),
+            Some(Choice::Cancel) => {}
+            Some(Choice::PickDirection) => {
+                self.state.command_dialogs.units = Some(draft);
+                self.state.units_dialog_pick_direction();
+            }
+            None => self.state.command_dialogs.units = Some(draft),
         }
     }
 }
@@ -166,7 +117,10 @@ fn length_box(ui: &mut egui::Ui, theme: &Theme, draft: &mut Units) {
     });
 }
 
-fn angle_box(ui: &mut egui::Ui, theme: &Theme, draft: &mut Units) {
+/// The Angle box: format, precision, the direction angles turn in and where
+/// angle 0 points. True when Pick was pressed.
+fn angle_box(ui: &mut egui::Ui, theme: &Theme, draft: &mut Units, custom: &mut bool) -> bool {
+    let mut pick = false;
     widgets::group_box(ui, theme, &t!("Angle"), |ui| {
         let width = ui.available_width();
         widgets::field_label(ui, theme, &t!("Type:"));
@@ -190,8 +144,29 @@ fn angle_box(ui: &mut egui::Ui, theme: &Theme, draft: &mut Units) {
                 ui.selectable_value(&mut draft.angle_precision, precision, label);
             }
         });
-        ui.checkbox(&mut draft.clockwise, t!("Clockwise"));
+        ui.add_space(4.0);
+        units_compass::turn_buttons(ui, theme, &mut draft.clockwise);
+        widgets::field_label(ui, theme, &t!("Angle 0 direction:"));
+        ui.vertical_centered(|ui| {
+            units_compass::compass(ui, theme, &mut draft.base_angle, custom);
+        });
+        ui.checkbox(custom, t!("Custom angle"));
+        let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        let layout = egui::Layout::right_to_left(egui::Align::Center);
+        ui.add_enabled_ui(*custom, |ui| {
+            ui.allocate_ui_with_layout(size, layout, |ui| {
+                let tip = t!("Pick the direction with two points in the drawing");
+                pick = widgets::secondary_button(ui, theme, &t!("Pick"))
+                    .on_hover_text(tip)
+                    .clicked();
+                let mut degrees = draft.base_angle.to_degrees();
+                let room = ui.available_width();
+                widgets::number_field_width(ui, theme, &mut degrees, "\u{b0}", 1.0, room);
+                draft.base_angle = degrees.rem_euclid(360.0).to_radians();
+            });
+        });
     });
+    pick
 }
 
 fn insertion_box(ui: &mut egui::Ui, theme: &Theme, draft: &mut Units) {

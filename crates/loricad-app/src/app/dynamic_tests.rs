@@ -49,7 +49,6 @@ fn app() -> LoriCADApp {
         plugin_bindings: Default::default(),
         plugin_events: Default::default(),
         plugin_icons: Default::default(),
-        units_direction: None,
         linetype_draft: None,
         text_style_draft: None,
         text_style_new: None,
