@@ -2702,6 +2702,7 @@
 "A linetype that is in use, or one of the three built in, cannot be deleted": "Un type de ligne en cours d'utilisation, ou l'un des trois types intégrés, ne peut pas être supprimé"
 "Global scale factor:": "Facteur d'échelle global :"
 "Linetype Manager": "Gestionnaire des types de ligne"
+"Manage Linetypes...": "Gérer les types de ligne..."
 "Load...": "Charger..."
 "%{count} with text or shapes will be drawn as plain dashes.": "%{count} avec texte ou formes seront dessinés en simples tirets."
 "File...": "Fichier..."

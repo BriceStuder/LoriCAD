@@ -108,8 +108,10 @@ impl LoriCADApp {
                 let flown = crate::ribbon_slots::show(ui, &self.theme, &self.state, slots, layer);
                 edit = flown.or(inline);
             });
-        if let Some(edit) = edit {
-            self.state.apply_slot_edit(edit);
+        match edit {
+            Some(crate::ribbon_slots::SlotEdit::Command(id)) => self.run(id),
+            Some(edit) => self.state.apply_slot_edit(edit),
+            None => {}
         }
         if let Some(id) = clicked.or(quick) {
             self.run(id);
