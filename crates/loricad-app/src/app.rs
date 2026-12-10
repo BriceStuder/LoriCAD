@@ -53,6 +53,7 @@ mod page_setup_dialog;
 mod panels;
 mod plot_dialog;
 mod plot_start;
+mod plugin_form;
 mod plugin_panels;
 mod plugins_update;
 mod power_select_dialog;
@@ -112,6 +113,8 @@ pub struct LoriCADApp {
     plugin_env: crate::plugins::Env,
     /// The plugin commands the ribbon's Plugins tab was built for.
     ribbon_plugins: Vec<crate::plugins::ribbon::Declared>,
+    /// The plugin form being filled in: its serial and the items as edited.
+    plugin_form: Option<(u64, Vec<loricad_api::plugin_ops::PanelItem>)>,
     /// Tells the plugins that subscribed what changed on screen.
     plugin_events: crate::plugins::events::Watcher,
     plugin_icons: std::cell::RefCell<crate::plugins::icons::Icons>,
@@ -233,6 +236,7 @@ impl LoriCADApp {
             )),
             plugin_env: crate::plugins::Env::detect(),
             ribbon_plugins: Vec::new(),
+            plugin_form: None,
             plugin_events: Default::default(),
             plugin_icons: Default::default(),
             units_direction: None,

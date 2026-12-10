@@ -1794,6 +1794,22 @@ needs `@loricad.on("panel.clicked")` to hear it. The Python side is
 change: a layout holding the tab shows its "No plugin has a panel" message until
 a plugin has one.
 
+Stage 6e (`plugins/form.rs`, `app/plugin_form.rs`): **forms**. A running command
+calls `cmd.form(title, items, buttons=None)` (`plugin.form`): a dialog the app
+draws over the drawing, which the command's thread waits on, polling every
+quarter of a second so cancelling the command takes the form down
+(`call.rs::form`). It takes the panel items except `button` (the form has its own
+buttons, one to four, the last the default and taken by Enter; OK and Cancel when
+none are given), checked by the same `check_items` as a panel. The `FormSlot` on
+the plugin's `Port` holds the one open form; `Hub::open_form` finds it and
+`plugin_form_window` draws it with `widgets::dialog`, keeping the user's edits in
+a draft until a button is pressed, then answers with the button and the edited
+items. The plugin gets `(button, values)`: the label of the button pressed, or
+`None` when the form was closed with Esc or the X, and every control's value by
+id. A form is not a cancel: the plugin decides what closing it means. It is
+modal in the sense that its command waits, not that the window blocks input
+elsewhere, and it does not pop out as an OS window.
+
 Stage 6d (`loricad-core/src/ext_data.rs`, `loricad-commands/src/ext_action.rs`,
 `loricad-files/src/native/groups.rs`, `plugins/call.rs`): **extension data**.
 A plugin keeps any JSON (up to 64 KiB, as text) on an object, under its own

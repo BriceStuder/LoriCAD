@@ -10,6 +10,7 @@ use super::port::Port;
 
 mod panels;
 pub use panels::PanelState;
+pub(super) use panels::{check_items, controls};
 
 /// A command a plugin registered.
 #[derive(Clone)]
@@ -124,6 +125,13 @@ impl Hub {
     }
 
     /// A plugin stopped: its commands go, and it hears nothing more.
+    /// The form a running command is waiting on, with the plugin that opened it.
+    pub fn open_form(&self) -> Option<(Arc<Port>, super::form::FormView)> {
+        self.lock()
+            .iter()
+            .find_map(|c| c.port.form.view().map(|v| (Arc::clone(&c.port), v)))
+    }
+
     pub fn remove_port(&self, id: &str) {
         self.lock().retain(|c| c.port.id != id);
         self.listeners().retain(|p| p.id != id);

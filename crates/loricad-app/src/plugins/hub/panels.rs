@@ -45,7 +45,7 @@ fn control(item: &PanelItem) -> Option<(&str, Value)> {
 }
 
 /// Every control in `items`, rows included.
-fn controls(items: &[PanelItem]) -> Vec<(&str, Value)> {
+pub(in crate::plugins) fn controls(items: &[PanelItem]) -> Vec<(&str, Value)> {
     let mut found = Vec::new();
     for item in items {
         match item {
@@ -211,6 +211,31 @@ fn settle(items: &mut [PanelItem]) {
     }
 }
 
+/// Check the items of a panel or a form and settle their values; the
+/// controls' ids with the values they were sent with.
+pub(in crate::plugins) fn check_items(
+    items: &mut [PanelItem],
+) -> Result<Vec<(String, Value)>, ApiError> {
+    if count(items) > PANEL_ITEMS_MAX {
+        return Err(refuse(format!(
+            "A panel has at most {PANEL_ITEMS_MAX} items."
+        )));
+    }
+    if let Some(why) = items.iter().find_map(|i| problem(i, false)) {
+        return Err(refuse(why));
+    }
+    settle(items);
+    let declared: Vec<(String, Value)> = controls(items)
+        .into_iter()
+        .map(|(i, v)| (i.to_string(), v))
+        .collect();
+    let mut seen = std::collections::HashSet::new();
+    if !declared.iter().all(|(i, _)| seen.insert(i.as_str())) {
+        return Err(refuse("Two controls in a panel have the same id."));
+    }
+    Ok(declared)
+}
+
 impl Hub {
     pub(in crate::plugins) fn panel_list(&self) -> MutexGuard<'_, Vec<PanelState>> {
         self.panels.lock().unwrap_or_else(|e| e.into_inner())
@@ -233,25 +258,9 @@ impl Hub {
                 "A title is 1 to {PANEL_TITLE_MAX} characters."
             )));
         }
-        if count(&args.items) > PANEL_ITEMS_MAX {
-            return Err(refuse(format!(
-                "A panel has at most {PANEL_ITEMS_MAX} items."
-            )));
-        }
-        if let Some(why) = args.items.iter().find_map(|i| problem(i, false)) {
-            return Err(refuse(why));
-        }
         let mut items = args.items;
+        let declared = check_items(&mut items)?;
         let id_copy = id.clone();
-        settle(&mut items);
-        let declared: Vec<(String, Value)> = controls(&items)
-            .into_iter()
-            .map(|(i, v)| (i.to_string(), v))
-            .collect();
-        let mut seen = std::collections::HashSet::new();
-        if !declared.iter().all(|(i, _)| seen.insert(i.as_str())) {
-            return Err(refuse("Two controls in a panel have the same id."));
-        }
         let mut panels = self.panel_list();
         let known = panels
             .iter()

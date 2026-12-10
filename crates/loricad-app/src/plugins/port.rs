@@ -46,6 +46,8 @@ pub enum What {
     /// Keep (or, with `None`, forget) it, when the command finishes.
     ExtSet(WireId, Option<Value>),
     Say(String),
+    /// Show a form and wait for the user to answer it.
+    Form(loricad_api::plugin_ops::FormArgs),
     /// The function ended; with its error, if it failed.
     Finish(Option<String>),
 }
@@ -74,6 +76,8 @@ pub struct Port {
     pub can_write: bool,
     /// It may read drawings, so it may hear about them.
     pub can_read: bool,
+    /// The form the plugin has open, if any.
+    pub form: super::form::FormSlot,
     state: Mutex<State>,
     wake: Condvar,
 }
@@ -94,6 +98,7 @@ impl Port {
             name: name.to_owned(),
             can_write,
             can_read: false,
+            form: super::form::FormSlot::default(),
             state: Mutex::default(),
             wake: Condvar::new(),
         }

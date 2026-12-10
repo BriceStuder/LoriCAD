@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use loricad_api::plugin_ops::{
-    self as ops, AddArgs, ExtGetArgs, ExtSetArgs, FinishArgs, NextCallArgs, PanelRemoveArgs,
-    PanelSetArgs, PromptArgs, RegisterArgs, SayArgs, SubscribeArgs, ENTITIES_MAX,
+    self as ops, AddArgs, ExtGetArgs, ExtSetArgs, FinishArgs, FormArgs, NextCallArgs,
+    PanelRemoveArgs, PanelSetArgs, PromptArgs, RegisterArgs, SayArgs, SubscribeArgs, ENTITIES_MAX,
     NEXT_CALL_WAIT_MAX_MS,
 };
 use loricad_api::{ApiError, ErrorCode, Request, Response};
@@ -103,6 +103,11 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
                 ));
             }
             port.step(args.call_id, What::ExtSet(args.entity_id, args.value))
+        }
+        ops::FORM => {
+            let args: FormArgs = arguments(request)?;
+            let args = super::form::check(args)?;
+            port.step(args.call_id, What::Form(args))
         }
         ops::SAY => {
             let args: SayArgs = arguments(request)?;

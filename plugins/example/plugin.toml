@@ -1,12 +1,12 @@
 # The example plugin that ships with LoriCAD. Copy this folder to start your own.
 format = 1
 id = "example"
-name = "Example: rays and stars"
+name = "Example: rays, stars and targets"
 version = "1.0.0"
 api = 1
 entry = "main.py"
 author = "LoriCAD project"
-description = "Adds RAYS and STAR, two small drawing commands that show how a plugin asks for points, distances and numbers."
+description = "Adds RAYS, STAR and TARGET, three small drawing commands that show how a plugin asks for points, distances, numbers and a form."
 licence = "GPL-3.0-or-later"
 repository = "https://github.com/OpenEngineeringSoftware/LoriCAD"
 icon = "icon.png"
@@ -24,6 +24,13 @@ size = "large"
 [[ribbon]]
 command = "STAR"
 label = "Star"
+tab = "Example"
+panel = "Shapes"
+size = "large"
+
+[[ribbon]]
+command = "TARGET"
+label = "Target"
 tab = "Example"
 panel = "Shapes"
 size = "large"
