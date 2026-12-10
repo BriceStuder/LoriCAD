@@ -36,6 +36,8 @@ pub struct Hub {
     pub(super) new_tabs: TabList,
     pub(super) removed_tabs: TabList,
     commands: Mutex<Vec<Registered>>,
+    /// The aliases and shortcuts the plugins that are on may use.
+    bindings: Mutex<super::Bindings>,
     /// Plugins that asked to hear about events.
     listeners: Mutex<Vec<Arc<Port>>>,
     /// Text the ribbon needs for the rest of the run, kept once each however
@@ -124,7 +126,6 @@ impl Hub {
         self.lock().iter().find(|c| c.name == typed).cloned()
     }
 
-    /// A plugin stopped: its commands go, and it hears nothing more.
     /// The form a running command is waiting on, with the plugin that opened it.
     pub fn open_form(&self) -> Option<(Arc<Port>, super::form::FormView)> {
         self.lock()
@@ -132,6 +133,33 @@ impl Hub {
             .find_map(|c| c.port.form.view().map(|v| (Arc::clone(&c.port), v)))
     }
 
+    /// Replace the aliases and shortcuts plugins may use.
+    pub fn set_bindings(&self, bindings: super::Bindings) {
+        *self.bindings.lock().unwrap_or_else(|e| e.into_inner()) = bindings;
+    }
+
+    /// The command a plugin's alias `typed` names, if that plugin is running.
+    pub fn find_alias(&self, typed: &str) -> Option<Registered> {
+        let typed = typed.trim().to_uppercase();
+        let command = {
+            let bindings = self.bindings.lock().unwrap_or_else(|e| e.into_inner());
+            bindings
+                .aliases
+                .iter()
+                .find(|(n, _)| *n == typed)?
+                .1
+                .clone()
+        };
+        self.find(&command)
+    }
+
+    /// The keys plugins may use and the command each runs.
+    pub fn shortcuts(&self) -> Vec<(eframe::egui::KeyboardShortcut, String)> {
+        let bindings = self.bindings.lock().unwrap_or_else(|e| e.into_inner());
+        bindings.shortcuts.clone()
+    }
+
+    /// A plugin stopped: its commands go, and it hears nothing more.
     pub fn remove_port(&self, id: &str) {
         self.lock().retain(|c| c.port.id != id);
         self.listeners().retain(|p| p.id != id);
@@ -186,6 +214,21 @@ mod tests {
 
     fn port(id: &str) -> Arc<Port> {
         Arc::new(Port::new(id, id, true))
+    }
+
+    #[test]
+    fn an_alias_finds_its_command_only_while_the_plugin_runs() {
+        let hub = Hub::default();
+        let mut bindings = crate::plugins::Bindings::default();
+        bindings.aliases.push(("RY".into(), "HELLO".into()));
+        hub.set_bindings(bindings);
+        assert!(hub.find_alias("ry").is_none(), "not running yet");
+        let p = port("a");
+        hub.register(&p, "hello", "Say hello").unwrap();
+        assert_eq!(hub.find_alias("Ry").unwrap().name, "HELLO");
+        assert!(hub.find_alias("other").is_none());
+        hub.remove_port("a");
+        assert!(hub.find_alias("ry").is_none());
     }
 
     #[test]

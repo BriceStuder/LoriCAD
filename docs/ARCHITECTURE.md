@@ -1810,6 +1810,26 @@ id. A form is not a cancel: the plugin decides what closing it means. It is
 modal in the sense that its command waits, not that the window blocks input
 elsewhere, and it does not pop out as an OS window.
 
+Stage 6f (`plugins/binding_decl.rs`, `plugins/bindings.rs`,
+`app/plugin_bindings.rs`): **aliases and shortcuts**. `plugin.toml` takes
+`[[alias]]` records (`name`, `command`: letters, digits, `-` and `_`, starting with
+a letter, up to 16) and `[[shortcut]]` records (`keys` such as `Ctrl+Alt+R` or `F9`,
+`command`; a bare letter is refused because it would be typed into a field), up to
+32 of each, checked when the manifest is read. `update_plugin_bindings` (once a
+frame, cheap unless the plugins on or the user's aliases changed) lists what the
+plugins that are on want and `resolve` drops every one that clashes, never taking
+a name or key over: for a name, the built-in command names and aliases in the
+language in use and in English, the user's own aliases, the system variables and
+commands plugins have registered; for keys, the shortcut table and Ctrl+C, X and V;
+and between plugins, the one listed first wins. Each refusal is said on the command
+line ("Plugin example: the alias L is already used, so it was not set."). The kept
+ones are in the `Hub` (`set_bindings`). Typing an alias runs the command after the
+built-in names and system variables are tried and before plugin command names
+(`Hub::find_alias`); a shortcut is tried after the built-in ones, only while no
+command is running, and runs the command as a ribbon button does. Both do nothing
+until the plugin has registered the command. They are not offered in the command
+line's suggestions.
+
 Stage 6d (`loricad-core/src/ext_data.rs`, `loricad-commands/src/ext_action.rs`,
 `loricad-files/src/native/groups.rs`, `plugins/call.rs`): **extension data**.
 A plugin keeps any JSON (up to 64 KiB, as text) on an object, under its own

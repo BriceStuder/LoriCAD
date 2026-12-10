@@ -35,6 +35,16 @@ tab = "Example"
 panel = "Shapes"
 size = "large"
 
+# A short name for the command line, and a key. A name or key the program or another plugin
+# already uses is refused (the command line says so), never taken over.
+[[alias]]
+name = "RY"
+command = "RAYS"
+
+[[shortcut]]
+keys = "Ctrl+Alt+R"
+command = "RAYS"
+
 # What it asks to do. It draws, so it needs write; it reads nothing and opens no files.
 [permissions]
 write = true
