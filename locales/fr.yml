@@ -2575,6 +2575,7 @@
 "Folders": "Dossiers"
 "For PDF and SVG plots of a new drawing, and of a drawing whose printer is not on this computer.": "Pour les tracés PDF et SVG d'un nouveau dessin, et quand l'imprimante est introuvable."
 "Grid spacing": "Espacement de la grille"
+"Between %{min} and %{max} mm.": "Entre %{min} et %{max} mm."
 "Grip size": "Taille des poignées"
 "Show grips for up to": "Afficher les poignées jusqu'à"
 "objects": "objets"
