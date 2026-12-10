@@ -424,4 +424,5 @@ fn files(
             .color(theme.colors.text_weak),
         );
     });
+    crate::file_types::card(ui, theme);
 }
