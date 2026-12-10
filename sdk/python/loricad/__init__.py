@@ -93,6 +93,8 @@ SCOPES = {
     "plugin.panel_set": _READ,
     "plugin.panel_remove": _READ,
     "plugin.form": _READ,
+    "plugin.status_set": _READ,
+    "plugin.status_remove": _READ,
     "selection.set": "ui.selection",
     "selection.request": "ui.selection",
     "commands.invoke": "command.invoke",
@@ -536,6 +538,19 @@ def set_panel(panel_id, title, items, tab=False):
     change it. A plugin may have 8 panels of 100 items.
     """
     call("plugin.panel_set", panel=panel_id, title=title, items=list(items), tab=bool(tab))
+
+
+def set_status(item_id, text, tooltip="", command=None):
+    """Keep ``text`` (up to 40 characters) in the status bar, at the right, under
+    ``item_id``; set it again to change it. ``tooltip`` shows on hover. Clicking
+    it runs your command named ``command``, or, without one, sends you
+    ``status.clicked`` with ``{"item": item_id}``. Up to four items a plugin."""
+    call("plugin.status_set", item=item_id, text=str(text), tooltip=tooltip, command=command)
+
+
+def remove_status(item_id):
+    """Take a status bar item away."""
+    call("plugin.status_remove", item=item_id)
 
 
 def remove_panel(panel_id):

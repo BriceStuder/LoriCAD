@@ -25,6 +25,13 @@ pub const EXT_SET: &str = "plugin.ext_set";
 pub const EXT_SETS_MAX: usize = 10_000;
 
 pub const FORM: &str = "plugin.form";
+pub const STATUS_SET: &str = "plugin.status_set";
+pub const STATUS_REMOVE: &str = "plugin.status_remove";
+
+/// Status bar items one plugin may have, and the longest text and tooltip.
+pub const STATUS_ITEMS_MAX: usize = 4;
+pub const STATUS_TEXT_MAX: usize = 40;
+pub const STATUS_TIP_MAX: usize = 200;
 pub const PANEL_SET: &str = "plugin.panel_set";
 pub const PANEL_REMOVE: &str = "plugin.panel_remove";
 
@@ -62,6 +69,8 @@ pub const EVENTS: &[&str] = &[
     // own panels (a checkbox at once, a text field on Enter or when it loses
     // focus, a number or slider when the drag or the edit ends)
     "panel.changed",
+    // { item }: a status bar item of the plugin that has no command was clicked
+    "status.clicked",
 ];
 /// Events kept for a plugin that is busy; the oldest go first.
 pub const EVENTS_QUEUE_MAX: usize = 256;
@@ -190,6 +199,28 @@ pub struct PanelSetArgs {
     /// Give the panel a dock tab of its own instead of a section in Plugin Panels.
     #[serde(default)]
     pub tab: bool,
+}
+
+/// An item a plugin keeps in the status bar, at the right: some text, with a
+/// tooltip, that the plugin changes by setting it again.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatusSetArgs {
+    /// The plugin's own name for it (the same rules as a panel id).
+    pub item: String,
+    pub text: String,
+    #[serde(default)]
+    pub tooltip: String,
+    /// A command of the plugin to run when the item is clicked; without one
+    /// the plugin is told `status.clicked`.
+    #[serde(default)]
+    pub command: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatusRemoveArgs {
+    pub item: String,
 }
 
 /// A form: a dialog the app draws over the drawing for a running command, which
