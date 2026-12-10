@@ -160,7 +160,7 @@ fn drafting_left(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         });
         let (min, max) = GRID_SPACING_RANGE;
         ui.label(
-            egui::RichText::new(format!("Between {min} and {max} mm."))
+            egui::RichText::new(t!("Between %{min} and %{max} mm.", min = min, max = max))
                 .size(theme.font_size_small)
                 .color(theme.colors.text_weak),
         );
