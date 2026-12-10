@@ -24,6 +24,7 @@ pub const EXT_SET: &str = "plugin.ext_set";
 /// Most extension-data changes one command may make.
 pub const EXT_SETS_MAX: usize = 10_000;
 
+pub const FORM: &str = "plugin.form";
 pub const PANEL_SET: &str = "plugin.panel_set";
 pub const PANEL_REMOVE: &str = "plugin.panel_remove";
 
@@ -34,6 +35,8 @@ pub const PANEL_ITEMS_MAX: usize = 100;
 pub const PANEL_TEXT_MAX: usize = 2000;
 pub const PANEL_ID_MAX: usize = 40;
 pub const PANEL_TITLE_MAX: usize = 40;
+/// Buttons on a form, and the longest button label (`LABEL_MAX`).
+pub const FORM_BUTTONS_MAX: usize = 4;
 /// Choices in a dropdown, and controls in a row.
 pub const PANEL_OPTIONS_MAX: usize = 100;
 pub const PANEL_ROW_MAX: usize = 8;
@@ -187,6 +190,20 @@ pub struct PanelSetArgs {
     /// Give the panel a dock tab of its own instead of a section in Plugin Panels.
     #[serde(default)]
     pub tab: bool,
+}
+
+/// A form: a dialog the app draws over the drawing for a running command, which
+/// waits until the user presses a button or closes it. It holds the same items
+/// as a panel except buttons (the form has its own).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FormArgs {
+    pub call_id: u64,
+    pub title: String,
+    pub items: Vec<PanelItem>,
+    /// Left to right, the last one the default (Enter). Empty means OK and Cancel.
+    #[serde(default)]
+    pub buttons: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

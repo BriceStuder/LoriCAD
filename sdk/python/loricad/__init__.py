@@ -92,6 +92,7 @@ SCOPES = {
     "plugin.ext_set": _READ,
     "plugin.panel_set": _READ,
     "plugin.panel_remove": _READ,
+    "plugin.form": _READ,
     "selection.set": "ui.selection",
     "selection.request": "ui.selection",
     "commands.invoke": "command.invoke",
@@ -307,6 +308,21 @@ class Command:
     def get_keyword(self, message, keywords, default=None):
         """Ask the user to pick one of ``keywords``; returns the chosen one."""
         return self._ask("keyword", message, keywords=list(keywords), default=default)["keyword"]
+
+    def form(self, title, items, buttons=None):
+        """Show a form and wait for the user to answer it. ``items`` are the
+        panel items (``checkbox``, ``text_input``, ``number``, ``slider``,
+        ``dropdown``, ``heading``, ``text``, ``value``, ``progress``, ``row``,
+        ``separator``; not ``button``); ``buttons`` are the labels, left to
+        right, the last one the default (Enter); the default is OK and Cancel.
+        Returns ``(button, values)``: the label of the button pressed, or
+        ``None`` when the form was closed with Esc, and a dict of every
+        control's value by id."""
+        reply = self._connection.call(
+            "plugin.form",
+            {"call_id": self._id, "title": title, "items": list(items), "buttons": buttons or []},
+        )
+        return reply["button"], reply["values"]
 
     def say(self, text):
         """Print a line on the command line."""

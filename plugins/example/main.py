@@ -1,4 +1,4 @@
-"""The example plugin: two commands that draw from a few answers.
+"""The example plugin: three commands that draw from a few answers.
 
 A plugin is a Python program the app starts. It registers commands with
 @loricad.command, and each one is a function that gets a `cmd` to ask the user
@@ -44,6 +44,31 @@ def star(cmd):
         angle = math.pi / 2 + math.pi * i / points
         corners.append((centre.x + radius * math.cos(angle), centre.y + radius * math.sin(angle)))
     cmd.add_polyline(corners, closed=True)
+
+
+@loricad.command("TARGET", "Draw a target")
+def target(cmd):
+    # A form asks for several answers at once; it waits until a button is pressed.
+    button, values = cmd.form(
+        "Target",
+        [
+            loricad.number("rings", "Rings", 4, min=1, max=50),
+            loricad.number("gap", "Gap between rings", 5.0, min=0.1),
+            loricad.checkbox("cross", "Add crosshairs", True),
+        ],
+        buttons=["Cancel", "Draw"],
+    )
+    if button != "Draw":
+        return
+    centre = cmd.get_point("Centre of the target")
+    gap = values["gap"]
+    rings = int(values["rings"])
+    for i in range(1, rings + 1):
+        cmd.add_circle(centre, gap * i)
+    if values["cross"]:
+        reach = gap * rings * 1.2
+        cmd.add_line((centre.x - reach, centre.y), (centre.x + reach, centre.y))
+        cmd.add_line((centre.x, centre.y - reach), (centre.x, centre.y + reach))
 
 
 # Hand over to the app: this serves the commands until the app stops the plugin.
