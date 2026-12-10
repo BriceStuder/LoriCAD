@@ -10,7 +10,7 @@ use loricad_api::plugin_ops::{
 use loricad_api::ApiError;
 use serde_json::{json, Value};
 
-use super::{refuse, Hub, TabList};
+use super::{refuse, Hub};
 use crate::plugins::port::Port;
 
 /// A panel a plugin put in the Plugin Panels dock tab.
@@ -25,6 +25,9 @@ pub struct PanelState {
     pub items: Vec<PanelItem>,
     /// Whether it has a dock tab of its own.
     pub tab: bool,
+    /// Whether it is a window of its own, and whether that window is open.
+    pub window: bool,
+    pub open: bool,
     /// What the plugin last said each control's value was, by control id, to
     /// tell a changed value from one it merely sent again.
     declared: Vec<(String, Value)>,
@@ -258,6 +261,9 @@ impl Hub {
                 "A title is 1 to {PANEL_TITLE_MAX} characters."
             )));
         }
+        if args.tab && args.window {
+            return Err(refuse("A panel is a tab or a window, not both."));
+        }
         let mut items = args.items;
         let declared = check_items(&mut items)?;
         let id_copy = id.clone();
@@ -284,21 +290,29 @@ impl Hub {
                 }
             }
         }
+        // A window the user closed stays closed when the plugin refreshes it.
+        let open = !known.is_some_and(|i| panels[i].window && !panels[i].open);
         let state = PanelState {
             port: Arc::clone(port),
             id,
             title,
             items,
             tab: args.tab,
+            window: args.window,
+            open,
             declared,
         };
         let wants_tab = args.tab && !known.is_some_and(|i| panels[i].tab);
         match known {
             Some(i) => panels[i] = state,
             None => {
+                // A window of its own does not open the shared tab.
+                let shared = !args.window;
                 panels.push(state);
-                self.new_panel
-                    .store(true, std::sync::atomic::Ordering::Relaxed);
+                if shared {
+                    self.new_panel
+                        .store(true, std::sync::atomic::Ordering::Relaxed);
+                }
             }
         }
         if wants_tab {
@@ -349,21 +363,6 @@ impl Hub {
         }
     }
 
-    fn tab_list<'a>(&self, list: &'a TabList) -> MutexGuard<'a, Vec<(String, String)>> {
-        list.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// The panels that asked for a tab of their own since this was last asked,
-    /// as (plugin id, panel id).
-    pub fn take_new_tabs(&self) -> Vec<(String, String)> {
-        std::mem::take(&mut *self.tab_list(&self.new_tabs))
-    }
-
-    /// The tabbed panels a plugin took away since this was last asked.
-    pub fn take_removed_tabs(&self) -> Vec<(String, String)> {
-        std::mem::take(&mut *self.tab_list(&self.removed_tabs))
-    }
-
     /// The panel `panel` of plugin `plugin`, if it is up now.
     pub fn panel(&self, plugin: &str, panel: &str) -> Option<PanelState> {
         self.panel_list()
@@ -403,6 +402,7 @@ mod tests {
                 title: title.into(),
                 items,
                 tab: false,
+                window: false,
             },
         )
         .is_ok()
@@ -471,6 +471,42 @@ mod tests {
     }
 
     #[test]
+    fn a_window_closed_by_the_user_stays_closed_until_shown_again() {
+        let hub = Hub::default();
+        let p = port("a");
+        let window = |hub: &Hub, window: bool, tab: bool| {
+            hub.panel_set(
+                &p,
+                PanelSetArgs {
+                    panel: "w".into(),
+                    title: "W".into(),
+                    items: vec![],
+                    tab,
+                    window,
+                },
+            )
+        };
+        assert!(window(&hub, true, true).is_err(), "a tab or a window");
+        window(&hub, true, false).unwrap();
+        assert!(hub.panel("a", "w").unwrap().open);
+        hub.panel_close(&p, "w");
+        assert!(!hub.panel("a", "w").unwrap().open);
+        window(&hub, true, false).unwrap();
+        assert!(
+            !hub.panel("a", "w").unwrap().open,
+            "a refresh keeps it closed"
+        );
+        hub.panel_show(&p, "w");
+        assert!(hub.panel("a", "w").unwrap().open);
+        // Closing tells the plugin once, and only for a window.
+        p.subscribe(vec!["panel.closed".into()]);
+        hub.panel_close(&p, "w");
+        hub.panel_close(&p, "w");
+        assert!(p.next(std::time::Duration::from_millis(10)).is_some());
+        assert!(p.next(std::time::Duration::from_millis(10)).is_none());
+    }
+
+    #[test]
     fn a_tabbed_panel_is_announced_once_and_its_removal_is_reported() {
         let hub = Hub::default();
         let p = port("a");
@@ -482,6 +518,7 @@ mod tests {
                     title: "T".into(),
                     items: vec![],
                     tab,
+                    window: false,
                 },
             )
             .unwrap()

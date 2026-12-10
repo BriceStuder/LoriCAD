@@ -8,6 +8,7 @@ use loricad_api::{ApiError, ErrorCode};
 
 use super::port::Port;
 
+mod panel_places;
 mod panels;
 mod status;
 pub use panels::PanelState;

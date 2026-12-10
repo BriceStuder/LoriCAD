@@ -92,6 +92,7 @@ SCOPES = {
     "plugin.ext_set": _READ,
     "plugin.panel_set": _READ,
     "plugin.panel_remove": _READ,
+    "plugin.panel_show": _READ,
     "plugin.form": _READ,
     "plugin.status_set": _READ,
     "plugin.status_remove": _READ,
@@ -501,7 +502,7 @@ def row(*items):
     return {"type": "row", "items": list(items)}
 
 
-def set_panel(panel_id, title, items, tab=False):
+def set_panel(panel_id, title, items, tab=False, window=False):
     """Show (or replace) a panel of your own in LoriCAD's Plugin Panels tab::
 
         loricad.set_panel("tools", "Tools", [
@@ -533,11 +534,30 @@ def set_panel(panel_id, title, items, tab=False):
     shared Plugin Panels tab, which then only lists it with a Show button. The
     tab goes when the plugin calls ``remove_panel`` or is switched off.
 
+    With ``window=True`` the panel is a window of its own over the drawing that the
+    user can move and close; it does not stop anything, so the drawing and the
+    command line keep working while it is open. Closing it sends ``panel.closed``
+    (``event.data["panel"]``); setting the panel again keeps it closed, and
+    ``show_panel(panel_id)`` (or the Show button in Plugin Panels) opens it again.
+    A panel is a tab or a window, not both.
+
     Call it again to change what is shown. A control keeps what the user did
     to it when you send the value you sent before; send a different value to
     change it. A plugin may have 8 panels of 100 items.
     """
-    call("plugin.panel_set", panel=panel_id, title=title, items=list(items), tab=bool(tab))
+    call(
+        "plugin.panel_set",
+        panel=panel_id,
+        title=title,
+        items=list(items),
+        tab=bool(tab),
+        window=bool(window),
+    )
+
+
+def show_panel(panel_id):
+    """Open the window of one of this plugin's panels again after the user closed it."""
+    call("plugin.panel_show", panel=panel_id)
 
 
 def set_status(item_id, text, tooltip="", command=None):
