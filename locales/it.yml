@@ -2493,6 +2493,7 @@
 
 # Command Alias Editor
 "$ALIASES": "ALIASES"
+"Aliases": "Alias"
 
 # Theme tab
 "Appearance": "Aspetto"
