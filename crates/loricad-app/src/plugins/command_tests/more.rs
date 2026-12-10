@@ -131,6 +131,27 @@ fn a_plugin_hears_the_controls_in_its_panel() {
     });
 }
 
+const TABBED: &str = r#"
+import loricad
+
+loricad.set_panel("wide", "Wide panel", [loricad.text("hello")], tab=True)
+loricad.run()
+"#;
+
+#[test]
+fn a_plugin_can_ask_for_a_tab_of_its_own() {
+    let Some(rig) = rig("tabbed", "", TABBED) else {
+        return;
+    };
+    let hub = Arc::clone(&rig.state.automation.plugin_hub);
+    until("the panel", || !hub.panels().is_empty());
+    assert_eq!(
+        hub.take_new_tabs(),
+        vec![("plug".to_string(), "wide".to_string())]
+    );
+    assert!(hub.panel("plug", "wide").unwrap().tab);
+}
+
 // The first object of a new drawing has id 0, which the scripts name.
 const KEEPS: &str = r#"
 import loricad

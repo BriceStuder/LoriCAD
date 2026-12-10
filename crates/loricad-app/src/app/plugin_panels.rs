@@ -8,6 +8,7 @@ use loricad_ui::Theme;
 use serde_json::{json, Value};
 
 use super::panels::PanelViewer;
+use crate::dock::{LayoutRequest, PanelTab, PluginTab};
 use crate::plugins::{Hub, PanelState};
 
 impl PanelViewer<'_> {
@@ -24,7 +25,7 @@ impl PanelViewer<'_> {
             );
             return;
         }
-        for panel in &panels {
+        for panel in panels.iter().filter(|p| !p.tab) {
             let header = format!("{} · {}", panel.port.name, panel.title);
             egui::CollapsingHeader::new(header)
                 .id_salt((&panel.port.id, &panel.id))
@@ -34,6 +35,48 @@ impl PanelViewer<'_> {
                         draw(ui, self.theme, &hub, panel, item);
                     }
                 });
+        }
+        // A panel with a tab of its own can be brought back here after the tab is closed.
+        for panel in panels.iter().filter(|p| p.tab) {
+            ui.horizontal(|ui| {
+                ui.label(format!("{} · {}", panel.port.name, panel.title));
+                if loricad_ui::widgets::secondary_button(ui, self.theme, &rust_i18n::t!("Show"))
+                    .clicked()
+                {
+                    let tab = PluginTab::new(&panel.port.id, &panel.id);
+                    self.state.layout_request = Some(LayoutRequest::Show(PanelTab::Plugin(tab)));
+                }
+            });
+        }
+    }
+
+    /// The title of a plugin's own tab: the panel's, or its id while the plugin
+    /// is not running.
+    pub(super) fn plugin_tab_title(&self, tab: PluginTab) -> String {
+        match self
+            .state
+            .automation
+            .plugin_hub
+            .panel(tab.plugin, tab.panel)
+        {
+            Some(panel) => panel.title,
+            None => tab.panel.to_string(),
+        }
+    }
+
+    /// A plugin panel that has a tab of its own: the same items, with no header.
+    pub(super) fn plugin_tab(&mut self, ui: &mut egui::Ui, tab: PluginTab) {
+        let hub = std::sync::Arc::clone(&self.state.automation.plugin_hub);
+        let Some(panel) = hub.panel(tab.plugin, tab.panel) else {
+            ui.add_space(8.0);
+            ui.label(
+                egui::RichText::new(rust_i18n::t!("This plugin is not running."))
+                    .color(self.theme.colors.text_weak),
+            );
+            return;
+        };
+        for item in &panel.items {
+            draw(ui, self.theme, &hub, &panel, item);
         }
     }
 }

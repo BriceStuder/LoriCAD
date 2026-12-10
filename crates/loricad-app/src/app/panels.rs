@@ -244,6 +244,9 @@ impl egui_dock::TabViewer for PanelViewer<'_> {
     }
 
     fn title(&mut self, tab: &mut PanelTab) -> egui::WidgetText {
+        if let PanelTab::Plugin(plugin) = tab {
+            return self.plugin_tab_title(*plugin).into();
+        }
         loricad_ui::i18n::tr(tab.title()).into()
     }
 
@@ -258,7 +261,10 @@ impl egui_dock::TabViewer for PanelViewer<'_> {
     fn scroll_bars(&self, tab: &PanelTab) -> [bool; 2] {
         [
             false,
-            matches!(tab, PanelTab::Properties | PanelTab::PluginPanels),
+            matches!(
+                tab,
+                PanelTab::Properties | PanelTab::PluginPanels | PanelTab::Plugin(_)
+            ),
         ]
     }
 
@@ -272,6 +278,7 @@ impl egui_dock::TabViewer for PanelViewer<'_> {
             PanelTab::CommandLine => self.command_line(ui),
             PanelTab::Assistant => self.assistant(ui),
             PanelTab::PluginPanels => self.plugin_panels(ui),
+            PanelTab::Plugin(plugin) => self.plugin_tab(ui, *plugin),
         }
     }
 }

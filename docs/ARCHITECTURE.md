@@ -1763,7 +1763,16 @@ keeps the user's value if the plugin sent the same `value` as last time and take
 the plugin's if it sent a different one, so a refresh never wipes an edit.
 The new items are additive, so the API version is unchanged (it is shared with the
 automation wire); a plugin that needs them states `app_version` in `plugin.toml`.
-The `Hub` keeps them (`PanelState`) and drops a plugin's panels when it stops.
+A panel set with `tab=True` gets a dock tab of its own instead of a section:
+`PanelTab::Plugin(PluginTab)` (`dock/plugin_tab.rs`) names the plugin and panel
+by `&'static str` kept for the run, so the tab stays `Copy`, and is saved in
+the layout as the two names. `update_plugin_tabs` (`app/plugins_update.rs`) adds a
+new one with `LayoutRequest::Offer` (beside Layers, only if it is nowhere yet, so a
+tab the user placed is never pulled to the front) and removes one whose panel the
+plugin removed (`Hub::take_removed_tabs`) or whose plugin is switched off. A tab
+whose plugin is not running shows "This plugin is not running."; the shared tab
+lists a tabbed panel with a Show button, to bring a closed tab back. The `Hub` keeps
+them (`PanelState`) and drops a plugin's panels when it stops.
 There is one new dock tab, `PanelTab::PluginPanels` ("Plugin Panels", placed
 beside Layers like the Assistant and Blocks), toggled by `view.plugin_panels`
 (a View tab button), which draws a collapsing section per panel, headed with

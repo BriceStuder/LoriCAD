@@ -10,7 +10,7 @@ use loricad_api::plugin_ops::{
 use loricad_api::ApiError;
 use serde_json::{json, Value};
 
-use super::{refuse, Hub};
+use super::{refuse, Hub, TabList};
 use crate::plugins::port::Port;
 
 /// A panel a plugin put in the Plugin Panels dock tab.
@@ -23,6 +23,8 @@ pub struct PanelState {
     /// What is shown now: the plugin's items with the user's changes in the
     /// controls' values.
     pub items: Vec<PanelItem>,
+    /// Whether it has a dock tab of its own.
+    pub tab: bool,
     /// What the plugin last said each control's value was, by control id, to
     /// tell a changed value from one it merely sent again.
     declared: Vec<(String, Value)>,
@@ -240,6 +242,7 @@ impl Hub {
             return Err(refuse(why));
         }
         let mut items = args.items;
+        let id_copy = id.clone();
         settle(&mut items);
         let declared: Vec<(String, Value)> = controls(&items)
             .into_iter()
@@ -277,8 +280,10 @@ impl Hub {
             id,
             title,
             items,
+            tab: args.tab,
             declared,
         };
+        let wants_tab = args.tab && !known.is_some_and(|i| panels[i].tab);
         match known {
             Some(i) => panels[i] = state,
             None => {
@@ -286,6 +291,10 @@ impl Hub {
                 self.new_panel
                     .store(true, std::sync::atomic::Ordering::Relaxed);
             }
+        }
+        if wants_tab {
+            self.tab_list(&self.new_tabs)
+                .push((port.id.clone(), id_copy));
         }
         Ok(())
     }
@@ -319,8 +328,39 @@ impl Hub {
 
     /// Take the panel away (nothing happens if there is none).
     pub fn panel_remove(&self, port: &Arc<Port>, id: &str) {
+        let mut panels = self.panel_list();
+        let had_tab = panels
+            .iter()
+            .any(|p| p.port.id == port.id && p.id == id && p.tab);
+        panels.retain(|p| !(p.port.id == port.id && p.id == id));
+        drop(panels);
+        if had_tab {
+            self.tab_list(&self.removed_tabs)
+                .push((port.id.clone(), id.to_string()));
+        }
+    }
+
+    fn tab_list<'a>(&self, list: &'a TabList) -> MutexGuard<'a, Vec<(String, String)>> {
+        list.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The panels that asked for a tab of their own since this was last asked,
+    /// as (plugin id, panel id).
+    pub fn take_new_tabs(&self) -> Vec<(String, String)> {
+        std::mem::take(&mut *self.tab_list(&self.new_tabs))
+    }
+
+    /// The tabbed panels a plugin took away since this was last asked.
+    pub fn take_removed_tabs(&self) -> Vec<(String, String)> {
+        std::mem::take(&mut *self.tab_list(&self.removed_tabs))
+    }
+
+    /// The panel `panel` of plugin `plugin`, if it is up now.
+    pub fn panel(&self, plugin: &str, panel: &str) -> Option<PanelState> {
         self.panel_list()
-            .retain(|p| !(p.port.id == port.id && p.id == id));
+            .iter()
+            .find(|p| p.port.id == plugin && p.id == panel)
+            .cloned()
     }
 
     /// The panels now, in the order they were first shown.
@@ -353,6 +393,7 @@ mod tests {
                 panel: id.into(),
                 title: title.into(),
                 items,
+                tab: false,
             },
         )
         .is_ok()
@@ -418,6 +459,39 @@ mod tests {
         assert!(set(&hub, &p, "one-too-many", "T", vec![]));
         hub.remove_port("a");
         assert!(hub.panels().is_empty());
+    }
+
+    #[test]
+    fn a_tabbed_panel_is_announced_once_and_its_removal_is_reported() {
+        let hub = Hub::default();
+        let p = port("a");
+        let tabbed = |hub: &Hub, tab: bool| {
+            hub.panel_set(
+                &p,
+                PanelSetArgs {
+                    panel: "t".into(),
+                    title: "T".into(),
+                    items: vec![],
+                    tab,
+                },
+            )
+            .unwrap()
+        };
+        tabbed(&hub, false);
+        assert!(hub.take_new_tabs().is_empty(), "no tab asked for");
+        tabbed(&hub, true);
+        assert_eq!(hub.take_new_tabs(), vec![("a".into(), "t".into())]);
+        tabbed(&hub, true);
+        assert!(hub.take_new_tabs().is_empty(), "told once");
+        assert!(hub.panel("a", "t").unwrap().tab);
+        assert!(hub.panel("b", "t").is_none());
+        hub.panel_remove(&p, "t");
+        assert_eq!(hub.take_removed_tabs(), vec![("a".into(), "t".into())]);
+        assert!(hub.take_removed_tabs().is_empty());
+        // A panel without a tab leaves nothing to report.
+        tabbed(&hub, false);
+        hub.panel_remove(&p, "t");
+        assert!(hub.take_removed_tabs().is_empty());
     }
 
     #[test]
