@@ -254,6 +254,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](layout-vpclip.svg) | `layout-vpclip.svg` | crop | viewport: Clip (Clip a viewport (VPCLIP): crop marks, as for clipping an image.) |
 | ![](layout-vpclip-delete.svg) | `layout-vpclip-delete.svg` | square-x | Remove Clipping |
 | ![](layout-tabs-new.svg) | `layout-tabs-new.svg` | plus | layout_tabs.rs (New layout, after the Model and layout tabs.) |
+| ![](manage-aliases.svg) | `manage-aliases.svg` | keyboard | Aliases |
 | ![](manage-settings.svg) | `manage-settings.svg` | settings | Settings, app/file_menu/entries.rs |
 | ![](modify-array-path.svg) | `modify-array-path.svg` | waves | Path Array |
 | ![](modify-array-polar.svg) | `modify-array-polar.svg` | refresh-ccw-dot | Polar Array |

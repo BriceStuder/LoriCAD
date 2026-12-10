@@ -497,7 +497,7 @@ reads. Code never keeps an object reference across transactions, only ids.
 optional shortcut, `enabled` and `checked` predicates. The one flag built is
 `transparent` (may run inside another command, for example zoom). Still to
 build: finer flags (document-mutating, file operation) if `transparent` proves
-too coarse. `ALIASES` opens the Command Alias Editor. Its saved profile overrides use command ids, with explicit disabled entries for removed defaults. Command dispatch and suggestions share the resulting names. Full command names remain available.
+too coarse. `ALIASES` opens the Command Alias Editor, also from the Aliases button in the Customization panel of the Manage tab. Its saved profile overrides use command ids, with explicit disabled entries for removed defaults. Command dispatch and suggestions share the resulting names. Full command names remain available.
 Shortcuts are matched by `loricad_ui::shortcuts::consume_shortcut`, where
 `Plus` also answers to `Equals` (Ctrl+= as Ctrl+Plus, as browsers do); no
 command uses a Plus shortcut now. egui's own Ctrl+Plus/Minus/0 interface zoom
