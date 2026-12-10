@@ -75,6 +75,51 @@ fn the_drawing_tab_lists_named_blocks_by_name_and_the_filter_ignores_accents_and
     assert!(names(doc, "chaise").is_empty());
 }
 
+/// `doc` with an empty block called `name`, attached as an xref.
+fn attach_xref(doc: &mut loricad_core::Document, name: &str) {
+    use loricad_core::{BlockDef, XrefDef, XrefKind, XrefPathType, XrefReport};
+    let id = doc.allocate_block_id();
+    doc.push_block(std::sync::Arc::new(BlockDef {
+        id,
+        name: name.to_owned(),
+        base: Point::default(),
+        description: String::new(),
+        unit: Default::default(),
+        entities: Vec::new(),
+        dynamic: None,
+    }));
+    doc.push_xref(XrefDef {
+        block: id,
+        path: format!("{name}.dwg"),
+        path_type: XrefPathType::Relative,
+        kind: XrefKind::Attach,
+        unloaded: false,
+        stamp: None,
+        layers: Vec::new(),
+        blocks: Vec::new(),
+        clip: None,
+        report: XrefReport::default(),
+    });
+}
+
+#[test]
+fn an_attached_xref_is_not_listed_as_a_block_nor_as_a_recent_one() {
+    let mut state = AppState::new();
+    with_block(&mut state, "Porte");
+    let mut doc = state.session().document().clone();
+    attach_xref(&mut doc, "Plan");
+    assert_eq!(names(&doc, ""), ["Porte"]);
+    let recents = [
+        recent::RecentBlock::Drawing("Plan".to_owned()),
+        recent::RecentBlock::Drawing("Porte".to_owned()),
+    ];
+    let recent: Vec<_> = lists::recent_tiles(&recents, &[], &doc)
+        .iter()
+        .map(|t| t.name().to_owned())
+        .collect();
+    assert_eq!(recent, ["Porte"]);
+}
+
 #[test]
 fn uniform_scale_makes_y_follow_x_and_an_unusable_factor_counts_as_one() {
     let mut options = InsertOptions {

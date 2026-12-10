@@ -12,13 +12,14 @@ use std::time::Duration;
 
 use loricad_api::convert::{attributes_from, entity_from_new};
 use loricad_api::ids::WireId;
-use loricad_api::plugin_ops::{PromptArgs, PromptKind, ENTITIES_MAX, EXT_SETS_MAX};
+use loricad_api::plugin_ops::{FormArgs, PromptArgs, PromptKind, ENTITIES_MAX, EXT_SETS_MAX};
 use loricad_api::write::{NewEntity, NewGeometry};
 use loricad_api::{ApiError, ErrorCode};
 use loricad_commands::{Cancelled, Editor, Options, SetExt};
 use loricad_core::{EntityId, Point, EXT_VALUE_MAX};
 use serde_json::{json, Value};
 
+use super::form;
 use super::hub::Registered;
 use super::port::{Port, Step, What};
 
@@ -106,6 +107,16 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
             let _ = reply.send(ext_set(ed, pending, id, value).map(|()| json!({})));
             Flow::Go
         }
+        What::Form(args) => match form(ed, &command.port, args) {
+            Ok(value) => {
+                let _ = reply.send(Ok(value));
+                Flow::Go
+            }
+            Err(Cancelled) => {
+                let _ = reply.send(Err(cancelled()));
+                Flow::Done(Err(Cancelled))
+            }
+        },
         What::Say(text) => {
             ed.say(text);
             let _ = reply.send(Ok(json!({})));
@@ -121,6 +132,28 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
             let done = commit(ed, label, &command.port.id, std::mem::take(pending));
             let _ = reply.send(done.map(|()| json!({ "added": count })));
             Flow::Done(Ok(()))
+        }
+    }
+}
+
+/// Show the plugin's form and wait for the answer. Cancelling the command takes
+/// the form down.
+fn form(ed: &Editor, port: &Port, args: FormArgs) -> Result<Value, Cancelled> {
+    let buttons = args.buttons.clone();
+    let answer = port.form.open(args);
+    loop {
+        match answer.recv_timeout(LOOK) {
+            Ok(answer) => return Ok(form::result(&buttons, &answer)),
+            Err(RecvTimeoutError::Timeout) => {
+                if ed.read(|_| ()).is_err() {
+                    port.form.close();
+                    return Err(Cancelled);
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => {
+                port.form.close();
+                return Err(Cancelled);
+            }
         }
     }
 }

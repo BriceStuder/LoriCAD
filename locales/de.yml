@@ -392,10 +392,9 @@
 "Object snap (F3); right-click for the modes": "Objektfang (F3); Rechtsklick für die Modi"
 "Object snap tracking (F11)": "Objektfang-Spur (F11)"
 "Object Snap Settings...": "Objektfang-Einstellungen..."
-"Status bar settings": "Statusleisten-Einstellungen"
-"Dynamic Input (F12): on": "Dynamische Eingabe (F12): ein"
-"Dynamic Input (F12): off": "Dynamische Eingabe (F12): aus"
-"Drafting Settings...": "Zeicheneinstellungen..."
+"Dynamic Input (F12)": "Dynamische Eingabe (F12)"
+"Right-click: drafting settings": "Rechtsklick: Zeicheneinstellungen"
+"Drafting settings": "Zeicheneinstellungen"
 
 # Model and layout tabs
 "Model": "Modell"
@@ -2069,7 +2068,7 @@
 "Rotate on screen": "Auf dem Bildschirm drehen"
 "Repeat placement": "Platzierung wiederholen"
 "Large thumbnails": "Große Miniaturansichten"
-"Insert a block from a file… (coming soon)": "Block aus einer Datei einfügen… (demnächst)"
+"Insert a block from a file…": "Block aus einer Datei einfügen…"
 "This drawing has no blocks. Make one with BLOCK.": "Diese Zeichnung hat keine Blöcke. Erstellen Sie einen mit BLOCK."
 "No block matches the filter.": "Kein Block entspricht dem Filter."
 "A clip boundary needs at least three points enclosing an area.": "Eine Zuschneideumgrenzung benötigt mindestens drei Punkte, die eine Fläche umschließen."

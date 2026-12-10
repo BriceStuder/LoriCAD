@@ -46,6 +46,8 @@ impl LoriCADApp {
         });
         if let Some(id) = fired {
             self.run(id);
+        } else if !only_erase {
+            self.plugin_shortcut(ctx);
         }
     }
 }

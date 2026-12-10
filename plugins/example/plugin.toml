@@ -1,12 +1,12 @@
 # The example plugin that ships with LoriCAD. Copy this folder to start your own.
 format = 1
 id = "example"
-name = "Example: rays and stars"
+name = "Example: rays, stars and targets"
 version = "1.0.0"
 api = 1
 entry = "main.py"
 author = "LoriCAD project"
-description = "Adds RAYS and STAR, two small drawing commands that show how a plugin asks for points, distances and numbers."
+description = "Adds RAYS, STAR, TARGET and TALLY: small commands that show how a plugin asks for points, distances, numbers and a form, and keeps a window and a status item."
 licence = "GPL-3.0-or-later"
 repository = "https://github.com/OpenEngineeringSoftware/LoriCAD"
 icon = "icon.png"
@@ -27,6 +27,54 @@ label = "Star"
 tab = "Example"
 panel = "Shapes"
 size = "large"
+
+[[ribbon]]
+command = "TARGET"
+label = "Target"
+tab = "Example"
+panel = "Shapes"
+size = "large"
+
+# A contextual tab: it is only there while a circle (and nothing else) is selected.
+[[ribbon]]
+command = "RAYS"
+label = "Rays"
+tab = "Circle tools"
+panel = "Rays"
+size = "large"
+when = "selection"
+kinds = ["circle"]
+
+# A tab that starts hidden; TALLY shows it with loricad.show_ribbon_tab("Tally").
+[[ribbon]]
+command = "TALLY"
+label = "Tally"
+tab = "Tally"
+panel = "Window"
+size = "large"
+hidden = true
+
+# A short name for the command line, and a key. A name or key the program or another plugin
+# already uses is refused (the command line says so), never taken over.
+[[alias]]
+name = "RY"
+command = "RAYS"
+
+[[shortcut]]
+keys = "Ctrl+Alt+R"
+command = "RAYS"
+
+# Items in the menu a right click on the drawing opens. "when" is "always", "selection" or
+# "nothing"; "kinds" limits it to a selection made only of those kinds of object.
+[[menu]]
+command = "TARGET"
+label = "Target here"
+when = "nothing"
+
+[[menu]]
+command = "RAYS"
+label = "Rays from a circle"
+kinds = ["circle"]
 
 # What it asks to do. It draws, so it needs write; it reads nothing and opens no files.
 [permissions]

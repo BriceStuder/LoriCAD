@@ -6,8 +6,7 @@
 //! [`glyph`] gives the font's glyph (Lucide, lucide-static 0.469.0, ISC licence, see
 //! assets/fonts/LICENSE-Lucide.txt) drawn when an icon has no SVG file. Two may share a glyph.
 //!
-//! Add an icon by adding a line below with the Lucide glyph to start from, then
-//! run `python scripts/export_icons.py`.
+//! To add one, add a line below with its Lucide glyph, then run `python scripts/export_icons.py`.
 
 /// Where icon identifiers start, in a Unicode private use plane.
 const BASE: u32 = 0xF0000;
@@ -360,6 +359,7 @@ icons! {
     SELECT_POWER = '\u{e35a}';
     SELECT_WINDOW_POLYGON = '\u{e1ce}';
     TEXT_ALIGN_CENTER = '\u{e03c}';
+    STATUS_DYNAMIC_INPUT = '\u{e0ec}';
     STATUS_GRID_DISPLAY = '\u{e0ec}';
     STATUS_GRID_SNAP = '\u{e2b4}';
     STATUS_ISO = '\u{e0ec}';
@@ -368,7 +368,7 @@ icons! {
     STATUS_OSNAP = '\u{e2b4}';
     STATUS_OTRACK = '\u{e0ec}';
     STATUS_POLAR = '\u{e0ec}';
-    STATUS_SETTINGS = '\u{e0ec}';
+    STATUS_SETTINGS = '\u{e157}';
     TEXT_ALIGN_JUSTIFY = '\u{e040}';
     TEXT_ALIGN_LEFT = '\u{e041}';
     TEXT_ALIGN_RIGHT = '\u{e042}';

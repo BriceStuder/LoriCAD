@@ -24,8 +24,18 @@ pub const EXT_SET: &str = "plugin.ext_set";
 /// Most extension-data changes one command may make.
 pub const EXT_SETS_MAX: usize = 10_000;
 
+pub const FORM: &str = "plugin.form";
+pub const STATUS_SET: &str = "plugin.status_set";
+pub const STATUS_REMOVE: &str = "plugin.status_remove";
+
+/// Status bar items one plugin may have, and the longest text and tooltip.
+pub const STATUS_ITEMS_MAX: usize = 4;
+pub const STATUS_TEXT_MAX: usize = 40;
+pub const STATUS_TIP_MAX: usize = 200;
 pub const PANEL_SET: &str = "plugin.panel_set";
 pub const PANEL_REMOVE: &str = "plugin.panel_remove";
+pub const PANEL_SHOW: &str = "plugin.panel_show";
+pub const RIBBON_VISIBLE: &str = "plugin.ribbon_visible";
 
 /// Panels one plugin may have, items in a panel, and the longest text, id and
 /// title.
@@ -34,6 +44,8 @@ pub const PANEL_ITEMS_MAX: usize = 100;
 pub const PANEL_TEXT_MAX: usize = 2000;
 pub const PANEL_ID_MAX: usize = 40;
 pub const PANEL_TITLE_MAX: usize = 40;
+/// Buttons on a form, and the longest button label (`LABEL_MAX`).
+pub const FORM_BUTTONS_MAX: usize = 4;
 /// Choices in a dropdown, and controls in a row.
 pub const PANEL_OPTIONS_MAX: usize = 100;
 pub const PANEL_ROW_MAX: usize = 8;
@@ -59,6 +71,10 @@ pub const EVENTS: &[&str] = &[
     // own panels (a checkbox at once, a text field on Enter or when it loses
     // focus, a number or slider when the drag or the edit ends)
     "panel.changed",
+    // { panel }: the user closed a panel that is a window
+    "panel.closed",
+    // { item }: a status bar item of the plugin that has no command was clicked
+    "status.clicked",
 ];
 /// Events kept for a plugin that is busy; the oldest go first.
 pub const EVENTS_QUEUE_MAX: usize = 256;
@@ -187,6 +203,56 @@ pub struct PanelSetArgs {
     /// Give the panel a dock tab of its own instead of a section in Plugin Panels.
     #[serde(default)]
     pub tab: bool,
+    /// Show it in a window of its own, over the drawing, that the user can move and
+    /// close and that does not stop anything: the drawing and the command line keep
+    /// working. Not with `tab`.
+    #[serde(default)]
+    pub window: bool,
+}
+
+/// An item a plugin keeps in the status bar, at the right: some text, with a
+/// tooltip, that the plugin changes by setting it again.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatusSetArgs {
+    /// The plugin's own name for it (the same rules as a panel id).
+    pub item: String,
+    pub text: String,
+    #[serde(default)]
+    pub tooltip: String,
+    /// A command of the plugin to run when the item is clicked; without one
+    /// the plugin is told `status.clicked`.
+    #[serde(default)]
+    pub command: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatusRemoveArgs {
+    pub item: String,
+}
+
+/// A form: a dialog the app draws over the drawing for a running command, which
+/// waits until the user presses a button or closes it. It holds the same items
+/// as a panel except buttons (the form has its own).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FormArgs {
+    pub call_id: u64,
+    pub title: String,
+    pub items: Vec<PanelItem>,
+    /// Left to right, the last one the default (Enter). Empty means OK and Cancel.
+    #[serde(default)]
+    pub buttons: Vec<String>,
+}
+
+/// Show or hide the plugin's own ribbon tab named `tab` (the title its
+/// `[[ribbon]]` records give), or the panel it has on a usual tab of that title.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RibbonVisibleArgs {
+    pub tab: String,
+    pub visible: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

@@ -32,6 +32,17 @@ struct Cache {
 }
 
 impl PanelViewer<'_> {
+    /// Select the reference `block` in the palette, as the Properties panel
+    /// asks before it shows the palette.
+    pub(super) fn select_xref(&mut self, ctx: &egui::Context, block: loricad_core::BlockId) {
+        let uid = self.state.docs[self.state.active].uid;
+        let key = Some(RowKey {
+            block,
+            nested: None,
+        });
+        ctx.data_mut(|data| data.insert_temp(egui::Id::unique(("xref-selected", uid)), key));
+    }
+
     pub(super) fn xrefs(&mut self, ui: &mut egui::Ui) {
         let theme = self.theme;
         let uid = self.state.docs[self.state.active].uid;

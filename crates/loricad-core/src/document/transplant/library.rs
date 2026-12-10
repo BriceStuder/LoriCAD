@@ -74,11 +74,11 @@ pub struct Brought {
     pub warnings: Vec<TransferWarning>,
     /// How many references were changed to follow a replaced definition.
     pub rebound: usize,
-    before: Tables,
-    after: Tables,
+    pub(super) before: Tables,
+    pub(super) after: Tables,
     /// The objects `Replace` changed: as they were, and as they are.
-    old: Vec<(EntityId, Entity)>,
-    new: Vec<(EntityId, Entity)>,
+    pub(super) old: Vec<(EntityId, Entity)>,
+    pub(super) new: Vec<(EntityId, Entity)>,
 }
 
 impl Brought {
@@ -264,7 +264,7 @@ impl Document {
 }
 
 /// `root` and every block below it, each once, parents before children.
-fn blocks_below(root: &Arc<BlockDef>) -> Vec<Arc<BlockDef>> {
+pub(super) fn blocks_below(root: &Arc<BlockDef>) -> Vec<Arc<BlockDef>> {
     let mut seen = std::collections::HashSet::new();
     let mut found = Vec::new();
     let mut stack = vec![root.clone()];

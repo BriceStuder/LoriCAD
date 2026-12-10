@@ -2,7 +2,9 @@
 //! library without drawing anything, so it can be tested.
 
 use loricad_content::library::{fold, BlockInfo};
-use loricad_core::{BlockId, Document};
+use std::sync::Arc;
+
+use loricad_core::{BlockDef, BlockId, Document};
 
 use super::recent::RecentBlock;
 
@@ -53,7 +55,13 @@ pub fn filtered(tiles: Vec<Tile>, filter: &str) -> Vec<Tile> {
 
 /// Whether `doc` has a block called `name`, case aside.
 fn drawing_has(doc: &Document, name: &str) -> bool {
-    doc.block_named(name).is_some()
+    drawing_block(doc, name).is_some()
+}
+
+/// The block of `doc` called `name`, unless it is an attached xref: an xref
+/// is shown in the External References palette, never as a block.
+fn drawing_block<'a>(doc: &'a Document, name: &str) -> Option<&'a Arc<BlockDef>> {
+    doc.block_named(name).filter(|b| !doc.is_xref_block(b.id))
 }
 
 fn library_tile(info: BlockInfo, doc: &Document) -> Tile {
@@ -61,13 +69,13 @@ fn library_tile(info: BlockInfo, doc: &Document) -> Tile {
     Tile::Library { info, in_drawing }
 }
 
-/// The named blocks of `doc` (not the anonymous `*` ones), by name, accents
-/// and case aside.
+/// The named blocks of `doc` (not the anonymous `*` ones, nor the attached
+/// xrefs), by name, accents and case aside.
 pub fn drawing_tiles(doc: &Document) -> Vec<Tile> {
     let mut blocks: Vec<_> = doc
         .blocks()
         .iter()
-        .filter(|b| !b.name.starts_with('*'))
+        .filter(|b| !b.name.starts_with('*') && !doc.is_xref_block(b.id))
         .collect();
     blocks.sort_by_cached_key(|b| fold(&b.name));
     blocks
@@ -98,7 +106,7 @@ pub fn recent_tiles(recents: &[RecentBlock], library: &[BlockInfo], doc: &Docume
             RecentBlock::Drawing(name) => {
                 match library.iter().find(|b| b.name.eq_ignore_ascii_case(name)) {
                     Some(b) => Some(library_tile(b.clone(), doc)),
-                    None => doc.block_named(name).map(|b| Tile::Drawing {
+                    None => drawing_block(doc, name).map(|b| Tile::Drawing {
                         id: b.id,
                         name: b.name.clone(),
                     }),

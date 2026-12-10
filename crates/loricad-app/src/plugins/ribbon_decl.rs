@@ -9,7 +9,13 @@
 //! panel = "Shapes"      # optional; the plugin's name when left out
 //! size = "large"        # "small" (the default) or "large"
 //! after = "Draw"        # optional: a panel of that tab to sit after
+//! when = "selection"    # optional, as for `[[menu]]`: "always" (default), "selection" or "nothing"
+//! kinds = ["circle"]    # optional: only while everything selected is one of these
+//! hidden = true         # optional: start hidden until the plugin shows the tab
 //! ```
+//!
+//! A tab with no button showing is not in the ribbon, so a tab whose buttons
+//! all carry `when` or `kinds` is a contextual tab.
 //!
 //! Nothing here is drawn: `ribbon.rs` places the records in the ribbon.
 
@@ -47,6 +53,12 @@ pub struct RibbonItem {
     pub size: Size,
     #[serde(default)]
     pub after: String,
+    #[serde(default)]
+    pub when: super::menu_decl::When,
+    #[serde(default)]
+    pub kinds: Vec<String>,
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 /// Why `items` cannot be used, as a sentence for the Plugins page.
@@ -69,6 +81,7 @@ pub fn check(items: &[RibbonItem]) -> Result<(), ManifestError> {
                 "A ribbon button needs a tab, and a tab, panel or after of at most {TITLE_MAX} characters"
             )));
         }
+        super::menu_decl::check_when(item.when, &item.kinds)?;
         if item.label.chars().count() > loricad_api::plugin_ops::LABEL_MAX {
             return Err(ManifestError(format!(
                 "A ribbon label is at most {} characters",
@@ -91,6 +104,9 @@ mod tests {
             panel: String::new(),
             size: Size::Small,
             after: String::new(),
+            when: Default::default(),
+            kinds: Vec::new(),
+            hidden: false,
         }
     }
 
@@ -121,5 +137,21 @@ mod tests {
             .map(|n| item(&format!("c{n}"), "T"))
             .collect();
         assert!(check(&many).is_err());
+    }
+
+    #[test]
+    fn when_kinds_and_hidden_are_read_and_checked() {
+        #[derive(Deserialize)]
+        struct File {
+            ribbon: Vec<RibbonItem>,
+        }
+        let text = "[[ribbon]]\ncommand = \"A\"\ntab = \"T\"\nwhen = \"selection\"\nkinds = [\"circle\"]\nhidden = true\n";
+        let file: File = toml::from_str(text).unwrap();
+        assert!(file.ribbon[0].hidden);
+        assert_eq!(file.ribbon[0].kinds, ["circle"]);
+        assert!(check(&file.ribbon).is_ok());
+        let mut bad = item("a", "T");
+        bad.kinds = vec!["circel".into()];
+        assert!(check(&[bad]).is_err());
     }
 }

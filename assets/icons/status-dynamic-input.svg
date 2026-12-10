@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg width="100%" height="100%" viewBox="0 0 64 64" version="1.1" xmlns="http://www.w3.org/2000/svg" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:1.5;">
+    <g id="status-dynamic-input">
+        <rect x="0" y="0" width="64" height="64" style="fill:none;"/>
+        <path d="M6,22L38,22M22,6L22,38" style="fill:none;stroke:rgb(243,243,243);stroke-width:2.4px;"/>
+        <rect x="18" y="18" width="8" height="8" style="fill:none;stroke:rgb(243,243,243);stroke-width:2.4px;"/>
+        <rect x="30" y="40" width="28" height="16" rx="2" ry="2" style="fill:none;stroke:rgb(243,243,243);stroke-width:2.4px;"/>
+        <path d="M36,44L36,52" style="fill:none;stroke:rgb(243,243,243);stroke-width:2.4px;"/>
+    </g>
+</svg>

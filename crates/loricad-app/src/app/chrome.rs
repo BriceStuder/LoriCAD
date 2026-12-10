@@ -50,15 +50,16 @@ impl LoriCADApp {
         let context = RibbonContext::of(&self.state);
         let hatching = self.state.hatching();
         let shown = &self.ribbon;
-        let plugin_buttons = crate::plugins::ribbon::declared(
-            &self.plugins_known,
-            &self.state.settings.plugins_enabled,
-        );
+        let plugin_buttons = self.plugin_ribbon_buttons();
         if context != RibbonContext::shown(shown)
             || hatching != has_hatch_tab(shown)
             || plugin_buttons != self.ribbon_plugins
         {
-            let next = crate::plugins::ribbon::contribute(ribbon_for(context), &plugin_buttons);
+            let next = crate::plugins::ribbon::contribute(
+                ribbon_for(context),
+                &plugin_buttons,
+                &self.state.automation.plugin_hub,
+            );
             self.ribbon_plugins = plugin_buttons;
             let next = if hatching { with_hatch_tab(next) } else { next };
             let active = self.ribbon_state.active_tab;
@@ -108,8 +109,10 @@ impl LoriCADApp {
                 let flown = crate::ribbon_slots::show(ui, &self.theme, &self.state, slots, layer);
                 edit = flown.or(inline);
             });
-        if let Some(edit) = edit {
-            self.state.apply_slot_edit(edit);
+        match edit {
+            Some(crate::ribbon_slots::SlotEdit::Command(id)) => self.run(id),
+            Some(edit) => self.state.apply_slot_edit(edit),
+            None => {}
         }
         if let Some(id) = clicked.or(quick) {
             self.run(id);
@@ -160,6 +163,7 @@ impl LoriCADApp {
 
     pub(super) fn status_bar(&mut self, root: &mut egui::Ui) {
         let mut toggled = None;
+        let mut plugin_command = None;
         egui::Panel::bottom("status_bar")
             .frame(
                 egui::Frame::new()
@@ -196,11 +200,15 @@ impl LoriCADApp {
                                     .color(self.theme.colors.text_weak),
                             );
                         }
+                        plugin_command = self.plugin_status_items(ui);
                     });
                 });
             });
         if let Some(command) = toggled {
             self.run(command);
+        }
+        if let Some(command) = plugin_command {
+            self.run(&format!("{}{command}", crate::plugins::ribbon::PREFIX));
         }
     }
 
