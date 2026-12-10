@@ -3832,6 +3832,7 @@
 
 # Command Alias Editor
 "$ALIASES": "ALIASES"
+"Aliases": "Alias"
 "Command Alias Editor": "Éditeur d'alias de commande"
 "Discard unsaved alias changes?": "Abandonner les modifications d'alias non enregistrées ?"
 "Keep editing": "Continuer à modifier"
