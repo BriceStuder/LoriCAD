@@ -92,6 +92,12 @@ This table is a test: `loricad-app/tests/crate_rules.rs` reads each crate's decl
    someone writes the loop; add one when you add a bulk path. Measure with
    `cargo run --release -p loricad-app --example bench_features` before and after
    a change that may affect speed (earlier findings: `docs/history.md`, "Performance").
+9. **Config files: hand-edited is TOML, app-written or wire is JSON.** A file a person
+   or a plugin author is meant to edit (`plugin.toml`, and the ribbon overlay planned in
+   `docs/ROADMAP.md`) is TOML with a `format` number; a file the app writes for itself
+   (settings, recent files) or that crosses a boundary (`.lcad`, the automation and plugin
+   wire) is JSON. The dock layout and detached windows are RON and stay so until someone
+   is in that code anyway. A new config file follows this rule, so it needs no new decision.
 
 ## Data model (design decision)
 
