@@ -27,6 +27,7 @@ pub use call::run as run_command;
 pub(crate) use conn::handle as handle_operation;
 pub use discover::{bundled_dir, discover, user_dir, Plugin, Source};
 pub use hub::Hub;
+pub use hub::PanelState;
 pub use hub::Registered;
 pub use launch::Env;
 pub use manifest::{Manifest, Permissions, API_VERSION};

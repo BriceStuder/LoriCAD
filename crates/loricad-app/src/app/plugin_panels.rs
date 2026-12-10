@@ -1,16 +1,19 @@
 //! The Plugin Panels dock tab: the panels running plugins put up, one section
-//! each. A plugin describes lines of text and buttons; the app draws them, and
-//! tells the plugin which button was pressed.
+//! each. A plugin describes the items; the app draws them, keeps what the user
+//! types or chooses, and tells the plugin (`panel.clicked`, `panel.changed`).
 
 use eframe::egui;
 use loricad_api::plugin_ops::PanelItem;
-use serde_json::json;
+use loricad_ui::Theme;
+use serde_json::{json, Value};
 
 use super::panels::PanelViewer;
+use crate::plugins::{Hub, PanelState};
 
 impl PanelViewer<'_> {
     pub(super) fn plugin_panels(&mut self, ui: &mut egui::Ui) {
-        let panels = self.state.automation.plugin_hub.panels();
+        let hub = std::sync::Arc::clone(&self.state.automation.plugin_hub);
+        let panels = hub.panels();
         if panels.is_empty() {
             ui.add_space(8.0);
             ui.label(
@@ -28,29 +31,167 @@ impl PanelViewer<'_> {
                 .default_open(true)
                 .show(ui, |ui| {
                     for item in &panel.items {
-                        match item {
-                            PanelItem::Heading { text } => {
-                                ui.label(egui::RichText::new(text).strong());
-                            }
-                            PanelItem::Text { text } => {
-                                ui.label(text);
-                            }
-                            PanelItem::Button { id, label } => {
-                                if loricad_ui::widgets::secondary_button(ui, self.theme, label)
-                                    .clicked()
-                                {
-                                    panel.port.publish(
-                                        "panel.clicked",
-                                        &json!({ "panel": panel.id, "button": id }),
-                                    );
-                                }
-                            }
-                            PanelItem::Separator => {
-                                ui.separator();
-                            }
-                        }
+                        draw(ui, self.theme, &hub, panel, item);
                     }
                 });
+        }
+    }
+}
+
+/// Draw one item. A control reports to the plugin when the user is done with it.
+fn draw(ui: &mut egui::Ui, theme: &Theme, hub: &Hub, panel: &PanelState, item: &PanelItem) {
+    let weak = theme.colors.text_weak;
+    let report =
+        |control: &str, value: Value| hub.panel_edit(&panel.port, &panel.id, control, &value);
+    // Where a control keeps what is half typed or half dragged.
+    let key =
+        |control: &str| egui::Id::unique(("plugin_control", &panel.port.id, &panel.id, control));
+    match item {
+        PanelItem::Heading { text } => {
+            ui.label(egui::RichText::new(text).strong());
+        }
+        PanelItem::Text { text } => {
+            ui.label(text);
+        }
+        PanelItem::Separator => {
+            ui.separator();
+        }
+        PanelItem::Button { id, label } => {
+            if loricad_ui::widgets::secondary_button(ui, theme, label).clicked() {
+                panel
+                    .port
+                    .publish("panel.clicked", &json!({ "panel": panel.id, "button": id }));
+            }
+        }
+        PanelItem::Value { label, text } => {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(label).color(weak));
+                ui.label(text);
+            });
+        }
+        PanelItem::Progress { label, fraction } => {
+            let bar = egui::ProgressBar::new(fraction.clamp(0.0, 1.0) as f32);
+            ui.add(if label.is_empty() {
+                bar
+            } else {
+                bar.text(label)
+            });
+        }
+        PanelItem::Checkbox { id, label, value } => {
+            let mut now = *value;
+            if ui.checkbox(&mut now, label).changed() {
+                report(id, json!(now));
+            }
+        }
+        PanelItem::TextInput { id, label, value } => {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(label).color(weak));
+                let field = key(id);
+                let mut text = if ui.memory(|m| m.has_focus(field)) {
+                    ui.data_mut(|d| d.get_temp::<String>(field))
+                        .unwrap_or_else(|| value.clone())
+                } else {
+                    value.clone()
+                };
+                let response = ui.add(
+                    egui::TextEdit::singleline(&mut text)
+                        .id(field)
+                        .desired_width(f32::INFINITY),
+                );
+                if response.changed() {
+                    ui.data_mut(|d| d.insert_temp(field, text.clone()));
+                }
+                if response.lost_focus() {
+                    ui.data_mut(|d| d.remove_temp::<String>(field));
+                    let cancelled = ui.input(|i| i.key_pressed(egui::Key::Escape));
+                    if !cancelled && text != *value {
+                        report(id, json!(text));
+                    }
+                }
+            });
+        }
+        PanelItem::Number {
+            id,
+            label,
+            value,
+            min,
+            max,
+        } => {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(label).color(weak));
+                let field = key(id);
+                let mut now = ui.data_mut(|d| d.get_temp::<f64>(field)).unwrap_or(*value);
+                let range = min.unwrap_or(f64::MIN)..=max.unwrap_or(f64::MAX);
+                let response = ui.add(egui::DragValue::new(&mut now).range(range));
+                finish(ui, &response, field, now, *value, |v| report(id, json!(v)));
+            });
+        }
+        PanelItem::Slider {
+            id,
+            label,
+            value,
+            min,
+            max,
+        } => {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(label).color(weak));
+                let field = key(id);
+                let mut now = ui.data_mut(|d| d.get_temp::<f64>(field)).unwrap_or(*value);
+                let response = ui.add(egui::Slider::new(&mut now, *min..=*max));
+                finish(ui, &response, field, now, *value, |v| report(id, json!(v)));
+            });
+        }
+        PanelItem::Dropdown {
+            id,
+            label,
+            options,
+            value,
+        } => {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(label).color(weak));
+                egui::ComboBox::from_id_salt(key(id))
+                    .selected_text(value)
+                    .show_ui(ui, |ui| {
+                        for option in options {
+                            if ui.selectable_label(option == value, option).clicked()
+                                && option != value
+                            {
+                                report(id, json!(option));
+                            }
+                        }
+                    });
+            });
+        }
+        PanelItem::Row { items } => {
+            ui.horizontal(|ui| {
+                for item in items {
+                    draw(ui, theme, hub, panel, item);
+                }
+            });
+        }
+    }
+}
+
+/// A number control (typed or dragged) tells the plugin once, when the drag or
+/// the edit ends, not for every step on the way.
+fn finish(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    field: egui::Id,
+    now: f64,
+    shown: f64,
+    report: impl FnOnce(f64),
+) {
+    if response.changed() {
+        ui.data_mut(|d| d.insert_temp(field, now));
+    }
+    let done = response.drag_stopped()
+        || response.lost_focus()
+        || (response.changed() && !response.dragged() && !response.has_focus());
+    if done {
+        ui.data_mut(|d| d.remove_temp::<f64>(field));
+        if now != shown {
+            report(now);
         }
     }
 }

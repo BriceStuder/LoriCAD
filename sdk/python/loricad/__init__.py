@@ -34,7 +34,15 @@ __all__ = [
     "entities",
     "layers",
     "button",
+    "checkbox",
+    "dropdown",
     "heading",
+    "number",
+    "progress",
+    "row",
+    "slider",
+    "text_input",
+    "value",
     "on",
     "plugin_dir",
     "run",
@@ -414,6 +422,67 @@ def separator():
     return {"type": "separator"}
 
 
+def value(label, text):
+    """A caption with a read-only value beside it, for ``set_panel``."""
+    return {"type": "value", "label": str(label), "text": str(text)}
+
+
+def progress(fraction, label=""):
+    """A bar from 0 to 1, with an optional label, for ``set_panel``."""
+    return {"type": "progress", "fraction": float(fraction), "label": str(label)}
+
+
+def checkbox(item_id, label, value=False):
+    """A checkbox; changing it sends ``panel.changed`` with True or False."""
+    return {"type": "checkbox", "id": str(item_id), "label": str(label), "value": bool(value)}
+
+
+def text_input(item_id, label, value=""):
+    """A one-line text field; ``panel.changed`` is sent with the text when the
+    user presses Enter or leaves the field."""
+    return {"type": "text_input", "id": str(item_id), "label": str(label), "value": str(value)}
+
+
+def number(item_id, label, value=0.0, min=None, max=None):
+    """A number the user types or drags, kept within ``min`` and ``max`` when
+    given; ``panel.changed`` is sent when the edit or the drag ends."""
+    item = {"type": "number", "id": str(item_id), "label": str(label), "value": float(value)}
+    if min is not None:
+        item["min"] = float(min)
+    if max is not None:
+        item["max"] = float(max)
+    return item
+
+
+def slider(item_id, label, value, min, max):
+    """A slider from ``min`` to ``max``; ``panel.changed`` is sent when the drag ends."""
+    return {
+        "type": "slider",
+        "id": str(item_id),
+        "label": str(label),
+        "value": float(value),
+        "min": float(min),
+        "max": float(max),
+    }
+
+
+def dropdown(item_id, label, options, value=""):
+    """A list of choices (strings); ``panel.changed`` is sent with the chosen
+    text. With no ``value`` the first choice shows."""
+    return {
+        "type": "dropdown",
+        "id": str(item_id),
+        "label": str(label),
+        "options": [str(o) for o in options],
+        "value": str(value),
+    }
+
+
+def row(*items):
+    """Up to 8 controls side by side. A row holds no other row."""
+    return {"type": "row", "items": list(items)}
+
+
 def set_panel(panel_id, title, items):
     """Show (or replace) a panel of your own in LoriCAD's Plugin Panels tab::
 
@@ -426,9 +495,24 @@ def set_panel(panel_id, title, items):
         def clicked(event):
             print(event.data["panel"], event.data["button"])
 
-    ``items`` come from ``heading``, ``text``, ``button`` and ``separator``;
-    call it again to change what is shown. A plugin may have 8 panels of 100
-    items.
+    ``items`` come from ``heading``, ``text``, ``value``, ``progress``,
+    ``separator``, ``button``, the controls ``checkbox``, ``text_input``,
+    ``number``, ``slider`` and ``dropdown``, and ``row``. A control's ``id``
+    must be unique in its panel. Controls report with ``panel.changed``
+    (``event.data["panel"]``, ``["item"]`` and ``["value"]``)::
+
+        loricad.set_panel("opts", "Options", [
+            loricad.number("count", "Count", 8, min=1, max=100),
+            loricad.checkbox("closed", "Closed", True),
+        ])
+
+        @loricad.on("panel.changed")
+        def changed(event):
+            print(event.data["item"], event.data["value"])
+
+    Call it again to change what is shown. A control keeps what the user did
+    to it when you send the value you sent before; send a different value to
+    change it. A plugin may have 8 panels of 100 items.
     """
     call("plugin.panel_set", panel=panel_id, title=title, items=list(items))
 

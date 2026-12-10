@@ -3,13 +3,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use loricad_api::plugin_ops::{
-    PanelItem, PanelSetArgs, COMMANDS_MAX, EVENTS, LABEL_MAX, NAME_MAX, PANELS_MAX, PANEL_ID_MAX,
-    PANEL_ITEMS_MAX, PANEL_TEXT_MAX, PANEL_TITLE_MAX,
-};
+use loricad_api::plugin_ops::{COMMANDS_MAX, EVENTS, LABEL_MAX, NAME_MAX};
 use loricad_api::{ApiError, ErrorCode};
 
 use super::port::Port;
+
+mod panels;
+pub use panels::PanelState;
 
 /// A command a plugin registered.
 #[derive(Clone)]
@@ -26,22 +26,12 @@ pub struct Registered {
     pub port: Arc<Port>,
 }
 
-/// A panel a plugin put in the Plugin Panels dock tab.
-#[derive(Clone)]
-pub struct PanelState {
-    pub port: Arc<Port>,
-    /// The plugin's name for it.
-    pub id: String,
-    pub title: String,
-    pub items: Vec<PanelItem>,
-}
-
 #[derive(Default)]
 pub struct Hub {
-    panels: Mutex<Vec<PanelState>>,
+    pub(super) panels: Mutex<Vec<PanelState>>,
     /// Set when a panel the app has not shown before appears, so the dock tab
     /// can open by itself the first time.
-    new_panel: std::sync::atomic::AtomicBool,
+    pub(super) new_panel: std::sync::atomic::AtomicBool,
     commands: Mutex<Vec<Registered>>,
     /// Plugins that asked to hear about events.
     listeners: Mutex<Vec<Arc<Port>>>,
@@ -50,7 +40,7 @@ pub struct Hub {
     kept: Mutex<std::collections::HashSet<&'static str>>,
 }
 
-fn refuse(message: impl Into<String>) -> ApiError {
+pub(super) fn refuse(message: impl Into<String>) -> ApiError {
     ApiError::new(ErrorCode::InvalidArguments, message)
 }
 
@@ -145,91 +135,6 @@ impl Hub {
         self.panel_list().retain(|p| p.port.id != id);
     }
 
-    fn panel_list(&self) -> std::sync::MutexGuard<'_, Vec<PanelState>> {
-        self.panels.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// Show or replace the panel `args.panel` of `port`.
-    pub fn panel_set(&self, port: &Arc<Port>, args: PanelSetArgs) -> Result<(), ApiError> {
-        let id = args.panel.trim().to_string();
-        let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
-        if id.is_empty() || id.chars().count() > PANEL_ID_MAX || !id.chars().all(plain) {
-            return Err(refuse(format!(
-                "A panel id is 1 to {PANEL_ID_MAX} letters, digits, - or _."
-            )));
-        }
-        let title = args.title.trim().to_string();
-        if title.is_empty() || title.chars().count() > PANEL_TITLE_MAX {
-            return Err(refuse(format!(
-                "A title is 1 to {PANEL_TITLE_MAX} characters."
-            )));
-        }
-        if args.items.len() > PANEL_ITEMS_MAX {
-            return Err(refuse(format!(
-                "A panel has at most {PANEL_ITEMS_MAX} items."
-            )));
-        }
-        for item in &args.items {
-            let too_long = |t: &str| t.chars().count() > PANEL_TEXT_MAX;
-            let bad = match item {
-                PanelItem::Heading { text } | PanelItem::Text { text } => too_long(text),
-                PanelItem::Button { id, label } => {
-                    id.is_empty()
-                        || id.chars().count() > PANEL_ID_MAX
-                        || label.is_empty()
-                        || label.chars().count() > LABEL_MAX
-                }
-                PanelItem::Separator => false,
-            };
-            if bad {
-                return Err(refuse(format!(
-                    "An item is too long or empty (text up to {PANEL_TEXT_MAX} characters, buttons need an id up to {PANEL_ID_MAX} and a label up to {LABEL_MAX})."
-                )));
-            }
-        }
-        let mut panels = self.panel_list();
-        let known = panels
-            .iter()
-            .position(|p| p.id == id && p.port.id == port.id);
-        if known.is_none() && panels.iter().filter(|p| p.port.id == port.id).count() >= PANELS_MAX {
-            return Err(refuse(format!(
-                "A plugin may have at most {PANELS_MAX} panels."
-            )));
-        }
-        let state = PanelState {
-            port: Arc::clone(port),
-            id,
-            title,
-            items: args.items,
-        };
-        match known {
-            Some(i) => panels[i] = state,
-            None => {
-                panels.push(state);
-                self.new_panel
-                    .store(true, std::sync::atomic::Ordering::Relaxed);
-            }
-        }
-        Ok(())
-    }
-
-    /// Take the panel away (nothing happens if there is none).
-    pub fn panel_remove(&self, port: &Arc<Port>, id: &str) {
-        self.panel_list()
-            .retain(|p| !(p.port.id == port.id && p.id == id));
-    }
-
-    /// The panels now, in the order they were first shown.
-    pub fn panels(&self) -> Vec<PanelState> {
-        self.panel_list().clone()
-    }
-
-    /// Whether a new panel appeared since this was last asked.
-    pub fn take_new_panel(&self) -> bool {
-        self.new_panel
-            .swap(false, std::sync::atomic::Ordering::Relaxed)
-    }
-
     fn listeners(&self) -> std::sync::MutexGuard<'_, Vec<Arc<Port>>> {
         self.listeners.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -315,48 +220,5 @@ mod tests {
         }
         assert!(hub.register(&p, "one-too-many", "L").is_err());
         assert!(hub.register(&p, "c0", "again").is_ok());
-    }
-
-    #[test]
-    fn panels_are_checked_replaced_and_removed_with_their_plugin() {
-        use loricad_api::plugin_ops::{PanelItem, PanelSetArgs, PANELS_MAX};
-        let hub = Hub::default();
-        let p = port("a");
-        let set = |id: &str, title: &str, items: Vec<PanelItem>| {
-            hub.panel_set(
-                &p,
-                PanelSetArgs {
-                    panel: id.into(),
-                    title: title.into(),
-                    items,
-                },
-            )
-        };
-        let text = |t: &str| PanelItem::Text { text: t.into() };
-        assert!(set("", "T", vec![]).is_err());
-        assert!(set("a b", "T", vec![]).is_err());
-        assert!(set("ok", "", vec![]).is_err());
-        assert!(set(
-            "ok",
-            "T",
-            vec![PanelItem::Button {
-                id: "".into(),
-                label: "x".into()
-            }]
-        )
-        .is_err());
-        assert!(set("ok", "T", vec![text(&"x".repeat(2001))]).is_err());
-        set("one", "One", vec![text("a")]).unwrap();
-        set("one", "One again", vec![text("b"), PanelItem::Separator]).unwrap();
-        assert_eq!(hub.panels().len(), 1);
-        assert_eq!(hub.panels()[0].title, "One again");
-        for n in 1..PANELS_MAX {
-            set(&format!("p{n}"), "T", vec![]).unwrap();
-        }
-        assert!(set("one-too-many", "T", vec![]).is_err());
-        hub.panel_remove(&p, "p1");
-        set("one-too-many", "T", vec![]).unwrap();
-        hub.remove_port("a");
-        assert!(hub.panels().is_empty());
     }
 }
