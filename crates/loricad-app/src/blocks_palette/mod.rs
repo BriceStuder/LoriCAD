@@ -19,6 +19,7 @@ use crate::content_manager::chrome::{choice, icon_button};
 use crate::content_manager::thumbnails::Thumbnails;
 use crate::content_manager::Env as LibraryEnv;
 
+mod from_file;
 pub(crate) mod grid;
 mod library_place;
 pub mod lists;
@@ -27,6 +28,7 @@ pub mod place;
 pub mod recent;
 mod shelf_ui;
 
+pub use from_file::{file_filter, insert_from_file};
 pub use library_place::place_from_library;
 use lists::Tile;
 use recent::RecentBlock;
@@ -68,6 +70,8 @@ pub enum Request {
     Insert(String),
     /// Place this library block with the palette's options.
     InsertLibrary(BlockUuid),
+    /// Ask for a file (`.lcblock`, DXF or DWG) and place it as a block.
+    InsertFile,
     /// Make a library block a favourite, or not.
     Favourite(BlockUuid, bool),
     /// Show a library block in the Content Manager.
@@ -269,8 +273,10 @@ impl Palette {
                     loricad_ui::widgets::text_field(ui, theme, &mut self.filter, &t!("Filter"));
                 },
             );
-            let soon = t!("Insert a block from a file… (coming soon)");
-            icon_button(ui, theme, icons::INSERT_IMPORT, false, false, &soon);
+            let from_file = t!("Insert a block from a file…");
+            if icon_button(ui, theme, icons::INSERT_IMPORT, false, true, &from_file).clicked() {
+                requests.push(Request::InsertFile);
+            }
             let manager = t!("Content Manager");
             if icon_button(ui, theme, icons::BLOCK_LIBRARY, false, true, &manager).clicked() {
                 requests.push(Request::ContentManager);

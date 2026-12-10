@@ -65,7 +65,34 @@ impl BlockFile {
         let loaded = DxfFormat
             .read(bytes)
             .map_err(|e| LcblockError::Refused(e.to_string()))?;
-        let mut document = loaded.document;
+        let header = loricad_files::block_header(bytes);
+        let read = BlockFile::from_drawing(
+            loaded.document,
+            loaded.warnings,
+            header.insbase,
+            header.marker.as_deref(),
+            file_stem,
+        )?;
+        Ok(match read {
+            Some((file, warnings)) => DxfBlock::One {
+                file: Box::new(file),
+                warnings,
+            },
+            None => DxfBlock::NoModelSpace,
+        })
+    }
+
+    /// The model space of `document` (a drawing just read, with the reader's
+    /// `warnings`) as one block based at `insbase`, named by our `marker` when
+    /// there is one and otherwise after `file_stem`; `None` when model space
+    /// is empty. The drawing's blocks come along as the blocks it nests.
+    pub fn from_drawing(
+        mut document: loricad_core::Document,
+        read_warnings: Vec<String>,
+        insbase: loricad_core::Point,
+        marker: Option<&str>,
+        file_stem: &str,
+    ) -> Result<Option<(BlockFile, Vec<String>)>, LcblockError> {
         let objects: Vec<_> = document
             .objects()
             .iter()
@@ -73,17 +100,16 @@ impl BlockFile {
             .cloned()
             .collect();
         if objects.is_empty() {
-            return Ok(DxfBlock::NoModelSpace);
+            return Ok(None);
         }
-        let header = loricad_files::block_header(bytes);
-        let marker = header.marker.as_deref().and_then(read_marker);
+        let marker = marker.and_then(read_marker);
         let wanted = match &marker {
             Some(m) => m.name.clone(),
             None => name_from_file(file_stem),
         };
         let name = document.unused_block_name_like(&wanted);
         let id = document.allocate_block_id();
-        let mut def = BlockDef::from_objects(id, &name, header.insbase, &objects);
+        let mut def = BlockDef::from_objects(id, &name, insbase, &objects);
         def.unit = document.units().insert;
         if let Some(m) = &marker {
             def.description.clone_from(&m.description);
@@ -98,11 +124,8 @@ impl BlockFile {
             Some(m) => file.with_uuid(m.id)?,
             None => file,
         };
-        warnings.splice(0..0, loaded.warnings);
-        Ok(DxfBlock::One {
-            file: Box::new(file),
-            warnings,
-        })
+        warnings.splice(0..0, read_warnings);
+        Ok(Some((file, warnings)))
     }
 }
 
