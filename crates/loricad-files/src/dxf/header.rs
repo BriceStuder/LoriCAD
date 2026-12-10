@@ -2,21 +2,33 @@
 
 use loricad_core::Document;
 
+/// What reading a header found that the user should be told.
+pub(super) struct Applied {
+    /// The Model tab's coordinate system was 3D or mirrored and so left as
+    /// World.
+    pub tilted: bool,
+    /// `$MEASUREMENT` disagreed with the drawing's unit and was replaced.
+    pub measurement_corrected: bool,
+}
+
 /// Apply the header's groups (code, value) to `document`: its units, linetype
-/// scale, point style and the Model tab's coordinate system. Returns whether
-/// that system was 3D or mirrored and so left as World.
+/// scale, point style and the Model tab's coordinate system.
 pub(super) fn apply<'a>(
     groups: impl Iterator<Item = (i32, &'a str)> + Clone,
     document: &mut Document,
-) -> bool {
-    document.set_units(super::units::read_header(groups.clone()));
+) -> Applied {
+    let (units, measurement_corrected) = super::units::read_header(groups.clone());
+    document.set_units(units);
     super::linetypes::apply_header(groups.clone(), document);
     super::point_style::apply_header(groups.clone(), document);
     super::modify_settings::apply_header(groups.clone(), document);
     let for_xrefs = groups.clone();
     let tilted = super::ccs::apply_header(groups, document);
     apply_xrefs(for_xrefs, document);
-    tilted
+    Applied {
+        tilted,
+        measurement_corrected,
+    }
 }
 
 /// `$INSBASE`, `$VISRETAIN` and `$XCLIPFRAME`, which an external-reference

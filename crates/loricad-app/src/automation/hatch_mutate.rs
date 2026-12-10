@@ -74,7 +74,7 @@ pub(super) fn build(
             )
         })
         .collect();
-    let mut hatch = HatchEntity::new(loops, fill(pattern, document.units().metric)?);
+    let mut hatch = HatchEntity::new(loops, fill(pattern, document.units().metric())?);
     hatch.associative = associative;
     if !associative {
         hatch = hatch.detached();

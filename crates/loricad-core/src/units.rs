@@ -208,6 +208,11 @@ impl InsertUnits {
     pub fn abbreviation(self) -> &'static str {
         INSERT_ABBREVIATIONS[usize::from(self.0)]
     }
+
+    /// Inches, feet, miles, microinches, mils or yards.
+    pub fn is_imperial(self) -> bool {
+        matches!(self.0, 1 | 2 | 3 | 8 | 9 | 10)
+    }
 }
 
 /// The unit settings saved in a drawing.
@@ -225,9 +230,6 @@ pub struct Units {
     /// (`ANGBASE`).
     pub base_angle: f64,
     pub insert: InsertUnits,
-    /// The drawing is metric (`MEASUREMENT` 1): hatch patterns and
-    /// linetypes come in their ISO sizes rather than their imperial ones.
-    pub metric: bool,
 }
 
 impl Default for Units {
@@ -240,12 +242,19 @@ impl Default for Units {
             clockwise: false,
             base_angle: 0.0,
             insert: InsertUnits::UNITLESS,
-            metric: false,
         }
     }
 }
 
 impl Units {
+    /// The drawing is metric (`MEASUREMENT` 1): hatch patterns and
+    /// linetypes come in their ISO sizes rather than their imperial ones. It
+    /// follows the drawing's unit, so it can never disagree with it: only
+    /// an imperial unit makes it imperial, and a unitless drawing is metric.
+    pub fn metric(&self) -> bool {
+        !self.insert.is_imperial()
+    }
+
     /// The same settings with every value in range: precisions at most
     /// [`MAX_PRECISION`], and a finite base angle in `[0, 2π)`.
     pub fn sanitized(mut self) -> Self {
@@ -338,6 +347,21 @@ mod tests {
         assert_eq!(InsertUnits::ratio(InsertUnits::UNITLESS, m), 1.0);
         assert_eq!(InsertUnits::ratio(mm, InsertUnits::UNITLESS), 1.0);
         assert!(InsertUnits::all().skip(1).all(|u| u.metres().is_some()));
+    }
+
+    #[test]
+    fn measurement_follows_the_unit() {
+        let metric = |code| {
+            Units {
+                insert: InsertUnits::from_code(code).unwrap(),
+                ..Units::default()
+            }
+            .metric()
+        };
+        let imperial: Vec<i64> = (0..=20).filter(|&c| !metric(c)).collect();
+        assert_eq!(imperial, [1, 2, 3, 8, 9, 10], "in, ft, mi, µin, mil, yd");
+        assert!(metric(0), "a unitless drawing takes the ISO sizes");
+        assert!(metric(4) && metric(6));
     }
 
     #[test]

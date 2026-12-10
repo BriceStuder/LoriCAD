@@ -118,7 +118,7 @@ fn choose(ed: &Editor) -> Result<(EntityId, HatchEntity), Cancelled> {
 pub fn hatch_edit(ed: &mut Editor) -> Result<(), Cancelled> {
     let (id, hatch) = choose(ed)?;
     let _restore = Restore(ed.defaults(), ed.defaults().hatch.get());
-    let (ccs, metric) = ed.read(|doc| (doc.ccs(), doc.units().metric))?;
+    let (ccs, metric) = ed.read(|doc| (doc.ccs(), doc.units().metric()))?;
     let defaults = ed.defaults();
     let before = match settings_of(&hatch, defaults.hatch.get(), ccs, &defaults.library) {
         Ok(m) => {

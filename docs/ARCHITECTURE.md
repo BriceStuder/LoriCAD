@@ -735,9 +735,11 @@ an angle is radians counter-clockwise from east. Units only decide the text.
   fractional), `LUPREC` (decimals, or the fraction step 1/2^n), `AUNITS`
   (decimal degrees, deg/min/sec, grads, radians, surveyor's), `AUPREC`,
   `ANGDIR`, `ANGBASE` and `INSUNITS` (21 insertion units, kept but not yet used
-  to scale anything). `MEASUREMENT` (`Units::metric`: 0 imperial, 1 metric)
-  says which hatch-pattern and linetype sizes the drawing means; the Blank:
-  millimetres starter sets it. Hatching reads it: each built-in pattern
+  to scale anything). `MEASUREMENT` (`Units::metric()`: 0 imperial, 1 metric)
+  says which hatch-pattern and linetype sizes the drawing means. It is not
+  stored: it follows `INSUNITS` (imperial units give 0, every other one,
+  unitless included, gives 1), so it can never disagree with the drawing's
+  unit, and the variable refuses to be set (issue #502). Hatching reads it: each built-in pattern
   knows whether its sizes are inches (`acad.pat`) or millimetres
   (`PatternDef::metric`), and `PatternDef::for_drawing` multiplies or
   divides them by 25.4 when the drawing is the other kind, as AutoCAD's
@@ -765,11 +767,17 @@ an angle is radians counter-clockwise from east. Units only decide the text.
 - **Saved in the drawing**: an optional `units` object in the `.lcad` file (no
   version bump; a file without it reads as decimal, an unknown code is refused)
   and the DXF header (`$LUNITS`, `$LUPREC`, `$AUNITS`, `$AUPREC`, `$ANGDIR`,
-  `$ANGBASE`). `$INSUNITS` is read but not written, because the writer is R12;
-  the export notes say so. `metric` is a `.lcad` field left out when false, and
-  `$MEASUREMENT` in DXF; R12 has no such variable, so a metric drawing is
-  always written as R2000. DWG import does not read it (every DWG opens
-  imperial).
+  `$ANGBASE`). R12 has no `$INSUNITS` or `$MEASUREMENT`, so a drawing with a
+  unit is always written as R2000, which writes both (`$MEASUREMENT` from the
+  unit); a unitless one may still go to R12. When a DXF's `$MEASUREMENT`
+  disagrees with its unit, the reader uses the unit's and says so
+  (`Loaded::measurement_corrected`; the app words it on the command line); the
+  drawing is not marked modified, and the next save writes the right value. An
+  opened unitless drawing gets a line pointing to the status bar.
+- **The status bar shows the drawing's unit** (`app/unit_status.rs`), beside the
+  coordinates: its short form ("mm", "in"), or "Unitless" in amber. A click
+  opens a menu of the common units (one undo step through `set_units`; the
+  drawing is not scaled) and "Unit settings...", the UNITS dialog.
 - **The dialog** (`app/units_dialog.rs`) edits a draft and OK commits it.
   Direction... opens Direction Control (East, North, West, South and an angle).
   Not built: the Pick button of Direction Control, the Lighting units (the app is

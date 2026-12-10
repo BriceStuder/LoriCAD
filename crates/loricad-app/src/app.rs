@@ -73,6 +73,7 @@ mod table_style_cells;
 pub(crate) mod table_style_manager;
 mod text_style_dialog;
 mod text_style_preview;
+mod unit_status;
 mod units_dialog;
 mod update_notice;
 mod xref_attach_dialog;
