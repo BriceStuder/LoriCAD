@@ -171,4 +171,4 @@ depends = [
 ]
 desktop-template = "../../installer/linux/loricad.desktop"
 # The drawing icon is named after the MIME type, which is where file managers look for it.
-files = { "../../installer/linux/loricad.xml" = "usr/share/mime/packages/loricad.xml", "../../assets/file-icons/lcad-icon.png" = "usr/share/icons/hicolor/512x512/mimetypes/application-x-loricad-drawing.png" }
+files = { "../../installer/linux/loricad.xml" = "usr/share/mime/packages/loricad.xml", "../../assets/file-icons/lcad-icon.png" = "usr/share/icons/hicolor/512x512/mimetypes/application-x-loricad-drawing.png", "../../assets/file-icons/lcplugin-icon.png" = "usr/share/icons/hicolor/512x512/mimetypes/application-x-loricad-plugin.png" }

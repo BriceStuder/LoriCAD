@@ -124,6 +124,8 @@
                  component with a file needs its own GUID, so it is not CMP_FileAssociation. -->
             <Component Id="CMP_FileIcon" Guid="c0a3e7a1-5d2b-4c8e-9f41-7b6d2e8a1f30" Win64="$(var.Win64)">
                 <File Id="LcadIcon" Name="lcad-icon.ico" Source="..\..\..\..\..\assets\file-icons\lcad-icon.ico"/>
+                <File Id="DwgIcon" Name="dwg-icon.ico" Source="..\..\..\..\..\assets\file-icons\dwg-icon.ico"/>
+                <File Id="PluginIcon" Name="lcplugin-icon.ico" Source="..\..\..\..\..\assets\file-icons\lcplugin-icon.ico"/>
                 <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="FileIcon" Type="integer" Value="1" KeyPath="yes"/>
             </Component>
 
@@ -136,6 +138,11 @@
                         <Verb Id="open" Command="Open" TargetFile="Path" Argument="&quot;%1&quot;"/>
                     </Extension>
                 </ProgId>
+                <!-- .lcplugin gets its picture and name but no open verb: the program does not
+                     open a plugin package from the command line yet, so it is not offered. -->
+                <ProgId Id="LoriCAD.Plugin" Description="LoriCAD plugin" Advertise="no" Icon="PluginIcon" IconIndex="0">
+                    <Extension Id="lcplugin" Advertise="no"/>
+                </ProgId>
             </Component>
 
             <!-- LoriCAD as a choice for .dwg and .dxf files, never as their default: the entries are
@@ -146,7 +153,7 @@
                 <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="OpenWith" Type="integer" Value="1" KeyPath="yes"/>
                 <RegistryKey Root="HKCU" Key="Software\Classes\LoriCAD.DWG">
                     <RegistryValue Type="string" Value="AutoCAD drawing (DWG)"/>
-                    <RegistryValue Key="DefaultIcon" Type="string" Value="[#Path],0"/>
+                    <RegistryValue Key="DefaultIcon" Type="string" Value="[#DwgIcon]"/>
                     <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[#Path]&quot; &quot;%1&quot;"/>
                 </RegistryKey>
                 <RegistryKey Root="HKCU" Key="Software\Classes\LoriCAD.DXF">
