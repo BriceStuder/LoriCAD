@@ -6,4 +6,10 @@
     <comment>LoriCAD drawing</comment>
     <glob pattern="*.lcad"/>
   </mime-type>
+  <!-- Named so a file manager shows the plugin's picture. The desktop file does not list it:
+       LoriCAD does not open a plugin package from a file manager yet. -->
+  <mime-type type="application/x-loricad-plugin">
+    <comment>LoriCAD plugin</comment>
+    <glob pattern="*.lcplugin"/>
+  </mime-type>
 </mime-info>
