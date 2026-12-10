@@ -111,7 +111,7 @@ fn linux_card(ui: &mut egui::Ui, theme: &Theme) {
     {
         return;
     }
-    let state = egui::Id::new("file_types_defaults");
+    let state = egui::Id::unique("file_types_defaults");
     let mut defaults: Vec<bool> = ui
         .data_mut(|d| d.get_temp(state))
         .unwrap_or_else(|| TYPES.iter().map(|mime| is_default(mime)).collect());
