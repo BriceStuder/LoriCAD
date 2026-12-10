@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use loricad_content::library::NameTaken;
 use loricad_core::linetype::stock;
 use loricad_core::{LinetypeTable, StrokeElement};
 
@@ -38,7 +39,7 @@ fn tick_all(load: &mut LoadState) {
 
 #[test]
 fn the_stock_library_is_offered_unticked() {
-    let load = LoadState::stock();
+    let load = LoadState::stock(true);
     assert_eq!(load.offers.len(), stock::LIBRARY.len());
     assert!(load.ticked.iter().all(|t| !t));
     assert_eq!(load.source, "Stock library");
@@ -84,7 +85,7 @@ fn cancelling_the_file_dialog_keeps_what_was_offered() {
     let mut state = AppState::new();
     state.picker = Box::new(ScriptedPicker(script));
     let mut draft = draft();
-    draft.load = Some(LoadState::stock());
+    draft.load = Some(LoadState::stock(true));
     choose_lin_file(&mut state, &mut draft);
     assert_eq!(draft.load.unwrap().source, "Stock library");
 }
@@ -96,7 +97,7 @@ fn a_file_that_cannot_be_read_says_so_and_changes_nothing() {
     let mut state = AppState::new();
     state.picker = Box::new(ScriptedPicker(script));
     let mut draft = draft();
-    draft.load = Some(LoadState::stock());
+    draft.load = Some(LoadState::stock(true));
     choose_lin_file(&mut state, &mut draft);
     assert!(state
         .message
@@ -149,4 +150,112 @@ fn loading_nothing_says_so_and_loading_again_changes_nothing() {
     tick_all(&mut again);
     assert_eq!(again.apply(&mut draft), "Loaded 0 linetypes");
     assert_eq!(draft.table, after_first);
+}
+
+fn shelved(name: &str, folder: &str, lin: &str, metric: bool) -> Shelved<LinetypeDef> {
+    Shelved {
+        id: 0,
+        definition: LinetypeDef::parse(
+            &format!(
+                "*{name},{name} line
+{lin}
+"
+            ),
+            metric,
+        )
+        .unwrap(),
+        folder: folder.to_owned(),
+        deleted: 0,
+    }
+}
+
+#[test]
+fn the_stock_library_follows_the_drawings_measurement() {
+    let metric = LoadState::stock(true);
+    let imperial = LoadState::stock(false);
+    for (mm, inch) in metric.offers.iter().zip(&imperial.offers) {
+        assert_eq!(mm.elements.len(), inch.elements.len(), "{}", mm.name);
+        for (a, b) in mm.elements.iter().zip(&inch.elements) {
+            let same = match (*a, *b) {
+                (StrokeElement::Dash(a), StrokeElement::Dash(b))
+                | (StrokeElement::Gap(a), StrokeElement::Gap(b)) => (a / 25.4 - b).abs() < 1e-9,
+                (StrokeElement::Dot, StrokeElement::Dot) => true,
+                _ => false,
+            };
+            assert!(same, "{}: {a:?} against {b:?}", mm.name);
+        }
+    }
+}
+
+#[test]
+fn my_library_is_offered_folder_by_folder_and_sized_for_the_drawing() {
+    let live = vec![
+        shelved("ZED", "Pipes", "A,1,-1", true),
+        shelved("FENCE", "", "A,.5,-.25", false),
+        shelved("ALPHA", "Pipes", "A,2,-1", true),
+    ];
+    let load = LoadState::library(live, true);
+    assert_eq!(load.source, "My library");
+    let rows: Vec<_> = load
+        .offers
+        .iter()
+        .map(|o| (o.name.as_str(), o.folder.as_deref()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("FENCE", Some("")),
+            ("ALPHA", Some("Pipes")),
+            ("ZED", Some("Pipes"))
+        ]
+    );
+    // FENCE was imported in inches: a metric drawing gets millimetres.
+    assert_eq!(
+        load.offers[0].elements,
+        vec![StrokeElement::Dash(12.7), StrokeElement::Gap(6.35)]
+    );
+    assert!(load.ticked.iter().all(|t| !t));
+}
+
+#[test]
+fn ticked_stock_and_library_linetypes_go_into_recent_but_a_files_do_not() {
+    let mut library = LoadState::library(vec![shelved("FENCE", "", "A,1,-1", true)], true);
+    tick_all(&mut library);
+    assert_eq!(library.recent(), ["FENCE"]);
+    let mut stock = LoadState::stock(true);
+    stock.ticked[1] = true;
+    assert_eq!(stock.recent(), [stock.offers[1].name.clone()]);
+    let mut file = LoadState::from_file("mine.lin", FILE.as_bytes());
+    tick_all(&mut file);
+    assert!(file.recent().is_empty());
+}
+
+#[test]
+fn a_library_linetype_the_drawing_has_with_another_pattern_waits_for_its_tick() {
+    let mut draft = draft();
+    let before = draft.table.named("DASHED").unwrap().elements.clone();
+    let load = LoadState::library(vec![shelved("DASHED", "", "A,3,-3", true)], true);
+    assert_eq!(load.apply(&mut draft), "Loaded 0 linetypes");
+    assert_eq!(draft.table.named("DASHED").unwrap().elements, before);
+}
+
+#[test]
+fn the_app_reads_the_librarys_linetypes_and_marks_them_recent() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let mut state = crate::library_cmd_tests::app_with_library(dir.path());
+    let fence = shelved("FENCE", "", "A,1,-1", true).definition;
+    let library = &state.defaults().library;
+    library
+        .with(|l| l.add_shelved(&[fence], "", true, NameTaken::KeepBoth, 0))
+        .unwrap()
+        .unwrap();
+    let live = state.library_linetypes();
+    assert_eq!(live.len(), 1);
+    state.touch_recent_linetype("FENCE");
+    let recents = state
+        .defaults()
+        .library
+        .with(|l| l.recents_of::<LinetypeDef>().to_vec())
+        .unwrap();
+    assert_eq!(recents, ["fence"]);
 }
