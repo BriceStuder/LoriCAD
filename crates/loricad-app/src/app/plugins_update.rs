@@ -74,6 +74,30 @@ impl LoriCADApp {
         self.state.cmdline.say(line);
     }
 
+    /// Install the `.lcplugin` files opened from a file manager or dropped on the window.
+    /// Installing is not switching on: the plugin runs only once the user enables it in
+    /// Settings, as with the Plugins page's Install button.
+    pub(super) fn install_plugin_files(&mut self) {
+        if self.plugin_files.is_empty() {
+            return;
+        }
+        let files = std::mem::take(&mut self.plugin_files);
+        let Some(user) = crate::plugins::user_dir() else {
+            self.state
+                .cmdline
+                .say("There is no folder to keep plugins in.");
+            return;
+        };
+        for path in files {
+            let line = self.install_plugin(&path, &user);
+            self.state.set_message(line.clone());
+            self.state.cmdline.say(line);
+        }
+        self.plugins_known =
+            crate::plugins::discover(crate::plugins::bundled_dir().as_deref(), Some(&user));
+        self.plugin_icons.borrow_mut().clear();
+    }
+
     fn install_plugin(&mut self, path: &std::path::Path, user: &std::path::Path) -> String {
         let bundled: Vec<String> = self
             .plugins_known

@@ -104,6 +104,8 @@ pub struct LoriCADApp {
     settings_tab: usize,
     /// The plugins found at start and each time the Settings dialog opens.
     plugins_known: Vec<crate::plugins::Plugin>,
+    /// `.lcplugin` files named on the command line or dropped, waiting to be installed.
+    plugin_files: Vec<std::path::PathBuf>,
     /// Set when the dialog closes, so the next opening looks again.
     plugins_rescan: bool,
     plugin_runner: crate::plugins::Runner,
@@ -196,6 +198,9 @@ impl LoriCADApp {
         let recovery = Location::Recovery.resolve(&settings);
         state.set_settings(settings);
         let home_previews = crate::preview_textures::PreviewTextures::start(&mut state.previews);
+        let (plugin_files, open): (Vec<_>, Vec<_>) = open
+            .into_iter()
+            .partition(|p| crate::plugins::package::is_package(p));
         if open.is_empty() {
             state.start_on_home();
         }
@@ -221,6 +226,7 @@ impl LoriCADApp {
                 crate::plugins::bundled_dir().as_deref(),
                 crate::plugins::user_dir().as_deref(),
             ),
+            plugin_files,
             plugins_rescan: false,
             plugin_runner: crate::plugins::Runner::new(std::sync::Arc::clone(
                 &state.automation.plugin_hub,
@@ -367,9 +373,14 @@ impl LoriCADApp {
                 .map(|f| f.path().to_path_buf())
                 .collect()
         });
+        let (plugins, dropped): (Vec<_>, Vec<_>) = dropped
+            .into_iter()
+            .partition(|p| crate::plugins::package::is_package(p));
+        self.plugin_files.extend(plugins);
         if !dropped.is_empty() {
             self.state.open_paths(&dropped);
         }
+        self.install_plugin_files();
         let closing = ctx.input(|i| i.viewport().close_requested());
         if closing && !self.state.quit.exit_ok {
             self.state.try_exit();

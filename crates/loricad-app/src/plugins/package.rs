@@ -196,6 +196,12 @@ fn staging_dir(plugins: &Path) -> PathBuf {
     plugins.join(format!(".installing-{}-{n}", std::process::id()))
 }
 
+/// Whether `path` names a plugin package, by its extension.
+pub fn is_package(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("lcplugin"))
+}
+
 /// Install `source` (a `.lcplugin` file or a folder) into `plugins`.
 /// `bundled` are the ids of the plugins that ship with the program, which a
 /// user's plugin may not take.
@@ -317,6 +323,14 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn packages_are_told_by_extension() {
+        assert!(is_package(Path::new("a/b.lcplugin")));
+        assert!(is_package(Path::new("B.LCPLUGIN")));
+        assert!(!is_package(Path::new("b.lcad")));
+        assert!(!is_package(Path::new("lcplugin")));
     }
 
     /// A zip of `files`, written to `dir/name`.
