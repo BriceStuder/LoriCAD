@@ -170,14 +170,6 @@ impl Document {
             }
             None => None,
         };
-        let original: std::collections::HashMap<_, _> = if frames.is_some() {
-            old.entities
-                .iter()
-                .map(|object| (object.id, &object.entity))
-                .collect()
-        } else {
-            Default::default()
-        };
         let mut edited = BlockDef {
             // The editor's insert unit is the block's (see
             // `Document::block_editor_document`).
@@ -194,23 +186,7 @@ impl Document {
                 Point::default()
             },
             description: old.description.clone(),
-            entities: editor
-                .model_objects()
-                .map(|o| {
-                    let id = BlockObjectId(o.id.0);
-                    let entity = match frames {
-                        Some((forward, inverse)) => original
-                            .get(&id)
-                            .filter(|entity| super::similar(entity, &forward) == o.entity)
-                            .map_or_else(
-                                || super::similar(&o.entity, &inverse),
-                                |entity| (**entity).clone(),
-                            ),
-                        None => o.entity.clone(),
-                    };
-                    BlockEntity::new(id, entity, o.attrs.clone())
-                })
-                .collect(),
+            entities: edited_entities(editor, old, frames),
             // What the editor drafted (it starts as the block's own).
             dynamic,
         };
@@ -252,6 +228,42 @@ impl Document {
             notes,
         })
     }
+}
+
+/// The objects of `editor`'s model space as the block's own. For an edit in
+/// place (`frames`: the block-to-drawing map and its inverse) an object the
+/// user left alone keeps its original coordinates exactly, and the others are
+/// mapped back from the drawing's.
+fn edited_entities(
+    editor: &Document,
+    old: &BlockDef,
+    frames: Option<(super::Similarity, super::Similarity)>,
+) -> Vec<BlockEntity> {
+    let Some((forward, inverse)) = frames else {
+        return editor
+            .model_objects()
+            .map(|o| BlockEntity::new(BlockObjectId(o.id.0), o.entity.clone(), o.attrs.clone()))
+            .collect();
+    };
+    let original: std::collections::HashMap<_, _> = old
+        .entities
+        .iter()
+        .map(|object| (object.id, &object.entity))
+        .collect();
+    editor
+        .model_objects()
+        .map(|o| {
+            let id = BlockObjectId(o.id.0);
+            let entity = original
+                .get(&id)
+                .filter(|entity| super::similar(entity, &forward) == o.entity)
+                .map_or_else(
+                    || super::similar(&o.entity, &inverse),
+                    |entity| (**entity).clone(),
+                );
+            BlockEntity::new(id, entity, o.attrs.clone())
+        })
+        .collect()
 }
 
 #[cfg(test)]
