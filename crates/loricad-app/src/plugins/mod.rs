@@ -16,6 +16,7 @@ mod hub;
 pub mod icons;
 mod launch;
 mod manifest;
+pub mod menu_decl;
 pub mod package;
 pub mod page;
 mod page_row;

@@ -87,6 +87,9 @@ pub struct Manifest {
     pub alias: Vec<super::binding_decl::AliasDecl>,
     #[serde(default)]
     pub shortcut: Vec<super::binding_decl::ShortcutDecl>,
+    /// Items it adds to the right-click menu (see `menu_decl.rs`).
+    #[serde(default)]
+    pub menu: Vec<super::menu_decl::MenuItem>,
 }
 
 fn first_format() -> u32 {
@@ -193,6 +196,7 @@ impl Manifest {
         }
         super::ribbon_decl::check(&self.ribbon)?;
         super::binding_decl::check(&self.alias, &self.shortcut)?;
+        super::menu_decl::check(&self.menu)?;
         if !relative_path(&self.entry) {
             return Err(ManifestError(format!(
                 "The entry \"{}\" must be a file inside the plugin's folder",
@@ -334,6 +338,16 @@ app_version = \"0.1.0\"
         }
         let nested = GOOD.replace("main.py", "src/main.py");
         assert!(Manifest::parse(&nested).is_ok());
+    }
+
+    #[test]
+    fn menu_items_are_read_and_checked() {
+        let good = format!(
+            "{GOOD}[[menu]]\ncommand = \"go\"\nwhen = \"selection\"\nkinds = [\"circle\"]\n"
+        );
+        assert_eq!(Manifest::parse(&good).unwrap().menu.len(), 1);
+        let bad = format!("{GOOD}[[menu]]\ncommand = \"go\"\nkinds = [\"blob\"]\n");
+        assert!(Manifest::parse(&bad).is_err());
     }
 
     #[test]

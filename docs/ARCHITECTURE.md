@@ -1830,6 +1830,18 @@ command is running, and runs the command as a ribbon button does. Both do nothin
 until the plugin has registered the command. They are not offered in the command
 line's suggestions.
 
+Stage 6g (`plugins/menu_decl.rs`, `app/context_menu_plugins.rs`): **right-click
+menu items**. `plugin.toml` takes `[[menu]]` records (`command`, optional `label`,
+`when` of `always`, `selection` or `nothing`, and optional `kinds`, up to 16 a
+plugin). `kinds` are the automation wire's names (`EntityKind::from_wire`); an item
+with `kinds` shows only while something is selected and every selected object is one
+of them (`MenuItem::shows`). `context_rows` adds the items that show after a rule
+and above the tools at the bottom: a plugin with one visible item gets a row, one
+with more gets a submenu named for it. A pick is `Action::Plugin(name)` (the name
+kept for the run by `Hub::keep_text`), which runs as a ribbon button does; the row is
+greyed until the plugin has registered the command. The menu does not open while a
+command is running, as before.
+
 Stage 6d (`loricad-core/src/ext_data.rs`, `loricad-commands/src/ext_action.rs`,
 `loricad-files/src/native/groups.rs`, `plugins/call.rs`): **extension data**.
 A plugin keeps any JSON (up to 64 KiB, as text) on an object, under its own

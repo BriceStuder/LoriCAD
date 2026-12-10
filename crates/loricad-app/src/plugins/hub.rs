@@ -110,6 +110,10 @@ impl Hub {
     }
 
     /// `text` for the rest of the run: the same copy each time it is asked for.
+    pub fn keep_text(&self, text: &str) -> &'static str {
+        self.keep(text)
+    }
+
     fn keep(&self, text: &str) -> &'static str {
         let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(have) = kept.get(text) {
