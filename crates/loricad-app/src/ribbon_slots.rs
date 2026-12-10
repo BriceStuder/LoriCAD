@@ -11,7 +11,7 @@ use eframe::egui::{self, Align2, Color32, FontId, Painter, Pos2, Rect, Sense, St
 use loricad_core::{Document, Layer, Object};
 use loricad_ui::{icons, menu, Theme};
 
-use crate::attr_rows::{self, shared};
+use crate::attr_rows::shared;
 use crate::colour_ui;
 use crate::layers::{AttrEdit, LayerEdit, LayerFlag};
 use crate::state::AppState;
@@ -37,6 +37,8 @@ pub enum SlotEdit {
     Hatch(crate::hatch_tab::HatchTabEdit),
     /// The Block Editor's Block panel: the block's name or unit.
     Block(crate::block_editor_ribbon::BlockPanelEdit),
+    /// A command to run, such as the Linetype Manager (run by the app).
+    Command(&'static str),
 }
 
 impl AppState {
@@ -49,6 +51,7 @@ impl AppState {
             SlotEdit::Attr(edit) => self.set_attrs(&edit, None),
             SlotEdit::Hatch(edit) => self.hatch_tab(edit),
             SlotEdit::Block(edit) => self.apply_block_panel_edit(edit),
+            SlotEdit::Command(_) => {}
         }
     }
 }
@@ -91,7 +94,7 @@ pub fn show(
                 state.freeze_target(),
             ),
             COLOR_LIST | LINEWEIGHT_LIST | LINETYPE_LIST => {
-                property_list(&mut child, theme, id, slot, document, &selected).map(SlotEdit::Attr)
+                crate::ribbon_property_lists::show(&mut child, theme, id, slot, document, &selected)
             }
             crate::ribbon_def::BLOCK_NAME | crate::ribbon_def::BLOCK_UNIT => {
                 crate::block_editor_ribbon::slot(&mut child, theme, id, slot, state)
@@ -102,58 +105,6 @@ pub fn show(
         edit = made.or(edit);
     }
     edit
-}
-
-/// One of the three property lists, with its icon at the left.
-fn property_list(
-    ui: &mut Ui,
-    theme: &Theme,
-    id: egui::Id,
-    slot: &str,
-    document: &Document,
-    selected: &[&Object],
-) -> Option<AttrEdit> {
-    let rect = ui.max_rect();
-    let icon = match slot {
-        COLOR_LIST => icons::PROPERTIES_COLOR,
-        LINEWEIGHT_LIST => icons::PROPERTIES_LINEWEIGHT,
-        _ => icons::PROPERTIES_LINETYPE,
-    };
-    loricad_ui::icon_set::paint(
-        ui.painter(),
-        egui::pos2(rect.left() + 9.0, rect.center().y),
-        Align2::CENTER_CENTER,
-        icon,
-        14.0,
-        theme.colors.text,
-    );
-    let area = Rect::from_min_max(egui::pos2(rect.left() + 22.0, rect.top()), rect.max);
-    if selected.is_empty() {
-        // Nothing to change: the lists show and set what new objects get.
-        let (color, linetype, lineweight) = document.new_object_style();
-        return match slot {
-            COLOR_LIST => {
-                let layer = document.layer(document.current_layer()).map(|l| l.color);
-                attr_rows::color_value_field(ui, theme, id, area, Some(color.clone()), layer)
-            }
-            LINEWEIGHT_LIST => {
-                attr_rows::lineweight_value_field(ui, theme, id, area, Some(lineweight.clone()))
-            }
-            _ => attr_rows::linetype_value_field(
-                ui,
-                theme,
-                id,
-                area,
-                document,
-                Some(linetype.clone()),
-            ),
-        };
-    }
-    match slot {
-        COLOR_LIST => attr_rows::color_field(ui, theme, id, area, document, selected),
-        LINEWEIGHT_LIST => attr_rows::lineweight_field(ui, theme, id, area, selected),
-        _ => attr_rows::linetype_field(ui, theme, id, area, document, selected),
-    }
 }
 
 /// The layer list: the selected objects' layer (blank when they differ) or
