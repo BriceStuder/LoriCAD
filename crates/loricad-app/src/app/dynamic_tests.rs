@@ -10,6 +10,7 @@ mod command_line_focus;
 mod command_line_strip;
 mod content_rename;
 mod ctrl;
+mod delete_key;
 mod dialog_spill;
 mod dim_styles;
 mod enter_repeats;

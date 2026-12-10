@@ -15,12 +15,14 @@ use rust_i18n::t;
 
 use super::Env;
 
+mod drawing;
 mod import;
 mod import_window;
 mod pane;
 mod run;
 pub(super) mod tree;
 
+pub use drawing::{selected_pattern_names, Drawn};
 pub use import::PatternDraft;
 pub use run::PatternAction;
 
@@ -29,6 +31,8 @@ pub use run::PatternAction;
 pub enum PatternPlace {
     /// My patterns, in this folder (`""` for the top).
     Mine(String),
+    /// The patterns the open drawing's hatches use.
+    Drawing,
     BuiltIn,
     Favourites,
     /// The patterns last used to hatch.
@@ -42,6 +46,7 @@ impl PatternPlace {
         match self {
             Self::Mine(path) if path.is_empty() => t!("My patterns").into_owned(),
             Self::Mine(path) => format!("{} / {}", t!("My patterns"), path.replace('/', " / ")),
+            Self::Drawing => t!("Patterns of this drawing").into_owned(),
             Self::BuiltIn => t!("Built-in patterns").into_owned(),
             Self::Favourites => t!("Favourite patterns").into_owned(),
             Self::Recent => t!("Patterns used recently").into_owned(),
@@ -55,6 +60,7 @@ impl PatternPlace {
             Self::Favourites => key!("No favourites yet: pick a pattern and choose Favourite."),
             Self::Recent => key!("No pattern used yet: the patterns you hatch with come here."),
             Self::Trash => key!("The Trash is empty."),
+            Self::Drawing => key!("No hatch of this drawing has a pattern. Hatch with HATCH."),
             _ => key!("Nothing here yet. Add patterns from a .pat file with Import."),
         }
     }
@@ -67,6 +73,8 @@ pub enum Chosen {
     /// A built-in pattern, by name.
     BuiltIn(String),
     Trashed(i64),
+    /// A pattern of the open drawing, by name.
+    Drawing(String),
 }
 
 /// A name being typed.
@@ -88,6 +96,9 @@ pub struct PatternState {
     /// The import window draws every pattern at its real size, a coarse one
     /// included (else it is drawn smaller to show a few repeats).
     pub true_size: bool,
+    /// Patterns of the drawing to add whose name is taken (built in when
+    /// the flag says so): the first waits for the user's answer.
+    pub waiting: Vec<(String, bool)>,
 }
 
 /// One pattern to show.
@@ -96,6 +107,9 @@ pub struct Item {
     pub chosen: Chosen,
     pub def: PatternDef,
     pub favourite: bool,
+    /// A pattern of the drawing: how many hatches use it, and whether the
+    /// library or the built-in patterns have it.
+    pub drawn: Option<Drawn>,
 }
 
 /// What the patterns' part of the window shows in one frame.
@@ -121,6 +135,7 @@ fn library_item(p: &loricad_content::library::PatternInfo, lib: &Library) -> Ite
         chosen,
         def: p.definition.clone(),
         favourite: p.deleted == 0 && lib.is_favourite_pattern(p.name()),
+        drawn: None,
     }
 }
 
@@ -142,6 +157,7 @@ fn built_in_item(def: &PatternDef, lib: Option<&Library>) -> Item {
         chosen: Chosen::BuiltIn(def.name.clone()),
         def: def.clone(),
         favourite: lib.is_some_and(|l| l.is_favourite_pattern(&def.name)),
+        drawn: None,
     }
 }
 
@@ -180,6 +196,7 @@ impl PatternSnap {
                         .map(|p| library_item(p, lib))
                         .collect()
                 }
+                PatternPlace::Drawing => drawing::items(env.document, Some(lib)),
                 PatternPlace::BuiltIn => builtin()
                     .patterns
                     .iter()
@@ -208,6 +225,7 @@ impl PatternSnap {
                 Some(Chosen::BuiltIn(name)) => {
                     builtin().find(name).map(|d| built_in_item(d, Some(lib)))
                 }
+                Some(Chosen::Drawing(name)) => drawing::item(env.document, Some(lib), name),
                 None => None,
             };
             snap
@@ -225,8 +243,17 @@ impl PatternSnap {
                     .map(|d| built_in_item(d, None))
                     .collect();
             }
-            if let Some(Chosen::BuiltIn(name)) = &state.chosen {
-                snap.chosen = builtin().find(name).map(|d| built_in_item(d, None));
+            if *place == PatternPlace::Drawing {
+                snap.items = drawing::items(env.document, None);
+            }
+            match &state.chosen {
+                Some(Chosen::BuiltIn(name)) => {
+                    snap.chosen = builtin().find(name).map(|d| built_in_item(d, None));
+                }
+                Some(Chosen::Drawing(name)) => {
+                    snap.chosen = drawing::item(env.document, None, name)
+                }
+                _ => {}
             }
             snap
         });

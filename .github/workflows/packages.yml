@@ -52,6 +52,7 @@ jobs:
             pacman -Qlp loricad-*.pkg.tar.zst | tee /tmp/files.txt
             for f in usr/bin/loricad usr/bin/loricad-mcp usr/share/applications/loricad.desktop \
                      usr/share/mime/packages/loricad.xml usr/share/icons/hicolor/256x256/apps/loricad.png \
+                     usr/share/icons/hicolor/512x512/mimetypes/application-x-loricad-drawing.png \
                      usr/share/licenses/loricad/LICENSE; do
               grep -q " /$f\$" /tmp/files.txt || { echo "missing from the package: $f"; exit 1; }
             done
@@ -97,6 +98,8 @@ jobs:
             test -f /app/share/metainfo/uk.openengineering.loricad.metainfo.xml
             test -f /app/share/icons/hicolor/256x256/apps/uk.openengineering.loricad.png
             test -f /app/share/mime/packages/uk.openengineering.loricad.xml
+            test -f /app/share/icons/hicolor/512x512/mimetypes/uk.openengineering.loricad.drawing.png
+            grep -q "icon name=.uk.openengineering.loricad.drawing." /app/share/mime/packages/uk.openengineering.loricad.xml
             if ldd /app/libexec/loricad | grep "not found"; then exit 1; fi
             echo "the Flatpak holds the programs, desktop entry, icons, file types and metadata"
           '

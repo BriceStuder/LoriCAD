@@ -32,6 +32,12 @@ pub fn show(
     folder_node(ui, theme, here, snap, "", actions);
     let rows = [
         (
+            PatternPlace::Drawing,
+            icons::CONTENT_DRAWING,
+            key!("This drawing"),
+            None,
+        ),
+        (
             PatternPlace::BuiltIn,
             icons::DRAW_HATCH,
             key!("Built-in"),

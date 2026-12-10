@@ -120,15 +120,42 @@
                 <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="Licences" Type="integer" Value="1" KeyPath="yes"/>
             </Component>
 
+            <!-- The picture Explorer shows for .lcad files, installed beside the program. A
+                 component with a file needs its own GUID, so it is not CMP_FileAssociation. -->
+            <Component Id="CMP_FileIcon" Guid="c0a3e7a1-5d2b-4c8e-9f41-7b6d2e8a1f30" Win64="$(var.Win64)">
+                <File Id="LcadIcon" Name="lcad-icon.ico" Source="..\..\..\..\..\assets\file-icons\lcad-icon.ico"/>
+                <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="FileIcon" Type="integer" Value="1" KeyPath="yes"/>
+            </Component>
+
             <!-- The .lcad file type. Non-advertised, so it is plain per-user registry entries
                  (Software\Classes) that uninstalling removes. -->
             <Component Id="CMP_FileAssociation" Guid="*">
                 <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="FileAssociation" Type="integer" Value="1" KeyPath="yes"/>
-                <ProgId Id="LoriCAD.Drawing" Description="LoriCAD drawing" Advertise="no" Icon="Path" IconIndex="0">
+                <ProgId Id="LoriCAD.Drawing" Description="LoriCAD drawing" Advertise="no" Icon="LcadIcon" IconIndex="0">
                     <Extension Id="lcad" Advertise="no">
                         <Verb Id="open" Command="Open" TargetFile="Path" Argument="&quot;%1&quot;"/>
                     </Extension>
                 </ProgId>
+            </Component>
+
+            <!-- LoriCAD as a choice for .dwg and .dxf files, never as their default: the entries are
+                 only the program's classes and an OpenWithProgids value (not the extension's own
+                 default), so Open with and Settings > Default apps list LoriCAD while the user's
+                 AutoCAD or viewer keeps the double click. Settings > Files has a button for the rest. -->
+            <Component Id="CMP_OpenWith" Guid="e2f4a8d6-3b17-4d95-a0c2-5e9b1d7c4a68" Win64="$(var.Win64)">
+                <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="OpenWith" Type="integer" Value="1" KeyPath="yes"/>
+                <RegistryKey Root="HKCU" Key="Software\Classes\LoriCAD.DWG">
+                    <RegistryValue Type="string" Value="AutoCAD drawing (DWG)"/>
+                    <RegistryValue Key="DefaultIcon" Type="string" Value="[#Path],0"/>
+                    <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[#Path]&quot; &quot;%1&quot;"/>
+                </RegistryKey>
+                <RegistryKey Root="HKCU" Key="Software\Classes\LoriCAD.DXF">
+                    <RegistryValue Type="string" Value="Drawing Exchange Format (DXF)"/>
+                    <RegistryValue Key="DefaultIcon" Type="string" Value="[#Path],0"/>
+                    <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[#Path]&quot; &quot;%1&quot;"/>
+                </RegistryKey>
+                <RegistryValue Root="HKCU" Key="Software\Classes\.dwg\OpenWithProgids" Name="LoriCAD.DWG" Type="string" Value=""/>
+                <RegistryValue Root="HKCU" Key="Software\Classes\.dxf\OpenWithProgids" Name="LoriCAD.DXF" Type="string" Value=""/>
             </Component>
         </DirectoryRef>
 
@@ -164,6 +191,8 @@
             {{/each~}}
             <ComponentRef Id="CMP_Licences"/>
             <ComponentRef Id="CMP_FileAssociation"/>
+            <ComponentRef Id="CMP_FileIcon"/>
+            <ComponentRef Id="CMP_OpenWith"/>
             <ComponentGroupRef Id="PluginRuntime"/>
             <ComponentRef Id="ApplicationShortcut"/>
         </Feature>

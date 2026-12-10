@@ -13,6 +13,13 @@ pub enum PatternAction {
     Choose(Option<Chosen>),
     /// Start HATCH with the pattern of this name.
     Hatch(String),
+    /// Start HATCH with the drawing's pattern of this name, its own lines.
+    HatchDrawing(String),
+    /// Add the drawing's pattern of this name to My patterns; with what to
+    /// do when the name is taken, once the user has said.
+    AddFromDrawing(String, Option<super::super::import::ImportTaken>),
+    /// Leave out the first pattern waiting to be added.
+    DropWaiting,
     Edit(Option<PatternEditing>),
     Rename(i64, String),
     Describe(i64, String),
@@ -51,6 +58,17 @@ impl Window {
                 state.chosen = chosen;
             }
             PatternAction::Hatch(name) => return Some(Request::Hatch(name)),
+            PatternAction::HatchDrawing(name) => {
+                return super::drawing::used_pattern(env.document, &name)
+                    .map(Request::HatchDrawing);
+            }
+            PatternAction::AddFromDrawing(name, None) => self.add_drawing_patterns(&[name], env),
+            PatternAction::AddFromDrawing(name, Some(how)) => self.answer_waiting(env, &name, how),
+            PatternAction::DropWaiting => {
+                if !state.waiting.is_empty() {
+                    state.waiting.remove(0);
+                }
+            }
             PatternAction::Edit(editing) => state.editing = editing,
             PatternAction::PickFile => return Some(Request::PickPatternFile),
             PatternAction::RunImport => self.run_pattern_import(env),

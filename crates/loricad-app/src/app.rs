@@ -60,6 +60,7 @@ mod properties_dialog;
 pub(crate) mod purge_dialog;
 mod screen_pointer;
 mod settings_dialog;
+mod shortcuts;
 mod snap_menu;
 mod status_toggles;
 pub(crate) mod table_insert_dialog;
@@ -76,7 +77,7 @@ use egui_dock::DockState;
 use loricad_commands::Registry;
 use loricad_ui::icons;
 use loricad_ui::ribbon::{Ribbon, RibbonState};
-use loricad_ui::shortcuts::{consume_shortcut, modifier_count, parse_shortcut};
+use loricad_ui::shortcuts::{modifier_count, parse_shortcut};
 use loricad_ui::Theme;
 
 use crate::dock::{self, PanelTab};
@@ -404,39 +405,5 @@ impl LoriCADApp {
             self.last_autosave = std::time::Instant::now();
         }
         ctx.request_repaint_after(std::time::Duration::from_secs(30));
-    }
-
-    fn handle_shortcuts(&mut self, ctx: &egui::Context) {
-        // Don't steal keys while the user is typing in a text field.
-        if self.state.command_dialogs.aliases.is_some()
-            || self.state.read_only_open().is_some()
-            || self.typing_a_name_or_text()
-            || !self.state.cmdline.input.is_empty()
-            || ctx.egui_wants_keyboard_input()
-        {
-            return;
-        }
-        // Escape closes an open context menu before it cancels anything else.
-        if self.state.pointer.context_menu.is_some()
-            && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
-        {
-            self.state.pointer.context_menu = None;
-            return;
-        }
-        let clipboard = crate::clipboard::shortcut(ctx);
-        if let Some(id) = clipboard {
-            return self.run(id);
-        }
-        let fired = ctx.input_mut(|input| {
-            self.shortcuts
-                .iter()
-                .find(|(shortcut, id)| {
-                    crate::erase::may_fire(id, &self.state) && consume_shortcut(input, shortcut)
-                })
-                .map(|(_, id)| *id)
-        });
-        if let Some(id) = fired {
-            self.run(id);
-        }
     }
 }

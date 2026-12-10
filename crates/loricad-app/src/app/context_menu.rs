@@ -25,6 +25,8 @@ enum Action {
     Run(&'static str),
     SelectSimilar,
     DeselectAll,
+    /// Add the patterns of the selected hatches to the library.
+    AddPatterns,
 }
 
 enum Kind {
@@ -267,6 +269,7 @@ impl LoriCADApp {
             match action {
                 Action::Run(id) => self.run(id),
                 Action::SelectSimilar => self.state.select_similar(),
+                Action::AddPatterns => self.add_selected_patterns(),
                 Action::DeselectAll => {
                     let doc = &mut self.state.docs[self.state.active];
                     doc.selection.clear();

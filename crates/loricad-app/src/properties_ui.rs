@@ -15,6 +15,9 @@ use crate::state::AppState;
 use crate::style_rows;
 
 pub use crate::property_edit::Edit;
+pub(crate) use text_cell::text_cell;
+
+mod text_cell;
 
 const ROW_HEIGHT: f32 = 21.0;
 const HEADER_HEIGHT: f32 = 22.0;
@@ -267,7 +270,8 @@ pub(crate) fn row_frame(ui: &mut Ui, theme: &Theme, label: &str) -> (Rect, Rect)
     let painter = ui.painter();
     painter.rect_filled(rect, 0.0, c.panel_bg);
     let line = Stroke::new(1.0_f32, c.divider);
-    painter.hline(rect.x_range(), rect.max.y, line);
+    // Inside the row: on its edge the next row's background would hide half.
+    painter.hline(rect.x_range(), rect.max.y - 0.5, line);
     painter.vline(split, rect.y_range(), line);
     painter.text(
         label_cell.left_center() + egui::vec2(8.0, 0.0),
@@ -324,71 +328,4 @@ fn value_row(
     let id = egui::Id::unique(("property", row.field));
     let committed = text_cell(ui, theme, cell, id, &shown)?;
     properties::parse(units, row.unit, &committed)
-}
-
-/// An editable text value in `cell`: flat until hovered, an input well while
-/// focused. Returns the text when the edit is committed (Enter or clicking
-/// away); Esc discards it.
-pub(crate) fn text_cell(
-    ui: &mut Ui,
-    theme: &Theme,
-    cell: Rect,
-    id: egui::Id,
-    shown: &str,
-) -> Option<String> {
-    let focused = ui.memory(|m| m.has_focus(id));
-    // Flat until hovered, then an input well while editing.
-    if focused {
-        ui.painter()
-            .rect_filled(cell.shrink(1.0), 0.0, theme.colors.input_bg);
-        ui.painter().rect_stroke(
-            cell.shrink(1.0),
-            0.0,
-            Stroke::new(1.0_f32, theme.colors.accent),
-            egui::StrokeKind::Inside,
-        );
-    } else if ui.rect_contains_pointer(cell) {
-        ui.painter()
-            .rect_filled(cell.shrink(1.0), 0.0, theme.colors.hover);
-    }
-    let mut text = focused
-        .then(|| ui.data(|d| d.get_temp::<String>(id)))
-        .flatten()
-        .unwrap_or_else(|| shown.to_owned());
-    let response = ui.put(
-        cell.shrink2(egui::vec2(1.0, 1.0)),
-        egui::TextEdit::singleline(&mut text)
-            .id(id)
-            .frame(egui::Frame::NONE)
-            .hint_text(
-                egui::RichText::new(tr(crate::attr_rows::VARIES)).color(theme.colors.text_weak),
-            )
-            .margin(egui::Margin::symmetric(6, 3))
-            .align(egui::Align2::LEFT_CENTER)
-            .desired_width(cell.width()),
-    );
-    if response.gained_focus() {
-        // Select everything so typing replaces the value.
-        if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), id) {
-            let end = egui::text::CCursor::new(text.chars().count());
-            state
-                .cursor
-                .set_char_range(Some(egui::text::CCursorRange::two(
-                    egui::text::CCursor::new(0),
-                    end,
-                )));
-            state.store(ui.ctx(), id);
-        }
-    }
-    if response.has_focus() {
-        ui.data_mut(|d| d.insert_temp(id, text.clone()));
-    }
-    if response.lost_focus() {
-        ui.data_mut(|d| d.remove_temp::<String>(id));
-        let escaped = ui.input(|i| i.key_pressed(egui::Key::Escape));
-        if !escaped && text != shown {
-            return Some(text);
-        }
-    }
-    None
 }

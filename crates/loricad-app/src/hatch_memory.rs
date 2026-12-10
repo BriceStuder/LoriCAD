@@ -63,6 +63,10 @@ pub struct Memory {
     pub origin: Point,
     /// Whether a new hatch follows its boundary objects (`HPASSOCIATIVE`).
     pub associative: bool,
+    /// A pattern taken from the open drawing (the Content Manager's This
+    /// drawing), drawn instead of the built-in or library pattern of its
+    /// name while that name is the fill. Not saved.
+    pub drawing: Option<PatternDef>,
 }
 
 /// The name `HPNAME` shows for a user-defined pattern, as in AutoCAD.
@@ -79,6 +83,7 @@ impl Default for Memory {
             style: HatchStyle::Normal,
             origin: Point::default(),
             associative: true,
+            drawing: None,
         }
     }
 }
@@ -91,6 +96,22 @@ impl Memory {
             FillChoice::UserDefined => USER_NAME.to_owned(),
             FillChoice::Solid => "SOLID".to_owned(),
         }
+    }
+
+    /// Makes `fill` the fill; a pattern taken from the drawing is dropped
+    /// when the fill changes.
+    pub fn set_fill(&mut self, fill: FillChoice) {
+        if self.fill != fill {
+            self.drawing = None;
+        }
+        self.fill = fill;
+    }
+
+    /// The pattern taken from the drawing, if it is the fill.
+    fn drawing_def(&self, name: &str) -> Option<&PatternDef> {
+        self.drawing
+            .as_ref()
+            .filter(|d| d.name.eq_ignore_ascii_case(name))
     }
 
     /// Chooses a fill by `HPNAME` text; `None` for a name no pattern has.
@@ -131,7 +152,10 @@ impl Memory {
                     .map_err(|e| e.to_string())?,
             ),
             FillChoice::Named(name) => {
-                let def = pattern_def(library, name)
+                let def = self
+                    .drawing_def(name)
+                    .cloned()
+                    .or_else(|| pattern_def(library, name))
                     .ok_or_else(|| format!("The pattern {name} is not known."))?;
                 HatchFill::Pattern(
                     HatchPattern::from_definition(
@@ -243,7 +267,7 @@ pub fn variables() -> Vec<SysVar<AppState>> {
                 let Value::Text(name) = v else { return Ok(()) };
                 let choice = Memory::choice_named_in(&name, &st.defaults().library)
                     .ok_or_else(|| format!("The pattern \"{name}\" is not known."))?;
-                st.defaults().hatch.change(|m| m.fill = choice);
+                st.defaults().hatch.change(|m| m.set_fill(choice));
                 Ok(())
             },
         },
