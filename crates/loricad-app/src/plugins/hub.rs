@@ -19,10 +19,6 @@ pub struct Registered {
     /// Names the undo step. Kept for the rest of the run: a name for an undo
     /// step has to live as long as the history, and only a handful are made.
     pub label: &'static str,
-    /// What its ribbon button reports when clicked (`plugin:` and the name).
-    pub id: &'static str,
-    /// The plugin's name, as the title of its ribbon panel.
-    pub plugin: &'static str,
     pub port: Arc<Port>,
 }
 
@@ -101,8 +97,6 @@ impl Hub {
         let entry = Registered {
             name: name.clone(),
             label: self.keep(label),
-            id: self.keep(&format!("plugin:{name}")),
-            plugin: self.keep(&port.name),
             port: Arc::clone(port),
         };
         match known {
@@ -121,11 +115,6 @@ impl Hub {
         let text: &'static str = Box::leak(text.to_owned().into_boxed_str());
         kept.insert(text);
         text
-    }
-
-    /// Every registered command, in the order they were registered.
-    pub fn all(&self) -> Vec<Registered> {
-        self.lock().clone()
     }
 
     /// The command the user typed, if a running plugin registered it.

@@ -50,14 +50,16 @@ impl LoriCADApp {
         let context = RibbonContext::of(&self.state);
         let hatching = self.state.hatching();
         let shown = &self.ribbon;
-        let plugin_commands = crate::plugins::ribbon::commands(&self.state.automation.plugin_hub);
-        let plugin_keys: Vec<_> = plugin_commands.iter().map(|c| (c.id, c.label)).collect();
+        let plugin_buttons = crate::plugins::ribbon::declared(
+            &self.plugins_known,
+            &self.state.settings.plugins_enabled,
+        );
         if context != RibbonContext::shown(shown)
             || hatching != has_hatch_tab(shown)
-            || plugin_keys != self.ribbon_plugins
+            || plugin_buttons != self.ribbon_plugins
         {
-            self.ribbon_plugins = plugin_keys;
-            let next = crate::plugins::ribbon::with_tab(ribbon_for(context), &plugin_commands);
+            let next = crate::plugins::ribbon::contribute(ribbon_for(context), &plugin_buttons);
+            self.ribbon_plugins = plugin_buttons;
             let next = if hatching { with_hatch_tab(next) } else { next };
             let active = self.ribbon_state.active_tab;
             let otherwise = tab_after_change(active, &self.ribbon, &next, context);

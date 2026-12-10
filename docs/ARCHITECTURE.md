@@ -1712,19 +1712,26 @@ with the package fields, `main.py`, `icon.png` and a README. `package.sh` stages
 its real `main.py` through the runner, types both commands and checks what they
 draw and that each is one undo step.
 
-Stage 6a (`plugins/ribbon.rs`): **ribbon buttons**. While any plugin has a
-registered command, the ribbon gets a **Plugins** tab after the usual tabs and
-before a contextual one, with a panel per plugin (titled with its name) and a
-small button per command, stacked three to a column, with the command-line icon
-and the command's label. A button's id is `plugin:` and the command name, which
-`LoriCADApp::run` turns into what typing the name does
-(`start_plugin_command`); `Source::is_enabled` keeps it dimmed on the Home page
-or when the plugin has gone. The ribbon wants `&'static str` for ids, labels and
-titles, so the `Hub` keeps one leaked copy of each (`Hub::keep`, a set), however
-often a plugin starts again. `chrome.rs` rebuilds the ribbon when the list of
-(id, label) pairs changes, as it does for the Block Editor and hatch tabs; the
-tab goes when the last plugin stops. There is no way yet for a plugin to choose
-its tab, panel or icon.
+Stage 6a (`plugins/ribbon.rs`, `ribbon_decl.rs`): **ribbon buttons**. There is
+no tab of plugin commands: a plugin declares its buttons in `plugin.toml`, one
+`[[ribbon]]` record each (`command`, `tab`, and optionally `label`, `panel`,
+`size` of `small` or `large`, and `after`), so the ribbon is known before the
+plugin starts and a command nobody declared a button for is reached from the
+command line. A `tab` that is the title of a usual tab puts the plugin's panel at
+the end of it, or after the panel `after` names; any other `tab` is a tab of the
+plugin's own after the usual tabs and before a contextual one, shared by plugins
+that name it alike. The panel is titled with `panel` (else the plugin's name);
+small buttons stack three to a column, large ones stand alone, and the icon is the
+command-line icon (a plugin cannot choose one yet). A button's id is `plugin:` and
+the command name, which `LoriCADApp::run` turns into what typing the name does
+(`start_plugin_command`); `Source::is_enabled` dims it on the Home page or until
+the plugin has registered the command. Only plugins that are switched on and can
+run here contribute (`ribbon::declared`). `chrome.rs` rebuilds the ribbon when that
+list changes, as it does for the Block Editor and hatch tabs. The ribbon wants
+`&'static str` for ids, labels and titles, so each rebuild leaks the few strings it
+needs. The records are the plugin's side of the flat, TOML, overlay-by-id ribbon
+layer planned in `docs/ROADMAP.md`; a user overlay and the built-in tabs as data
+are not built.
 
 Stage 6b (`plugins/events.rs`, `port.rs`, `hub.rs`; the names are
 `loricad-api/src/plugin_ops.rs`'s `EVENTS`): **events**. A plugin calls

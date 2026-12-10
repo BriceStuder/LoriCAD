@@ -18,6 +18,7 @@ pub mod page;
 mod page_row;
 mod port;
 pub mod ribbon;
+mod ribbon_decl;
 mod runner;
 #[cfg(test)]
 mod runner_tests;
