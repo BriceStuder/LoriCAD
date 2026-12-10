@@ -19,14 +19,20 @@ pub(crate) use text_cell::text_cell;
 
 mod text_cell;
 
-const ROW_HEIGHT: f32 = 21.0;
-const HEADER_HEIGHT: f32 = 22.0;
+const ROW_HEIGHT: f32 = 22.0;
+const HEADER_HEIGHT: f32 = 20.0;
+const ROW_INSET: f32 = 6.0;
+const VALUE_INSET: f32 = 5.0;
+const PROPERTY_FONT_SIZE: f32 = 11.0;
 /// Share of the table width taken by the label column.
 const LABEL_SHARE: f32 = 0.46;
 /// The label column never gets narrower than this, so "Circumference" fits.
 const LABEL_MIN: f32 = 92.0;
 
 pub fn show(ui: &mut Ui, theme: &Theme, state: &AppState) -> Option<Edit> {
+    let mut property_theme = theme.clone();
+    property_theme.font_size_body = PROPERTY_FONT_SIZE;
+    let theme = &property_theme;
     let mut edit = None;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -201,7 +207,7 @@ pub(crate) fn type_bar(
     let id = ui.make_persistent_id("property_type_menu");
     let entries: Vec<String> = options.iter().map(|(_, label)| label.clone()).collect();
     let current = options.iter().position(|(choice, _)| *choice == current);
-    let size = egui::vec2(ui.available_width(), 26.0);
+    let size = egui::vec2(ui.available_width(), 23.0);
     let picked = menu::combo(ui, theme, id, size, title, &entries, current);
     ui.add_space(4.0);
     picked.map(|i| options[i].0)
@@ -226,6 +232,7 @@ pub(crate) fn section<R>(
     } else {
         c.panel_raised
     };
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     ui.painter().rect_filled(rect, 0.0, fill);
     ui.painter().text(
         rect.left_center() + egui::vec2(8.0, 0.0),
@@ -244,7 +251,7 @@ pub(crate) fn section<R>(
         rect.right_center() - egui::vec2(8.0, 0.0),
         Align2::RIGHT_CENTER,
         icon,
-        12.0,
+        10.0,
         c.text_weak,
     );
     if response.clicked() {
@@ -259,8 +266,9 @@ pub(crate) fn section<R>(
 /// value cells.
 pub(crate) fn row_frame(ui: &mut Ui, theme: &Theme, label: &str) -> (Rect, Rect) {
     let c = &theme.colors;
-    let (rect, _) =
+    let (mut rect, _) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
+    rect.min.x += ROW_INSET.min(rect.width());
     let split = rect.left()
         + (rect.width() * LABEL_SHARE)
             .max(LABEL_MIN)
@@ -269,18 +277,26 @@ pub(crate) fn row_frame(ui: &mut Ui, theme: &Theme, label: &str) -> (Rect, Rect)
     let value_cell = Rect::from_min_max(egui::pos2(split, rect.min.y), rect.max);
     let painter = ui.painter();
     painter.rect_filled(rect, 0.0, c.panel_bg);
-    let line = Stroke::new(1.0_f32, c.divider);
+    let line = Stroke::new(1.0_f32, c.panel_raised);
     // Inside the row: on its edge the next row's background would hide half.
     painter.hline(rect.x_range(), rect.max.y - 0.5, line);
+    painter.vline(rect.min.x + 0.5, rect.y_range(), line);
     painter.vline(split, rect.y_range(), line);
-    painter.text(
-        label_cell.left_center() + egui::vec2(8.0, 0.0),
-        Align2::LEFT_CENTER,
-        label,
-        FontId::proportional(theme.font_size_body),
-        c.text,
-    );
-    (label_cell, value_cell)
+    painter.vline(rect.max.x - 0.5, rect.y_range(), line);
+    painter
+        .with_clip_rect(painter.clip_rect().intersect(label_cell))
+        .text(
+            label_cell.left_center() + egui::vec2(8.0, 0.0),
+            Align2::LEFT_CENTER,
+            label,
+            FontId::proportional(theme.font_size_body),
+            c.text,
+        );
+    let value_padding = VALUE_INSET.min(value_cell.width() * 0.25);
+    (
+        label_cell,
+        value_cell.shrink2(egui::vec2(value_padding, 1.0)),
+    )
 }
 
 /// One property row. Returns the new value when an edit is committed (Enter
