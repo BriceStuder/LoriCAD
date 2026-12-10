@@ -4,6 +4,9 @@
 //! the drawing's up lies, which can be dragged round to turn the view freely.
 //! The geometry is `loricad_canvas::nav_gizmo`; this paints it and acts on
 //! the pointer. It changes the view only, so a running command carries on.
+//!
+//! On a layout's sheet, where nothing turns, the same corner shows a sheet of
+//! paper instead, so the user sees at once that work goes on in paper space.
 
 use eframe::egui::{self, Color32, Id, Mesh, Pos2, Sense, Shape, Stroke};
 use loricad_canvas::nav_gizmo::{sector_of_twist, sector_twist, Gizmo, Part, RADIUS, SECTORS};
@@ -24,16 +27,26 @@ const GAP: f64 = 5.0;
 const HOME_ICON: f32 = 18.0;
 /// The size of the spirit level on the level button.
 const LEVEL_ICON: f32 = 14.0;
+/// The radius of the paper space disc, in screen points.
+const PAPER_RADIUS: f32 = 30.0;
 
 /// Show the gizmo in the active drawing's canvas, if the setting is on and
-/// its space can turn. Returns `canvas` less the strip the gizmo takes along
-/// its right edge, for what else is drawn in the top right corner.
+/// its space can turn, or the paper space sign on a layout's sheet (whatever
+/// the setting: it tells where work goes on, it is not a tool). Returns
+/// `canvas` less the strip either takes along its right edge, for what else is
+/// drawn in the top right corner.
 pub fn show_in(
     ctx: &egui::Context,
     state: &mut AppState,
     canvas: egui::Rect,
     theme: &Theme,
 ) -> egui::Rect {
+    let strip = canvas.with_max_x(canvas.right() - 2.0 * (RADIUS + MARGIN));
+    let doc = &mut state.docs[state.active];
+    if matches!(doc.view.space(), Space::Paper(_)) {
+        show_paper(ctx, canvas, theme);
+        return strip;
+    }
     if !state.settings.show_nav_gizmo {
         return canvas;
     }
@@ -47,7 +60,54 @@ pub fn show_in(
     if level {
         state.start_level_view();
     }
-    canvas.with_max_x(canvas.right() - 2.0 * (RADIUS + MARGIN))
+    strip
+}
+
+/// The paper space sign where the gizmo stands: a disc holding a sheet with
+/// its corner folded. It only tells; the pointer goes through to the sheet
+/// except for its tooltip.
+fn show_paper(ctx: &egui::Context, canvas: egui::Rect, theme: &Theme) {
+    let centre = Gizmo::in_corner(canvas, MARGIN).centre;
+    let disc = egui::Rect::from_center_size(centre, egui::Vec2::splat(2.0 * PAPER_RADIUS));
+    egui::Area::new(Id::unique("paper_space_sign"))
+        .order(egui::Order::Middle)
+        .fixed_pos(disc.min)
+        .constrain(false)
+        .show(ctx, |ui| {
+            let (_, response) = ui.allocate_exact_size(disc.size(), Sense::hover());
+            response.on_hover_text(t!(
+                "Paper space: double-click inside a viewport to work in it"
+            ));
+            let colors = &theme.colors;
+            let painter = ui.painter();
+            let outline = Stroke::new(1.0_f32, colors.border);
+            painter.circle(
+                centre,
+                PAPER_RADIUS,
+                colors.panel_raised.gamma_multiply(0.8),
+                outline,
+            );
+            let line = Stroke::new(1.5_f32, colors.text);
+            let (left, right) = (centre.x - 10.0, centre.x + 10.0);
+            let (top, bottom) = (centre.y - 13.0, centre.y + 13.0);
+            let fold = 7.0;
+            let sheet = vec![
+                Pos2::new(left, top),
+                Pos2::new(right - fold, top),
+                Pos2::new(right, top + fold),
+                Pos2::new(right, bottom),
+                Pos2::new(left, bottom),
+            ];
+            painter.add(Shape::convex_polygon(sheet, colors.panel_bg, line));
+            painter.add(Shape::line(
+                vec![
+                    Pos2::new(right - fold, top),
+                    Pos2::new(right - fold, top + fold),
+                    Pos2::new(right, top + fold),
+                ],
+                line,
+            ));
+        });
 }
 
 /// The twist the home button asks for: the one that lays the X axis of the

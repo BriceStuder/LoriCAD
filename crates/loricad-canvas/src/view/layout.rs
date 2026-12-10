@@ -396,7 +396,7 @@ impl View {
             let (width, color) = if selected {
                 (2.0_f32, style.selected)
             } else if is_active {
-                (2.5, style.window)
+                (window::ACTIVE_WIDTH, style.window)
             } else if active.is_some() {
                 // Working inside another viewport: these are sheet furniture.
                 (1.0, style.entity.gamma_multiply(0.2))
@@ -405,7 +405,8 @@ impl View {
             };
             let stroke = Stroke::new(width, color);
             let shape = (frame, outline.as_deref());
-            window::paint_border(painter, shape, stroke, (vp.on, selected || is_active));
+            let halo = (is_active && !selected).then_some(style.background);
+            window::paint_border(painter, shape, stroke, (vp.on, selected || is_active), halo);
         }
         // What is drawn on the sheet itself goes over the viewports.
         self.camera = self.sheet;
