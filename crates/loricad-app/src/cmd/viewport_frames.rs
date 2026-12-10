@@ -17,6 +17,21 @@ pub(crate) fn clipped_by(doc: &Document, ids: &[EntityId]) -> Vec<EntityId> {
         .collect()
 }
 
+/// What the property panels show and edit for the objects `ids`: a
+/// clipped viewport's outline stands for its viewport.
+pub(crate) fn as_shown(doc: &Document, ids: impl Iterator<Item = EntityId>) -> Vec<EntityId> {
+    let clips: Vec<(EntityId, EntityId)> = (doc.all_viewports())
+        .filter_map(|(_, id, v)| Some((v.clip?, id)))
+        .collect();
+    if clips.is_empty() {
+        return ids.collect();
+    }
+    let mut seen = std::collections::HashSet::new();
+    (ids.map(|id| clips.iter().find(|(c, _)| *c == id).map_or(id, |(_, v)| *v)))
+        .filter(|id| seen.insert(*id))
+        .collect()
+}
+
 /// `ids` with the viewports their outlines clip, which go along.
 pub(crate) fn with_clipped(doc: &Document, mut ids: Vec<EntityId>) -> Vec<EntityId> {
     for id in clipped_by(doc, &ids) {

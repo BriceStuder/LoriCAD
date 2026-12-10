@@ -183,13 +183,15 @@ fn add_paper(
     let frame = Bounds::from_points(Point::new(-1e12, -1e12), Point::new(1e12, 1e12));
     let same = |p: Point| p;
     let shown = |layer| !layout.is_paper_frozen(layer) && document.plots(layer);
-    // A viewport's border is plotted only when the page setup asks for
-    // borders, and then like any object of its layer.
+    // Viewport borders (clipped ones' outlines) plot only when asked, like objects of their layer.
     let borders = layout.plot.flags & flags::PLOT_VIEWPORT_BORDERS != 0;
+    let clips: Vec<_> = (document.viewports(layout.id).iter())
+        .filter_map(|v| v.1.clip)
+        .collect();
     for object in document
         .visible_in(Some(layout.id))
         .filter(|o| shown(o.attrs.layer))
-        .filter(|o| borders || !matches!(o.entity, Entity::Viewport(_)))
+        .filter(|o| borders || !(matches!(o.entity, Entity::Viewport(_)) || clips.contains(&o.id)))
         .flat_map(|o| document.drawn_with_frame(o))
         .filter(|o| shown(o.attrs.layer))
     {
@@ -981,6 +983,36 @@ mod tests {
         let border = sheet.paths.iter().find(|p| p.closed).unwrap();
         assert_eq!(border.points[0], Point::new(50.0, 60.0));
         assert_eq!(border.points[2], Point::new(150.0, 140.0));
+    }
+
+    #[test]
+    fn a_viewport_on_a_no_plot_layer_plots_its_view_but_not_its_border() {
+        let (mut doc, id) = sheet_and_model_line();
+        with_flags(&mut doc, id, |f| *f |= flags::PLOT_VIEWPORT_BORDERS);
+        let layer = doc.allocate_layer_id();
+        doc.push_layer(Layer {
+            plot: false,
+            ..Layer::new(layer, "Viewports")
+        });
+        let (viewport, _) = first(&doc, id);
+        doc.replace_attrs(viewport, Attributes::on_layer(layer));
+        let sheet = plot_layout(&doc, id).unwrap();
+        assert_eq!(sheet.paths.len(), 2, "the model line and the sheet's line");
+        assert!(sheet.paths.iter().all(|p| !p.closed), "no border");
+    }
+
+    #[test]
+    fn a_clipped_viewport_s_outline_is_its_border_when_plotting() {
+        let (mut doc, id) = sheet_and_model_line();
+        let round = doc.add(Entity::Circle {
+            center: Point::new(100.0, 100.0),
+            radius: 30.0,
+        });
+        change(&mut doc, id, |vp| vp.clip = Some(round));
+        let count = |doc: &Document| plot_layout(doc, id).unwrap().paths.len();
+        assert_eq!(count(&doc), 2, "the outline is left out");
+        with_flags(&mut doc, id, |f| *f |= flags::PLOT_VIEWPORT_BORDERS);
+        assert_eq!(count(&doc), 3, "the outline is the border");
     }
 
     #[test]

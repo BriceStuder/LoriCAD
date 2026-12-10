@@ -91,7 +91,7 @@ impl Viewport {
     }
 
     /// [`Self::reframed`], refusing a flat or unusable window.
-    fn framed_by(&self, frame: Bounds) -> Option<Self> {
+    pub fn framed_by(&self, frame: Bounds) -> Option<Self> {
         let wide = frame.max.x - frame.min.x > MIN_VIEWPORT_SIDE;
         let high = frame.max.y - frame.min.y > MIN_VIEWPORT_SIDE;
         let framed = self.reframed(frame);

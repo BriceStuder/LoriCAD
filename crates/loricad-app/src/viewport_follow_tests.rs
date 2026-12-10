@@ -202,16 +202,17 @@ fn stretch_moves_a_window_caught_whole_and_reshapes_one_caught_in_part() {
 }
 
 #[test]
-fn reshaping_the_outline_in_properties_reframes_the_window_in_place() {
+fn properties_show_the_viewport_whose_shape_its_outline_gives() {
     let (mut state, layout, _, outline) = clipped_by(round);
     let before = viewports(&state, layout)[0].clone();
+    let circle = entity(&state, outline);
     state.click_select(Some(outline), false);
+    // The circle's radius is not a row of the viewport, and its size is
+    // read only: neither changes anything.
     state.set_property(Field::Radius, "Radius", 50.0, None);
-    let after = viewports(&state, layout)[0].clone();
-    assert!((after.width - 100.0).abs() < 1e-9);
-    assert!(close(seen(&after), seen(&before)));
-    state.undo();
+    state.set_property(Field::Width, "Width", 100.0, None);
     assert_eq!(viewports(&state, layout)[0], before);
+    assert_eq!(entity(&state, outline), circle);
 }
 
 #[test]
@@ -264,4 +265,28 @@ fn a_grip_s_move_mode_takes_the_view_along_and_stretch_mode_reshapes() {
     let wider = viewports(&state, layout)[0].clone();
     assert!((wider.width - 70.0).abs() < 1e-9, "{}", wider.width);
     assert!(close(seen(&wider), seen(&before)));
+}
+
+#[test]
+fn a_clipped_viewport_s_properties_are_reached_through_its_outline() {
+    let (mut state, layout, id, outline) = clipped_by(round);
+    state.click_select(Some(outline), false);
+    state.set_property(Field::ViewScale, "Scale", 0.01, None);
+    assert_eq!(viewports(&state, layout)[0].scale, 0.01);
+    let layer = state.new_layer();
+    state.set_attrs(&crate::layers::AttrEdit::Layer(layer), None);
+    let document = state.session().document();
+    assert_eq!(document.object(id).unwrap().attrs.layer, layer);
+    assert_eq!(
+        document.object(outline).unwrap().attrs.layer,
+        layer,
+        "the outline follows"
+    );
+    state.undo();
+    let document = state.session().document();
+    assert_ne!(
+        document.object(outline).unwrap().attrs.layer,
+        layer,
+        "one undo step"
+    );
 }

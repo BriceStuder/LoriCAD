@@ -234,7 +234,8 @@ impl AppState {
         self.interrupt_command();
         let doc = &mut self.docs[self.active];
         let mut changes = Vec::new();
-        for &id in &doc.selection {
+        let picked = doc.selection.iter().copied();
+        for id in crate::viewport_frames::as_shown(doc.session.document(), picked) {
             let Some(old) = doc.session.document().get(id) else {
                 continue;
             };
