@@ -1627,7 +1627,10 @@ must be format 1, a compatible API, no newer `app_version` than this build, and
 its entry and icon must exist. A bundled id is refused, an older version than
 the installed one is refused, and a newer one replaces it with a rollback if the
 move fails; the staging folder is always removed. `package::remove` deletes only
-inside the user's plugins folder. The page shows the icon (a PNG, shrunk to 64
+inside the user's plugins folder. A `.lcplugin` named on the command line (a file
+association) or dropped on the window is split from the drawings
+(`package::is_package`) and installed by `install_plugin_files`; installing never
+switches a plugin on, so opening a package runs none of its code. The page shows the icon (a PNG, shrunk to 64
 px on first use and cached in `Icons`; a letter tile without one), author and
 licence, **Install from file…**, **Install from folder…**, **Remove** (two
 clicks; user plugins only) and **Restart** (a running plugin). The page only

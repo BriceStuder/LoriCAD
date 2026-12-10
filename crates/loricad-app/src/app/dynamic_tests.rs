@@ -40,6 +40,7 @@ fn app() -> LoriCADApp {
         settings_draft: None,
         settings_tab: 0,
         plugins_known: Vec::new(),
+        plugin_files: Vec::new(),
         plugins_rescan: false,
         plugin_runner: crate::plugins::Runner::new(Default::default()),
         plugin_env: crate::plugins::Env::detect(),

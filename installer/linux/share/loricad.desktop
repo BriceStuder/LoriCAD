@@ -10,4 +10,4 @@ Categories=Graphics;2DGraphics;Engineering;
 Keywords=CAD;drafting;drawing;DXF;DWG;
 # The window's app id (see profile::app_id), so the desktop gives it this icon and groups it.
 StartupWMClass=loricad
-MimeType=application/x-loricad-drawing;image/vnd.dxf;image/vnd.dwg;
+MimeType=application/x-loricad-drawing;application/x-loricad-plugin;image/vnd.dxf;image/vnd.dwg;
