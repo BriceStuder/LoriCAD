@@ -36,7 +36,7 @@ mod tree;
 mod unit_menu;
 
 use actions::Action;
-pub use linetypes::Linetypes;
+pub use linetypes::{Linetypes, Loaded};
 use rust_i18n::t;
 use shelf::ShelfKind;
 use snapshot::Snapshot;

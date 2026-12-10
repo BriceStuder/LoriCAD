@@ -9,7 +9,7 @@ use std::sync::Arc;
 use loricad_core::linetype::LinetypeDef;
 use rust_i18n::t;
 
-use crate::content_manager::Linetypes;
+use crate::content_manager::{Linetypes, Loaded};
 use crate::state::AppState;
 
 impl AppState {
@@ -38,13 +38,9 @@ impl AppState {
     }
 
     /// Loads the built-in or library linetype `name` into the drawing.
-    /// Returns what to say, or (as the error) the name of a linetype the
-    /// drawing has with another pattern when `replace` is not set.
-    pub(crate) fn load_library_linetype(
-        &mut self,
-        name: &str,
-        replace: bool,
-    ) -> Result<String, String> {
+    /// Returns what to say, or the name of a linetype the drawing has with
+    /// another pattern when `replace` is not set.
+    pub(crate) fn load_library_linetype(&mut self, name: &str, replace: bool) -> Loaded {
         let library = Arc::clone(self.defaults());
         let stock = LinetypeDef::stock()
             .into_iter()
@@ -57,7 +53,8 @@ impl AppState {
                 .unwrap_or(None),
         };
         let Some(def) = def else {
-            return Ok(t!("No linetype is called \"%{name}\".", name = name).into_owned());
+            let said = t!("No linetype is called \"%{name}\".", name = name);
+            return Loaded::Said(said.into_owned());
         };
         let document = self.session().document();
         let elements = def.for_drawing(document.units().metric);
@@ -67,10 +64,10 @@ impl AppState {
             Some(record) if record.elements == elements => {
                 t!("The drawing already has \"%{name}\".", name = record.name).into_owned()
             }
-            Some(record) if !replace => return Err(record.name.clone()),
+            Some(record) if !replace => return Loaded::Differs(record.name.clone()),
             _ => {
                 if let Err(error) = table.load_definition(&def.name, &def.description, elements) {
-                    return Ok(error.to_string());
+                    return Loaded::Said(error.to_string());
                 }
                 self.set_linetypes(table, scale);
                 let mut said = t!("\"%{name}\" loaded into the drawing.", name = def.name);
@@ -85,6 +82,6 @@ impl AppState {
         let _ = library
             .library
             .with(|lib| lib.touch_shelved::<LinetypeDef>(&def.name));
-        Ok(said)
+        Loaded::Said(said)
     }
 }

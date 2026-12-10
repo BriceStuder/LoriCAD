@@ -7,7 +7,7 @@ use super::super::shelf::import::draft_names;
 use super::super::shelf::{Chosen, ShelfAction, ShelfPlace};
 use super::super::tests::{apply, frame};
 use super::super::{Place, Request, View, Window};
-use super::Linetypes;
+use super::{Linetypes, Loaded};
 use crate::content_manager::actions::Action;
 use crate::library_cmd_tests::app_with_library;
 use crate::state::AppState;
@@ -111,11 +111,17 @@ fn a_linetype_is_loaded_sized_for_the_drawing_and_replaced_only_when_agreed() {
         let table = state.session().document().linetypes().clone();
         table.named("FENCE").map(|r| r.elements.clone())
     };
-    assert!(state.load_library_linetype("FENCE", false).is_ok());
+    assert!(matches!(
+        state.load_library_linetype("FENCE", false),
+        Loaded::Said(_)
+    ));
     let loaded = elements(&state).expect("loaded");
     assert_eq!(loaded[0], StrokeElement::Dash(0.25 * factor));
     // Loading it again changes nothing.
-    assert!(state.load_library_linetype("fence", false).is_ok());
+    assert!(matches!(
+        state.load_library_linetype("fence", false),
+        Loaded::Said(_)
+    ));
     // Once the library says millimetres, the pattern differs: ask first.
     let library = std::sync::Arc::clone(state.defaults());
     let id = library
@@ -124,13 +130,19 @@ fn a_linetype_is_loaded_sized_for_the_drawing_and_replaced_only_when_agreed() {
         .unwrap();
     apply(&mut win, &state, act(ShelfAction::SetMetric(id, !metric)));
     let answer = state.load_library_linetype("FENCE", false);
-    assert_eq!(answer, Err("FENCE".into()));
+    assert_eq!(answer, Loaded::Differs("FENCE".into()));
     win.linetype_loaded(answer);
     assert_eq!(win.linetypes.offer.as_deref(), Some("FENCE"));
-    assert!(state.load_library_linetype("FENCE", true).is_ok());
+    assert!(matches!(
+        state.load_library_linetype("FENCE", true),
+        Loaded::Said(_)
+    ));
     assert_ne!(elements(&state), Some(loaded));
     // A built-in one loads too, and both are in Recent.
-    assert!(state.load_library_linetype("HIDDEN2", false).is_ok());
+    assert!(matches!(
+        state.load_library_linetype("HIDDEN2", false),
+        Loaded::Said(_)
+    ));
     assert!(state
         .session()
         .document()

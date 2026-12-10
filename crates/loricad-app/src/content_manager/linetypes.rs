@@ -119,14 +119,22 @@ impl ShelfKind for Linetypes {
     }
 }
 
+/// The app's answer to [`Request::LoadLinetype`].
+#[derive(Debug, PartialEq, Eq)]
+pub enum Loaded {
+    /// Done, or not possible: what to say.
+    Said(String),
+    /// The drawing has this name with another pattern: ask before replacing.
+    Differs(String),
+}
+
 impl Window {
-    /// Takes the app's answer to [`Request::LoadLinetype`]: what to say, or
-    /// the name of a linetype the drawing has with another pattern, to ask
-    /// whether to replace it.
-    pub fn linetype_loaded(&mut self, answer: Result<String, String>) {
+    /// Takes the app's answer to [`Request::LoadLinetype`]: says it, or
+    /// asks whether to replace the drawing's linetype.
+    pub fn linetype_loaded(&mut self, answer: Loaded) {
         match answer {
-            Ok(said) => self.status = said,
-            Err(name) => self.linetypes.offer = Some(name),
+            Loaded::Said(said) => self.status = said,
+            Loaded::Differs(name) => self.linetypes.offer = Some(name),
         }
     }
 }
