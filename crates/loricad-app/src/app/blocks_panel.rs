@@ -98,6 +98,19 @@ impl AppState {
                     crate::blocks_palette::place_from_library(ed, id, live)
                 });
             }
+            Request::InsertFile => {
+                let directory = self.folder_for_dialogs(self.docs[self.active].path.as_deref());
+                let title = rust_i18n::t!("Insert a block from a file");
+                let filter = crate::blocks_palette::file_filter();
+                let Some(path) = self.picker.open_file(&title, directory.as_deref(), filter) else {
+                    return;
+                };
+                let options = self.settings.blocks_palette.insert;
+                let live = self.command_dialogs.blocks.live(options);
+                self.start_command("INSERT", move |ed| {
+                    crate::blocks_palette::insert_from_file(ed, &path, live)
+                });
+            }
             Request::Favourite(id, on) => {
                 let library = &self.defaults().library;
                 if let Err(why) = library.with(|lib| lib.set_favourite(id, on)) {

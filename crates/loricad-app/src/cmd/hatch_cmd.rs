@@ -252,7 +252,7 @@ fn hatch_of(ed: &Editor, areas: &Areas) -> Result<Result<Option<HatchEntity>, St
     if loops.is_empty() {
         return Ok(Ok(None));
     }
-    let (ccs, metric) = ed.read(|doc| (doc.ccs(), doc.units().metric))?;
+    let (ccs, metric) = ed.read(|doc| (doc.ccs(), doc.units().metric()))?;
     let memory = ed.defaults().hatch.get();
     let mut hatch = match memory.hatch(loops, ccs, metric, &ed.defaults().library) {
         Ok(h) => h,

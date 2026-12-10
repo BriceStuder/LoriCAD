@@ -6,4 +6,9 @@
     <comment>LoriCAD drawing</comment>
     <glob pattern="*.lcad"/>
   </mime-type>
+  <!-- Opening one installs it (switching it on is still the user's step in Settings). -->
+  <mime-type type="application/x-loricad-plugin">
+    <comment>LoriCAD plugin</comment>
+    <glob pattern="*.lcplugin"/>
+  </mime-type>
 </mime-info>

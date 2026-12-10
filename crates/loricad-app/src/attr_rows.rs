@@ -161,12 +161,39 @@ pub(crate) fn linetype_value_field(
     document: &Document,
     attr: Option<Attr<LinetypeId>>,
 ) -> Option<AttrEdit> {
+    match linetype_list(ui, theme, id, area, document, attr, false)? {
+        LinetypePick::Edit(edit) => Some(edit),
+        LinetypePick::Manage => None,
+    }
+}
+
+/// A pick in the linetype list.
+pub(crate) enum LinetypePick {
+    Edit(AttrEdit),
+    /// The last row, "Manage Linetypes...": open the Linetype Manager.
+    Manage,
+}
+
+/// The linetype list showing `attr` (`None` for "Varies"); `manage` adds
+/// "Manage Linetypes..." at the bottom (the ribbon's list).
+pub(crate) fn linetype_list(
+    ui: &mut Ui,
+    theme: &Theme,
+    id: egui::Id,
+    area: egui::Rect,
+    document: &Document,
+    attr: Option<Attr<LinetypeId>>,
+    manage: bool,
+) -> Option<LinetypePick> {
     let choices = linetype_ui::choices(document);
     // ByLayer and ByBlock first, then the table's linetypes, each with a picture.
-    let entries: Vec<String> = [tr(BY_LAYER).into_owned(), tr(BY_BLOCK).into_owned()]
+    let mut entries: Vec<String> = [tr(BY_LAYER).into_owned(), tr(BY_BLOCK).into_owned()]
         .into_iter()
         .chain(choices.iter().map(|r| r.name.clone()))
         .collect();
+    if manage {
+        entries.push(t!("Manage Linetypes...").into_owned());
+    }
     let current = attr.as_ref().and_then(|a| match a {
         Attr::ByLayer => Some(0),
         Attr::ByBlock => Some(1),
@@ -180,9 +207,11 @@ pub(crate) fn linetype_value_field(
         _ => &varies,
     };
     let sample = |painter: &egui::Painter, area: egui::Rect, i: usize, color: egui::Color32| {
-        if let Some(record) = i.checked_sub(2).and_then(|i| choices.get(i)) {
+        let record = i.checked_sub(2).and_then(|i| choices.get(i));
+        if let Some(record) = record {
             linetype_ui::paint_sample(painter, area, &record.elements, color);
         }
+        record.is_some()
     };
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
     let picked = menu::combo_sampled(
@@ -195,11 +224,14 @@ pub(crate) fn linetype_value_field(
         current,
         Some((linetype_ui::SAMPLE_WIDTH, &sample)),
     )?;
-    Some(AttrEdit::Linetype(match picked {
+    Some(LinetypePick::Edit(AttrEdit::Linetype(match picked {
         0 => Attr::ByLayer,
         1 => Attr::ByBlock,
-        i => Attr::Set(choices[i - 2].id),
-    }))
+        i => match choices.get(i - 2) {
+            Some(record) => Attr::Set(record.id),
+            None => return Some(LinetypePick::Manage),
+        },
+    })))
 }
 
 fn lineweight_row(ui: &mut Ui, theme: &Theme, objects: &[&Object]) -> Option<AttrEdit> {

@@ -80,7 +80,12 @@ impl LoriCADApp {
                 }
                 true
             }
-            LayoutRequest::Toggle(_) | LayoutRequest::Show(_) | LayoutRequest::Float(_) => false,
+            // A panel already in a window of its own is placed.
+            LayoutRequest::Offer(panel) if self.detached.contains(panel) => true,
+            LayoutRequest::Toggle(_)
+            | LayoutRequest::Show(_)
+            | LayoutRequest::Offer(_)
+            | LayoutRequest::Float(_) => false,
         };
         if !handled {
             dock::apply(&mut self.dock, &mut self.places, request);

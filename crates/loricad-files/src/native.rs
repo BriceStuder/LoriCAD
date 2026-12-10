@@ -156,6 +156,7 @@ impl FileFormat for NativeFormat {
             document,
             warnings: Vec::new(),
             imported: false,
+            measurement_corrected: false,
         })
     }
 
@@ -582,7 +583,6 @@ mod tests {
             clockwise: true,
             base_angle: 1.5,
             insert: InsertUnits::from_code(4).unwrap(),
-            metric: true,
         });
         let p = Point::new;
         document.add(Entity::Line {

@@ -68,6 +68,7 @@ package() {
   done
 
   install -Dm644 assets/file-icons/lcad-icon.png     "$pkgdir/usr/share/icons/hicolor/512x512/mimetypes/application-x-loricad-drawing.png"
+  install -Dm644 assets/file-icons/lcplugin-icon.png "$pkgdir/usr/share/icons/hicolor/512x512/mimetypes/application-x-loricad-plugin.png"
 
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"

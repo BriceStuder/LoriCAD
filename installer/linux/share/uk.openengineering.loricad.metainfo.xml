@@ -51,6 +51,7 @@
   </keywords>
   <provides>
     <mediatype>application/x-loricad-drawing</mediatype>
+    <mediatype>application/x-loricad-plugin</mediatype>
     <mediatype>image/vnd.dxf</mediatype>
     <mediatype>image/vnd.dwg</mediatype>
     <binary>loricad</binary>

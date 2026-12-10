@@ -53,7 +53,12 @@ mod page_setup_dialog;
 mod panels;
 mod plot_dialog;
 mod plot_start;
+mod plugin_bindings;
+mod plugin_form;
 mod plugin_panels;
+mod plugin_ribbon;
+mod plugin_status;
+mod plugin_windows;
 mod plugins_update;
 mod power_select_dialog;
 mod properties_dialog;
@@ -68,6 +73,7 @@ mod table_style_cells;
 pub(crate) mod table_style_manager;
 mod text_style_dialog;
 mod text_style_preview;
+mod unit_status;
 mod units_dialog;
 mod update_notice;
 mod xref_attach_dialog;
@@ -104,12 +110,21 @@ pub struct LoriCADApp {
     settings_tab: usize,
     /// The plugins found at start and each time the Settings dialog opens.
     plugins_known: Vec<crate::plugins::Plugin>,
+    /// `.lcplugin` files named on the command line or dropped, waiting to be installed.
+    plugin_files: Vec<std::path::PathBuf>,
     /// Set when the dialog closes, so the next opening looks again.
     plugins_rescan: bool,
     plugin_runner: crate::plugins::Runner,
     plugin_env: crate::plugins::Env,
     /// The plugin commands the ribbon's Plugins tab was built for.
-    ribbon_plugins: Vec<(&'static str, &'static str)>,
+    ribbon_plugins: Vec<crate::plugins::ribbon::Declared>,
+    /// The plugin aliases and keys last handed to the hub, with the user's aliases they were checked against.
+    plugin_bindings: (
+        Vec<crate::plugins::Wanted>,
+        crate::alias_settings::AliasEdits,
+    ),
+    /// The plugin form being filled in: its serial and the items as edited.
+    plugin_form: Option<(u64, Vec<loricad_api::plugin_ops::PanelItem>)>,
     /// Tells the plugins that subscribed what changed on screen.
     plugin_events: crate::plugins::events::Watcher,
     plugin_icons: std::cell::RefCell<crate::plugins::icons::Icons>,
@@ -196,6 +211,9 @@ impl LoriCADApp {
         let recovery = Location::Recovery.resolve(&settings);
         state.set_settings(settings);
         let home_previews = crate::preview_textures::PreviewTextures::start(&mut state.previews);
+        let (plugin_files, open): (Vec<_>, Vec<_>) = open
+            .into_iter()
+            .partition(|p| crate::plugins::package::is_package(p));
         if open.is_empty() {
             state.start_on_home();
         }
@@ -221,12 +239,15 @@ impl LoriCADApp {
                 crate::plugins::bundled_dir().as_deref(),
                 crate::plugins::user_dir().as_deref(),
             ),
+            plugin_files,
             plugins_rescan: false,
             plugin_runner: crate::plugins::Runner::new(std::sync::Arc::clone(
                 &state.automation.plugin_hub,
             )),
             plugin_env: crate::plugins::Env::detect(),
             ribbon_plugins: Vec::new(),
+            plugin_bindings: Default::default(),
+            plugin_form: None,
             plugin_events: Default::default(),
             plugin_icons: Default::default(),
             units_direction: None,
@@ -367,9 +388,14 @@ impl LoriCADApp {
                 .map(|f| f.path().to_path_buf())
                 .collect()
         });
+        let (plugins, dropped): (Vec<_>, Vec<_>) = dropped
+            .into_iter()
+            .partition(|p| crate::plugins::package::is_package(p));
+        self.plugin_files.extend(plugins);
         if !dropped.is_empty() {
             self.state.open_paths(&dropped);
         }
+        self.install_plugin_files();
         let closing = ctx.input(|i| i.viewport().close_requested());
         if closing && !self.state.quit.exit_ok {
             self.state.try_exit();

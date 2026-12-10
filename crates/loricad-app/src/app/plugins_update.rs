@@ -26,6 +26,8 @@ impl LoriCADApp {
                 crate::dock::PanelTab::PluginPanels,
             ));
         }
+        self.update_plugin_tabs();
+        self.update_plugin_bindings();
         self.plugin_events.update(
             &self.state,
             self.automation.core.instance_id(),
@@ -38,6 +40,35 @@ impl LoriCADApp {
 }
 
 impl LoriCADApp {
+    /// Put up the dock tabs plugins asked for, and take away the ones whose
+    /// panel went or whose plugin is switched off. A tab the user placed or closed
+    /// is not moved: it is only added when it is nowhere yet.
+    fn update_plugin_tabs(&mut self) {
+        use crate::dock::{self, LayoutRequest, PanelTab, PluginTab};
+        let hub = std::sync::Arc::clone(&self.state.automation.plugin_hub);
+        for (plugin, panel) in hub.take_new_tabs() {
+            let tab = PanelTab::Plugin(PluginTab::new(&plugin, &panel));
+            if !self.detached.contains(tab) {
+                dock::apply(&mut self.dock, &mut self.places, LayoutRequest::Offer(tab));
+            }
+        }
+        let mut gone: Vec<PanelTab> = hub
+            .take_removed_tabs()
+            .into_iter()
+            .map(|(plugin, panel)| PanelTab::Plugin(PluginTab::new(&plugin, &panel)))
+            .collect();
+        let enabled = &self.state.settings.plugins_enabled;
+        gone.extend(self.dock.iter_all_tabs().filter_map(|(_, tab)| match tab {
+            PanelTab::Plugin(own) if !enabled.iter().any(|id| id == own.plugin) => Some(*tab),
+            _ => None,
+        }));
+        for tab in gone {
+            if let Some(found) = self.dock.find_tab(&tab) {
+                self.dock.remove_tab(found);
+            }
+        }
+    }
+
     /// Do what the Plugins page asked: install from a file or folder, remove
     /// an installed plugin, or start one again.
     pub(super) fn plugin_request(&mut self, request: Request) {
@@ -72,6 +103,30 @@ impl LoriCADApp {
             crate::plugins::discover(crate::plugins::bundled_dir().as_deref(), Some(&user));
         self.plugin_icons.borrow_mut().clear();
         self.state.cmdline.say(line);
+    }
+
+    /// Install the `.lcplugin` files opened from a file manager or dropped on the window.
+    /// Installing is not switching on: the plugin runs only once the user enables it in
+    /// Settings, as with the Plugins page's Install button.
+    pub(super) fn install_plugin_files(&mut self) {
+        if self.plugin_files.is_empty() {
+            return;
+        }
+        let files = std::mem::take(&mut self.plugin_files);
+        let Some(user) = crate::plugins::user_dir() else {
+            self.state
+                .cmdline
+                .say("There is no folder to keep plugins in.");
+            return;
+        };
+        for path in files {
+            let line = self.install_plugin(&path, &user);
+            self.state.set_message(line.clone());
+            self.state.cmdline.say(line);
+        }
+        self.plugins_known =
+            crate::plugins::discover(crate::plugins::bundled_dir().as_deref(), Some(&user));
+        self.plugin_icons.borrow_mut().clear();
     }
 
     fn install_plugin(&mut self, path: &std::path::Path, user: &std::path::Path) -> String {

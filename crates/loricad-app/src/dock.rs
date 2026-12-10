@@ -11,12 +11,14 @@ use crate::state::AppState;
 
 mod drag;
 mod places;
+mod plugin_tab;
 mod sizes;
 mod targets;
 mod windows;
 
 pub use drag::{near_dock_target, offer_detached, show_area};
 pub use places::{float_at, Places};
+pub use plugin_tab::PluginTab;
 pub use sizes::{command_line_collapsed, keep_minimum_sizes, resize_command_line, split_shares};
 pub use windows::{dock_back, floating};
 
@@ -35,6 +37,8 @@ pub enum PanelTab {
     Blocks,
     /// The panels plugins put up, one section each.
     PluginPanels,
+    /// One plugin panel that asked for a tab of its own.
+    Plugin(PluginTab),
 }
 
 impl PanelTab {
@@ -49,6 +53,8 @@ impl PanelTab {
             PanelTab::Assistant => key!("Assistant"),
             PanelTab::Blocks => key!("Blocks"),
             PanelTab::PluginPanels => key!("Plugin Panels"),
+            // The title is the panel's own, which only the plugin hub knows.
+            PanelTab::Plugin(tab) => tab.panel,
         }
     }
 
@@ -67,6 +73,9 @@ pub enum LayoutRequest {
     Toggle(PanelTab),
     /// Show the panel and bring it to the front, hidden or not.
     Show(PanelTab),
+    /// Show the panel only if it is nowhere yet, so one the user has already
+    /// placed is not pulled to the front.
+    Offer(PanelTab),
     /// Take a docked panel out into a window of its own.
     Float(PanelTab),
     /// Put the windows of the app (detached panels, dialogs) back where they
@@ -232,6 +241,11 @@ pub fn apply(dock: &mut DockState<PanelTab>, places: &mut Places, request: Layou
                 }
             }
         },
+        LayoutRequest::Offer(panel) => {
+            if dock.find_tab(&panel).is_none() && !places.restore(dock, panel) {
+                restore(dock, panel);
+            }
+        }
         LayoutRequest::Float(panel) => float(dock, panel),
         LayoutRequest::BringBack => {}
     }
@@ -280,7 +294,11 @@ fn restore(dock: &mut DockState<PanelTab>, panel: PanelTab) {
     // tabs beside Layers, the tallest place in the column.
     if matches!(
         panel,
-        PanelTab::Assistant | PanelTab::Xrefs | PanelTab::Blocks | PanelTab::PluginPanels
+        PanelTab::Assistant
+            | PanelTab::Xrefs
+            | PanelTab::Blocks
+            | PanelTab::PluginPanels
+            | PanelTab::Plugin(_)
     ) {
         if let Some(egui_dock::TabPath { surface, node, .. }) = dock.find_tab(&PanelTab::Layers) {
             dock.set_focused_node_and_surface(egui_dock::NodePath::new(surface, node));
@@ -424,6 +442,23 @@ pub fn commands() -> Vec<Command<AppState>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plugin_tab_is_offered_beside_layers_once_and_not_pulled_to_the_front() {
+        let (mut dock, mut places) = (default_layout(), Places::default());
+        let tab = PanelTab::Plugin(PluginTab::new("p", "tools"));
+        apply(&mut dock, &mut places, LayoutRequest::Offer(tab));
+        let found = dock.find_tab(&tab).expect("offered");
+        let layers = dock.find_tab(&PanelTab::Layers).unwrap();
+        assert_eq!((found.surface, found.node), (layers.surface, layers.node));
+        // The user brings Layers back to the front; offering again leaves it.
+        let _ = dock.set_active_tab(layers);
+        apply(&mut dock, &mut places, LayoutRequest::Offer(tab));
+        assert_eq!(dock.iter_all_tabs().filter(|(_, t)| **t == tab).count(), 1);
+        // The tab is saved in the layout and comes back.
+        let text = ron::to_string(dock.main_surface()).unwrap();
+        assert!(text.contains("tools"));
+    }
 
     #[test]
     fn tab_bars_and_hidden_tabs_take_the_tab_strip_tone() {

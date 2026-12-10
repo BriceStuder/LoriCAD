@@ -20,9 +20,6 @@ pub(super) struct UnitsDto {
     base_angle: f64,
     /// What a drawing unit is, as AutoCAD's `INSUNITS` code (0 unitless).
     insert: i64,
-    /// `MEASUREMENT` 1: hatch patterns and linetypes in their ISO sizes.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    metric: bool,
 }
 
 impl From<&Units> for UnitsDto {
@@ -35,7 +32,6 @@ impl From<&Units> for UnitsDto {
             clockwise: units.clockwise,
             base_angle: units.base_angle,
             insert: units.insert.code(),
-            metric: units.metric,
         }
     }
 }
@@ -53,7 +49,6 @@ impl UnitsDto {
             clockwise: self.clockwise,
             base_angle: self.base_angle,
             insert,
-            metric: self.metric,
         }
         .sanitized())
     }
