@@ -184,6 +184,9 @@ impl LoriCADApp {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         self.coordinate_readout(ui);
+                        if !self.state.home {
+                            self.unit_status(ui);
+                        }
                         ui.separator();
                         toggled = self.mode_toggles(ui);
                         ui.separator();

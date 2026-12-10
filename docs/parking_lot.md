@@ -174,7 +174,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 - Navigation gizmo, level button (issue #214): working while another command runs (a transparent `'ROTATEVIEW`, which nests two point prompts) and offering to align the CCS too (it only turns the view).
 - Navigation gizmo: a gizmo in the text editors' own surfaces, and keyboard access. Checks still owed: Esc during an arrow drag and the gizmo in the Block Editor and at a 150% interface scale, seen by hand (tests cover Esc only through `View`; the Block Editor and scale follow from the code, not from a screenshot).
 - Settings > Files: search paths for fonts, hatch patterns and linetypes, a plot output folder.
-- Units: Direction Control's Pick button, areas in non-decimal units, a unit-aware grid spacing.
+- Units: Direction Control's Pick button, areas in non-decimal units, a unit-aware grid spacing. `MEASUREMENT` following `INSUNITS` and the status bar's unit (issue #502), checks still owed: which `MEASUREMENT` AutoCAD gives a unitless drawing we write as R12 (it has none, and we take 1); DWG import does not tell when the file's `MEASUREMENT` disagreed (it is not read); the unit button on a narrow window and in German and Italian, whose texts are English for now.
 - Icons: reloading while the app runs, recolouring for a light theme; the Layout tab's six icons (`assets/icons/layout-*.svg`) are Lucide's outlines, not yet redrawn in the Home tab's style.
 - Purge: a confirmation window, previews beyond blocks.
 - Crash log: telling the user, when it happens, that a crash was recorded.

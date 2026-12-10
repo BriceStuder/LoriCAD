@@ -38,6 +38,7 @@ const MARKED: &[&str] = &[
     "app/purge_dialog/purge_tree",
     "app/settings_dialog",
     "app/text_style_dialog",
+    "app/unit_status",
     "app/units_dialog",
     "app/update_notice",
     "app/xref_attach_dialog",

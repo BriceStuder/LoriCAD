@@ -19,9 +19,11 @@ pub(super) fn header(units: &Units) -> [(&'static str, i32, String); 6] {
 }
 
 /// The units a header's groups (code, value) set. What is missing or unusable
-/// keeps its default.
-pub(super) fn read_header<'a>(groups: impl Iterator<Item = (i32, &'a str)>) -> Units {
+/// keeps its default. Also whether the file's `$MEASUREMENT` disagreed with
+/// its unit: the drawing takes the one its unit gives ([`Units::metric`]).
+pub(super) fn read_header<'a>(groups: impl Iterator<Item = (i32, &'a str)>) -> (Units, bool) {
     let mut units = Units::default();
+    let mut measurement = None;
     let mut variable = "";
     for (code, value) in groups {
         if code == 9 {
@@ -53,13 +55,15 @@ pub(super) fn read_header<'a>(groups: impl Iterator<Item = (i32, &'a str)>) -> U
                     .and_then(InsertUnits::from_code)
                     .unwrap_or(units.insert)
             }
-            "$MEASUREMENT" => units.metric = int() == Some(1),
+            "$MEASUREMENT" => measurement = int().map(|m| m == 1),
             _ => {}
         }
         // A variable's value is the one group after its name.
         variable = "";
     }
-    units.sanitized()
+    let units = units.sanitized();
+    let disagrees = measurement.is_some_and(|metric| metric != units.metric());
+    (units, disagrees)
 }
 
 fn precision(value: &str, otherwise: u8) -> u8 {
@@ -92,21 +96,41 @@ mod tests {
             (9, "$MEASUREMENT"),
             (70, "1"),
         ];
-        let units = read_header(groups.into_iter());
+        let (units, corrected) = read_header(groups.into_iter());
         assert_eq!(units.length, LengthFormat::Architectural);
         assert_eq!((units.length_precision, units.angle_precision), (3, 2));
         assert_eq!(units.angle, AngleFormat::DegreesMinutesSeconds);
         assert!(units.clockwise);
         assert!((units.base_angle - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
         assert_eq!(units.insert.code(), 4);
-        assert!(units.metric);
+        assert!(units.metric() && !corrected);
+    }
+
+    #[test]
+    fn a_measurement_that_disagrees_with_the_unit_is_replaced() {
+        let read = |insunits: &'static str, measurement: &'static str| {
+            let groups = [
+                (9, "$INSUNITS"),
+                (70, insunits),
+                (9, "$MEASUREMENT"),
+                (70, measurement),
+            ];
+            let (units, corrected) = read_header(groups.into_iter());
+            (units.metric(), corrected)
+        };
+        assert_eq!(read("4", "0"), (true, true), "millimetres, imperial sizes");
+        assert_eq!(read("1", "1"), (false, true), "inches, ISO sizes");
+        assert_eq!(read("0", "0"), (true, true), "unitless takes the ISO sizes");
+        assert_eq!(read("1", "0"), (false, false));
+        let unitless = [(9, "$INSUNITS"), (70, "0")];
+        assert!(!read_header(unitless.into_iter()).1, "none said");
     }
 
     #[test]
     fn missing_or_bad_values_keep_the_defaults() {
         let groups = [(9, "$LUNITS"), (70, "99"), (9, "$LUPREC"), (70, "x")];
-        assert_eq!(read_header(groups.into_iter()), Units::default());
-        assert_eq!(read_header(std::iter::empty()), Units::default());
+        assert_eq!(read_header(groups.into_iter()).0, Units::default());
+        assert_eq!(read_header(std::iter::empty()).0, Units::default());
     }
 
     #[test]
@@ -125,7 +149,7 @@ mod tests {
             .iter()
             .flat_map(|(name, code, value)| [(9, name.to_string()), (*code, value.clone())]);
         let groups: Vec<_> = groups.collect();
-        let back = read_header(groups.iter().map(|(c, v)| (*c, v.as_str())));
+        let (back, _) = read_header(groups.iter().map(|(c, v)| (*c, v.as_str())));
         assert_eq!(back.length, units.length);
         assert_eq!(back.angle, units.angle);
         assert_eq!(back.clockwise, units.clockwise);
@@ -134,20 +158,26 @@ mod tests {
     }
 
     #[test]
-    fn a_metric_drawing_is_saved_as_dxf_2000_and_stays_metric() {
-        let mut document = loricad_core::Document::default();
-        document.set_units(Units {
-            metric: true,
-            ..Units::default()
-        });
-        // A blank drawing would otherwise go to R12, which has no MEASUREMENT.
-        let encoded = super::super::write::write(&document).unwrap();
-        assert!(String::from_utf8_lossy(&encoded.bytes).contains("AC1015"));
-        let back = super::super::read::read(&encoded.bytes).unwrap().document;
-        assert!(back.units().metric);
-        let imperial = loricad_core::Document::default();
-        let encoded = super::super::write2000::write(&imperial).unwrap();
-        let back = super::super::read::read(&encoded.bytes).unwrap().document;
-        assert!(!back.units().metric);
+    fn a_drawing_with_a_unit_is_saved_as_dxf_2000_and_keeps_it() {
+        for (code, metric) in [(4, true), (1, false)] {
+            let mut document = loricad_core::Document::default();
+            document.set_units(Units {
+                insert: InsertUnits::from_code(code).unwrap(),
+                ..Units::default()
+            });
+            // A blank drawing would otherwise go to R12, which has no INSUNITS.
+            let encoded = super::super::write::write(&document).unwrap();
+            let text = String::from_utf8_lossy(&encoded.bytes).into_owned();
+            assert!(text.contains("AC1015"));
+            let measurement = format!("$MEASUREMENT\r\n 70\r\n{}\r\n", u8::from(metric));
+            assert!(text.contains(&measurement), "{code}");
+            let loaded = super::super::read::read(&encoded.bytes).unwrap();
+            assert_eq!(loaded.document.units().insert.code(), code);
+            assert_eq!(loaded.document.units().metric(), metric);
+            assert!(!loaded.measurement_corrected);
+        }
+        let unitless = loricad_core::Document::default();
+        let encoded = super::super::write::write(&unitless).unwrap();
+        assert!(String::from_utf8_lossy(&encoded.bytes).contains("AC1009"));
     }
 }

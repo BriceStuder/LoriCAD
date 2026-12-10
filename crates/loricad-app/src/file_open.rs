@@ -28,6 +28,28 @@ pub struct FileOpens {
     pub(crate) large: Vec<crate::large_file::LargeOpen>,
 }
 
+/// What an opened drawing's unit calls for: a `MEASUREMENT` that was put
+/// right ([`Loaded::measurement_corrected`]), and a drawing with no unit,
+/// which the status bar lets the user give one.
+fn unit_notes(loaded: &Loaded) -> Vec<&'static str> {
+    let units = loaded.document.units();
+    let unitless = units.insert == loricad_core::InsertUnits::UNITLESS;
+    let mut notes = Vec::new();
+    if loaded.measurement_corrected {
+        notes.push(match (unitless, units.metric()) {
+            (true, _) => key!("This drawing has no unit but used the imperial hatch sizes (MEASUREMENT 0): it now uses the metric sizes. Existing hatches do not change."),
+            (false, true) => key!("This drawing is in a metric unit but used the imperial hatch sizes (MEASUREMENT 0): it now uses the metric sizes. Existing hatches do not change."),
+            (false, false) => key!("This drawing is in an imperial unit but used the metric hatch sizes (MEASUREMENT 1): it now uses the imperial sizes. Existing hatches do not change."),
+        });
+    }
+    if unitless {
+        notes.push(key!(
+            "This drawing has no unit: choose one by clicking \"Unitless\" in the status bar."
+        ));
+    }
+    notes
+}
+
 impl AppState {
     /// File > New: a new drawing, and the message that says so.
     pub(crate) fn new_drawing(&mut self) {
@@ -163,6 +185,9 @@ impl AppState {
         for warning in &loaded.warnings {
             self.cmdline.say(warning.clone());
         }
+        for note in unit_notes(&loaded) {
+            self.cmdline.say(Wording::plain(note));
+        }
         if loaded.imported {
             // An exchange format (DXF, DWG): it opens as a new drawing that
             // has no file of its own yet, so it counts as unsaved.
@@ -199,5 +224,38 @@ impl AppState {
         } else {
             self.set_message(Wording::new(key!("Opened %{name}"), &[("name", &title)]));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use loricad_core::{Document, InsertUnits, Units};
+
+    use super::*;
+
+    fn loaded(code: i64, measurement_corrected: bool) -> Loaded {
+        let mut document = Document::default();
+        document.set_units(Units {
+            insert: InsertUnits::from_code(code).unwrap(),
+            ..Units::default()
+        });
+        Loaded {
+            document,
+            warnings: Vec::new(),
+            imported: true,
+            measurement_corrected,
+        }
+    }
+
+    #[test]
+    fn an_opened_drawing_is_told_about_its_unit_only_when_needed() {
+        assert!(unit_notes(&loaded(4, false)).is_empty());
+        let mm = unit_notes(&loaded(4, true));
+        assert!(mm.len() == 1 && mm[0].contains("metric unit"), "{mm:?}");
+        let inches = unit_notes(&loaded(1, true));
+        assert!(inches[0].contains("imperial unit"), "{inches:?}");
+        let unitless = unit_notes(&loaded(0, false));
+        assert!(unitless.len() == 1 && unitless[0].contains("status bar"));
+        assert_eq!(unit_notes(&loaded(0, true)).len(), 2);
     }
 }
