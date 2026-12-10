@@ -41,6 +41,8 @@ pub struct Hub {
     commands: Mutex<Vec<Registered>>,
     /// The status bar items plugins keep.
     status: Mutex<Vec<StatusItem>>,
+    /// Ribbon tabs a plugin showed or hid at runtime: (plugin id, tab, visible).
+    ribbon_tabs: Mutex<Vec<(String, String, bool)>>,
     /// The aliases and shortcuts the plugins that are on may use.
     bindings: Mutex<super::Bindings>,
     /// Plugins that asked to hear about events.
@@ -142,6 +144,32 @@ impl Hub {
             .find_map(|c| c.port.form.view().map(|v| (Arc::clone(&c.port), v)))
     }
 
+    /// A plugin shows or hides its ribbon tab `tab`.
+    pub fn ribbon_visible(
+        &self,
+        port: &Arc<Port>,
+        tab: &str,
+        visible: bool,
+    ) -> Result<(), ApiError> {
+        if tab.trim().is_empty() || tab.chars().count() > super::ribbon_decl::TITLE_MAX {
+            return Err(refuse("A tab title is 1 to 24 characters."));
+        }
+        let mut tabs = self.ribbon_tabs.lock().unwrap_or_else(|e| e.into_inner());
+        match tabs.iter_mut().find(|(p, t, _)| *p == port.id && t == tab) {
+            Some(entry) => entry.2 = visible,
+            None => tabs.push((port.id.clone(), tab.to_string(), visible)),
+        }
+        Ok(())
+    }
+
+    /// What plugins showed or hid at runtime.
+    pub fn ribbon_overrides(&self) -> Vec<(String, String, bool)> {
+        self.ribbon_tabs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
     /// Replace the aliases and shortcuts plugins may use.
     pub fn set_bindings(&self, bindings: super::Bindings) {
         *self.bindings.lock().unwrap_or_else(|e| e.into_inner()) = bindings;
@@ -177,6 +205,10 @@ impl Hub {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .retain(|i| i.port.id != id);
+        self.ribbon_tabs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(plugin, _, _)| plugin != id);
     }
 
     fn listeners(&self) -> std::sync::MutexGuard<'_, Vec<Arc<Port>>> {

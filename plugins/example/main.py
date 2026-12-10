@@ -95,6 +95,8 @@ def show_tally():
 def tally(cmd):
     drawn["shown"] = True
     show_tally()
+    # Show the ribbon tab this plugin declares hidden.
+    loricad.show_ribbon_tab("Tally")
     loricad.show_panel("tally")  # open it again if it was closed
 
 

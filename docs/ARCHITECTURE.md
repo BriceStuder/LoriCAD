@@ -1865,6 +1865,19 @@ tells the plugin `panel.closed` `{panel}`; setting the panel again keeps it clos
 (`PanelState.open`), and `show_panel(id)` (`plugin.panel_show`) or the Show button in
 Plugin Panels opens it again. A window does not open the shared Plugin Panels tab.
 
+Stage 6j (`plugins/ribbon.rs`, `app/plugin_ribbon.rs`): **contextual and runtime ribbon tabs**.
+A `[[ribbon]]` record may carry `when` (`always`, `selection` or `nothing`, as a menu
+item) and `kinds` (object types, checked like a menu item's), so its button shows
+only while the selection matches; a tab whose buttons are all hidden is not drawn,
+which makes a contextual tab. `hidden = true` starts a button hidden until the plugin
+calls `show_ribbon_tab(tab, visible=True)` (`plugin.ribbon_visible`, kept per plugin
+and tab title in `Hub::ribbon_tabs`, dropped with the plugin); the override beats
+`hidden`. The selection is read only when some button follows it
+(`ribbon::follows_selection`), as a deduplicated set of kinds (`selected_kinds`, also
+used by the context menu), and the ribbon is rebuilt when the set of shown buttons
+changes. Ribbon texts need `&'static str`; they are now kept once through
+`Hub::keep_text`, so a rebuild no longer leaks a copy.
+
 Stage 6d (`loricad-core/src/ext_data.rs`, `loricad-commands/src/ext_action.rs`,
 `loricad-files/src/native/groups.rs`, `plugins/call.rs`): **extension data**.
 A plugin keeps any JSON (up to 64 KiB, as text) on an object, under its own

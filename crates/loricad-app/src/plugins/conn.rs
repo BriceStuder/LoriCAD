@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use loricad_api::plugin_ops::{
     self as ops, AddArgs, ExtGetArgs, ExtSetArgs, FinishArgs, FormArgs, NextCallArgs,
-    PanelRemoveArgs, PanelSetArgs, PromptArgs, RegisterArgs, SayArgs, StatusRemoveArgs,
-    StatusSetArgs, SubscribeArgs, ENTITIES_MAX, NEXT_CALL_WAIT_MAX_MS,
+    PanelRemoveArgs, PanelSetArgs, PromptArgs, RegisterArgs, RibbonVisibleArgs, SayArgs,
+    StatusRemoveArgs, StatusSetArgs, SubscribeArgs, ENTITIES_MAX, NEXT_CALL_WAIT_MAX_MS,
 };
 use loricad_api::{ApiError, ErrorCode, Request, Response};
 use serde::de::DeserializeOwned;
@@ -58,6 +58,11 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
         ops::PANEL_SET => {
             let args: PanelSetArgs = arguments(request)?;
             hub.panel_set(port, args)?;
+            Ok(json!({}))
+        }
+        ops::RIBBON_VISIBLE => {
+            let args: RibbonVisibleArgs = arguments(request)?;
+            hub.ribbon_visible(port, &args.tab, args.visible)?;
             Ok(json!({}))
         }
         ops::PANEL_SHOW => {

@@ -35,6 +35,7 @@ pub const STATUS_TIP_MAX: usize = 200;
 pub const PANEL_SET: &str = "plugin.panel_set";
 pub const PANEL_REMOVE: &str = "plugin.panel_remove";
 pub const PANEL_SHOW: &str = "plugin.panel_show";
+pub const RIBBON_VISIBLE: &str = "plugin.ribbon_visible";
 
 /// Panels one plugin may have, items in a panel, and the longest text, id and
 /// title.
@@ -243,6 +244,15 @@ pub struct FormArgs {
     /// Left to right, the last one the default (Enter). Empty means OK and Cancel.
     #[serde(default)]
     pub buttons: Vec<String>,
+}
+
+/// Show or hide the plugin's own ribbon tab named `tab` (the title its
+/// `[[ribbon]]` records give), or the panel it has on a usual tab of that title.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RibbonVisibleArgs {
+    pub tab: String,
+    pub visible: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]

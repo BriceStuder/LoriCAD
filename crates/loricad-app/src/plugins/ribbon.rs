@@ -8,7 +8,10 @@
 use loricad_ui::icons;
 use loricad_ui::ribbon::{Column, Item, Panel, Ribbon, Tab};
 
+use loricad_core::EntityKind;
+
 use super::discover::Plugin;
+use super::hub::Hub;
 use super::ribbon_decl::{RibbonItem, Size};
 
 /// The start of the id a plugin's button reports.
@@ -24,9 +27,28 @@ pub struct Declared {
     pub item: RibbonItem,
 }
 
-/// The buttons of the plugins in `enabled` that can run here, in the order
-/// the plugins and their records are listed.
-pub fn declared(known: &[Plugin], enabled: &[String]) -> Vec<Declared> {
+/// Whether any button of the plugins in `enabled` follows the selection, so
+/// the kinds of the selected objects are worth working out.
+pub fn follows_selection(known: &[Plugin], enabled: &[String]) -> bool {
+    known
+        .iter()
+        .filter(|p| enabled.contains(&p.id))
+        .filter_map(|p| p.manifest.as_ref().ok())
+        .flat_map(|m| &m.ribbon)
+        .any(|i| i.when != super::menu_decl::When::Always || !i.kinds.is_empty())
+}
+
+/// The buttons of the plugins in `enabled` that can run here and show now, in
+/// the order the plugins and their records are listed: those for the selection
+/// (`selected` kinds, empty for nothing) that the plugin has not hidden, or
+/// has not left hidden (`overrides` are what plugins showed or hid at runtime,
+/// as (plugin id, tab, visible)).
+pub fn declared(
+    known: &[Plugin],
+    enabled: &[String],
+    selected: &[EntityKind],
+    overrides: &[(String, String, bool)],
+) -> Vec<Declared> {
     let mut found = Vec::new();
     for plugin in known {
         let Ok(manifest) = &plugin.manifest else {
@@ -37,6 +59,13 @@ pub fn declared(known: &[Plugin], enabled: &[String]) -> Vec<Declared> {
             continue;
         }
         for item in &manifest.ribbon {
+            let set = overrides
+                .iter()
+                .find(|(p, t, _)| *p == plugin.id && *t == item.tab);
+            let visible = set.map_or(!item.hidden, |(_, _, v)| *v);
+            if !visible || !super::menu_decl::shows(item.when, &item.kinds, selected) {
+                continue;
+            }
             found.push(Declared {
                 plugin_id: plugin.id.clone(),
                 plugin_name: manifest.name.clone(),
@@ -47,17 +76,14 @@ pub fn declared(known: &[Plugin], enabled: &[String]) -> Vec<Declared> {
     found
 }
 
-/// Text for the rest of the run, which the ribbon's items need. Made when the
-/// ribbon is rebuilt (a plugin switched on or off), so a few small strings each time.
-fn keep(text: impl Into<String>) -> &'static str {
-    Box::leak(text.into().into_boxed_str())
-}
-
 /// `ribbon` with the declared buttons in it. A button whose `tab` is the title
 /// of one of the usual tabs goes in a panel at the end of that tab (or after
 /// the panel its `after` names); any other `tab` is a tab of the plugin's own,
 /// put after the usual tabs and before a contextual one.
-pub fn contribute(mut ribbon: Ribbon, declared: &[Declared]) -> Ribbon {
+pub fn contribute(mut ribbon: Ribbon, declared: &[Declared], hub: &Hub) -> Ribbon {
+    // The ribbon wants text that lives for the run; the hub keeps one copy of each
+    // however often the ribbon is rebuilt (a selection change can do that).
+    let keep = |text: &str| hub.keep_text(text);
     // One panel of one plugin in one tab, its buttons in declaration order.
     let mut groups: Vec<(&str, &str, &str, &str, Vec<&Declared>)> = Vec::new();
     for entry in declared {
@@ -78,7 +104,7 @@ pub fn contribute(mut ribbon: Ribbon, declared: &[Declared]) -> Ribbon {
     for (tab, _, title, after, entries) in groups {
         let panel = Panel {
             title: keep(title),
-            columns: columns(&entries),
+            columns: columns(&entries, &keep),
             ..Default::default()
         };
         let at = ribbon
@@ -113,7 +139,7 @@ pub fn contribute(mut ribbon: Ribbon, declared: &[Declared]) -> Ribbon {
 }
 
 /// Large buttons by themselves, small ones stacked three to a column.
-fn columns(entries: &[&Declared]) -> Vec<Column> {
+fn columns(entries: &[&Declared], keep: &dyn Fn(&str) -> &'static str) -> Vec<Column> {
     let mut columns: Vec<Column> = Vec::new();
     for entry in entries {
         let item = &entry.item;
@@ -124,8 +150,8 @@ fn columns(entries: &[&Declared]) -> Vec<Column> {
             item.label.clone()
         };
         let button = Item::new(
-            keep(format!("{PREFIX}{name}")),
-            keep(label),
+            keep(&format!("{PREFIX}{name}")),
+            keep(&label),
             icons::VIEW_COMMAND_LINE,
         );
         match (item.size, columns.last_mut()) {
@@ -159,12 +185,16 @@ mod tests {
                 panel: panel.into(),
                 size,
                 after: after.into(),
+                when: Default::default(),
+                kinds: Vec::new(),
+                hidden: false,
             },
         }
     }
 
     fn ribbon() -> Ribbon {
         let mut ribbon = Ribbon::default();
+        let keep = |t: &str| -> &'static str { Box::leak(t.to_owned().into_boxed_str()) };
         for (title, contextual) in [("Home", false), ("View", false), ("Layout", true)] {
             ribbon.tabs.push(Tab {
                 title: keep(title),
@@ -192,7 +222,7 @@ mod tests {
     #[test]
     fn nothing_declared_changes_nothing() {
         let before = ribbon();
-        let after = contribute(ribbon(), &[]);
+        let after = contribute(ribbon(), &[], &Hub::default());
         let names = |r: &Ribbon| r.tabs.iter().map(|t| t.title).collect::<Vec<_>>();
         assert_eq!(names(&before), names(&after));
     }
@@ -204,7 +234,7 @@ mod tests {
             declare("a", "two", "Tools", "", Size::Small, ""),
             declare("b", "other", "Tools", "Mine", Size::Large, ""),
         ];
-        let ribbon = contribute(ribbon(), &all);
+        let ribbon = contribute(ribbon(), &all, &Hub::default());
         let tabs: Vec<_> = ribbon.tabs.iter().map(|t| t.title).collect();
         assert_eq!(tabs, ["Home", "View", "Tools", "Layout"]);
         let tools = &ribbon.tabs[2];
@@ -228,7 +258,7 @@ mod tests {
             // A contextual tab's title is not a usual tab: this makes a tab of its own.
             declare("c", "three", "Layout", "Third", Size::Small, ""),
         ];
-        let ribbon = contribute(ribbon(), &all);
+        let ribbon = contribute(ribbon(), &all, &Hub::default());
         assert_eq!(titles(&ribbon.tabs[0]), ["Draw", "Modify", "Mine"]);
         assert_eq!(titles(&ribbon.tabs[1]), ["Draw", "Theirs", "Modify"]);
         assert_eq!(
@@ -242,9 +272,59 @@ mod tests {
         let all: Vec<_> = (0..4)
             .map(|n| declare("a", &format!("c{n}"), "Tools", "P", Size::Small, ""))
             .collect();
-        let ribbon = contribute(ribbon(), &all);
+        let ribbon = contribute(ribbon(), &all, &Hub::default());
         let columns = &ribbon.tabs[2].panels[0].columns;
         assert_eq!(columns.len(), 2);
         assert!(matches!(&columns[1], Column::Stack(s) if s.len() == 1));
+    }
+
+    fn plugin(records: &str) -> Plugin {
+        let text = format!(
+            "id = \"p\"\nname = \"P\"\nversion = \"1\"\napi = 1\nentry = \"main.py\"\n{records}"
+        );
+        Plugin {
+            id: "p".into(),
+            dir: std::path::PathBuf::new(),
+            source: super::super::Source::User,
+            manifest: super::super::Manifest::parse(&text),
+        }
+    }
+
+    #[test]
+    fn a_button_follows_the_selection_and_what_the_plugin_showed_or_hid() {
+        let known = [plugin(
+            "[[ribbon]]\ncommand = \"A\"\ntab = \"Circles\"\nwhen = \"selection\"\nkinds = [\"circle\"]\n\
+             [[ribbon]]\ncommand = \"B\"\ntab = \"Later\"\nhidden = true\n",
+        )];
+        let on = ["p".to_string()];
+        assert!(follows_selection(&known, &on));
+        assert!(!follows_selection(&known, &[]));
+        let commands = |sel: &[EntityKind], over: &[(String, String, bool)]| -> Vec<String> {
+            declared(&known, &on, sel, over)
+                .into_iter()
+                .map(|d| d.item.command)
+                .collect()
+        };
+        // Nothing selected: the circle button is not there, and B starts hidden.
+        assert!(commands(&[], &[]).is_empty());
+        assert_eq!(commands(&[EntityKind::Circle], &[]), ["A"]);
+        assert!(commands(&[EntityKind::Line], &[]).is_empty());
+        let shown = [("p".to_string(), "Later".to_string(), true)];
+        assert_eq!(commands(&[], &shown), ["B"]);
+        let hidden = [("p".to_string(), "Circles".to_string(), false)];
+        assert!(commands(&[EntityKind::Circle], &hidden).is_empty());
+    }
+
+    #[test]
+    fn rebuilding_the_ribbon_keeps_one_copy_of_each_text() {
+        let hub = Hub::default();
+        let all = [declare("a", "one", "Tools", "", Size::Small, "")];
+        let first = contribute(ribbon(), &all, &hub);
+        let second = contribute(ribbon(), &all, &hub);
+        let id = |r: &Ribbon| match &r.tabs[2].panels[0].columns[0] {
+            Column::Stack(s) => s[0].command.as_ptr(),
+            _ => unreachable!(),
+        };
+        assert_eq!(id(&first), id(&second));
     }
 }

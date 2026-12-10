@@ -48,6 +48,19 @@ pub struct MenuItem {
     pub kinds: Vec<String>,
 }
 
+/// Why `kinds` and `when` cannot go together, if they cannot.
+pub fn check_when(when: When, kinds: &[String]) -> Result<(), ManifestError> {
+    if let Some(kind) = kinds.iter().find(|k| EntityKind::from_wire(k).is_none()) {
+        return Err(ManifestError(format!("\"{kind}\" is not a kind of object")));
+    }
+    if when == When::Nothing && !kinds.is_empty() {
+        return Err(ManifestError(
+            "An item cannot be for nothing selected and for kinds of object".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub fn check(items: &[MenuItem]) -> Result<(), ManifestError> {
     let bad = |what: String| Err(ManifestError(what));
     if items.len() > ITEMS_MAX {
@@ -65,18 +78,7 @@ pub fn check(items: &[MenuItem]) -> Result<(), ManifestError> {
         if item.label.chars().count() > LABEL_MAX {
             return bad(format!("A menu label is at most {LABEL_MAX} characters"));
         }
-        if let Some(kind) = item
-            .kinds
-            .iter()
-            .find(|k| EntityKind::from_wire(k).is_none())
-        {
-            return bad(format!("\"{kind}\" is not a kind of object"));
-        }
-        if item.when == When::Nothing && !item.kinds.is_empty() {
-            return bad(
-                "A menu item cannot be for nothing selected and for kinds of object".into(),
-            );
-        }
+        check_when(item.when, &item.kinds)?;
     }
     Ok(())
 }
@@ -107,24 +109,27 @@ pub fn entries(known: &[Plugin], enabled: &[String]) -> Vec<Entry> {
     found
 }
 
+/// Whether something declared with `when` and `kinds` shows for a selection of
+/// objects of `selected` kinds (empty when nothing is selected).
+pub fn shows(when: When, kinds: &[String], selected: &[EntityKind]) -> bool {
+    let any = !selected.is_empty();
+    let by_when = match when {
+        When::Always => true,
+        When::Selection => any,
+        When::Nothing => !any,
+    };
+    let by_kind = kinds.is_empty()
+        || (any
+            && selected
+                .iter()
+                .all(|k| kinds.iter().any(|w| EntityKind::from_wire(w) == Some(*k))));
+    by_when && by_kind
+}
+
 impl MenuItem {
-    /// Whether it shows for a selection of objects of `selected` kinds
-    /// (empty when nothing is selected).
+    /// Whether it shows for the selection (see [`shows`]).
     pub fn shows(&self, selected: &[EntityKind]) -> bool {
-        let any = !selected.is_empty();
-        let by_when = match self.when {
-            When::Always => true,
-            When::Selection => any,
-            When::Nothing => !any,
-        };
-        let by_kind = self.kinds.is_empty()
-            || (any
-                && selected.iter().all(|k| {
-                    self.kinds
-                        .iter()
-                        .any(|w| EntityKind::from_wire(w) == Some(*k))
-                }));
-        by_when && by_kind
+        shows(self.when, &self.kinds, selected)
     }
 }
 
