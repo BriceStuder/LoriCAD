@@ -1,15 +1,29 @@
-//! The "Open DWG and DXF files with LoriCAD" card of Settings > Files.
+//! The file-type cards of Settings > Files.
 //!
-//! The installers only offer LoriCAD for `.dwg` and `.dxf` (Windows: an
-//! `OpenWithProgids` entry; Linux: the desktop file's `MimeType`); they never
-//! take the default from the program the user already uses. This card lets the
-//! user take it: on Linux it runs `xdg-mime default`, on Windows, which keeps
-//! each extension's default behind a user-only choice, it opens the Default
-//! apps page.
+//! "LoriCAD file types" registers the program for the current user: `.lcad` as
+//! its own, `.dwg` and `.dxf` as Open with choices. An installer already does
+//! it; this is for a copy from a zip, a tarball or an AppImage, and for one that
+//! was moved (`windows.rs`, `linux.rs`).
+//!
+//! "DWG and DXF files" is about the default for those two: the installers only
+//! offer LoriCAD, and never take the default from the program the user already
+//! uses. This card lets the user take it: on Linux it runs `xdg-mime default`, on
+//! Windows, which keeps each extension's default behind a user-only choice, it
+//! opens the Default apps page.
 
 use eframe::egui;
 use loricad_ui::{widgets, Theme};
 use rust_i18n::t;
+
+// Compiled everywhere so its tests run on every system.
+mod linux;
+#[cfg(windows)]
+mod windows;
+
+#[cfg(target_os = "linux")]
+use linux as platform;
+#[cfg(windows)]
+use windows as platform;
 
 /// The foreign file types the card is about, as MIME types.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -32,6 +46,8 @@ fn set_default_args(mime: &str) -> [&str; 3] {
 }
 
 pub fn card(ui: &mut egui::Ui, theme: &Theme) {
+    #[cfg(any(windows, target_os = "linux"))]
+    register_card(ui, theme);
     #[cfg(windows)]
     windows_card(ui, theme);
     #[cfg(target_os = "linux")]
@@ -40,22 +56,25 @@ pub fn card(ui: &mut egui::Ui, theme: &Theme) {
     let _ = (ui, theme);
 }
 
-/// One row: what is the case now, then the button that changes it, with a note beneath.
-/// Returns whether the button was clicked.
+/// One row: what is the case now, then the buttons that change it (the first is the
+/// leftmost), with a note beneath. Returns the button that was clicked.
 fn row(
     ui: &mut egui::Ui,
     theme: &Theme,
     status: &str,
-    button: &str,
-    enabled: bool,
+    buttons: &[(&str, bool)],
     note: &str,
-) -> bool {
-    let mut clicked = false;
+) -> Option<usize> {
+    let mut clicked = None;
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_enabled_ui(enabled, |ui| {
-                clicked = widgets::secondary_button(ui, theme, button).clicked();
-            });
+            for (i, (label, enabled)) in buttons.iter().enumerate().rev() {
+                ui.add_enabled_ui(*enabled, |ui| {
+                    if widgets::secondary_button(ui, theme, label).clicked() {
+                        clicked = Some(i);
+                    }
+                });
+            }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 ui.add(egui::Label::new(status).truncate());
             });
@@ -69,6 +88,58 @@ fn row(
     clicked
 }
 
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+fn in_flatpak() -> bool {
+    std::env::var_os("FLATPAK_ID").is_some_and(|id| !id.is_empty())
+}
+
+/// Register or remove the file types for this user. The Flatpak cannot: its sandbox does
+/// not reach the host's registry of programs.
+#[cfg(any(windows, target_os = "linux"))]
+fn register_card(ui: &mut egui::Ui, theme: &Theme) {
+    if in_flatpak() {
+        return;
+    }
+    let id = egui::Id::unique("file_types_registered");
+    let (mut registered, mut failed): (bool, Option<String>) = ui
+        .data_mut(|d| d.get_temp(id))
+        .unwrap_or_else(|| (platform::is_registered(), None));
+    ui.add_space(6.0);
+    widgets::group_box(ui, theme, &t!("LoriCAD file types"), |ui| {
+        let status = if registered {
+            t!("LoriCAD is registered for .lcad, .dwg and .dxf files.")
+        } else {
+            t!("LoriCAD is not registered for its file types.")
+        };
+        let note = t!(
+            "For you only. An installer does this already; use it for a copy from a .zip, a .tar.gz or an AppImage, or after moving LoriCAD."
+        );
+        let (register, remove) = (t!("Register"), t!("Remove"));
+        let buttons = [(register.as_ref(), true), (remove.as_ref(), registered)];
+        let choice = row(ui, theme, &status, &buttons, &note);
+        let clicked = choice.is_some();
+        match choice {
+            Some(0) => {
+                failed = platform::register().err();
+                registered = platform::is_registered();
+            }
+            Some(1) => {
+                failed = platform::unregister().err();
+                registered = platform::is_registered();
+            }
+            _ => {}
+        }
+        // The page is drawn again only on input: show the result now.
+        if clicked {
+            ui.ctx().request_repaint();
+        }
+        if let Some(reason) = &failed {
+            ui.label(t!("It did not work: %{reason}", reason = reason.as_str()).into_owned());
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(id, (registered, failed)));
+}
+
 #[cfg(windows)]
 fn windows_card(ui: &mut egui::Ui, theme: &Theme) {
     ui.add_space(6.0);
@@ -76,14 +147,10 @@ fn windows_card(ui: &mut egui::Ui, theme: &Theme) {
         let note = t!(
             "Windows leaves the choice of the default program to you. LoriCAD reads DWG files but saves them as .lcad or .dxf."
         );
-        if row(
-            ui,
-            theme,
-            &t!("LoriCAD is offered in Open with for these files."),
-            &t!("Default apps..."),
-            true,
-            &note,
-        ) {
+        let label = t!("Default apps...");
+        let buttons = [(label.as_ref(), true)];
+        let status = t!("LoriCAD is offered in Open with for these files.");
+        if row(ui, theme, &status, &buttons, &note).is_some() {
             // Through explorer: its window came up above the main window, where opening the
             // address through the shell left it behind. Best effort: if it does not open,
             // nothing else is lost.
@@ -102,12 +169,13 @@ fn windows_card(ui: &mut egui::Ui, theme: &Theme) {
 
 #[cfg(target_os = "linux")]
 fn linux_card(ui: &mut egui::Ui, theme: &Theme) {
-    // The Flatpak cannot change the host's defaults, and a copy run from a
-    // tarball or an AppImage has no desktop file to name.
-    if std::env::var_os("FLATPAK_ID").is_some_and(|id| !id.is_empty())
-        || !std::path::Path::new("/usr/share/applications")
-            .join(DESKTOP_ID)
-            .exists()
+    // The Flatpak cannot change the host's defaults, and a copy with no desktop file, in the
+    // system's or the user's folder, has none to name.
+    let desktop_file = |dir: Option<std::path::PathBuf>| {
+        dir.is_some_and(|dir| dir.join("applications").join(DESKTOP_ID).exists())
+    };
+    if in_flatpak()
+        || !(desktop_file(Some("/usr/share".into())) || desktop_file(linux::data_home()))
     {
         return;
     }
@@ -126,20 +194,15 @@ fn linux_card(ui: &mut egui::Ui, theme: &Theme) {
         let note = t!(
             "LoriCAD is offered in Open With either way. It reads DWG files but saves them as .lcad or .dxf."
         );
-        if row(
-            ui,
-            theme,
-            &status,
-            &t!("Make LoriCAD the default"),
-            !all,
-            &note,
-        ) {
+        let label = t!("Make LoriCAD the default");
+        if row(ui, theme, &status, &[(label.as_ref(), !all)], &note).is_some() {
             for mime in TYPES {
                 let _ = std::process::Command::new("xdg-mime")
                     .args(set_default_args(mime))
                     .status();
             }
             defaults = TYPES.iter().map(|mime| is_default(mime)).collect();
+            ui.ctx().request_repaint();
         }
     });
     ui.data_mut(|d| d.insert_temp(state, defaults));
