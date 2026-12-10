@@ -74,6 +74,7 @@ pub(crate) mod table_style_manager;
 mod text_style_dialog;
 mod text_style_preview;
 mod unit_status;
+mod units_compass;
 mod units_dialog;
 mod update_notice;
 mod xref_attach_dialog;
@@ -128,8 +129,6 @@ pub struct LoriCADApp {
     /// Tells the plugins that subscribed what changed on screen.
     plugin_events: crate::plugins::events::Watcher,
     plugin_icons: std::cell::RefCell<crate::plugins::icons::Icons>,
-    /// While Direction Control is open: the base angle to restore on Cancel.
-    units_direction: Option<f64>,
     /// Working copy edited by the Linetype Manager while it is open.
     linetype_draft: Option<linetype_dialog::Draft>,
     /// Working copy edited by the Text Style dialog while it is open.
@@ -250,7 +249,6 @@ impl LoriCADApp {
             plugin_form: None,
             plugin_events: Default::default(),
             plugin_icons: Default::default(),
-            units_direction: None,
             linetype_draft: None,
             text_style_draft: None,
             text_style_new: None,

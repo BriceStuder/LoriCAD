@@ -231,6 +231,7 @@ mod text_style_draft;
 mod theme_preview;
 mod theme_settings;
 mod trim_memory;
+mod units_pick;
 mod units_state;
 mod units_vars;
 mod updates;

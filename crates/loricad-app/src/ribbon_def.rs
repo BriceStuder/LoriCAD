@@ -281,11 +281,18 @@ fn manage() -> Tab {
             },
             Panel {
                 title: "Customization",
-                columns: vec![Column::Large(Item::new(
-                    "manage.settings",
-                    "Settings",
-                    icons::MANAGE_SETTINGS,
-                ))],
+                columns: vec![
+                    Column::Large(Item::new(
+                        "manage.settings",
+                        "Settings",
+                        icons::MANAGE_SETTINGS,
+                    )),
+                    Column::Large(Item::new(
+                        "manage.aliases",
+                        "Aliases",
+                        icons::MANAGE_ALIASES,
+                    )),
+                ],
                 ..Default::default()
             },
         ],
