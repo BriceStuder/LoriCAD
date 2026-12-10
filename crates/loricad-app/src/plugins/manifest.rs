@@ -79,6 +79,9 @@ pub struct Manifest {
     /// The oldest LoriCAD that runs it, as `0.5.0`.
     #[serde(default)]
     pub app_version: String,
+    /// Buttons it puts in the ribbon (see `ribbon_decl.rs`).
+    #[serde(default)]
+    pub ribbon: Vec<super::ribbon_decl::RibbonItem>,
 }
 
 fn first_format() -> u32 {
@@ -183,6 +186,7 @@ impl Manifest {
         if !self.app_version.is_empty() && numbers(&self.app_version).is_empty() {
             return Err(ManifestError("The app_version must look like 0.5.0".into()));
         }
+        super::ribbon_decl::check(&self.ribbon)?;
         if !relative_path(&self.entry) {
             return Err(ManifestError(format!(
                 "The entry \"{}\" must be a file inside the plugin's folder",
@@ -324,6 +328,17 @@ app_version = \"0.1.0\"
         }
         let nested = GOOD.replace("main.py", "src/main.py");
         assert!(Manifest::parse(&nested).is_ok());
+    }
+
+    #[test]
+    fn ribbon_buttons_are_read_and_checked() {
+        let good = format!("{GOOD}[[ribbon]]\ncommand = \"go\"\ntab = \"Tools\"\n");
+        let manifest = Manifest::parse(&good).unwrap();
+        assert_eq!(manifest.ribbon.len(), 1);
+        let bad = format!("{GOOD}[[ribbon]]\ncommand = \"go\"\n");
+        assert!(Manifest::parse(&bad).is_err(), "a tab is needed");
+        let bad = format!("{GOOD}[[ribbon]]\ncommand = \"1\"\ntab = \"T\"\n");
+        assert!(Manifest::parse(&bad).is_err(), "not a command name");
     }
 
     #[test]

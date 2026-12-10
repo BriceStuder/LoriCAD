@@ -111,7 +111,7 @@ pub struct LoriCADApp {
     plugin_runner: crate::plugins::Runner,
     plugin_env: crate::plugins::Env,
     /// The plugin commands the ribbon's Plugins tab was built for.
-    ribbon_plugins: Vec<(&'static str, &'static str)>,
+    ribbon_plugins: Vec<crate::plugins::ribbon::Declared>,
     /// Tells the plugins that subscribed what changed on screen.
     plugin_events: crate::plugins::events::Watcher,
     plugin_icons: std::cell::RefCell<crate::plugins::icons::Icons>,
