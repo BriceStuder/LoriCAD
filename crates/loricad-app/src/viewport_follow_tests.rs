@@ -290,3 +290,29 @@ fn a_clipped_viewport_s_properties_are_reached_through_its_outline() {
         "one undo step"
     );
 }
+
+#[test]
+fn dragging_the_circle_outline_by_its_centre_takes_the_view_along() {
+    let (mut state, layout, _, outline) = clipped_by(round);
+    let before = viewports(&state, layout)[0].clone();
+    let circle = entity(&state, outline);
+    let grip = vec![loricad_canvas::GripHit {
+        id: outline,
+        index: 0,
+    }];
+    state.click_select(Some(outline), false);
+    state.start_grip_edit(grip);
+    state.settle_command();
+    // Stretch mode: the centre grip moves the whole circle.
+    state.answer_point(before.center.translated(25.0, -10.0));
+    state.settle_command();
+    let after = viewports(&state, layout)[0].clone();
+    assert!(close(after.center, before.center.translated(25.0, -10.0)));
+    assert!(
+        close(seen(&after), seen(&before).translated(25.0, -10.0)),
+        "the view follows"
+    );
+    assert_eq!(entity(&state, outline), circle.translated(25.0, -10.0));
+    state.undo();
+    assert_eq!(viewports(&state, layout)[0], before);
+}
