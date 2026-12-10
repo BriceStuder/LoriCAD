@@ -105,7 +105,7 @@ fn a_linetype_is_loaded_sized_for_the_drawing_and_replaced_only_when_agreed() {
         act(ShelfAction::Use("FENCE".into(), false)),
     );
     assert_eq!(asked, [Request::LoadLinetype("FENCE".into(), false)]);
-    let metric = state.session().document().units().metric;
+    let metric = state.session().document().units().metric();
     let factor = if metric { 25.4 } else { 1.0 };
     let elements = |state: &AppState| {
         let table = state.session().document().linetypes().clone();
@@ -122,13 +122,14 @@ fn a_linetype_is_loaded_sized_for_the_drawing_and_replaced_only_when_agreed() {
         state.load_library_linetype("fence", false),
         Loaded::Said(_)
     ));
-    // Once the library says millimetres, the pattern differs: ask first.
+    // Once the library says millimetres (acad.lin is in inches), the pattern
+    // differs: ask first.
     let library = std::sync::Arc::clone(state.defaults());
     let id = library
         .library
         .with(|l| l.live::<LinetypeDef>()[0].id)
         .unwrap();
-    apply(&mut win, &state, act(ShelfAction::SetMetric(id, !metric)));
+    apply(&mut win, &state, act(ShelfAction::SetMetric(id, true)));
     let answer = state.load_library_linetype("FENCE", false);
     assert_eq!(answer, Loaded::Differs("FENCE".into()));
     win.linetype_loaded(answer);
