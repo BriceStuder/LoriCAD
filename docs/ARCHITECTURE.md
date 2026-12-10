@@ -1749,8 +1749,20 @@ plugin has it today) to subscribe.
 Stage 6c (`plugins/hub.rs`, `app/plugin_panels.rs`, `dock.rs`): **panels**.
 A plugin cannot draw with egui, so it describes a panel as data:
 `plugin.panel_set` takes a panel id, a title and up to 100 items (`heading`,
-`text`, `button` with an id and label, `separator`; text up to 2,000
-characters), up to eight panels a plugin, and setting an id again replaces it.
+`text`, `button` with an id and label, `separator`, `value`, `progress`, a
+`row` of up to eight controls, and the controls `checkbox`, `text_input`,
+`number`, `slider` and `dropdown`; text up to 2,000 characters), up to eight
+panels a plugin, and setting an id again replaces it. A control has an id
+(unique in its panel) and a `value`; the user's change is kept in the panel
+(`Hub::panel_edit`, in `plugins/hub/panels.rs`, which also checks and clamps it)
+and sent to that plugin as `panel.changed` `{panel, item, value}`: a checkbox
+or dropdown at once, a text field on Enter or when it loses focus, a number or
+slider when the edit or drag ends (`app/plugin_panels.rs` keeps the half-typed
+value in egui memory meanwhile). When the plugin sets the panel again, a control
+keeps the user's value if the plugin sent the same `value` as last time and takes
+the plugin's if it sent a different one, so a refresh never wipes an edit.
+The new items are additive, so the API version is unchanged (it is shared with the
+automation wire); a plugin that needs them states `app_version` in `plugin.toml`.
 The `Hub` keeps them (`PanelState`) and drops a plugin's panels when it stops.
 There is one new dock tab, `PanelTab::PluginPanels` ("Plugin Panels", placed
 beside Layers like the Assistant and Blocks), toggled by `view.plugin_panels`
@@ -1761,7 +1773,8 @@ can be closed and reopened like any other. A button press publishes the
 `panel.clicked` event, `{panel, button}`, to that plugin only, so the plugin
 needs `@loricad.on("panel.clicked")` to hear it. The Python side is
 `loricad.set_panel(id, title, items)`, `remove_panel(id)` and the item helpers
-`heading`, `text`, `button` and `separator`. The saved dock layout needs no
+`heading`, `text`, `value`, `progress`, `button`, `separator`, `checkbox`,
+`text_input`, `number`, `slider`, `dropdown` and `row`. The saved dock layout needs no
 change: a layout holding the tab shows its "No plugin has a panel" message until
 a plugin has one.
 
