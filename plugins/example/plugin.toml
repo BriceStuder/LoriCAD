@@ -45,6 +45,18 @@ command = "RAYS"
 keys = "Ctrl+Alt+R"
 command = "RAYS"
 
+# Items in the menu a right click on the drawing opens. "when" is "always", "selection" or
+# "nothing"; "kinds" limits it to a selection made only of those kinds of object.
+[[menu]]
+command = "TARGET"
+label = "Target here"
+when = "nothing"
+
+[[menu]]
+command = "RAYS"
+label = "Rays from a circle"
+kinds = ["circle"]
+
 # What it asks to do. It draws, so it needs write; it reads nothing and opens no files.
 [permissions]
 write = true
