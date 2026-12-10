@@ -6,6 +6,7 @@ use std::path::Path;
 
 /// The dialogs whose texts are all marked; the others follow in later steps.
 const MARKED: &[&str] = &[
+    "app/alias_editor",
     "app/attribute_definition_dialog",
     "app/attribute_editor_dialog",
     "app/attribute_editor_table",
@@ -38,6 +39,7 @@ const MARKED: &[&str] = &[
     "app/purge_dialog/purge_tree",
     "app/settings_dialog",
     "app/text_style_dialog",
+    "app/unit_status",
     "app/units_dialog",
     "app/update_notice",
     "app/xref_attach_dialog",

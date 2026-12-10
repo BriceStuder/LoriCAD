@@ -323,6 +323,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](select-power.svg) | `select-power.svg` | wand-sparkles | Power Select, app/context_menu.rs |
 | ![](select-window-polygon.svg) | `select-window-polygon.svg` | lasso-select | Window Polygon |
 | ![](text-align-center.svg) | `text-align-center.svg` | align-center | mtext_editor/toolbar.rs |
+| ![](status-dynamic-input.svg) | `status-dynamic-input.svg` | grid-3x3 | app/status_toggles.rs |
 | ![](status-grid-display.svg) | `status-grid-display.svg` | grid-3x3 | app/status_toggles.rs |
 | ![](status-grid-snap.svg) | `status-grid-snap.svg` | magnet | app/status_toggles.rs |
 | ![](status-iso.svg) | `status-iso.svg` | grid-3x3 | (not used) |
@@ -331,7 +332,7 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](status-osnap.svg) | `status-osnap.svg` | magnet | app/status_toggles.rs |
 | ![](status-otrack.svg) | `status-otrack.svg` | grid-3x3 | app/status_toggles.rs |
 | ![](status-polar.svg) | `status-polar.svg` | grid-3x3 | app/status_toggles.rs |
-| ![](status-settings.svg) | `status-settings.svg` | grid-3x3 | app/status_toggles.rs |
+| ![](status-settings.svg) | `status-settings.svg` | settings | app/status_toggles.rs |
 | ![](text-align-justify.svg) | `text-align-justify.svg` | align-justify | mtext_editor/toolbar.rs |
 | ![](text-align-left.svg) | `text-align-left.svg` | align-left | mtext_editor/toolbar.rs |
 | ![](text-align-right.svg) | `text-align-right.svg` | align-right | mtext_editor/toolbar.rs |

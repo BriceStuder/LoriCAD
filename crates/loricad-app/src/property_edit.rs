@@ -48,6 +48,8 @@ pub enum Edit {
         block: loricad_core::BlockId,
         kind: Option<EntityKind>,
     },
+    /// Show the External References palette with this xref selected.
+    ShowXref(loricad_core::BlockId),
     /// The pattern, by name, the selected hatches are to have.
     HatchPattern {
         name: String,
@@ -77,6 +79,11 @@ impl AppState {
             } => self.set_dynamic_value(parameter, part, value, kind),
             Edit::Block { block, kind } => self.replace_block(block, kind),
             Edit::HatchPattern { name, kind } => self.set_hatch_pattern(&name, kind),
+            Edit::ShowXref(_) => {
+                self.layout_request = Some(crate::dock::LayoutRequest::Show(
+                    crate::dock::PanelTab::Xrefs,
+                ));
+            }
         }
     }
 }

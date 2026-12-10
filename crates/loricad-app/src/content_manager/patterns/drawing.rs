@@ -44,7 +44,7 @@ pub struct Drawn {
 /// name, the first hatch's lines kept, with how many hatches use each. Solid
 /// fills and user-defined patterns (plain parallel lines) are left out.
 pub fn used_patterns(doc: &Document) -> Vec<(PatternDef, usize)> {
-    let metric = doc.units().metric;
+    let metric = doc.units().metric();
     let entities = doc.objects().iter().map(|o| &o.entity).chain(
         doc.blocks()
             .iter()
@@ -78,7 +78,7 @@ pub fn used_patterns(doc: &Document) -> Vec<(PatternDef, usize)> {
 /// The names of the patterns of the selected hatches, each once (user-defined
 /// patterns and solid fills have none).
 pub fn selected_pattern_names(doc: &Document, selected: &BTreeSet<EntityId>) -> Vec<String> {
-    let metric = doc.units().metric;
+    let metric = doc.units().metric();
     let mut names: Vec<String> = Vec::new();
     for id in selected {
         let Some(Entity::Hatch(h)) = doc.get(*id) else {

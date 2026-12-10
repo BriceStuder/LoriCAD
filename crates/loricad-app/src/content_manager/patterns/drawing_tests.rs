@@ -65,7 +65,7 @@ fn drawing(dir: &std::path::Path) -> AppState {
         .with(|lib| lib.add_patterns(&defs, "", true, NameTaken::Cancel, 0))
         .unwrap()
         .unwrap();
-    let metric = state.session().document().units().metric;
+    let metric = state.session().document().units().metric();
     let ansi31 = builtin().find("ANSI31").expect("built in").clone();
     let drawn = PatternCatalog::parse(DRAWN).patterns;
     let mut entities = vec![hatch(&ansi31, metric, 1.0), hatch(&ansi31, metric, 3.0)];
@@ -178,7 +178,7 @@ fn a_pattern_of_the_drawing_is_added_and_a_taken_name_asks() {
 fn a_built_in_name_with_other_lines_is_kept_under_a_new_name() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut state = app_with_library(dir.path());
-    let metric = state.session().document().units().metric;
+    let metric = state.session().document().units().metric();
     let mut odd = builtin().find("ANSI31").expect("built in").clone();
     odd.lines[0].delta.1 *= 3.0;
     state.add_entity(hatch(&odd, metric, 1.0));
@@ -210,7 +210,7 @@ fn hatching_from_this_drawing_draws_the_drawing_s_lines() {
         panic!("{asked:?}");
     };
     let library = &state.defaults().library;
-    let metric = state.session().document().units().metric;
+    let metric = state.session().document().units().metric();
     let mut memory = Memory::default();
     memory.set_fill(FillChoice::Named("BRICK".into()));
     memory.drawing = Some(def.clone());

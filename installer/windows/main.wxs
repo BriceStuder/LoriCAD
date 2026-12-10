@@ -138,10 +138,11 @@
                         <Verb Id="open" Command="Open" TargetFile="Path" Argument="&quot;%1&quot;"/>
                     </Extension>
                 </ProgId>
-                <!-- .lcplugin gets its picture and name but no open verb: the program does not
-                     open a plugin package from the command line yet, so it is not offered. -->
+                <!-- Opening a plugin package installs it (switching it on is the user's step in Settings). -->
                 <ProgId Id="LoriCAD.Plugin" Description="LoriCAD plugin" Advertise="no" Icon="PluginIcon" IconIndex="0">
-                    <Extension Id="lcplugin" Advertise="no"/>
+                    <Extension Id="lcplugin" Advertise="no">
+                        <Verb Id="open" Command="Install" TargetFile="Path" Argument="&quot;%1&quot;"/>
+                    </Extension>
                 </ProgId>
             </Component>
 

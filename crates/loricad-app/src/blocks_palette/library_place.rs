@@ -3,12 +3,13 @@
 //! same block; otherwise add as new, use the drawing's or replace), then
 //! placed with the palette's options. The first block placed brings the
 //! definition with it, in one undo step; with Repeat placement the next ones
-//! are inserts of the block now in the drawing, one undo step each.
+//! are inserts of the block now in the drawing, one undo step each. A block
+//! read from a file is placed the same way (see `from_file`).
 
 use loricad_commands::{Cancelled, Editor, InsertFromLibrary, LibraryInsertSink};
 use loricad_content::blocks_payload::BlockUuid;
 use loricad_core::block::FieldText;
-use loricad_core::LibraryPlacement;
+use loricad_core::{BlockId, Document, LibraryPlacement};
 use loricad_ui::key;
 
 use super::place::{again, ask_placement, place, units_of, LiveOptions};
@@ -23,13 +24,36 @@ pub fn place_from_library(
     id: BlockUuid,
     live: LiveOptions,
 ) -> Result<(), Cancelled> {
-    let defaults = ed.defaults();
-    let found = defaults.library.with(|lib| {
+    let found = ed.defaults().library.with(|lib| {
         let (doc, block) = lib.source(id)?;
-        Some((doc.clone(), block, doc.block(block)?.clone()))
+        Some((doc.clone(), block))
     });
-    let Ok(Some((source, root, def))) = found else {
+    let Ok(Some((source, root))) = found else {
         ed.say(key!("That block is no longer in the library."));
+        return Ok(());
+    };
+    place_source(ed, source, root, live, Origin::Library(id))
+}
+
+/// Where a block placed from another drawing comes from.
+#[derive(Clone, Copy, Debug)]
+pub enum Origin {
+    Library(BlockUuid),
+    /// A file the user picked.
+    File,
+}
+
+/// Places block `root` of `source` with the palette's options: its name
+/// settled first, the definition brought with the first block placed.
+pub fn place_source(
+    ed: &mut Editor,
+    source: Document,
+    root: BlockId,
+    live: LiveOptions,
+    origin: Origin,
+) -> Result<(), Cancelled> {
+    let defaults = ed.defaults();
+    let Some(def) = source.block(root).cloned() else {
         return Ok(());
     };
     let clashes = {
@@ -60,7 +84,11 @@ pub fn place_from_library(
     let sink = LibraryInsertSink::default();
     let action = InsertFromLibrary::new(source, root, choices, placement).reporting(sink.clone());
     let guard = sink.clone();
-    let done = ed.transaction("Insert from library", move |tx| {
+    let step = match origin {
+        Origin::Library(_) => "Insert from library",
+        Origin::File => "Insert from file",
+    };
+    let done = ed.transaction(step, move |tx| {
         tx.perform(action);
         match guard.lock().map_or(None, |r| r.refused) {
             None => {
@@ -82,15 +110,21 @@ pub fn place_from_library(
     for warning in &report.warnings {
         ed.say(warning.to_string());
     }
-    // Recent is a courtesy: a failure to note it is not worth saying.
-    let _ = defaults.library.with(|lib| lib.touch_recent(id));
-    note(ed, RecentBlock::Library(id));
+    let recent = match origin {
+        Origin::Library(id) => {
+            // Recent is a courtesy: a failure to note it is not worth saying.
+            let _ = defaults.library.with(|lib| lib.touch_recent(id));
+            RecentBlock::Library(id)
+        }
+        Origin::File => RecentBlock::Drawing(report.block_name.clone()),
+    };
+    note(ed, recent.clone());
     if !again(&live) {
         return Ok(());
     }
     let name = report.block_name.clone();
     match ed.read(move |doc| doc.block_named(&name).cloned())? {
-        Some(block) => place(ed, block, live, RecentBlock::Library(id)),
+        Some(block) => place(ed, block, live, recent),
         None => Ok(()),
     }
 }

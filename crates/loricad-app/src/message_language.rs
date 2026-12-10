@@ -82,6 +82,7 @@ mod tests {
     /// The files whose messages are marked for translation; the others
     /// follow in later steps of issue #138.
     const MARKED: &[&str] = &[
+        "file_open",
         "arc_cmd",
         "circle",
         "ellipse_cmd",
