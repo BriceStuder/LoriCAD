@@ -45,6 +45,8 @@ enum Choice {
     LoadFile,
     /// Offer the stock library again.
     LoadStock,
+    /// Offer the user's Content Manager library.
+    LoadLibrary,
 }
 
 impl LoriCADApp {
@@ -126,8 +128,13 @@ impl LoriCADApp {
                 self.state.command_dialogs.linetypes = false;
             }
             Some(Choice::Cancel) => self.state.command_dialogs.linetypes = false,
-            Some(Choice::Load) => {
-                draft.load = Some(LoadState::stock());
+            Some(Choice::Load | Choice::LoadStock) => {
+                draft.load = Some(LoadState::stock(self.drawing_is_metric()));
+                self.linetype_draft = Some(draft);
+            }
+            Some(Choice::LoadLibrary) => {
+                let live = self.state.library_linetypes();
+                draft.load = Some(LoadState::library(live, self.drawing_is_metric()));
                 self.linetype_draft = Some(draft);
             }
             Some(Choice::Delete(id)) => {
@@ -137,16 +144,15 @@ impl LoriCADApp {
             }
             Some(Choice::LoadOk) => {
                 if let Some(load) = draft.load.take() {
+                    for name in load.recent() {
+                        self.state.touch_recent_linetype(&name);
+                    }
                     self.state.message = load.apply(&mut draft);
                 }
                 self.linetype_draft = Some(draft);
             }
             Some(Choice::LoadFile) => {
                 load::choose_lin_file(&mut self.state, &mut draft);
-                self.linetype_draft = Some(draft);
-            }
-            Some(Choice::LoadStock) => {
-                draft.load = Some(LoadState::stock());
                 self.linetype_draft = Some(draft);
             }
             Some(Choice::LoadCancel) => {
@@ -247,16 +253,22 @@ fn paint_sample(
     linetype_ui::paint_sample(ui.painter(), area, elements, theme.colors.text);
 }
 
-#[cfg(test)]
 impl LoriCADApp {
+    /// The drawing's `MEASUREMENT`: whether stock and library linetypes are
+    /// offered in millimetres.
+    fn drawing_is_metric(&self) -> bool {
+        self.state.session().document().units().metric
+    }
+
     /// For the width tests: the manager with its Load window up.
+    #[cfg(test)]
     pub(in crate::app) fn open_linetype_load(&mut self) {
         let document = self.state.session().document();
         let draft = Draft {
             table: document.linetypes().clone(),
             scale: document.linetype_scale(),
             selected: None,
-            load: Some(LoadState::stock()),
+            load: Some(LoadState::stock(document.units().metric)),
         };
         self.state.command_dialogs.linetypes = true;
         self.linetype_draft = Some(draft);

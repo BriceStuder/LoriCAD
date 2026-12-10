@@ -2705,6 +2705,8 @@
 "Source:": "Source :"
 "Stock library": "Bibliothèque fournie"
 "There are no linetypes to load in this file.": "Ce fichier ne contient aucun type de ligne à charger."
+"My library": "Ma bibliothèque"
+"Your library has no linetypes yet.": "Votre bibliothèque ne contient encore aucun type de ligne."
 "linetype file": "fichier de types de ligne"
 "Append to current selection set": "Ajouter au jeu de sélection courant"
 "Apply to:": "Appliquer à :"

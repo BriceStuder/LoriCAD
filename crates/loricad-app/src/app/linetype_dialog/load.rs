@@ -1,11 +1,15 @@
 //! The Load or Reload Linetypes window: where the definitions on offer come
-//! from (the stock library, or a `.lin` file the user picks), which of them
-//! are ticked, and what loading does to the draft table. A definition the
-//! table has with another pattern is offered as a replacement, as AutoCAD's
-//! Reload does; one it already has exactly is shown as loaded.
+//! from (the stock library, the user's Content Manager library, or a `.lin`
+//! file the user picks), which of them are ticked, and what loading does to
+//! the draft table. Stock and library definitions are sized for the
+//! drawing's `MEASUREMENT`, as the Content Manager loads them; a file's are
+//! taken as written. A definition the table has with another pattern is
+//! offered as a replacement, as AutoCAD's Reload does, and is replaced only
+//! when ticked; one it already has exactly is shown as loaded.
 
 use eframe::egui::{self, Sense};
-use loricad_core::linetype::{lin, stock, Loaded};
+use loricad_content::library::Shelved;
+use loricad_core::linetype::{lin, LinetypeDef, Loaded};
 use loricad_core::StrokeElement;
 use loricad_ui::i18n::tr_in;
 use loricad_ui::{key, widgets};
@@ -24,12 +28,36 @@ struct Offer {
     name: String,
     description: String,
     elements: Vec<StrokeElement>,
+    /// The library folder it is in (`""` for the top); `None` outside the
+    /// library.
+    folder: Option<String>,
+}
+
+impl Offer {
+    /// `def`, sized for a drawing whose `MEASUREMENT` is `metric`.
+    fn sized(def: &LinetypeDef, metric: bool, folder: Option<String>) -> Self {
+        Self {
+            name: def.name.clone(),
+            description: def.description.clone(),
+            elements: def.for_drawing(metric),
+            folder,
+        }
+    }
+}
+
+/// Where the offers come from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Origin {
+    Stock,
+    Library,
+    File,
 }
 
 /// What the Load window is offering.
 pub(in crate::app) struct LoadState {
-    /// "Stock library", or the file's name.
+    /// "Stock library", "My library", or the file's name.
     source: String,
+    origin: Origin,
     offers: Vec<Offer>,
     ticked: Vec<bool>,
     /// Entries the file held that could not be read, one line each.
@@ -39,22 +67,40 @@ pub(in crate::app) struct LoadState {
 }
 
 impl LoadState {
-    /// The stock library.
-    pub(in crate::app) fn stock() -> Self {
-        let offers: Vec<Offer> = stock::LIBRARY
+    /// The stock library, sized for a drawing whose `MEASUREMENT` is
+    /// `metric`.
+    pub(in crate::app) fn stock(metric: bool) -> Self {
+        let offers = LinetypeDef::stock()
             .iter()
-            .map(|s| Offer {
-                name: s.name.to_owned(),
-                description: s.description.to_owned(),
-                elements: s
-                    .pattern
-                    .iter()
-                    .filter_map(|v| StrokeElement::from_dxf(*v))
-                    .collect(),
-            })
+            .map(|d| Offer::sized(d, metric, None))
             .collect();
+        Self::offering(t!("Stock library").into_owned(), Origin::Stock, offers)
+    }
+
+    /// The library's live linetypes, folder by folder (the top first), sized
+    /// for a drawing whose `MEASUREMENT` is `metric`.
+    pub(in crate::app) fn library(mut live: Vec<Shelved<LinetypeDef>>, metric: bool) -> Self {
+        live.sort_by_cached_key(|s| {
+            (
+                !s.folder.is_empty(),
+                s.folder.to_lowercase(),
+                s.definition.name.to_lowercase(),
+            )
+        });
+        let dashes_only = live.iter().filter(|s| s.definition.complex).count();
+        let offers = live
+            .iter()
+            .map(|s| Offer::sized(&s.definition, metric, Some(s.folder.clone())))
+            .collect();
+        let mut state = Self::offering(t!("My library").into_owned(), Origin::Library, offers);
+        state.dashes_only = dashes_only;
+        state
+    }
+
+    fn offering(source: String, origin: Origin, offers: Vec<Offer>) -> Self {
         Self {
-            source: t!("Stock library").into_owned(),
+            source,
+            origin,
             ticked: vec![false; offers.len()],
             offers,
             unreadable: Vec::new(),
@@ -82,15 +128,23 @@ impl LoadState {
                 name: e.name,
                 description: e.description,
                 elements: e.elements,
+                folder: None,
             })
             .collect();
-        Self {
-            source: name.to_owned(),
-            ticked: vec![false; offers.len()],
-            offers,
-            unreadable,
-            dashes_only,
+        let mut state = Self::offering(name.to_owned(), Origin::File, offers);
+        state.unreadable = unreadable;
+        state.dashes_only = dashes_only;
+        state
+    }
+
+    /// The ticked names that go into the Content Manager's Recent once
+    /// loaded: stock and library ones (a file's are not in the library).
+    pub(in crate::app) fn recent(&self) -> Vec<String> {
+        if self.origin == Origin::File {
+            return Vec::new();
         }
+        let ticked = self.offers.iter().zip(&self.ticked).filter(|(_, t)| **t);
+        ticked.map(|(o, _)| o.name.clone()).collect()
     }
 
     /// Load what is ticked into `draft`. Returns the status line to show.
@@ -156,6 +210,9 @@ impl LoriCADApp {
                         if widgets::secondary_button(ui, theme, &t!("File...")).clicked() {
                             choice = Some(Choice::LoadFile);
                         }
+                        if widgets::secondary_button(ui, theme, &t!("My library")).clicked() {
+                            choice = Some(Choice::LoadLibrary);
+                        }
                         if widgets::secondary_button(ui, theme, &t!("Stock library")).clicked() {
                             choice = Some(Choice::LoadStock);
                         }
@@ -167,9 +224,17 @@ impl LoriCADApp {
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         if state.offers.is_empty() {
-                            ui.label(t!("There are no linetypes to load in this file."));
+                            ui.label(match state.origin {
+                                Origin::Library => t!("Your library has no linetypes yet."),
+                                _ => t!("There are no linetypes to load in this file."),
+                            });
                         }
+                        let mut folder = None;
                         for (offer, ticked) in state.offers.iter().zip(&mut state.ticked) {
+                            if offer.folder.is_some() && offer.folder.as_ref() != folder {
+                                folder = offer.folder.as_ref();
+                                folder_heading(ui, theme, offer.folder.as_deref());
+                            }
                             let exists = table.named(&offer.name).is_some();
                             let changes = table.would_change(&offer.name, &offer.elements);
                             let (rect, response) = ui.allocate_exact_size(
@@ -219,6 +284,21 @@ impl LoriCADApp {
         }
         choice
     }
+}
+
+/// The name of the library folder the rows below are in.
+fn folder_heading(ui: &mut egui::Ui, theme: &loricad_ui::Theme, folder: Option<&str>) {
+    let name = match folder {
+        Some("") | None => t!("My linetypes"),
+        Some(path) => path.into(),
+    };
+    ui.add_space(4.0);
+    ui.label(
+        egui::RichText::new(name)
+            .size(theme.font_size_small)
+            .color(theme.colors.text_weak)
+            .strong(),
+    );
 }
 
 /// The width kept at a row's right for its tick box.
