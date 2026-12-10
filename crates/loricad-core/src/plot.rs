@@ -183,9 +183,13 @@ fn add_paper(
     let frame = Bounds::from_points(Point::new(-1e12, -1e12), Point::new(1e12, 1e12));
     let same = |p: Point| p;
     let shown = |layer| !layout.is_paper_frozen(layer) && document.plots(layer);
+    // A viewport's border is plotted only when the page setup asks for
+    // borders, and then like any object of its layer.
+    let borders = layout.plot.flags & flags::PLOT_VIEWPORT_BORDERS != 0;
     for object in document
         .visible_in(Some(layout.id))
         .filter(|o| shown(o.attrs.layer))
+        .filter(|o| borders || !matches!(o.entity, Entity::Viewport(_)))
         .flat_map(|o| document.drawn_with_frame(o))
         .filter(|o| shown(o.attrs.layer))
     {
@@ -466,7 +470,6 @@ mod tests {
             doc.add(e.clone());
         }
         let vp = Viewport {
-            id: ViewportId(1),
             center: Point::new(100.0, 100.0),
             width: 100.0,
             height: 80.0,
@@ -486,11 +489,24 @@ mod tests {
             width: 297.0,
             height: 210.0,
             plot: crate::PlotSettings::for_layout(297.0, 210.0),
-            viewports: vec![vp],
             paper_frozen: Vec::new(),
         };
         doc.set_layouts(vec![layout]);
+        doc.push_viewport(id, vp);
         (doc, id)
+    }
+
+    /// The first viewport of `layout`.
+    fn first(doc: &Document, layout: LayoutId) -> (ViewportId, Viewport) {
+        let (id, vp) = doc.viewports(layout)[0];
+        (id, vp.clone())
+    }
+
+    /// Change the first viewport of `layout`.
+    fn change(doc: &mut Document, layout: LayoutId, f: impl FnOnce(&mut Viewport)) {
+        let (id, mut vp) = first(doc, layout);
+        f(&mut vp);
+        doc.replace(id, Entity::Viewport(Box::new(vp)));
     }
 
     #[test]
@@ -618,12 +634,9 @@ mod tests {
             Attributes::on_layer(layer),
         );
         assert_eq!(plot_layout(&doc, id).unwrap().paths.len(), 2);
-        let mut layouts = doc.layouts().to_vec();
-        layouts[0].viewports[0].set_frozen(&[layer], true);
-        doc.set_layouts(layouts.clone());
+        change(&mut doc, id, |v| v.set_frozen(&[layer], true));
         assert_eq!(plot_layout(&doc, id).unwrap().paths.len(), 1);
-        layouts[0].viewports[0].on = false;
-        doc.set_layouts(layouts);
+        change(&mut doc, id, |v| v.on = false);
         assert!(plot_layout(&doc, id).unwrap().paths.is_empty());
 
         doc.set_active_layout(Some(id));
@@ -723,7 +736,7 @@ mod tests {
         ))));
         let sheet = plot_layout(&doc, id).unwrap();
         assert!(sheet.paths.is_empty(), "text is not stroked");
-        let frame = doc.layout(id).unwrap().viewports[0].paper_bounds();
+        let frame = first(&doc, id).1.paper_bounds();
         let (inside, on_sheet): (Vec<_>, Vec<_>) = sheet.fills.iter().partition(|f| {
             f.contours
                 .iter()

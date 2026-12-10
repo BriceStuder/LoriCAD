@@ -223,6 +223,8 @@ pub fn rows(entity: &Entity) -> &'static [Row] {
         // commands; rows for its display settings come with its commands.
         Entity::Image(_) => &[],
         Entity::Table(_) => table::ROWS,
+        // Its own page comes with the Properties palette's Viewport rows.
+        Entity::Viewport(_) => &[],
     }
 }
 
@@ -242,7 +244,7 @@ pub fn value(entity: &Entity, field: Field) -> f64 {
         Entity::Spline(s) => spline::value(s, field),
         Entity::Hatch(h) => hatch::value(h, field),
         Entity::Table(t) => table::value(t, field),
-        Entity::Image(_) => f64::NAN,
+        Entity::Image(_) | Entity::Viewport(_) => f64::NAN,
         Entity::AttributeDefinition(d) => match field {
             Field::X1 => d.text.position.x,
             Field::Y1 => d.text.position.y,
@@ -347,7 +349,7 @@ pub fn with_value(entity: &Entity, field: Field, new: f64) -> Option<Entity> {
     let mut out = entity.clone();
     match &mut out {
         // Their points and text are edited with grips and the text editor.
-        Entity::Leader(_) => return None,
+        Entity::Leader(_) | Entity::Viewport(_) => return None,
         Entity::MLeader(m) => **m = mleader::with_value(m, field, new)?,
         Entity::Xline { .. } | Entity::Ray { .. } => {
             return infinite::with_value(entity, field, new)

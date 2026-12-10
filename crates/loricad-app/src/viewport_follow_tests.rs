@@ -1,5 +1,5 @@
-//! A clipped viewport and its outline are one window to the user: picking
-//! either picks both, MOVE, COPY, STRETCH and a grip's Move take the view
+//! A clipped viewport and its outline are one window to the user: the
+//! outline is what is picked, MOVE, COPY, STRETCH and a grip's Move take the view
 //! along, and reshaping the outline reframes the viewport with the drawing
 //! staying on the sheet (`viewport_frames.rs`, `loricad_commands`'
 //! `viewport_outlines`).
@@ -22,7 +22,19 @@ fn close(a: Point, b: Point) -> bool {
 
 fn viewports(state: &AppState, layout: LayoutId) -> Vec<Viewport> {
     let document = state.session().document();
-    document.layout(layout).unwrap().viewports.clone()
+    (document.viewports(layout).into_iter())
+        .map(|(_, v)| v.clone())
+        .collect()
+}
+
+/// Record `vp` as the sheet's first viewport, one undo step.
+fn replace_first(state: &mut AppState, layout: LayoutId, vp: Viewport) {
+    let id = state.session().document().viewports(layout)[0].0;
+    let entity = Entity::Viewport(Box::new(vp));
+    state.perform(loricad_commands::ModifyEntities::new(
+        "Change",
+        vec![(id, entity)],
+    ));
 }
 
 fn entity(state: &AppState, id: EntityId) -> Entity {
@@ -44,13 +56,12 @@ fn clipped_by(outline: impl FnOnce(Point) -> Entity) -> (AppState, LayoutId, Vie
     };
     let vp = viewports(&state, layout)[0].clone();
     state.add_entity(outline(vp.center));
-    let id = state.session().document().objects_of_layout(layout)[0];
     let document = state.session().document();
-    let clipped = document.clipped_viewport(layout, &vp, id).unwrap();
-    let mut layouts = document.layouts().to_vec();
-    layouts[0].viewports[0] = clipped;
-    state.perform(loricad_commands::SetLayouts::new("Clip", layouts));
-    (state, layout, vp.id, id)
+    let viewport = document.viewports(layout)[0].0;
+    let id = *document.objects_of_layout(layout).last().unwrap();
+    let clipped = (document.clipped_viewport(layout, Some(viewport), &vp, id)).unwrap();
+    replace_first(&mut state, layout, clipped);
+    (state, layout, viewport, id)
 }
 
 fn round(center: Point) -> Entity {
@@ -98,10 +109,10 @@ fn seen(vp: &Viewport) -> Point {
 fn clicking_the_outline_picks_the_viewport_and_shift_drops_both() {
     let (mut state, _, id, outline) = clipped_by(round);
     state.click_select(Some(outline), false);
-    assert_eq!(state.docs[state.active].view.selected_viewport(), Some(id));
+    assert_eq!(state.target_viewport().map(|(_, v)| v), Some(id));
     state.click_select(Some(outline), true);
     assert!(state.selection().is_empty());
-    assert_eq!(state.docs[state.active].view.selected_viewport(), None);
+    assert_eq!(state.target_viewport(), None);
 }
 
 #[test]
@@ -122,18 +133,6 @@ fn move_by_the_outline_takes_the_viewport_and_its_view_in_one_undo_step() {
 }
 
 #[test]
-fn a_viewport_picked_alone_moves_with_its_outline() {
-    let (mut state, layout, id, outline) = clipped_by(round);
-    let before = viewports(&state, layout)[0].clone();
-    let circle = entity(&state, outline);
-    state.docs[state.active].view.pick_viewport(id);
-    run(&mut state, move_objects, &[p(0.0, 0.0), p(10.0, 10.0)]);
-    let after = viewports(&state, layout)[0].clone();
-    assert!(close(seen(&after), seen(&before).translated(10.0, 10.0)));
-    assert_eq!(entity(&state, outline), circle.translated(10.0, 10.0));
-}
-
-#[test]
 fn copy_makes_a_clipped_viewport_with_its_own_outline() {
     let (mut state, layout, _, outline) = clipped_by(round);
     let before = viewports(&state, layout)[0].clone();
@@ -151,13 +150,14 @@ fn copy_makes_a_clipped_viewport_with_its_own_outline() {
     assert!(close(seen(copy), seen(&before).translated(100.0, 0.0)));
     assert_eq!(
         state.session().document().objects_of_layout(layout).len(),
-        2
+        4,
+        "two viewports and their outlines"
     );
     state.undo();
     assert_eq!(viewports(&state, layout).len(), 1);
     assert_eq!(
         state.session().document().objects_of_layout(layout).len(),
-        1
+        2
     );
 }
 
@@ -217,9 +217,11 @@ fn reshaping_the_outline_in_properties_reframes_the_window_in_place() {
 #[test]
 fn a_locked_window_still_moves_with_its_view() {
     let (mut state, layout, _, outline) = clipped_by(round);
-    let mut layouts = state.session().document().layouts().to_vec();
-    layouts[0].viewports[0].locked = true;
-    state.perform(loricad_commands::SetLayouts::new("Lock", layouts));
+    let locked = Viewport {
+        locked: true,
+        ..viewports(&state, layout)[0].clone()
+    };
+    replace_first(&mut state, layout, locked);
     let before = viewports(&state, layout)[0].clone();
     state.click_select(Some(outline), false);
     run(&mut state, move_objects, &[p(0.0, 0.0), p(0.0, 15.0)]);
@@ -249,7 +251,8 @@ fn a_grip_s_move_mode_takes_the_view_along_and_stretch_mode_reshapes() {
     assert!(close(seen(&moved), seen(&before).translated(12.0, 0.0)));
     assert_eq!(
         state.session().document().objects_of_layout(layout).len(),
-        1
+        2,
+        "the viewport and its outline"
     );
     state.undo();
     // Stretch: the corner goes, the drawing stays.

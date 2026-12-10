@@ -68,8 +68,8 @@ use cmd::{
     overkill_line, pedit_cmd, pedit_curve, pedit_join, pedit_vertex, plot_line, plot_line_said,
     point_cmd, polygon_cmd, polyline_arc, polyline_cmd, purge_cmd, purge_line, rect_variants,
     rectangle, scale_rotate, single_line_text_cmd, spline_cmd, stretch, table_cmd, table_edit_cmd,
-    table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames, viewport_grip_cmd,
-    vpclip_cmd, xbind_cmd, xclip_cmd, xline_cmd, xref_apply,
+    table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames, vpclip_cmd, xbind_cmd,
+    xclip_cmd, xline_cmd, xref_apply,
 };
 mod commands;
 mod content_library;
@@ -234,9 +234,6 @@ mod units_vars;
 mod updates;
 mod view_freeze;
 mod view_twist_cmd;
-mod viewport_edit;
-#[cfg(test)]
-mod viewport_edit_tests;
 #[cfg(test)]
 mod viewport_follow_tests;
 mod vpclip_commands;
