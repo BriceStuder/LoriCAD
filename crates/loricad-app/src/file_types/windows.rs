@@ -7,6 +7,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use super::Failure;
+
 const CLASSES: &str = r"HKCU\Software\Classes";
 const DRAWING: &str = "LoriCAD.Drawing";
 const ICON_BYTES: &[u8] = include_bytes!("../../../../assets/file-icons/lcad-icon.ico");
@@ -101,29 +103,29 @@ fn reg_text(entries: &[Entry]) -> String {
 }
 
 /// Run `reg import` on a file of that text.
-fn import(text: &str) -> Result<(), String> {
+fn import(text: &str) -> Result<(), Failure> {
     let path = std::env::temp_dir().join(format!("loricad-file-types-{}.reg", std::process::id()));
     let mut bytes = vec![0xFF, 0xFE];
     bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
-    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    std::fs::write(&path, bytes).map_err(Failure::new)?;
     let done = Command::new("reg").arg("import").arg(&path).output();
     let _ = std::fs::remove_file(&path);
     match done {
         Ok(out) if out.status.success() => Ok(()),
-        Ok(out) => Err(String::from_utf8_lossy(&out.stderr).trim().to_owned()),
-        Err(e) => Err(e.to_string()),
+        Ok(out) => Err(Failure::new(String::from_utf8_lossy(&out.stderr).trim())),
+        Err(e) => Err(Failure::new(e)),
     }
 }
 
 /// Write the entries for the running program.
-pub fn register() -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+pub fn register() -> Result<(), Failure> {
+    let exe = std::env::current_exe().map_err(Failure::new)?;
     let exe = exe.to_string_lossy().into_owned();
-    let icon = icon_path().ok_or("no per-user application data folder")?;
+    let icon = icon_path().ok_or_else(|| Failure::new("no per-user application data folder"))?;
     if let Some(dir) = icon.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(dir).map_err(Failure::new)?;
     }
-    std::fs::write(&icon, ICON_BYTES).map_err(|e| e.to_string())?;
+    std::fs::write(&icon, ICON_BYTES).map_err(Failure::new)?;
     import(&reg_text(&entries(&exe, &icon.to_string_lossy())))?;
     // Best effort: have Explorer redraw the icons now rather than at its next start.
     let _ = Command::new("ie4uinit.exe").arg("-show").spawn();
@@ -162,7 +164,7 @@ fn removal_text(lcad_default_is_ours: bool) -> String {
 }
 
 /// Remove what `register` wrote (and what the installer wrote: they are the same keys).
-pub fn unregister() -> Result<(), String> {
+pub fn unregister() -> Result<(), Failure> {
     let ours = Command::new("reg")
         .args(["query", &format!(r"{CLASSES}\.lcad"), "/ve"])
         .output()

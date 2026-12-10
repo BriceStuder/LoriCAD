@@ -25,6 +25,24 @@ use linux as platform;
 #[cfg(windows)]
 use windows as platform;
 
+/// Why registering or removing did not work, as a sentence for the card.
+#[derive(Debug)]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+pub struct Failure(String);
+
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+impl Failure {
+    fn new(reason: impl ToString) -> Self {
+        Self(reason.to_string())
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
 /// The foreign file types the card is about, as MIME types.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 const TYPES: [&str; 2] = ["image/vnd.dwg", "image/vnd.dxf"];
@@ -120,11 +138,11 @@ fn register_card(ui: &mut egui::Ui, theme: &Theme) {
         let clicked = choice.is_some();
         match choice {
             Some(0) => {
-                failed = platform::register().err();
+                failed = platform::register().err().map(|e| e.to_string());
                 registered = platform::is_registered();
             }
             Some(1) => {
-                failed = platform::unregister().err();
+                failed = platform::unregister().err().map(|e| e.to_string());
                 registered = platform::is_registered();
             }
             _ => {}

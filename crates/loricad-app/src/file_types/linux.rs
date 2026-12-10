@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::{fs, io};
 
+use super::Failure;
+
 const MIME_XML: &str = include_str!("../../../../installer/linux/loricad.xml");
 const APP_ICON: &[u8] = include_bytes!("../../../../assets/app-icons/256x256.png");
 const FILE_ICON: &[u8] = include_bytes!("../../../../assets/file-icons/lcad-icon.png");
@@ -104,23 +106,23 @@ fn refresh(data: &Path) {
 
 /// The program to start: the AppImage itself when run from one (the executable is inside
 /// a temporary mount), otherwise this executable.
-fn program() -> Result<String, String> {
+fn program() -> Result<String, Failure> {
     let path = match std::env::var_os("APPIMAGE").filter(|v| !v.is_empty()) {
         Some(image) => PathBuf::from(image),
-        None => std::env::current_exe().map_err(|e| e.to_string())?,
+        None => std::env::current_exe().map_err(Failure::new)?,
     };
     let path = path.to_string_lossy().into_owned();
     if unsafe_in_exec(&path) {
-        return Err(format!(
+        return Err(Failure::new(format!(
             "the path {path} has a character a desktop file cannot hold"
-        ));
+        )));
     }
     Ok(path)
 }
 
-pub fn register() -> Result<(), String> {
-    let data = data_home().ok_or("no data folder (HOME is not set)")?;
-    write_all(&data, &program()?).map_err(|e| e.to_string())?;
+pub fn register() -> Result<(), Failure> {
+    let data = data_home().ok_or_else(|| Failure::new("no data folder (HOME is not set)"))?;
+    write_all(&data, &program()?).map_err(Failure::new)?;
     refresh(&data);
     let _ = Command::new("xdg-mime")
         .args(["default", DESKTOP_NAME, DRAWING_MIME])
@@ -128,8 +130,8 @@ pub fn register() -> Result<(), String> {
     Ok(())
 }
 
-pub fn unregister() -> Result<(), String> {
-    let data = data_home().ok_or("no data folder (HOME is not set)")?;
+pub fn unregister() -> Result<(), Failure> {
+    let data = data_home().ok_or_else(|| Failure::new("no data folder (HOME is not set)"))?;
     remove_all(&data);
     refresh(&data);
     Ok(())
