@@ -113,11 +113,11 @@ fn r12_name(name: &str) -> bool {
 /// them into lines, arcs and polylines when saving that far back, which we
 /// do not guess at), nor the APPID table a Model-tab freeze needs, nor plot flags,
 /// nor a turned Model view (the active VPORT record holds its twist), nor
-/// `$MEASUREMENT` (a metric drawing would reopen as imperial).
+/// `$INSUNITS` (the drawing's unit, which its `$MEASUREMENT` follows).
 fn needs_r2000(document: &Document) -> bool {
     !document.layouts().is_empty()
         || !document.groups().is_empty()
-        || document.units().metric
+        || document.units().insert != InsertUnits::UNITLESS
         || document.model_twist() != 0.0
         || super::model_freeze::any(document.layers())
         || !document.blocks().is_empty()
@@ -618,10 +618,10 @@ mod tests {
             clockwise: true,
             base_angle: std::f64::consts::FRAC_PI_2,
             insert: InsertUnits::from_code(1).unwrap(),
-            metric: false,
         };
         document.set_units(units);
-        let encoded = write(&document).unwrap();
+        // `write` takes R2000 for a drawing with a unit; R12 drops the unit.
+        let encoded = write_r12(&document).unwrap();
         assert!(encoded.notes.iter().any(|n| n.contains("insertion units")));
         let back = *read(&encoded.bytes).unwrap().document.units();
         assert_eq!(back.insert, InsertUnits::UNITLESS, "R12 cannot hold it");

@@ -257,7 +257,7 @@ fn a_hatch_too_fine_to_draw_is_refused_and_says_to_change_the_scale() {
         &mut state,
         json!([
             square("a", 0.0),
-            hatch(json!([{"client_ref": "a"}]), ansi31(1.0e-3), false)
+            hatch(json!([{"client_ref": "a"}]), ansi31(1.0e-5), false)
         ]),
     );
     assert_eq!(error.code, ErrorCode::InvalidGeometry);

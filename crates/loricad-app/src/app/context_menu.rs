@@ -12,6 +12,8 @@ use super::LoriCADApp;
 mod blocks;
 #[path = "context_menu_names.rs"]
 mod names;
+#[path = "context_menu_plugins.rs"]
+mod plugins;
 
 const WIDTH: f32 = 200.0;
 const SUB_WIDTH: f32 = 170.0;
@@ -27,6 +29,8 @@ enum Action {
     DeselectAll,
     /// Add the patterns of the selected hatches to the library.
     AddPatterns,
+    /// A command a plugin registers, by its name in capitals.
+    Plugin(&'static str),
 }
 
 enum Kind {
@@ -208,6 +212,7 @@ impl LoriCADApp {
                 ),
             ]);
         }
+        rows.extend(self.plugin_rows());
         rows.extend([
             Row::rule(),
             Row::run(
@@ -268,6 +273,7 @@ impl LoriCADApp {
         if let Some(action) = picked {
             match action {
                 Action::Run(id) => self.run(id),
+                Action::Plugin(name) => self.run_plugin_item(name),
                 Action::SelectSimilar => self.state.select_similar(),
                 Action::AddPatterns => self.add_selected_patterns(),
                 Action::DeselectAll => {
@@ -342,6 +348,9 @@ impl LoriCADApp {
                             let enabled = match row.kind {
                                 Kind::Item(Action::Run(id)) => {
                                     self.registry.is_enabled(id, &self.state)
+                                }
+                                Kind::Item(Action::Plugin(name)) => {
+                                    self.state.automation.plugin_hub.find(name).is_some()
                                 }
                                 Kind::Item(_) | Kind::Sub(_) => true,
                                 _ => false,

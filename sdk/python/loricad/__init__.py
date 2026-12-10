@@ -34,7 +34,15 @@ __all__ = [
     "entities",
     "layers",
     "button",
+    "checkbox",
+    "dropdown",
     "heading",
+    "number",
+    "progress",
+    "row",
+    "slider",
+    "text_input",
+    "value",
     "on",
     "plugin_dir",
     "run",
@@ -84,6 +92,11 @@ SCOPES = {
     "plugin.ext_set": _READ,
     "plugin.panel_set": _READ,
     "plugin.panel_remove": _READ,
+    "plugin.panel_show": _READ,
+    "plugin.ribbon_visible": _READ,
+    "plugin.form": _READ,
+    "plugin.status_set": _READ,
+    "plugin.status_remove": _READ,
     "selection.set": "ui.selection",
     "selection.request": "ui.selection",
     "commands.invoke": "command.invoke",
@@ -300,6 +313,21 @@ class Command:
         """Ask the user to pick one of ``keywords``; returns the chosen one."""
         return self._ask("keyword", message, keywords=list(keywords), default=default)["keyword"]
 
+    def form(self, title, items, buttons=None):
+        """Show a form and wait for the user to answer it. ``items`` are the
+        panel items (``checkbox``, ``text_input``, ``number``, ``slider``,
+        ``dropdown``, ``heading``, ``text``, ``value``, ``progress``, ``row``,
+        ``separator``; not ``button``); ``buttons`` are the labels, left to
+        right, the last one the default (Enter); the default is OK and Cancel.
+        Returns ``(button, values)``: the label of the button pressed, or
+        ``None`` when the form was closed with Esc, and a dict of every
+        control's value by id."""
+        reply = self._connection.call(
+            "plugin.form",
+            {"call_id": self._id, "title": title, "items": list(items), "buttons": buttons or []},
+        )
+        return reply["button"], reply["values"]
+
     def say(self, text):
         """Print a line on the command line."""
         self._connection.call("plugin.say", {"call_id": self._id, "text": str(text)})
@@ -414,7 +442,68 @@ def separator():
     return {"type": "separator"}
 
 
-def set_panel(panel_id, title, items):
+def value(label, text):
+    """A caption with a read-only value beside it, for ``set_panel``."""
+    return {"type": "value", "label": str(label), "text": str(text)}
+
+
+def progress(fraction, label=""):
+    """A bar from 0 to 1, with an optional label, for ``set_panel``."""
+    return {"type": "progress", "fraction": float(fraction), "label": str(label)}
+
+
+def checkbox(item_id, label, value=False):
+    """A checkbox; changing it sends ``panel.changed`` with True or False."""
+    return {"type": "checkbox", "id": str(item_id), "label": str(label), "value": bool(value)}
+
+
+def text_input(item_id, label, value=""):
+    """A one-line text field; ``panel.changed`` is sent with the text when the
+    user presses Enter or leaves the field."""
+    return {"type": "text_input", "id": str(item_id), "label": str(label), "value": str(value)}
+
+
+def number(item_id, label, value=0.0, min=None, max=None):
+    """A number the user types or drags, kept within ``min`` and ``max`` when
+    given; ``panel.changed`` is sent when the edit or the drag ends."""
+    item = {"type": "number", "id": str(item_id), "label": str(label), "value": float(value)}
+    if min is not None:
+        item["min"] = float(min)
+    if max is not None:
+        item["max"] = float(max)
+    return item
+
+
+def slider(item_id, label, value, min, max):
+    """A slider from ``min`` to ``max``; ``panel.changed`` is sent when the drag ends."""
+    return {
+        "type": "slider",
+        "id": str(item_id),
+        "label": str(label),
+        "value": float(value),
+        "min": float(min),
+        "max": float(max),
+    }
+
+
+def dropdown(item_id, label, options, value=""):
+    """A list of choices (strings); ``panel.changed`` is sent with the chosen
+    text. With no ``value`` the first choice shows."""
+    return {
+        "type": "dropdown",
+        "id": str(item_id),
+        "label": str(label),
+        "options": [str(o) for o in options],
+        "value": str(value),
+    }
+
+
+def row(*items):
+    """Up to 8 controls side by side. A row holds no other row."""
+    return {"type": "row", "items": list(items)}
+
+
+def set_panel(panel_id, title, items, tab=False, window=False):
     """Show (or replace) a panel of your own in LoriCAD's Plugin Panels tab::
 
         loricad.set_panel("tools", "Tools", [
@@ -426,11 +515,71 @@ def set_panel(panel_id, title, items):
         def clicked(event):
             print(event.data["panel"], event.data["button"])
 
-    ``items`` come from ``heading``, ``text``, ``button`` and ``separator``;
-    call it again to change what is shown. A plugin may have 8 panels of 100
-    items.
+    ``items`` come from ``heading``, ``text``, ``value``, ``progress``,
+    ``separator``, ``button``, the controls ``checkbox``, ``text_input``,
+    ``number``, ``slider`` and ``dropdown``, and ``row``. A control's ``id``
+    must be unique in its panel. Controls report with ``panel.changed``
+    (``event.data["panel"]``, ``["item"]`` and ``["value"]``)::
+
+        loricad.set_panel("opts", "Options", [
+            loricad.number("count", "Count", 8, min=1, max=100),
+            loricad.checkbox("closed", "Closed", True),
+        ])
+
+        @loricad.on("panel.changed")
+        def changed(event):
+            print(event.data["item"], event.data["value"])
+
+    With ``tab=True`` the panel gets a dock tab of its own (beside Layers the
+    first time; the user can move or close it) instead of a section in the
+    shared Plugin Panels tab, which then only lists it with a Show button. The
+    tab goes when the plugin calls ``remove_panel`` or is switched off.
+
+    With ``window=True`` the panel is a window of its own over the drawing that the
+    user can move and close; it does not stop anything, so the drawing and the
+    command line keep working while it is open. Closing it sends ``panel.closed``
+    (``event.data["panel"]``); setting the panel again keeps it closed, and
+    ``show_panel(panel_id)`` (or the Show button in Plugin Panels) opens it again.
+    A panel is a tab or a window, not both.
+
+    Call it again to change what is shown. A control keeps what the user did
+    to it when you send the value you sent before; send a different value to
+    change it. A plugin may have 8 panels of 100 items.
     """
-    call("plugin.panel_set", panel=panel_id, title=title, items=list(items))
+    call(
+        "plugin.panel_set",
+        panel=panel_id,
+        title=title,
+        items=list(items),
+        tab=bool(tab),
+        window=bool(window),
+    )
+
+
+def show_ribbon_tab(tab, visible=True):
+    """Show (or, with ``visible=False``, hide) the ribbon tab ``tab`` that your
+    ``plugin.toml`` declares with ``[[ribbon]]`` records, or your panel on a usual
+    tab of that title. A record with ``hidden = true`` starts hidden until you show
+    it. Records with ``when`` or ``kinds`` also follow the selection."""
+    call("plugin.ribbon_visible", tab=tab, visible=bool(visible))
+
+
+def show_panel(panel_id):
+    """Open the window of one of this plugin's panels again after the user closed it."""
+    call("plugin.panel_show", panel=panel_id)
+
+
+def set_status(item_id, text, tooltip="", command=None):
+    """Keep ``text`` (up to 40 characters) in the status bar, at the right, under
+    ``item_id``; set it again to change it. ``tooltip`` shows on hover. Clicking
+    it runs your command named ``command``, or, without one, sends you
+    ``status.clicked`` with ``{"item": item_id}``. Up to four items a plugin."""
+    call("plugin.status_set", item=item_id, text=str(text), tooltip=tooltip, command=command)
+
+
+def remove_status(item_id):
+    """Take a status bar item away."""
+    call("plugin.status_remove", item=item_id)
 
 
 def remove_panel(panel_id):

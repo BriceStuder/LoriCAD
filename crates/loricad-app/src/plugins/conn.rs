@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use loricad_api::plugin_ops::{
-    self as ops, AddArgs, ExtGetArgs, ExtSetArgs, FinishArgs, NextCallArgs, PanelRemoveArgs,
-    PanelSetArgs, PromptArgs, RegisterArgs, SayArgs, SubscribeArgs, ENTITIES_MAX,
-    NEXT_CALL_WAIT_MAX_MS,
+    self as ops, AddArgs, ExtGetArgs, ExtSetArgs, FinishArgs, FormArgs, NextCallArgs,
+    PanelRemoveArgs, PanelSetArgs, PromptArgs, RegisterArgs, RibbonVisibleArgs, SayArgs,
+    StatusRemoveArgs, StatusSetArgs, SubscribeArgs, ENTITIES_MAX, NEXT_CALL_WAIT_MAX_MS,
 };
 use loricad_api::{ApiError, ErrorCode, Request, Response};
 use serde::de::DeserializeOwned;
@@ -60,9 +60,29 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
             hub.panel_set(port, args)?;
             Ok(json!({}))
         }
+        ops::RIBBON_VISIBLE => {
+            let args: RibbonVisibleArgs = arguments(request)?;
+            hub.ribbon_visible(port, &args.tab, args.visible)?;
+            Ok(json!({}))
+        }
+        ops::PANEL_SHOW => {
+            let args: PanelRemoveArgs = arguments(request)?;
+            hub.panel_show(port, &args.panel);
+            Ok(json!({}))
+        }
         ops::PANEL_REMOVE => {
             let args: PanelRemoveArgs = arguments(request)?;
             hub.panel_remove(port, &args.panel);
+            Ok(json!({}))
+        }
+        ops::STATUS_SET => {
+            let args: StatusSetArgs = arguments(request)?;
+            hub.status_set(port, args)?;
+            Ok(json!({}))
+        }
+        ops::STATUS_REMOVE => {
+            let args: StatusRemoveArgs = arguments(request)?;
+            hub.status_remove(port, &args.item);
             Ok(json!({}))
         }
         ops::SUBSCRIBE => {
@@ -103,6 +123,11 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
                 ));
             }
             port.step(args.call_id, What::ExtSet(args.entity_id, args.value))
+        }
+        ops::FORM => {
+            let args: FormArgs = arguments(request)?;
+            let args = super::form::check(args)?;
+            port.step(args.call_id, What::Form(args))
         }
         ops::SAY => {
             let args: SayArgs = arguments(request)?;

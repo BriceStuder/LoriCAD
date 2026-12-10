@@ -207,7 +207,7 @@ impl LoriCADApp {
                     widgets::field_label(ui, theme, &t!("Source:"));
                     ui.label(&state.source);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if widgets::secondary_button(ui, theme, &t!("File...")).clicked() {
+                        if widgets::file_button(ui, theme, &t!("File...")) {
                             choice = Some(Choice::LoadFile);
                         }
                         if widgets::secondary_button(ui, theme, &t!("My library")).clicked() {

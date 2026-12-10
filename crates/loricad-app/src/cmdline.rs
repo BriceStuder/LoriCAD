@@ -423,7 +423,8 @@ impl AppState {
         if self.sysvar_typed(t) {
             return None;
         }
-        if let Some(command) = self.automation.plugin_hub.find(t) {
+        let plugin = self.automation.plugin_hub.find_alias(t);
+        if let Some(command) = plugin.or_else(|| self.automation.plugin_hub.find(t)) {
             self.start_plugin_command(command);
             return None;
         }

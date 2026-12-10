@@ -1,5 +1,7 @@
 //! The mode buttons at the right of the status bar, drawn as icons in
-//! AutoCAD's order, with the object snap menu behind a right-click.
+//! AutoCAD's order, with the object snap menu behind a right-click, and the
+//! drafting settings behind a right-click on the other drafting aids and
+//! behind the gear at the far right.
 
 use eframe::egui;
 use loricad_ui::i18n::tr;
@@ -13,10 +15,12 @@ use super::LoriCADApp;
 const ICON_SIZE: f32 = 17.0;
 const ROW_HEIGHT: f32 = 22.0;
 
-/// Which button a toggle is, for the menus that hang off two of them.
+/// What a right-click on a toggle opens.
 #[derive(Clone, Copy, PartialEq)]
 enum Menu {
     None,
+    /// The drafting settings.
+    Settings,
     ObjectSnap,
 }
 
@@ -26,13 +30,13 @@ const MODE_TOGGLES: &[(char, &str, &str, Menu)] = &[
         icons::STATUS_GRID_DISPLAY,
         "view.grid",
         key!("Grid display (F7)"),
-        Menu::None,
+        Menu::Settings,
     ),
     (
         icons::STATUS_GRID_SNAP,
         "view.snap_grid",
         key!("Snap to grid"),
-        Menu::None,
+        Menu::Settings,
     ),
     (
         icons::STATUS_LINEWEIGHT,
@@ -44,13 +48,13 @@ const MODE_TOGGLES: &[(char, &str, &str, Menu)] = &[
         icons::STATUS_ORTHO,
         "view.ortho",
         key!("Ortho mode (F8)"),
-        Menu::None,
+        Menu::Settings,
     ),
     (
         icons::STATUS_POLAR,
         "view.polar",
         key!("Polar tracking (F10)"),
-        Menu::None,
+        Menu::Settings,
     ),
     (
         icons::STATUS_OSNAP,
@@ -62,7 +66,13 @@ const MODE_TOGGLES: &[(char, &str, &str, Menu)] = &[
         icons::STATUS_OTRACK,
         "view.otrack",
         key!("Object snap tracking (F11)"),
-        Menu::None,
+        Menu::Settings,
+    ),
+    (
+        icons::STATUS_DYNAMIC_INPUT,
+        "view.dynamic_input",
+        key!("Dynamic Input (F12)"),
+        Menu::Settings,
     ),
 ];
 
@@ -170,7 +180,7 @@ impl LoriCADApp {
     pub(super) fn mode_toggles(&mut self, ui: &mut egui::Ui) -> Option<&'static str> {
         let mut clicked = None;
         ui.spacing_mut().item_spacing.x = 2.0;
-        self.settings_button(ui, &mut clicked);
+        self.settings_button(ui);
         for &(icon, command, tip, menu) in MODE_TOGGLES.iter().rev() {
             let colors = &self.theme.colors;
             let on = self.registry.is_checked(command, &self.state);
@@ -183,6 +193,11 @@ impl LoriCADApp {
             };
             // Lit in neutral grey, not the theme's accent, which is green.
             let lit = ui.painter().add(egui::Shape::Noop);
+            let tip = if menu == Menu::Settings {
+                format!("{}\n{}", tr(tip), t!("Right-click: drafting settings"))
+            } else {
+                tr(tip).to_string()
+            };
             let response = ui
                 .add(
                     Icon::new(icon, ICON_SIZE)
@@ -190,7 +205,7 @@ impl LoriCADApp {
                         .color(color)
                         .padding(4.0),
                 )
-                .on_hover_text(tr(tip))
+                .on_hover_text(tip)
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
             if on || response.hovered() {
                 let fill = if on { colors.pressed } else { colors.hover };
@@ -202,8 +217,10 @@ impl LoriCADApp {
             if response.clicked() {
                 clicked = Some(command);
             }
-            if menu == Menu::ObjectSnap {
-                self.snap_mode_menu(ui, &response, &mut clicked);
+            match menu {
+                Menu::ObjectSnap => self.snap_mode_menu(ui, &response, &mut clicked),
+                Menu::Settings if response.secondary_clicked() => self.open_drafting_settings(),
+                _ => {}
             }
         }
         clicked
@@ -244,8 +261,7 @@ impl LoriCADApp {
                             }
                             ui.separator();
                             if ui.button(t!("Object Snap Settings...")).clicked() {
-                                self.settings_tab = crate::settings_ui::DRAFTING_TAB;
-                                self.state.command_dialogs.settings_open = true;
+                                self.open_drafting_settings();
                                 done = true;
                             }
                         });
@@ -263,10 +279,11 @@ impl LoriCADApp {
         ui.data_mut(|d| d.insert_temp(id, open));
     }
 
-    /// The gear at the far right: the drafting settings and the Dynamic
-    /// Input switch.
-    fn settings_button(&mut self, ui: &mut egui::Ui, clicked: &mut Option<&'static str>) {
-        let color = self.theme.colors.text_weak;
+    /// The gear at the far right: opens the drafting settings.
+    fn settings_button(&mut self, ui: &mut egui::Ui) {
+        let colors = &self.theme.colors;
+        let (color, hover) = (colors.text_weak, colors.hover);
+        let lit = ui.painter().add(egui::Shape::Noop);
         let response = ui
             .add(
                 Icon::new(icons::STATUS_SETTINGS, ICON_SIZE)
@@ -274,35 +291,48 @@ impl LoriCADApp {
                     .color(color)
                     .padding(4.0),
             )
-            .on_hover_text(t!("Status bar settings"))
+            .on_hover_text(t!("Drafting settings"))
             .on_hover_cursor(egui::CursorIcon::PointingHand);
-        let dynamic = self.registry.is_checked("view.dynamic_input", &self.state);
-        let pick = loricad_ui::menu::popup(
-            ui,
-            &self.theme,
-            egui::Id::unique("status_settings_menu"),
-            &response,
-            200.0,
-            |ui| {
-                let label = if dynamic {
-                    t!("Dynamic Input (F12): on")
-                } else {
-                    t!("Dynamic Input (F12): off")
-                };
-                if loricad_ui::menu::menu_row(ui, &self.theme, &label, false) {
-                    return Some("view.dynamic_input");
-                }
-                loricad_ui::menu::menu_row(ui, &self.theme, &t!("Drafting Settings..."), false)
-                    .then_some("")
-            },
-        );
-        match pick {
-            Some("") => {
-                self.settings_tab = crate::settings_ui::DRAFTING_TAB;
-                self.state.command_dialogs.settings_open = true;
-            }
-            Some(id) => *clicked = Some(id),
-            None => {}
+        if response.hovered() {
+            ui.painter().set(
+                lit,
+                egui::epaint::RectShape::filled(response.rect, 3.0, hover),
+            );
         }
+        if response.clicked() {
+            self.open_drafting_settings();
+        }
+    }
+
+    /// The Settings dialog, on its Drafting tab.
+    fn open_drafting_settings(&mut self) {
+        self.settings_tab = crate::settings_ui::DRAFTING_TAB;
+        self.state.command_dialogs.settings_open = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::AppState;
+
+    #[test]
+    fn each_mode_button_switches_its_mode_on_and_off() {
+        let registry = crate::commands::build_registry();
+        let mut state = AppState::new();
+        for &(_, command, tip, _) in MODE_TOGGLES {
+            let before = registry.is_checked(command, &state);
+            registry.execute(command, &mut state).unwrap();
+            assert_ne!(registry.is_checked(command, &state), before, "{tip}");
+            registry.execute(command, &mut state).unwrap();
+            assert_eq!(registry.is_checked(command, &state), before, "{tip}");
+        }
+    }
+
+    #[test]
+    fn dynamic_input_has_its_own_button() {
+        assert!(MODE_TOGGLES.iter().any(
+            |&(_, command, _, menu)| command == "view.dynamic_input" && menu == Menu::Settings
+        ));
     }
 }

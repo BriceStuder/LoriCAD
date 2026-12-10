@@ -3,7 +3,7 @@
 //! different blocks read "Varies".
 
 use eframe::egui::{self, Align2, FontId, Rect, Ui};
-use loricad_core::{Entity, EntityKind};
+use loricad_core::{BlockId, Document, Entity, EntityKind};
 use loricad_ui::i18n::tr;
 use loricad_ui::Theme;
 use rust_i18n::t;
@@ -26,23 +26,42 @@ pub fn shared_name<'a>(entities: &[&'a Entity]) -> Option<Option<&'a str>> {
     Some(same.then_some(first))
 }
 
-/// Whether an external reference is among `entities`: its block cannot be
-/// replaced from here.
-fn has_xref(entities: &[&Entity]) -> bool {
+/// The blocks of the external references among `entities`: their block
+/// cannot be replaced from here.
+fn xrefs(document: &Document, entities: &[&Entity]) -> Vec<BlockId> {
     entities
         .iter()
-        .any(|e| matches!(e, Entity::Insert(i) if i.is_xref))
+        .filter_map(|e| match e {
+            Entity::Insert(i) if i.is_xref || document.is_xref_block(i.block.id) => {
+                Some(i.block.id)
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// Draws the row when every entity shown is a block reference, with a "..."
 /// button that opens the pop-up of blocks to replace them with (see
-/// `block_pick`). `kind` is the panel's type filter.
-pub fn show(ui: &mut Ui, theme: &Theme, entities: &[&Entity], kind: Option<EntityKind>) {
-    let Some(name) = shared_name(entities) else {
-        return;
-    };
+/// `block_pick`). `kind` is the panel's type filter. For one external
+/// reference the button shows the External References palette instead;
+/// returns the xref to show.
+pub fn show(
+    ui: &mut Ui,
+    theme: &Theme,
+    document: &Document,
+    entities: &[&Entity],
+    kind: Option<EntityKind>,
+) -> Option<BlockId> {
+    let name = shared_name(entities)?;
     let (label, cell) = row_frame(ui, theme, &t!("Name"));
-    let button = (!has_xref(entities)).then(|| {
+    let xrefs = xrefs(document, entities);
+    let reveal = match xrefs.split_first() {
+        Some((first, rest)) if xrefs.len() == entities.len() && rest.iter().all(|b| b == first) => {
+            Some(*first)
+        }
+        _ => None,
+    };
+    let button = (xrefs.is_empty() || reveal.is_some()).then(|| {
         let side = cell.height() - 4.0;
         Rect::from_min_size(
             egui::pos2(cell.max.x - side - 2.0, cell.min.y + 2.0),
@@ -59,14 +78,19 @@ pub fn show(ui: &mut Ui, theme: &Theme, entities: &[&Entity], kind: Option<Entit
         FontId::proportional(theme.font_size_body),
         theme.colors.text_weak,
     );
-    let Some(button) = button else {
-        return;
-    };
+    let button = button?;
+    if let Some(block) = reveal {
+        let clicked = dots_button(ui, theme, button, false)
+            .on_hover_text(t!("Show in the External References palette"))
+            .clicked();
+        return clicked.then_some(block);
+    }
     let open = crate::block_pick::is_open(ui.ctx());
     let clicked = dots_button(ui, theme, button, open)
         .on_hover_text(t!("Replace with another block"))
         .clicked();
     crate::block_pick::row_drawn(ui.ctx(), label.union(cell), name, kind, clicked);
+    None
 }
 
 /// The "..." button: three dots drawn in `rect`, so no font can wrap them,

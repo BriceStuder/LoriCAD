@@ -5,7 +5,7 @@
 use eframe::egui::{self, Align2, FontId, Rect, Sense, Stroke, Ui};
 use loricad_core::{Entity, EntityKind, Object, Units};
 use loricad_ui::i18n::tr;
-use loricad_ui::{icons, menu, Theme};
+use loricad_ui::{icons, key, menu, Theme};
 use rust_i18n::t;
 
 use crate::attr_rows;
@@ -70,7 +70,7 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
     let mixed = counts.len() > 1;
 
     let all: Vec<&Entity> = selected.iter().map(|o| &o.entity).collect();
-    let name = |k: EntityKind| tr(properties::title(k, &all));
+    let name = |k: EntityKind| tr(kind_name(document, &all, k));
     let title = |kind: Choice| match kind {
         Some(k) => format!("{} ({})", name(k), counts[&k]),
         None if mixed => t!("All (%{count})", count = selected.len()).into_owned(),
@@ -117,9 +117,10 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
     // only when every polyline shown traces one.
     let rows = properties::common_rows(&entities);
     let mut pattern = None;
+    let mut reveal = None;
     if !rows.is_empty() {
         let geometry = section(ui, theme, &t!("Geometry"), |ui| {
-            crate::block_name_row::show(ui, theme, &entities, filter);
+            reveal = crate::block_name_row::show(ui, theme, document, &entities, filter);
             pattern = crate::hatch_pattern_row::show(ui, theme, &entities, state, filter);
             let mut edit = None;
             for row in &rows {
@@ -139,6 +140,9 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
         }
     }
     edit = pattern.or(edit);
+    if let Some(block) = reveal {
+        edit = Some(Edit::ShowXref(block));
+    }
     // The attributes of block references, when that is all that is shown.
     let inserts: Vec<&loricad_core::Insert> = shown
         .iter()
@@ -187,6 +191,21 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
         }
     }
     edit
+}
+
+/// The panel's name for the selected objects of `kind`. An attached xref is
+/// an insert underneath, but it is never called a block reference: its name
+/// is "External reference".
+fn kind_name(document: &loricad_core::Document, all: &[&Entity], kind: EntityKind) -> &'static str {
+    let xrefs = kind == EntityKind::Insert
+        && all.iter().all(|e| match e {
+            Entity::Insert(i) => i.is_xref || document.is_xref_block(i.block.id),
+            _ => true,
+        });
+    match xrefs {
+        true => key!("External reference"),
+        false => properties::title(kind, all),
+    }
 }
 
 /// The selection summary at the top, drawn like AutoCAD's object selector.

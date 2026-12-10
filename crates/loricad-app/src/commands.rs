@@ -294,7 +294,9 @@ fn all() -> Vec<Command<AppState>> {
             .when(AppState::has_drawings),
         cmd("tools.setvar", "Set Variable", |s| s.begin_setvar()),
         cmd("format.units", "Units", |s| {
-            s.command_dialogs.units = Some(s.units());
+            let units = s.units();
+            s.command_dialogs.units_direction = crate::units_pick::Direction::of(units.base_angle);
+            s.command_dialogs.units = Some(units);
         }),
         cmd("format.properties", "Drawing Properties", |s| {
             s.command_dialogs.properties = Some(s.drawing_properties());

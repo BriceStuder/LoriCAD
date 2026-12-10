@@ -40,7 +40,6 @@ impl Starter {
             Self::Millimetres => Units {
                 length_precision: 2,
                 insert: InsertUnits::from_code(4).unwrap_or_default(),
-                metric: true,
                 ..Units::default()
             },
             Self::Inches => Units {

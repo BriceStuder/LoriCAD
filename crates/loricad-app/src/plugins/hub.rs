@@ -3,13 +3,17 @@
 
 use std::sync::{Arc, Mutex};
 
-use loricad_api::plugin_ops::{
-    PanelItem, PanelSetArgs, COMMANDS_MAX, EVENTS, LABEL_MAX, NAME_MAX, PANELS_MAX, PANEL_ID_MAX,
-    PANEL_ITEMS_MAX, PANEL_TEXT_MAX, PANEL_TITLE_MAX,
-};
+use loricad_api::plugin_ops::{COMMANDS_MAX, EVENTS, LABEL_MAX, NAME_MAX};
 use loricad_api::{ApiError, ErrorCode};
 
 use super::port::Port;
+
+mod panel_places;
+mod panels;
+mod status;
+pub use panels::PanelState;
+pub(super) use panels::{check_items, controls};
+pub use status::StatusItem;
 
 /// A command a plugin registered.
 #[derive(Clone)]
@@ -19,30 +23,28 @@ pub struct Registered {
     /// Names the undo step. Kept for the rest of the run: a name for an undo
     /// step has to live as long as the history, and only a handful are made.
     pub label: &'static str,
-    /// What its ribbon button reports when clicked (`plugin:` and the name).
-    pub id: &'static str,
-    /// The plugin's name, as the title of its ribbon panel.
-    pub plugin: &'static str,
     pub port: Arc<Port>,
 }
 
-/// A panel a plugin put in the Plugin Panels dock tab.
-#[derive(Clone)]
-pub struct PanelState {
-    pub port: Arc<Port>,
-    /// The plugin's name for it.
-    pub id: String,
-    pub title: String,
-    pub items: Vec<PanelItem>,
-}
+type TabList = Mutex<Vec<(String, String)>>;
 
 #[derive(Default)]
 pub struct Hub {
-    panels: Mutex<Vec<PanelState>>,
+    pub(super) panels: Mutex<Vec<PanelState>>,
     /// Set when a panel the app has not shown before appears, so the dock tab
     /// can open by itself the first time.
-    new_panel: std::sync::atomic::AtomicBool,
+    pub(super) new_panel: std::sync::atomic::AtomicBool,
+    /// Panels that asked for a dock tab, and ones that had one and went, as
+    /// (plugin id, panel id), until the app has dealt with them.
+    pub(super) new_tabs: TabList,
+    pub(super) removed_tabs: TabList,
     commands: Mutex<Vec<Registered>>,
+    /// The status bar items plugins keep.
+    status: Mutex<Vec<StatusItem>>,
+    /// Ribbon tabs a plugin showed or hid at runtime: (plugin id, tab, visible).
+    ribbon_tabs: Mutex<Vec<(String, String, bool)>>,
+    /// The aliases and shortcuts the plugins that are on may use.
+    bindings: Mutex<super::Bindings>,
     /// Plugins that asked to hear about events.
     listeners: Mutex<Vec<Arc<Port>>>,
     /// Text the ribbon needs for the rest of the run, kept once each however
@@ -50,7 +52,7 @@ pub struct Hub {
     kept: Mutex<std::collections::HashSet<&'static str>>,
 }
 
-fn refuse(message: impl Into<String>) -> ApiError {
+pub(super) fn refuse(message: impl Into<String>) -> ApiError {
     ApiError::new(ErrorCode::InvalidArguments, message)
 }
 
@@ -105,8 +107,6 @@ impl Hub {
         let entry = Registered {
             name: name.clone(),
             label: self.keep(label),
-            id: self.keep(&format!("plugin:{name}")),
-            plugin: self.keep(&port.name),
             port: Arc::clone(port),
         };
         match known {
@@ -117,6 +117,10 @@ impl Hub {
     }
 
     /// `text` for the rest of the run: the same copy each time it is asked for.
+    pub fn keep_text(&self, text: &str) -> &'static str {
+        self.keep(text)
+    }
+
     fn keep(&self, text: &str) -> &'static str {
         let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(have) = kept.get(text) {
@@ -127,15 +131,69 @@ impl Hub {
         text
     }
 
-    /// Every registered command, in the order they were registered.
-    pub fn all(&self) -> Vec<Registered> {
-        self.lock().clone()
-    }
-
     /// The command the user typed, if a running plugin registered it.
     pub fn find(&self, typed: &str) -> Option<Registered> {
         let typed = typed.trim().trim_start_matches('_').to_uppercase();
         self.lock().iter().find(|c| c.name == typed).cloned()
+    }
+
+    /// The form a running command is waiting on, with the plugin that opened it.
+    pub fn open_form(&self) -> Option<(Arc<Port>, super::form::FormView)> {
+        self.lock()
+            .iter()
+            .find_map(|c| c.port.form.view().map(|v| (Arc::clone(&c.port), v)))
+    }
+
+    /// A plugin shows or hides its ribbon tab `tab`.
+    pub fn ribbon_visible(
+        &self,
+        port: &Arc<Port>,
+        tab: &str,
+        visible: bool,
+    ) -> Result<(), ApiError> {
+        if tab.trim().is_empty() || tab.chars().count() > super::ribbon_decl::TITLE_MAX {
+            return Err(refuse("A tab title is 1 to 24 characters."));
+        }
+        let mut tabs = self.ribbon_tabs.lock().unwrap_or_else(|e| e.into_inner());
+        match tabs.iter_mut().find(|(p, t, _)| *p == port.id && t == tab) {
+            Some(entry) => entry.2 = visible,
+            None => tabs.push((port.id.clone(), tab.to_string(), visible)),
+        }
+        Ok(())
+    }
+
+    /// What plugins showed or hid at runtime.
+    pub fn ribbon_overrides(&self) -> Vec<(String, String, bool)> {
+        self.ribbon_tabs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// Replace the aliases and shortcuts plugins may use.
+    pub fn set_bindings(&self, bindings: super::Bindings) {
+        *self.bindings.lock().unwrap_or_else(|e| e.into_inner()) = bindings;
+    }
+
+    /// The command a plugin's alias `typed` names, if that plugin is running.
+    pub fn find_alias(&self, typed: &str) -> Option<Registered> {
+        let typed = typed.trim().to_uppercase();
+        let command = {
+            let bindings = self.bindings.lock().unwrap_or_else(|e| e.into_inner());
+            bindings
+                .aliases
+                .iter()
+                .find(|(n, _)| *n == typed)?
+                .1
+                .clone()
+        };
+        self.find(&command)
+    }
+
+    /// The keys plugins may use and the command each runs.
+    pub fn shortcuts(&self) -> Vec<(eframe::egui::KeyboardShortcut, String)> {
+        let bindings = self.bindings.lock().unwrap_or_else(|e| e.into_inner());
+        bindings.shortcuts.clone()
     }
 
     /// A plugin stopped: its commands go, and it hears nothing more.
@@ -143,91 +201,14 @@ impl Hub {
         self.lock().retain(|c| c.port.id != id);
         self.listeners().retain(|p| p.id != id);
         self.panel_list().retain(|p| p.port.id != id);
-    }
-
-    fn panel_list(&self) -> std::sync::MutexGuard<'_, Vec<PanelState>> {
-        self.panels.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// Show or replace the panel `args.panel` of `port`.
-    pub fn panel_set(&self, port: &Arc<Port>, args: PanelSetArgs) -> Result<(), ApiError> {
-        let id = args.panel.trim().to_string();
-        let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
-        if id.is_empty() || id.chars().count() > PANEL_ID_MAX || !id.chars().all(plain) {
-            return Err(refuse(format!(
-                "A panel id is 1 to {PANEL_ID_MAX} letters, digits, - or _."
-            )));
-        }
-        let title = args.title.trim().to_string();
-        if title.is_empty() || title.chars().count() > PANEL_TITLE_MAX {
-            return Err(refuse(format!(
-                "A title is 1 to {PANEL_TITLE_MAX} characters."
-            )));
-        }
-        if args.items.len() > PANEL_ITEMS_MAX {
-            return Err(refuse(format!(
-                "A panel has at most {PANEL_ITEMS_MAX} items."
-            )));
-        }
-        for item in &args.items {
-            let too_long = |t: &str| t.chars().count() > PANEL_TEXT_MAX;
-            let bad = match item {
-                PanelItem::Heading { text } | PanelItem::Text { text } => too_long(text),
-                PanelItem::Button { id, label } => {
-                    id.is_empty()
-                        || id.chars().count() > PANEL_ID_MAX
-                        || label.is_empty()
-                        || label.chars().count() > LABEL_MAX
-                }
-                PanelItem::Separator => false,
-            };
-            if bad {
-                return Err(refuse(format!(
-                    "An item is too long or empty (text up to {PANEL_TEXT_MAX} characters, buttons need an id up to {PANEL_ID_MAX} and a label up to {LABEL_MAX})."
-                )));
-            }
-        }
-        let mut panels = self.panel_list();
-        let known = panels
-            .iter()
-            .position(|p| p.id == id && p.port.id == port.id);
-        if known.is_none() && panels.iter().filter(|p| p.port.id == port.id).count() >= PANELS_MAX {
-            return Err(refuse(format!(
-                "A plugin may have at most {PANELS_MAX} panels."
-            )));
-        }
-        let state = PanelState {
-            port: Arc::clone(port),
-            id,
-            title,
-            items: args.items,
-        };
-        match known {
-            Some(i) => panels[i] = state,
-            None => {
-                panels.push(state);
-                self.new_panel
-                    .store(true, std::sync::atomic::Ordering::Relaxed);
-            }
-        }
-        Ok(())
-    }
-
-    /// Take the panel away (nothing happens if there is none).
-    pub fn panel_remove(&self, port: &Arc<Port>, id: &str) {
-        self.panel_list()
-            .retain(|p| !(p.port.id == port.id && p.id == id));
-    }
-
-    /// The panels now, in the order they were first shown.
-    pub fn panels(&self) -> Vec<PanelState> {
-        self.panel_list().clone()
-    }
-
-    /// Whether a new panel appeared since this was last asked.
-    pub fn take_new_panel(&self) -> bool {
-        self.new_panel
-            .swap(false, std::sync::atomic::Ordering::Relaxed)
+        self.status
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|i| i.port.id != id);
+        self.ribbon_tabs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(plugin, _, _)| plugin != id);
     }
 
     fn listeners(&self) -> std::sync::MutexGuard<'_, Vec<Arc<Port>>> {
@@ -281,6 +262,21 @@ mod tests {
     }
 
     #[test]
+    fn an_alias_finds_its_command_only_while_the_plugin_runs() {
+        let hub = Hub::default();
+        let mut bindings = crate::plugins::Bindings::default();
+        bindings.aliases.push(("RY".into(), "HELLO".into()));
+        hub.set_bindings(bindings);
+        assert!(hub.find_alias("ry").is_none(), "not running yet");
+        let p = port("a");
+        hub.register(&p, "hello", "Say hello").unwrap();
+        assert_eq!(hub.find_alias("Ry").unwrap().name, "HELLO");
+        assert!(hub.find_alias("other").is_none());
+        hub.remove_port("a");
+        assert!(hub.find_alias("ry").is_none());
+    }
+
+    #[test]
     fn a_registered_command_is_found_by_any_case_and_leaves_with_its_plugin() {
         let hub = Hub::default();
         let p = port("a");
@@ -315,48 +311,5 @@ mod tests {
         }
         assert!(hub.register(&p, "one-too-many", "L").is_err());
         assert!(hub.register(&p, "c0", "again").is_ok());
-    }
-
-    #[test]
-    fn panels_are_checked_replaced_and_removed_with_their_plugin() {
-        use loricad_api::plugin_ops::{PanelItem, PanelSetArgs, PANELS_MAX};
-        let hub = Hub::default();
-        let p = port("a");
-        let set = |id: &str, title: &str, items: Vec<PanelItem>| {
-            hub.panel_set(
-                &p,
-                PanelSetArgs {
-                    panel: id.into(),
-                    title: title.into(),
-                    items,
-                },
-            )
-        };
-        let text = |t: &str| PanelItem::Text { text: t.into() };
-        assert!(set("", "T", vec![]).is_err());
-        assert!(set("a b", "T", vec![]).is_err());
-        assert!(set("ok", "", vec![]).is_err());
-        assert!(set(
-            "ok",
-            "T",
-            vec![PanelItem::Button {
-                id: "".into(),
-                label: "x".into()
-            }]
-        )
-        .is_err());
-        assert!(set("ok", "T", vec![text(&"x".repeat(2001))]).is_err());
-        set("one", "One", vec![text("a")]).unwrap();
-        set("one", "One again", vec![text("b"), PanelItem::Separator]).unwrap();
-        assert_eq!(hub.panels().len(), 1);
-        assert_eq!(hub.panels()[0].title, "One again");
-        for n in 1..PANELS_MAX {
-            set(&format!("p{n}"), "T", vec![]).unwrap();
-        }
-        assert!(set("one-too-many", "T", vec![]).is_err());
-        hub.panel_remove(&p, "p1");
-        set("one-too-many", "T", vec![]).unwrap();
-        hub.remove_port("a");
-        assert!(hub.panels().is_empty());
     }
 }

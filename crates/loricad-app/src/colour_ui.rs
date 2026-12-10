@@ -121,6 +121,13 @@ pub fn field(
     palette_popup(ui, theme, id, &response, current, by_layer)
 }
 
+/// Open the Select Color dialog of the field drawn with `id`, as its
+/// "Select Colors..." row does; the field shows it and returns the pick.
+pub fn open_select_color(ctx: &egui::Context, id: Id, current: Option<Pick>) {
+    let state = select_color::State::new(current);
+    ctx.data_mut(|d| d.insert_temp(id.with("select_color"), state));
+}
+
 /// What a row of the short list does.
 enum Choice {
     Pick(Pick),
@@ -142,8 +149,7 @@ fn palette_popup(
     let picked = match listed {
         Some(Choice::Pick(pick)) => Some(pick),
         Some(Choice::MoreColours) => {
-            let state = select_color::State::new(current);
-            ui.data_mut(|d| d.insert_temp(dialog_id, state));
+            open_select_color(ui.ctx(), id, current);
             None
         }
         None => select_color::show(ui, theme, dialog_id, by_layer),

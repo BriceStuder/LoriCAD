@@ -46,7 +46,7 @@ impl AppState {
             return Loaded::Said(said.into_owned());
         };
         let document = self.session().document();
-        let elements = def.for_drawing(document.units().metric);
+        let elements = def.for_drawing(document.units().metric());
         let mut table = document.linetypes().clone();
         let scale = document.linetype_scale();
         let said = match table.named(&def.name) {

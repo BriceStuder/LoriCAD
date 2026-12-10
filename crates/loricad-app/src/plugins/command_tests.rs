@@ -288,3 +288,5 @@ write = true
 
 // Events, panels and extension data.
 mod more;
+// Forms.
+mod forms;

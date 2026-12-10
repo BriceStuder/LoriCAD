@@ -160,7 +160,7 @@ fn drafting_left(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         });
         let (min, max) = GRID_SPACING_RANGE;
         ui.label(
-            egui::RichText::new(format!("Between {min} and {max} mm."))
+            egui::RichText::new(t!("Between %{min} and %{max} mm.", min = min, max = max))
                 .size(theme.font_size_small)
                 .color(theme.colors.text_weak),
         );
@@ -335,7 +335,7 @@ fn location_row(
                     location.set(draft, None);
                 }
             });
-            if widgets::secondary_button(ui, theme, &t!("Browse...")).clicked() {
+            if widgets::file_button(ui, theme, &t!("Browse...")) {
                 *request = Some(FolderRequest::Choose(location));
             }
             let color = if set {
