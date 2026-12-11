@@ -2,13 +2,11 @@
 //! window it is for (`DRAW_LINE`, `LAYER_PANEL_FROZEN`), so each can be redrawn
 //! on its own: `assets/icons/<name>.svg`, with `_` as `-`. See [`crate::icon_set`].
 //!
-//! The value of a constant identifies the icon and is not a character of the
-//! icon font; [`glyph`] gives the font's glyph (Lucide, lucide-static 0.469.0,
-//! ISC licence, see assets/fonts/LICENSE-Lucide.txt) that is drawn when an icon
-//! has no SVG file. Two icons may share a glyph.
+//! The value of a constant identifies the icon and is not a character of the icon font;
+//! [`glyph`] gives the font's glyph (Lucide, lucide-static 0.469.0, ISC licence, see
+//! assets/fonts/LICENSE-Lucide.txt) drawn when an icon has no SVG file. Two may share a glyph.
 //!
-//! Add an icon by adding a line below with the Lucide glyph to start from, then
-//! run `python scripts/export_icons.py`.
+//! To add one, add a line below with its Lucide glyph, then run `python scripts/export_icons.py`.
 
 /// Where icon identifiers start, in a Unicode private use plane.
 const BASE: u32 = 0xF0000;
@@ -289,6 +287,7 @@ icons! {
     LAYOUT_VPCLIP_DELETE = '\u{e178}';
     /// New layout, after the Model and layout tabs.
     LAYOUT_TABS_NEW = '\u{e140}';
+    MANAGE_ALIASES = '\u{e283}';
     MANAGE_SETTINGS = '\u{e157}';
     MODIFY_ARRAY_PATH = '\u{e282}';
     MODIFY_ARRAY_POLAR = '\u{e4b6}';
@@ -360,6 +359,7 @@ icons! {
     SELECT_POWER = '\u{e35a}';
     SELECT_WINDOW_POLYGON = '\u{e1ce}';
     TEXT_ALIGN_CENTER = '\u{e03c}';
+    STATUS_DYNAMIC_INPUT = '\u{e0ec}';
     STATUS_GRID_DISPLAY = '\u{e0ec}';
     STATUS_GRID_SNAP = '\u{e2b4}';
     STATUS_ISO = '\u{e0ec}';
@@ -368,7 +368,7 @@ icons! {
     STATUS_OSNAP = '\u{e2b4}';
     STATUS_OTRACK = '\u{e0ec}';
     STATUS_POLAR = '\u{e0ec}';
-    STATUS_SETTINGS = '\u{e0ec}';
+    STATUS_SETTINGS = '\u{e157}';
     TEXT_ALIGN_JUSTIFY = '\u{e040}';
     TEXT_ALIGN_LEFT = '\u{e041}';
     TEXT_ALIGN_RIGHT = '\u{e042}';

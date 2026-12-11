@@ -218,7 +218,7 @@ fn name_and_path(
             ui.label(t!("Path:"));
             let mut browse = false;
             let typed = widgets::field_row(ui, &mut dialog.draft.source_path, |ui| {
-                browse = widgets::secondary_button(ui, theme, &t!("Browse...")).clicked();
+                browse = widgets::file_button(ui, theme, &t!("Browse..."));
             });
             if typed.changed() {
                 let name = stem(&dialog.draft.source_path);

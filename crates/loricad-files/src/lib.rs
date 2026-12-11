@@ -60,6 +60,13 @@ pub struct Loaded {
     /// The file is in an exchange format, not the app's own: open it as a new
     /// unsaved drawing rather than as the file itself.
     pub imported: bool,
+    /// The file's `MEASUREMENT` disagreed with its unit: the drawing uses the
+    /// one its unit gives (`Units::metric`), and the user is told.
+    pub measurement_corrected: bool,
+    /// Objects shown as seen from above because the file had them above, below
+    /// or tilted off the drawing plane (3D data, which LoriCAD does not keep).
+    /// Zero for a drawing in the app's own format.
+    pub flattened: usize,
 }
 
 /// A drawing encoded for a file.

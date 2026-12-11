@@ -27,6 +27,11 @@ def rays(cmd):
         end = (centre.x + length * math.cos(angle), centre.y + length * math.sin(angle))
         cmd.add_line(centre, end)
     cmd.say(f"{count} rays drawn.")
+    drawn["rays"] += count
+    if drawn["shown"]:
+        show_tally()
+    # A status bar item the plugin keeps up to date; clicking it runs TARGET.
+    loricad.set_status("last", f"Example: {count} rays", "Click to draw a target", command="TARGET")
 
 
 @loricad.command("STAR", "Draw a star")
@@ -69,6 +74,30 @@ def target(cmd):
         reach = gap * rings * 1.2
         cmd.add_line((centre.x - reach, centre.y), (centre.x + reach, centre.y))
         cmd.add_line((centre.x, centre.y - reach), (centre.x, centre.y + reach))
+
+
+drawn = {"rays": 0, "shown": False}
+
+
+def show_tally():
+    # A panel with window=True is a floating window that does not stop anything: the
+    # drawing and the command line keep working while it is open. Setting it again
+    # changes what it shows (a window the user closed stays closed).
+    loricad.set_panel(
+        "tally",
+        "Tally",
+        [loricad.value("Rays drawn", str(drawn["rays"])), loricad.text("Draw more with RAYS.")],
+        window=True,
+    )
+
+
+@loricad.command("TALLY", "Show the tally window")
+def tally(cmd):
+    drawn["shown"] = True
+    show_tally()
+    # Show the ribbon tab this plugin declares hidden.
+    loricad.show_ribbon_tab("Tally")
+    loricad.show_panel("tally")  # open it again if it was closed
 
 
 # Hand over to the app: this serves the commands until the app stops the plugin.

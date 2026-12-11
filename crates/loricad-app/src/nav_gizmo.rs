@@ -129,8 +129,7 @@ pub fn turns(document: &Document, space: Space) -> bool {
         Space::Model => true,
         Space::Paper(_) => false,
         Space::Viewport(layout, viewport) => document
-            .layout(layout)
-            .and_then(|l| l.viewport(viewport))
+            .viewport_on(layout, viewport)
             .is_some_and(|v| !v.locked),
     }
 }

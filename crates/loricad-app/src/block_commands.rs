@@ -97,26 +97,29 @@ pub fn commands() -> Vec<Command<AppState>> {
             "BPARAMETER",
             bparameter
         )
-        .when(AppState::in_block_editor),
-        editor!("block.action", "Block Action", "BACTION", baction).when(AppState::in_block_editor),
+        .when(AppState::in_isolated_block_editor),
+        editor!("block.action", "Block Action", "BACTION", baction)
+            .when(AppState::in_isolated_block_editor),
         editor!(
             "block.actionset",
             "Action Objects",
             "BACTIONSET",
             bactionset
         )
-        .when(AppState::in_block_editor),
+        .when(AppState::in_isolated_block_editor),
         editor!(
             "block.lookuptable",
             "Lookup Table",
             "BLOOKUPTABLE",
             blookuptable
         )
-        .when(AppState::in_block_editor),
+        .when(AppState::in_isolated_block_editor),
         editor!("block.vstate", "Visibility States", "BVSTATE", bvstate)
-            .when(AppState::in_block_editor),
-        editor!("block.vhide", "Hide Objects", "BVHIDE", bvhide).when(AppState::in_block_editor),
-        editor!("block.vshow", "Show Objects", "BVSHOW", bvshow).when(AppState::in_block_editor),
+            .when(AppState::in_isolated_block_editor),
+        editor!("block.vhide", "Hide Objects", "BVHIDE", bvhide)
+            .when(AppState::in_isolated_block_editor),
+        editor!("block.vshow", "Show Objects", "BVSHOW", bvshow)
+            .when(AppState::in_isolated_block_editor),
         editor!("block.reset", "Reset Block", "RESETBLOCK", resetblock)
             .when(|s: &AppState| !s.in_block_editor()),
     ]

@@ -279,6 +279,8 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("BVSHOW", "BVSHOW", "block.vshow"),
     ("RESETBLOCK", "RESETBLOCK", "block.reset"),
     ("BCLOSE", "BCLOSE", "block.close"),
+    ("REFEDIT", "REFEDIT", "block.refedit"),
+    ("REFCLOSE", "REFCLOSE", "block.refclose"),
     ("BR", "BREAK", "modify.break"),
     ("BP", "BREAKATPOINT", "modify.break_at_point"),
     ("S", "STRETCH", "modify.stretch"),

@@ -392,10 +392,9 @@
 "Object snap (F3); right-click for the modes": "Snap oggetti (F3); clic destro per le modalità"
 "Object snap tracking (F11)": "Tracciamento snap oggetti (F11)"
 "Object Snap Settings...": "Impostazioni snap oggetti..."
-"Status bar settings": "Impostazioni barra di stato"
-"Dynamic Input (F12): on": "Input dinamico (F12): attivo"
-"Dynamic Input (F12): off": "Input dinamico (F12): disattivo"
-"Drafting Settings...": "Impostazioni di disegno..."
+"Dynamic Input (F12)": "Input dinamico (F12)"
+"Right-click: drafting settings": "Clic destro: impostazioni di disegno"
+"Drafting settings": "Impostazioni di disegno"
 
 # Model and layout tabs
 "Model": "Modello"
@@ -1271,6 +1270,9 @@
 "[Rotation]": "Rotazione"
 "[Rows]": "Righe"
 "[Save]": "Salva"
+"[Discard]": "Annulla modifiche"
+"Edit Reference": "Modifica riferimento"
+"Close Reference Edit": "Chiudi modifica riferimento"
 "[Scale]": "SCala"
 "[Second pt]": "Secondo punto"
 "[Select]": "Seleziona"
@@ -1513,6 +1515,8 @@
 "$BSAVE": "SALVABLOCCO, SB"
 "$BSAVEAS": "SALVABLOCCOCONNOME"
 "$BCLOSE": "CHIUDIBLOCCO, CHB"
+"$REFEDIT": "EDITRIF, ERI"
+"$REFCLOSE": "CHIUDIRIF, CHRI"
 "$BPARAMETER": "PARAMBLOCCO, PB"
 "$BACTION": "AZIONEBLOCCO, AB"
 "$BACTIONSET": "SETAZIONEBLOCCO, SAB"
@@ -2067,7 +2071,7 @@
 "Rotate on screen": "Ruota sullo schermo"
 "Repeat placement": "Ripeti posizionamento"
 "Large thumbnails": "Miniature grandi"
-"Insert a block from a file… (coming soon)": "Inserisci un blocco da un file… (in arrivo)"
+"Insert a block from a file…": "Inserisci un blocco da un file…"
 "This drawing has no blocks. Make one with BLOCK.": "Questo disegno non ha blocchi. Creane uno con BLOCCO."
 "No block matches the filter.": "Nessun blocco corrisponde al filtro."
 "A clip boundary needs at least three points enclosing an area.": "Un confine di ritaglio richiede almeno tre punti che racchiudono un'area."
@@ -2493,6 +2497,7 @@
 
 # Command Alias Editor
 "$ALIASES": "ALIASES"
+"Aliases": "Alias"
 
 # Theme tab
 "Appearance": "Aspetto"

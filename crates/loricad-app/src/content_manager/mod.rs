@@ -1,6 +1,7 @@
 //! The Content Manager window: the user's block library beside the drawing.
-//! A tree on the left (My blocks and its folders, This drawing, Favourites,
-//! Recent, Trash), the blocks of the chosen place as thumbnails or a list, and
+//! Tabs for blocks, hatch patterns and linetypes (`tabs.rs`); a tree on the
+//! left with the chosen tab's places (for blocks: My blocks and its folders,
+//! This drawing, Favourites, Recent, Trash), the blocks of the chosen place as thumbnails or a list, and
 //! the chosen block's details below. It is modeless: it stays open while the
 //! user draws. The state of the library is `loricad_content::library`; this
 //! module only shows it and turns clicks into actions on it.
@@ -24,17 +25,23 @@ mod details;
 mod drawing;
 mod filter;
 mod import;
+mod linetype_drawing;
+mod linetypes;
 mod list;
 mod name_edit;
 pub(crate) mod patterns;
+pub(crate) mod shelf;
 mod snapshot;
+mod tabs;
 pub(crate) mod thumbnails;
 mod toolbar;
 mod tree;
 mod unit_menu;
 
 use actions::Action;
+pub use linetypes::{Linetypes, Loaded};
 use rust_i18n::t;
+use shelf::ShelfKind;
 use snapshot::Snapshot;
 
 /// What the window is showing.
@@ -48,6 +55,8 @@ pub enum Place {
     Trash,
     /// A place of the hatch patterns' part of the tree.
     Patterns(patterns::PatternPlace),
+    /// A place of the linetypes' part of the tree.
+    Linetypes(shelf::ShelfPlace),
 }
 
 impl Default for Place {
@@ -110,6 +119,12 @@ pub enum Request {
     HatchDrawing(loricad_core::hatch::PatternDef),
     /// Ask for a `.pat` file and offer its patterns for import.
     PickPatternFile,
+    /// Load the linetype of this name into the drawing; the flag says the
+    /// user agreed to replace one of the same name. The answer comes back
+    /// through [`Window::linetype_loaded`].
+    LoadLinetype(String, bool),
+    /// Ask for a `.lin` file and offer its linetypes for import.
+    PickLinetypeFile,
 }
 
 /// What the window reads of the app.
@@ -141,6 +156,9 @@ pub struct Window {
     /// The list of units of a drawing block's details is open.
     unit_menu: bool,
     patterns: patterns::PatternState,
+    linetypes: shelf::ShelfState<loricad_core::linetype::LinetypeDef>,
+    /// The place last shown in each tab.
+    visited: tabs::Visited,
 }
 
 impl Window {
@@ -195,7 +213,8 @@ impl Window {
     /// Whether the window has the keys: a name is being typed (a block's or
     /// a folder's), or the list of units is open.
     pub fn typing_a_name(&self) -> bool {
-        self.open && (self.editing.is_some() || self.unit_menu || self.patterns.editing.is_some())
+        let editing = self.patterns.editing.is_some() || self.linetypes.editing.is_some();
+        self.open && (self.editing.is_some() || self.unit_menu || editing)
     }
 
     /// Takes the app's answer to [`Request::SetDrawingBlockUnit`]: what to
@@ -280,6 +299,9 @@ impl Window {
         self.editing = None;
         self.patterns.chosen = None;
         self.patterns.editing = None;
+        self.linetypes.chosen = None;
+        self.linetypes.editing = None;
+        self.linetypes.offer = None;
     }
 
     /// Draws the window if it is open and says what the user asked the app to do.
@@ -288,6 +310,7 @@ impl Window {
             return Vec::new();
         }
         let snapshot = Snapshot::take(self, env);
+        self.visited.note(&self.place);
         self.unit_menu = false;
         self.thumbs.keep_current(env);
         let mut actions = Vec::new();
@@ -310,6 +333,8 @@ impl Window {
         self.open = open;
         let asked = self.show_pattern_import(ctx, theme, env);
         actions.extend(asked.into_iter().map(Action::Pattern));
+        let asked = self.show_shelf_import::<Linetypes>(ctx, theme, env);
+        actions.extend(asked.into_iter().map(Action::Linetype));
         self.apply(actions, env)
     }
 
@@ -329,36 +354,36 @@ impl Window {
             .clone()
             .unwrap_or(patterns::PatternPlace::BuiltIn);
         let patterns = patterns::PatternSnap::take(&shown, &self.patterns, &self.search, env);
+        let line_place = Linetypes::unwrap(&self.place).cloned();
+        let shown = line_place.clone().unwrap_or(shelf::ShelfPlace::BuiltIn);
+        let lines = shelf::take::<Linetypes>(&shown, &self.linetypes, &self.search, env);
         egui::Panel::top("cm_toolbar").show(ui, |ui| {
             self.toolbar(ui, theme, &snap.units, actions);
         });
+        egui::Panel::top("cm_tabs").show(ui, |ui| self.tab_row(ui, theme, actions));
         egui::Panel::bottom("cm_status").show(ui, |ui| {
-            self.status_bar(ui, snap, &patterns, actions);
+            self.status_bar(ui, snap, &patterns, &lines, actions);
         });
-        egui::Panel::left("cm_tree")
-            .default_size(190.0)
-            .size_range(130.0..=360.0)
-            .show(ui, |ui| {
-                egui::ScrollArea::both().show(ui, |ui| {
-                    tree::show(ui, theme, &self.place, snap, actions);
-                    patterns::tree::show(ui, theme, &self.place, &patterns, actions);
-                });
-            });
+        self.tree_panel(ui, theme, snap, &patterns, &lines, actions);
         egui::Panel::bottom("cm_details")
             .exact_size(150.0)
             .resizable(false)
             .frame(room(ui, 4))
-            .show(ui, |ui| match &pattern_place {
-                Some(_) => self.pattern_details(ui, theme, &patterns, actions),
-                None => self.details_pane(ui, theme, env, snap, actions),
+            .show(ui, |ui| match (&pattern_place, &line_place) {
+                (Some(_), _) => self.pattern_details(ui, theme, &patterns, actions),
+                (_, Some(_)) => self.shelf_details::<Linetypes>(ui, theme, &lines, actions),
+                _ => self.details_pane(ui, theme, env, snap, actions),
             });
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::central_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, 4)),
             )
-            .show(ui, |ui| match &pattern_place {
-                Some(place) => self.pattern_contents(ui, theme, place, &patterns, actions),
-                None => self.contents_pane(ui, theme, env, snap, actions),
+            .show(ui, |ui| match (&pattern_place, &line_place) {
+                (Some(place), _) => self.pattern_contents(ui, theme, place, &patterns, actions),
+                (_, Some(place)) => {
+                    self.shelf_contents::<Linetypes>(ui, theme, place, &lines, actions)
+                }
+                _ => self.contents_pane(ui, theme, env, snap, actions),
             });
     }
 }

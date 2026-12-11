@@ -27,7 +27,7 @@ impl AppState {
     /// Whether BSAVEAS can run: in the Block Editor, not of a block file.
     pub fn can_bsave_as(&self) -> bool {
         let doc = &self.docs[self.active];
-        doc.block_edit.is_some() && doc.lcblock.is_none()
+        self.in_isolated_block_editor() && doc.lcblock.is_none()
     }
 
     /// BSAVEAS: open the Save Block As dialog.

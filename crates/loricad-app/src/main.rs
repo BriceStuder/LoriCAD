@@ -68,8 +68,8 @@ use cmd::{
     overkill_line, pedit_cmd, pedit_curve, pedit_join, pedit_vertex, plot_line, plot_line_said,
     point_cmd, polygon_cmd, polyline_arc, polyline_cmd, purge_cmd, purge_line, rect_variants,
     rectangle, scale_rotate, single_line_text_cmd, spline_cmd, stretch, table_cmd, table_edit_cmd,
-    table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames, viewport_grip_cmd,
-    vpclip_cmd, xbind_cmd, xclip_cmd, xline_cmd, xref_apply,
+    table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames, vpclip_cmd, xbind_cmd,
+    xclip_cmd, xline_cmd, xref_apply,
 };
 mod commands;
 mod content_library;
@@ -142,6 +142,7 @@ mod layouts;
 mod lcblock_doc;
 #[cfg(test)]
 mod library_cmd_tests;
+mod linetype_library;
 mod linetype_line;
 mod linetype_ui;
 mod linetype_vars;
@@ -195,6 +196,7 @@ mod recovery;
 mod rect_memory;
 mod reveal;
 mod ribbon_def;
+mod ribbon_property_lists;
 mod ribbon_slots;
 mod schema_move;
 mod schema_pick;
@@ -229,14 +231,12 @@ mod text_style_draft;
 mod theme_preview;
 mod theme_settings;
 mod trim_memory;
+mod units_pick;
 mod units_state;
 mod units_vars;
 mod updates;
 mod view_freeze;
 mod view_twist_cmd;
-mod viewport_edit;
-#[cfg(test)]
-mod viewport_edit_tests;
 #[cfg(test)]
 mod viewport_follow_tests;
 mod vpclip_commands;
@@ -333,6 +333,10 @@ fn main() -> eframe::Result {
         .with_app_id(profile::app_id())
         .with_inner_size([1280.0, 800.0])
         .with_min_inner_size([800.0, 400.0]);
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    {
+        viewport = viewport.with_decorations(false);
+    }
     viewport = window_memory::WindowMemory::load().apply(viewport);
     if let Some(icon) = app_icon() {
         viewport = viewport.with_icon(icon);

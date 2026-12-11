@@ -82,6 +82,14 @@ pub struct Manifest {
     /// Buttons it puts in the ribbon (see `ribbon_decl.rs`).
     #[serde(default)]
     pub ribbon: Vec<super::ribbon_decl::RibbonItem>,
+    /// Names it adds to the command line, and keys it takes (see `binding_decl.rs`).
+    #[serde(default)]
+    pub alias: Vec<super::binding_decl::AliasDecl>,
+    #[serde(default)]
+    pub shortcut: Vec<super::binding_decl::ShortcutDecl>,
+    /// Items it adds to the right-click menu (see `menu_decl.rs`).
+    #[serde(default)]
+    pub menu: Vec<super::menu_decl::MenuItem>,
 }
 
 fn first_format() -> u32 {
@@ -187,6 +195,8 @@ impl Manifest {
             return Err(ManifestError("The app_version must look like 0.5.0".into()));
         }
         super::ribbon_decl::check(&self.ribbon)?;
+        super::binding_decl::check(&self.alias, &self.shortcut)?;
+        super::menu_decl::check(&self.menu)?;
         if !relative_path(&self.entry) {
             return Err(ManifestError(format!(
                 "The entry \"{}\" must be a file inside the plugin's folder",
@@ -328,6 +338,30 @@ app_version = \"0.1.0\"
         }
         let nested = GOOD.replace("main.py", "src/main.py");
         assert!(Manifest::parse(&nested).is_ok());
+    }
+
+    #[test]
+    fn menu_items_are_read_and_checked() {
+        let good = format!(
+            "{GOOD}[[menu]]\ncommand = \"go\"\nwhen = \"selection\"\nkinds = [\"circle\"]\n"
+        );
+        assert_eq!(Manifest::parse(&good).unwrap().menu.len(), 1);
+        let bad = format!("{GOOD}[[menu]]\ncommand = \"go\"\nkinds = [\"blob\"]\n");
+        assert!(Manifest::parse(&bad).is_err());
+    }
+
+    #[test]
+    fn aliases_and_shortcuts_are_read_and_checked() {
+        let good = format!(
+            "{GOOD}[[alias]]\nname = \"gg\"\ncommand = \"go\"\n[[shortcut]]\nkeys = \"Ctrl+Alt+G\"\ncommand = \"go\"\n"
+        );
+        let manifest = Manifest::parse(&good).unwrap();
+        assert_eq!((manifest.alias.len(), manifest.shortcut.len()), (1, 1));
+        let bad = format!("{GOOD}[[shortcut]]\nkeys = \"G\"\ncommand = \"go\"\n");
+        assert!(
+            Manifest::parse(&bad).is_err(),
+            "a bare letter is no shortcut"
+        );
     }
 
     #[test]

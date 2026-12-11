@@ -12,6 +12,8 @@ use super::LoriCADApp;
 mod blocks;
 #[path = "context_menu_names.rs"]
 mod names;
+#[path = "context_menu_plugins.rs"]
+mod plugins;
 
 const WIDTH: f32 = 200.0;
 const SUB_WIDTH: f32 = 170.0;
@@ -27,6 +29,8 @@ enum Action {
     DeselectAll,
     /// Add the patterns of the selected hatches to the library.
     AddPatterns,
+    /// A command a plugin registers, by its name in capitals.
+    Plugin(&'static str),
 }
 
 enum Kind {
@@ -82,8 +86,8 @@ impl LoriCADApp {
     /// something is selected.
     fn context_rows(&self) -> Vec<Row> {
         let selected = !self.state.selection().is_empty();
-        // Viewports picked on the sheet with no object: what applies to them.
-        let framed = !selected && self.state.viewport_picked();
+        // Only viewports selected on the sheet: what applies to them.
+        let framed = selected && self.state.only_viewports_selected();
         let locale = rust_i18n::locale();
         let label_of = |id: &str| {
             self.registry
@@ -134,7 +138,7 @@ impl LoriCADApp {
         ];
         // Reset Block, Block Editor and the rest, below the first rule.
         rows.splice(3..3, self.block_rows());
-        if selected {
+        if selected && !framed {
             rows.extend([
                 Row::rule(),
                 Row::sub(
@@ -208,6 +212,7 @@ impl LoriCADApp {
                 ),
             ]);
         }
+        rows.extend(self.plugin_rows());
         rows.extend([
             Row::rule(),
             Row::run(
@@ -268,12 +273,12 @@ impl LoriCADApp {
         if let Some(action) = picked {
             match action {
                 Action::Run(id) => self.run(id),
+                Action::Plugin(name) => self.run_plugin_item(name),
                 Action::SelectSimilar => self.state.select_similar(),
                 Action::AddPatterns => self.add_selected_patterns(),
                 Action::DeselectAll => {
                     let doc = &mut self.state.docs[self.state.active];
                     doc.selection.clear();
-                    doc.view.clear_selected_viewport();
                 }
             }
         }
@@ -342,6 +347,9 @@ impl LoriCADApp {
                             let enabled = match row.kind {
                                 Kind::Item(Action::Run(id)) => {
                                     self.registry.is_enabled(id, &self.state)
+                                }
+                                Kind::Item(Action::Plugin(name)) => {
+                                    self.state.automation.plugin_hub.find(name).is_some()
                                 }
                                 Kind::Item(_) | Kind::Sub(_) => true,
                                 _ => false,

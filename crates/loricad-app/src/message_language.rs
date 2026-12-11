@@ -82,6 +82,7 @@ mod tests {
     /// The files whose messages are marked for translation; the others
     /// follow in later steps of issue #138.
     const MARKED: &[&str] = &[
+        "file_open",
         "arc_cmd",
         "circle",
         "ellipse_cmd",
@@ -117,7 +118,6 @@ mod tests {
         "match_props",
         "grips",
         "viewport_frames",
-        "viewport_grip_cmd",
         "selection",
         "once_input",
         "zoom_cmd",

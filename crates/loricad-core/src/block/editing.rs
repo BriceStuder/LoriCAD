@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use crate::block::{BlockDef, BlockEntity, BlockId, BlockObjectId};
+use crate::block::{Affine, BlockDef, BlockEntity, BlockId, BlockObjectId};
 use crate::{Document, Entity, EntityId, Layer, LayerId, Point};
 
 /// What saving the Block Editor changes in the drawing, ready to be
@@ -46,7 +46,20 @@ impl Document {
             .ok_or(key!("The block being edited is no longer in the drawing."))?;
         // A name changed in the editor is in its copy of the block.
         let name = editor.block(id).map_or(&old.name, |b| &b.name);
-        self.block_edit_write(editor, id, id, name)
+        self.block_edit_write(editor, id, id, name, None)
+    }
+
+    /// Save world-space edits to the original block coordinate system.
+    pub fn reference_edit_save(
+        &self,
+        editor: &Document,
+        id: BlockId,
+        to_world: Affine,
+    ) -> Result<BlockEditSave, &'static str> {
+        let old = self
+            .block(id)
+            .ok_or(key!("The block being edited is no longer in the drawing."))?;
+        self.block_edit_write(editor, id, id, &old.name, Some(to_world))
     }
 
     /// BSAVEAS: what saving `editor` (the Block Editor's drawing for block
@@ -77,7 +90,7 @@ impl Document {
                 name.to_owned(),
             ),
         };
-        let save = self.block_edit_write(editor, id, target, &name)?;
+        let save = self.block_edit_write(editor, id, target, &name, None)?;
         Ok((save, target))
     }
 
@@ -89,6 +102,7 @@ impl Document {
         id: BlockId,
         target: BlockId,
         name: &str,
+        to_world: Option<Affine>,
     ) -> Result<BlockEditSave, &'static str> {
         let old = self
             .block(id)
@@ -96,6 +110,14 @@ impl Document {
         if self.block_named(name).is_some_and(|b| b.id != target) {
             return Err(key!("Another block of the drawing already has that name."));
         }
+        let frames = match to_world {
+            None => None,
+            Some(map) => Some(
+                map.similarity()
+                    .zip(map.inverse().and_then(|inverse| inverse.similarity()))
+                    .ok_or(key!("This reference transform cannot be edited in place."))?,
+            ),
+        };
         let mut work = self.clone();
         let (mut new_layers, mut changed_layers) = (Vec::new(), Vec::new());
         for layer in editor.layers() {
@@ -111,7 +133,7 @@ impl Document {
                     new_layers.push(layer.clone());
                     work.push_layer(layer.clone());
                 }
-                Some(known) if known != layer => {
+                Some(known) if frames.is_none() && known != layer => {
                     changed_layers.push(layer.clone());
                     work.replace_layer(layer.clone());
                 }
@@ -123,7 +145,11 @@ impl Document {
             .blocks()
             .iter()
             .filter(|b| {
-                b.id != id && b.id != target && work.block(b.id).is_none_or(|known| **known != ***b)
+                b.id != id
+                    && b.id != target
+                    && work
+                        .block(b.id)
+                        .is_none_or(|known| frames.is_none() && **known != ***b)
             })
             .map(|b| (**b).clone())
             .collect();
@@ -147,15 +173,20 @@ impl Document {
         let mut edited = BlockDef {
             // The editor's insert unit is the block's (see
             // `Document::block_editor_document`).
-            unit: editor.units().insert,
+            unit: if frames.is_some() {
+                old.unit
+            } else {
+                editor.units().insert
+            },
             id: target,
             name: name.to_owned(),
-            base: Point::default(),
+            base: if frames.is_some() {
+                old.base
+            } else {
+                Point::default()
+            },
             description: old.description.clone(),
-            entities: editor
-                .model_objects()
-                .map(|o| BlockEntity::new(BlockObjectId(o.id.0), o.entity.clone(), o.attrs.clone()))
-                .collect(),
+            entities: edited_entities(editor, old, frames),
             // What the editor drafted (it starts as the block's own).
             dynamic,
         };
@@ -197,6 +228,42 @@ impl Document {
             notes,
         })
     }
+}
+
+/// The objects of `editor`'s model space as the block's own. For an edit in
+/// place (`frames`: the block-to-drawing map and its inverse) an object the
+/// user left alone keeps its original coordinates exactly, and the others are
+/// mapped back from the drawing's.
+fn edited_entities(
+    editor: &Document,
+    old: &BlockDef,
+    frames: Option<(super::Similarity, super::Similarity)>,
+) -> Vec<BlockEntity> {
+    let Some((forward, inverse)) = frames else {
+        return editor
+            .model_objects()
+            .map(|o| BlockEntity::new(BlockObjectId(o.id.0), o.entity.clone(), o.attrs.clone()))
+            .collect();
+    };
+    let original: std::collections::HashMap<_, _> = old
+        .entities
+        .iter()
+        .map(|object| (object.id, &object.entity))
+        .collect();
+    editor
+        .model_objects()
+        .map(|o| {
+            let id = BlockObjectId(o.id.0);
+            let entity = original
+                .get(&id)
+                .filter(|entity| super::similar(entity, &forward) == o.entity)
+                .map_or_else(
+                    || super::similar(&o.entity, &inverse),
+                    |entity| (**entity).clone(),
+                );
+            BlockEntity::new(id, entity, o.attrs.clone())
+        })
+        .collect()
 }
 
 #[cfg(test)]

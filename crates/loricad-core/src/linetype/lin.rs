@@ -21,6 +21,9 @@ pub struct LinEntry {
     /// The pattern had text or shape elements (`["GAS",STANDARD,...]`). They
     /// are dropped: `elements` holds only the dashes, as a DXF import does.
     pub complex: bool,
+    /// The pattern line as the file has it (`A,...`), text and shape
+    /// elements included, so a library can keep the whole definition.
+    pub source: String,
 }
 
 /// Something wrong with the file or one of its entries.
@@ -184,6 +187,7 @@ impl LinFile {
             description: header.description.clone(),
             elements,
             complex,
+            source: content.to_owned(),
         });
         if complex {
             self.notes.push(LinNote {

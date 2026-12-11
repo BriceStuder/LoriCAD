@@ -114,7 +114,7 @@ impl AppState {
             return;
         };
         let doc = &mut self.docs[self.active];
-        let metric = doc.session.document().units().metric;
+        let metric = doc.session.document().units().metric();
         let def = def.for_drawing(metric);
         let mut changes = Vec::new();
         for &id in &doc.selection {

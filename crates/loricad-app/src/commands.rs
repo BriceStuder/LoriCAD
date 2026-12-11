@@ -251,10 +251,14 @@ fn all() -> Vec<Command<AppState>> {
         cmd("block.save", "Save Block", |s| {
             s.bsave();
         })
-        .when(AppState::in_block_editor),
+        .when(AppState::in_isolated_block_editor),
         cmd("block.close", "Close Block Editor", |s| s.bclose())
-            .when(AppState::in_block_editor)
+            .when(AppState::in_isolated_block_editor)
             .checked(|s| s.is_running("BCLOSE")),
+        cmd("block.refedit", "Edit Reference in Place", |s| s.refedit())
+            .when(|s| !s.in_block_editor()),
+        cmd("block.refclose", "Close Reference Edit", |s| s.refclose())
+            .when(AppState::in_reference_editor),
         editor_command!("modify.stretch", "Stretch", stretch_objects),
         crate::erase::command(),
         cmd("layout.mspace", "MSPACE", |s| s.mspace()).when(|s| s.space().layout().is_some()),
@@ -294,7 +298,9 @@ fn all() -> Vec<Command<AppState>> {
             .when(AppState::has_drawings),
         cmd("tools.setvar", "Set Variable", |s| s.begin_setvar()),
         cmd("format.units", "Units", |s| {
-            s.command_dialogs.units = Some(s.units());
+            let units = s.units();
+            s.command_dialogs.units_direction = crate::units_pick::Direction::of(units.base_angle);
+            s.command_dialogs.units = Some(units);
         }),
         cmd("format.properties", "Drawing Properties", |s| {
             s.command_dialogs.properties = Some(s.drawing_properties());

@@ -38,6 +38,7 @@ impl LoriCADApp {
         self.block_dialog_window(ctx);
         self.field_dialog_window(ctx);
         self.plugin_form_window(ctx);
+        self.plugin_windows(ctx);
         self.xref_attach_window(ctx);
         self.image_attach_window(ctx);
         self.image_adjust_window(ctx);

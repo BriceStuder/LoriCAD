@@ -60,6 +60,8 @@ pub fn read_svg_vectors(bytes: &[u8], units: InsertUnits) -> Result<Loaded, File
         document: import.document,
         warnings,
         imported: true,
+        measurement_corrected: false,
+        flattened: 0,
     })
 }
 

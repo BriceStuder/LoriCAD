@@ -30,10 +30,12 @@ mod error;
 mod import;
 mod info;
 mod legacy;
+mod linetypes;
 mod organise;
-mod pattern_edits;
 mod patterns;
 mod search;
+mod shelf;
+mod shelf_edits;
 mod state;
 mod trash;
 
@@ -41,8 +43,10 @@ pub use capture::{CaptureRequest, Captured, NameTaken};
 pub use error::LibraryError;
 pub use import::{importable, Candidate, ImportReport};
 pub use info::BlockInfo;
+pub use linetypes::{check_linetype_name, LinetypeInfo};
 pub use patterns::{check_pattern_name, PatternImport, PatternInfo};
 pub use search::{fold, Query};
+pub use shelf::{Added, Shelved, Stored};
 pub use state::{TrashRecord, MAX_RECENTS, TRASH_DAYS};
 
 use db::Index;

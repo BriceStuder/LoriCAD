@@ -193,10 +193,13 @@ impl Doc {
             title.push_str(&format!(" [{}]", t!("Read Only")));
         }
         if let Some(edit) = &self.block_edit {
-            title.push_str(&format!(
-                " - {}",
+            let editor = if edit.reference_transform.is_some() {
+                t!("Reference Edit: %{name}", name = edit.name)
+            } else {
                 t!("Block Editor: %{name}", name = edit.name)
-            ));
+            };
+            title.push_str(" - ");
+            title.push_str(&editor);
         }
         title
     }

@@ -99,7 +99,9 @@ impl Snapshot {
                     }
                     Place::Favourites => narrow(lib, lib.favourites(), narrowed, &query),
                     Place::Recent => narrow(lib, lib.recents(), narrowed, &query),
-                    Place::Drawing | Place::Trash | Place::Patterns(_) => Vec::new(),
+                    Place::Drawing | Place::Trash | Place::Patterns(_) | Place::Linetypes(_) => {
+                        Vec::new()
+                    }
                 }
             };
             if let Selected::Block(id) = selected {
@@ -163,7 +165,7 @@ impl Snapshot {
             (Place::Favourites | Place::Recent, _) => self.shown.len(),
             (Place::Drawing, _) => self.drawing.len(),
             (Place::Trash, _) => self.trash.len(),
-            (Place::Patterns(_), _) => 0,
+            (Place::Patterns(_) | Place::Linetypes(_), _) => 0,
         };
         if count == 1 {
             t!("1 item").into_owned()

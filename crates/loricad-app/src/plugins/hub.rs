@@ -8,9 +8,12 @@ use loricad_api::{ApiError, ErrorCode};
 
 use super::port::Port;
 
+mod panel_places;
 mod panels;
+mod status;
 pub use panels::PanelState;
 pub(super) use panels::{check_items, controls};
+pub use status::StatusItem;
 
 /// A command a plugin registered.
 #[derive(Clone)]
@@ -36,6 +39,12 @@ pub struct Hub {
     pub(super) new_tabs: TabList,
     pub(super) removed_tabs: TabList,
     commands: Mutex<Vec<Registered>>,
+    /// The status bar items plugins keep.
+    status: Mutex<Vec<StatusItem>>,
+    /// Ribbon tabs a plugin showed or hid at runtime: (plugin id, tab, visible).
+    ribbon_tabs: Mutex<Vec<(String, String, bool)>>,
+    /// The aliases and shortcuts the plugins that are on may use.
+    bindings: Mutex<super::Bindings>,
     /// Plugins that asked to hear about events.
     listeners: Mutex<Vec<Arc<Port>>>,
     /// Text the ribbon needs for the rest of the run, kept once each however
@@ -108,6 +117,10 @@ impl Hub {
     }
 
     /// `text` for the rest of the run: the same copy each time it is asked for.
+    pub fn keep_text(&self, text: &str) -> &'static str {
+        self.keep(text)
+    }
+
     fn keep(&self, text: &str) -> &'static str {
         let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(have) = kept.get(text) {
@@ -124,7 +137,6 @@ impl Hub {
         self.lock().iter().find(|c| c.name == typed).cloned()
     }
 
-    /// A plugin stopped: its commands go, and it hears nothing more.
     /// The form a running command is waiting on, with the plugin that opened it.
     pub fn open_form(&self) -> Option<(Arc<Port>, super::form::FormView)> {
         self.lock()
@@ -132,10 +144,71 @@ impl Hub {
             .find_map(|c| c.port.form.view().map(|v| (Arc::clone(&c.port), v)))
     }
 
+    /// A plugin shows or hides its ribbon tab `tab`.
+    pub fn ribbon_visible(
+        &self,
+        port: &Arc<Port>,
+        tab: &str,
+        visible: bool,
+    ) -> Result<(), ApiError> {
+        if tab.trim().is_empty() || tab.chars().count() > super::ribbon_decl::TITLE_MAX {
+            return Err(refuse("A tab title is 1 to 24 characters."));
+        }
+        let mut tabs = self.ribbon_tabs.lock().unwrap_or_else(|e| e.into_inner());
+        match tabs.iter_mut().find(|(p, t, _)| *p == port.id && t == tab) {
+            Some(entry) => entry.2 = visible,
+            None => tabs.push((port.id.clone(), tab.to_string(), visible)),
+        }
+        Ok(())
+    }
+
+    /// What plugins showed or hid at runtime.
+    pub fn ribbon_overrides(&self) -> Vec<(String, String, bool)> {
+        self.ribbon_tabs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// Replace the aliases and shortcuts plugins may use.
+    pub fn set_bindings(&self, bindings: super::Bindings) {
+        *self.bindings.lock().unwrap_or_else(|e| e.into_inner()) = bindings;
+    }
+
+    /// The command a plugin's alias `typed` names, if that plugin is running.
+    pub fn find_alias(&self, typed: &str) -> Option<Registered> {
+        let typed = typed.trim().to_uppercase();
+        let command = {
+            let bindings = self.bindings.lock().unwrap_or_else(|e| e.into_inner());
+            bindings
+                .aliases
+                .iter()
+                .find(|(n, _)| *n == typed)?
+                .1
+                .clone()
+        };
+        self.find(&command)
+    }
+
+    /// The keys plugins may use and the command each runs.
+    pub fn shortcuts(&self) -> Vec<(eframe::egui::KeyboardShortcut, String)> {
+        let bindings = self.bindings.lock().unwrap_or_else(|e| e.into_inner());
+        bindings.shortcuts.clone()
+    }
+
+    /// A plugin stopped: its commands go, and it hears nothing more.
     pub fn remove_port(&self, id: &str) {
         self.lock().retain(|c| c.port.id != id);
         self.listeners().retain(|p| p.id != id);
         self.panel_list().retain(|p| p.port.id != id);
+        self.status
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|i| i.port.id != id);
+        self.ribbon_tabs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(plugin, _, _)| plugin != id);
     }
 
     fn listeners(&self) -> std::sync::MutexGuard<'_, Vec<Arc<Port>>> {
@@ -186,6 +259,21 @@ mod tests {
 
     fn port(id: &str) -> Arc<Port> {
         Arc::new(Port::new(id, id, true))
+    }
+
+    #[test]
+    fn an_alias_finds_its_command_only_while_the_plugin_runs() {
+        let hub = Hub::default();
+        let mut bindings = crate::plugins::Bindings::default();
+        bindings.aliases.push(("RY".into(), "HELLO".into()));
+        hub.set_bindings(bindings);
+        assert!(hub.find_alias("ry").is_none(), "not running yet");
+        let p = port("a");
+        hub.register(&p, "hello", "Say hello").unwrap();
+        assert_eq!(hub.find_alias("Ry").unwrap().name, "HELLO");
+        assert!(hub.find_alias("other").is_none());
+        hub.remove_port("a");
+        assert!(hub.find_alias("ry").is_none());
     }
 
     #[test]

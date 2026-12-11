@@ -26,6 +26,32 @@ pub struct FileOpens {
     pub(crate) holder: Option<(PathBuf, Option<String>)>,
     /// Large files waiting for the user to say whether to open them.
     pub(crate) large: Vec<crate::large_file::LargeOpen>,
+    /// A DXF export that would overwrite the file a flattened drawing (by
+    /// uid: tabs can change while the question is up) was imported from,
+    /// waiting for the user to say whether to go on.
+    pub(crate) export_over: Option<(u64, PathBuf)>,
+}
+
+/// What an opened drawing's unit calls for: a `MEASUREMENT` that was put
+/// right ([`Loaded::measurement_corrected`]), and a drawing with no unit,
+/// which the status bar lets the user give one.
+fn unit_notes(loaded: &Loaded) -> Vec<&'static str> {
+    let units = loaded.document.units();
+    let unitless = units.insert == loricad_core::InsertUnits::UNITLESS;
+    let mut notes = Vec::new();
+    if loaded.measurement_corrected {
+        notes.push(match (unitless, units.metric()) {
+            (true, _) => key!("This drawing has no unit but used the imperial hatch sizes (MEASUREMENT 0): it now uses the metric sizes. Existing hatches do not change."),
+            (false, true) => key!("This drawing is in a metric unit but used the imperial hatch sizes (MEASUREMENT 0): it now uses the metric sizes. Existing hatches do not change."),
+            (false, false) => key!("This drawing is in an imperial unit but used the metric hatch sizes (MEASUREMENT 1): it now uses the imperial sizes. Existing hatches do not change."),
+        });
+    }
+    if unitless {
+        notes.push(key!(
+            "This drawing has no unit: choose one by clicking \"Unitless\" in the status bar."
+        ));
+    }
+    notes
 }
 
 impl AppState {
@@ -112,6 +138,32 @@ impl AppState {
         self.opens.holder.as_ref().and_then(|(_, who)| who.clone())
     }
 
+    /// The file a DXF export would overwrite, if the user is being asked.
+    pub(crate) fn export_over(&self) -> Option<&Path> {
+        self.opens
+            .export_over
+            .as_ref()
+            .map(|(_, path)| path.as_path())
+    }
+
+    /// The answer to the question about overwriting the source of a
+    /// flattened drawing: go on with the export, or leave it.
+    pub(crate) fn answer_export_over(&mut self, go_on: bool) {
+        let Some((uid, path)) = self.opens.export_over.take() else {
+            return;
+        };
+        // The drawing may have been closed behind the question.
+        let index = self.docs.iter().position(|d| d.uid == uid);
+        match index.filter(|_| go_on) {
+            Some(index) => {
+                self.begin_export_of(index, &path);
+                // The file now holds what the drawing shows.
+                self.docs[index].flattened_on_open = 0;
+            }
+            None => self.tell(key!("Export cancelled.").to_owned()),
+        }
+    }
+
     pub(crate) fn answer_read_only_open(&mut self, open: bool) {
         let Some(path) = self.opens.read_only.pop_front() else {
             return;
@@ -163,13 +215,18 @@ impl AppState {
         for warning in &loaded.warnings {
             self.cmdline.say(warning.clone());
         }
+        for note in unit_notes(&loaded) {
+            self.cmdline.say(Wording::plain(note));
+        }
         if loaded.imported {
             // An exchange format (DXF, DWG): it opens as a new drawing that
             // has no file of its own yet, so it counts as unsaved.
             let objects = loaded.document.len();
+            let flattened = loaded.flattened;
             let session = Session::recovered(loaded.document);
             let doc = self.install_document(title, session);
             doc.file_access = Some(access);
+            doc.flattened_on_open = flattened;
             doc.show_as_saved();
             self.commit_recent(path);
             let text = if loaded.warnings.is_empty() {
@@ -199,5 +256,39 @@ impl AppState {
         } else {
             self.set_message(Wording::new(key!("Opened %{name}"), &[("name", &title)]));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use loricad_core::{Document, InsertUnits, Units};
+
+    use super::*;
+
+    fn loaded(code: i64, measurement_corrected: bool) -> Loaded {
+        let mut document = Document::default();
+        document.set_units(Units {
+            insert: InsertUnits::from_code(code).unwrap(),
+            ..Units::default()
+        });
+        Loaded {
+            document,
+            warnings: Vec::new(),
+            imported: true,
+            measurement_corrected,
+            flattened: 0,
+        }
+    }
+
+    #[test]
+    fn an_opened_drawing_is_told_about_its_unit_only_when_needed() {
+        assert!(unit_notes(&loaded(4, false)).is_empty());
+        let mm = unit_notes(&loaded(4, true));
+        assert!(mm.len() == 1 && mm[0].contains("metric unit"), "{mm:?}");
+        let inches = unit_notes(&loaded(1, true));
+        assert!(inches[0].contains("imperial unit"), "{inches:?}");
+        let unitless = unit_notes(&loaded(0, false));
+        assert!(unitless.len() == 1 && unitless[0].contains("status bar"));
+        assert_eq!(unit_notes(&loaded(0, true)).len(), 2);
     }
 }

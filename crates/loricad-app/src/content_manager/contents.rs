@@ -1,10 +1,10 @@
 //! The middle of the window: the blocks of the chosen place, as thumbnails or
 //! a list, with the bar for typing a name above them.
 
-use eframe::egui;
+use eframe::egui::{self, Align2};
 use loricad_content::blocks_payload::folder;
 use loricad_content::library::BlockInfo;
-use loricad_ui::{icons, Theme};
+use loricad_ui::{icon_set, icons, Theme};
 
 use super::actions::Action;
 use super::block_menu::library_menu;
@@ -79,7 +79,7 @@ impl Window {
             Place::Favourites => t!("Favourites").into_owned(),
             Place::Recent => t!("Recent").into_owned(),
             Place::Trash => t!("Trash (kept for 30 days)").into_owned(),
-            Place::Patterns(_) => String::new(),
+            Place::Patterns(_) | Place::Linetypes(_) => String::new(),
         }
     }
 
@@ -300,6 +300,8 @@ pub(super) enum Picture<'a> {
     /// A hatch pattern, drawn from its definition.
     /// At its real size when the flag is set (see `hatch_thumbs::paint_def`).
     Hatch(&'a loricad_core::hatch::PatternDef, bool),
+    /// Drawn by the kind it shows, in the area given, in the colour given.
+    Painted(&'a dyn Fn(&egui::Painter, egui::Rect, egui::Color32)),
 }
 
 /// One block or folder: a picture over a name, highlighted when chosen.
@@ -348,14 +350,13 @@ pub(super) fn tile(
                 egui::Rect::from_center_size(area.center(), egui::Vec2::splat(area.height() - 6.0));
             crate::hatch_thumbs::paint_def(painter, square, def, c.text, true_size);
         }
+        Picture::Painted(paint) => {
+            painter.rect_filled(area, 2.0, c.canvas_bg);
+            paint(painter, area.shrink(3.0), c.text);
+        }
         Picture::Folder => {
-            painter.text(
-                area.center(),
-                egui::Align2::CENTER_CENTER,
-                "\u{1F4C1}",
-                egui::FontId::proportional(36.0),
-                c.text_weak,
-            );
+            let (at, icon, weak) = (area.center(), icons::CONTENT_FOLDER, c.text_weak);
+            icon_set::paint(painter, at, Align2::CENTER_CENTER, icon, 40.0, weak);
         }
         Picture::Empty | Picture::Pending => {
             painter.rect_filled(area, 2.0, c.canvas_bg);
