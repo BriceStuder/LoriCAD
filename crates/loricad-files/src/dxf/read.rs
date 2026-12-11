@@ -12,6 +12,7 @@ use loricad_core::aci::aci_rgb;
 
 mod attribute;
 mod basic;
+mod block_header;
 mod blocks;
 mod clips;
 mod dimension;
@@ -35,6 +36,8 @@ mod table_style;
 mod text;
 mod ucs;
 mod warnings;
+
+pub(super) use block_header::block_header;
 
 /// One group: a code and its value.
 #[derive(Clone)]
@@ -329,48 +332,6 @@ impl Importer {
     fn skip(&mut self, name: &str) {
         *self.skipped.entry(name.to_owned()).or_insert(0) += 1;
     }
-}
-
-/// The base point (`$INSBASE`) and LoriCAD's block marker of a DXF; an
-/// unreadable file or variable gives the origin and no marker.
-pub(super) fn block_header(bytes: &[u8]) -> super::block_file::BlockHeader {
-    let mut header = super::block_file::BlockHeader {
-        insbase: Point::new(0.0, 0.0),
-        marker: None,
-    };
-    let Ok(records) = records(bytes) else {
-        return header;
-    };
-    for record in &records {
-        match record.name.as_str() {
-            "SECTION" if record.text(2) == Some("HEADER") => {
-                let mut groups = record.groups.iter();
-                while let Some(group) = groups.next() {
-                    if group.code == 9 && group.value == "$INSBASE" {
-                        let (mut x, mut y) = (None, None);
-                        for next in groups.by_ref().take(3) {
-                            match next.code {
-                                10 => x = next.value.trim().parse::<f64>().ok(),
-                                20 => y = next.value.trim().parse::<f64>().ok(),
-                                _ => {}
-                            }
-                        }
-                        if let (Some(x), Some(y)) = (x, y) {
-                            if x.is_finite() && y.is_finite() {
-                                header.insbase = Point::new(x, y);
-                            }
-                        }
-                    }
-                }
-            }
-            "XRECORD" if header.marker.is_none() => {
-                let texts = record.groups.iter().filter(|g| g.code == 1);
-                header.marker = super::block_file::marker_text(texts.map(|g| g.value.as_str()));
-            }
-            _ => {}
-        }
-    }
-    header
 }
 
 pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
