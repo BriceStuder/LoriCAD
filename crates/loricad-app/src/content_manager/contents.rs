@@ -355,8 +355,8 @@ pub(super) fn tile(
             paint(painter, area.shrink(3.0), c.text);
         }
         Picture::Folder => {
-            let (at, weak) = (area.center(), c.text_weak);
-            icon_set::paint(painter, at, Align2::CENTER_CENTER, icons::CONTENT_FOLDER, 40.0, weak);
+            let (at, icon, weak) = (area.center(), icons::CONTENT_FOLDER, c.text_weak);
+            icon_set::paint(painter, at, Align2::CENTER_CENTER, icon, 40.0, weak);
         }
         Picture::Empty | Picture::Pending => {
             painter.rect_filled(area, 2.0, c.canvas_bg);
