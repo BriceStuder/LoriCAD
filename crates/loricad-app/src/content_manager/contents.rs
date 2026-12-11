@@ -355,11 +355,14 @@ pub(super) fn tile(
             paint(painter, area.shrink(3.0), c.text);
         }
         Picture::Folder => {
-            painter.text(
+            // The folder icon of the tree, not an emoji: the app's fonts
+            // have none, and it showed as a stack of bars.
+            loricad_ui::icon_set::paint(
+                painter,
                 area.center(),
                 egui::Align2::CENTER_CENTER,
-                "\u{1F4C1}",
-                egui::FontId::proportional(36.0),
+                icons::CONTENT_FOLDER,
+                40.0,
                 c.text_weak,
             );
         }
