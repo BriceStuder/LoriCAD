@@ -26,9 +26,10 @@ pub struct FileOpens {
     pub(crate) holder: Option<(PathBuf, Option<String>)>,
     /// Large files waiting for the user to say whether to open them.
     pub(crate) large: Vec<crate::large_file::LargeOpen>,
-    /// A DXF export that would overwrite the file a flattened drawing was
-    /// imported from, waiting for the user to say whether to go on.
-    pub(crate) export_over: Option<PathBuf>,
+    /// A DXF export that would overwrite the file a flattened drawing (by
+    /// uid: tabs can change while the question is up) was imported from,
+    /// waiting for the user to say whether to go on.
+    pub(crate) export_over: Option<(u64, PathBuf)>,
 }
 
 /// What an opened drawing's unit calls for: a `MEASUREMENT` that was put
@@ -139,19 +140,27 @@ impl AppState {
 
     /// The file a DXF export would overwrite, if the user is being asked.
     pub(crate) fn export_over(&self) -> Option<&Path> {
-        self.opens.export_over.as_deref()
+        self.opens
+            .export_over
+            .as_ref()
+            .map(|(_, path)| path.as_path())
     }
 
     /// The answer to the question about overwriting the source of a
     /// flattened drawing: go on with the export, or leave it.
     pub(crate) fn answer_export_over(&mut self, go_on: bool) {
-        let Some(path) = self.opens.export_over.take() else {
+        let Some((uid, path)) = self.opens.export_over.take() else {
             return;
         };
-        if go_on {
-            self.begin_export(&path);
-        } else {
-            self.tell(key!("Export cancelled.").to_owned());
+        // The drawing may have been closed behind the question.
+        let index = self.docs.iter().position(|d| d.uid == uid);
+        match index.filter(|_| go_on) {
+            Some(index) => {
+                self.begin_export_of(index, &path);
+                // The file now holds what the drawing shows.
+                self.docs[index].flattened_on_open = 0;
+            }
+            None => self.tell(key!("Export cancelled.").to_owned()),
         }
     }
 

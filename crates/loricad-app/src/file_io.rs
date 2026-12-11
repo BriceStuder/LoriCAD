@@ -273,7 +273,7 @@ impl AppState {
         // file it came from would lose them there too.
         let doc = &self.docs[self.active];
         if doc.flattened_on_open > 0 && doc.source_path().is_some_and(|p| same_file(p, &path)) {
-            self.opens.export_over = Some(path);
+            self.opens.export_over = Some((doc.uid, path));
             return false;
         }
         self.begin_export(&path);

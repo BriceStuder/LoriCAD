@@ -764,6 +764,32 @@ mod tests {
     }
 
     #[test]
+    fn the_answer_exports_the_drawing_asked_about_even_if_the_tab_changed() {
+        let dir = Scratch::new("exportovertab");
+        write_raised_line(&dir.path("survey.dxf"), "3");
+        let before = std::fs::read(dir.path("survey.dxf")).unwrap();
+        let (mut state, script) = state();
+        state.open_path(&dir.path("survey.dxf"));
+        script.will_save_to(Some(dir.path("survey.dxf")));
+        state.export_dxf();
+        assert!(state.export_over().is_some());
+        // Another, empty drawing becomes the active one while the question is up.
+        state.new_document();
+        assert_ne!(state.docs[state.active].title, "survey");
+        state.answer_export_over(true);
+        assert_ne!(std::fs::read(dir.path("survey.dxf")).unwrap(), before);
+        let written = loricad_files::load(&dir.path("survey.dxf")).unwrap();
+        assert_eq!(
+            written.document.len(),
+            1,
+            "the flattened drawing was written"
+        );
+        // The file now holds what the drawing shows, so there is nothing to ask.
+        let survey = state.docs.iter().position(|d| d.title == "survey").unwrap();
+        assert_eq!(state.docs[survey].flattened_on_open, 0);
+    }
+
+    #[test]
     fn exporting_a_flattened_drawing_under_another_name_or_a_flat_one_over_its_source_does_not_ask()
     {
         let dir = Scratch::new("exportnoask");
