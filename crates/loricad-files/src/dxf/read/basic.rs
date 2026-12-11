@@ -44,7 +44,7 @@ impl Importer {
     }
 
     /// The extrusion (210/220/230), along +Z when the record has none.
-    fn extrusion(record: &Record) -> Option<[f64; 3]> {
+    pub(super) fn extrusion(record: &Record) -> Option<[f64; 3]> {
         let part = |code: i32, default: f64| match record.text(code) {
             Some(_) => record.number(code),
             None => Some(default),
@@ -157,6 +157,73 @@ mod tests {
         };
         assert!((e.major_axis.x.hypot(e.major_axis.y) - 10.0).abs() < 1e-9);
         assert!((e.radius_ratio - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_polyline_with_a_downward_extrusion_is_mirrored_and_its_arcs_turn_round() {
+        let mut groups = vec![
+            (90, "3"),
+            (70, "0"),
+            (10, "10"),
+            (20, "0"),
+            (42, "0.5"),
+            (10, "20"),
+            (20, "5"),
+            (10, "30"),
+            (20, "5"),
+        ];
+        groups.extend(DOWN);
+        let (entities, _) = read("LWPOLYLINE", &groups);
+        let [Entity::Polyline { points, bulges, .. }] = entities.as_slice() else {
+            panic!("{entities:?}");
+        };
+        assert_eq!((points[0].x, points[2].x), (-10.0, -30.0));
+        assert_eq!(bulges[0], -0.5);
+    }
+
+    #[test]
+    fn straight_polyline_in_a_tilted_plane_is_seen_from_above_but_arcs_are_skipped() {
+        let tilt = [
+            (210, "0"),
+            (220, "-0.7071067811865476"),
+            (230, "0.7071067811865476"),
+        ];
+        let mut straight = vec![
+            (90, "2"),
+            (70, "0"),
+            (10, "0"),
+            (20, "10"),
+            (10, "5"),
+            (20, "10"),
+        ];
+        straight.extend(tilt);
+        let (entities, warnings) = read("LWPOLYLINE", &straight);
+        let [Entity::Line { start, end }] = entities.as_slice() else {
+            panic!("{entities:?}");
+        };
+        // A distance along the plane's own Y shrinks by cos 45 degrees.
+        assert!((start.y - 7.071067811865476).abs() < 1e-9 && (end.x - 5.0).abs() < 1e-9);
+        assert!(
+            warnings[0].starts_with("Flattened 1 object"),
+            "{warnings:?}"
+        );
+
+        let mut arc = vec![
+            (90, "2"),
+            (70, "0"),
+            (10, "0"),
+            (20, "0"),
+            (42, "1"),
+            (10, "5"),
+            (20, "0"),
+        ];
+        arc.extend(tilt);
+        let (entities, warnings) = read("LWPOLYLINE", &arc);
+        assert!(entities.is_empty());
+        assert!(
+            warnings[0].contains("arcs in a tilted plane"),
+            "{warnings:?}"
+        );
     }
 
     #[test]

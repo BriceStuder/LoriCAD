@@ -240,7 +240,11 @@ Rules that follow:
   below or tilted off the drawing plane." (the same sentence for DXF and DWG). The
   geometry is `loricad_core::extrusion` (pure, tested): a circle or arc with a -Z
   extrusion is mirrored in X; one in a tilted plane becomes an ellipse or elliptical
-  arc (conjugate semi-diameters turned into major and minor axes); `plan_of_ellipse`
+  arc (conjugate semi-diameters turned into major and minor axes); DXF polylines and
+  block references follow the same rule for a -Z extrusion (a polyline mirrors in X and
+  its bulges turn round; a reference's point, rotation and X scale change sign), and in
+  a tilted plane a straight polyline is projected while one with arcs, or a reference,
+  is skipped by name; `plan_of_ellipse`
   does the same for an ellipse, whatever its extrusion. A plane seen edge-on has no
   plan shape and is skipped with its own message. Lines, 3D polylines and the control
   points of a spline lose their heights (exact for a B-spline, rational or not). DXF
