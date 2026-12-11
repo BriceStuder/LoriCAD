@@ -290,6 +290,7 @@ mod attributes;
 mod library;
 #[cfg(test)]
 mod library_insert_tests;
+mod library_many;
 pub use library::{BlockClash, BlockNameClash, BringError, Brought, LibraryPlacement, Placed};
 mod merge;
 use merge::Merge;

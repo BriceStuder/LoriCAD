@@ -53,6 +53,7 @@ impl FileFormat for DwgFormat {
             document,
             warnings,
             imported: true,
+            measurement_corrected: false,
         })
     }
 

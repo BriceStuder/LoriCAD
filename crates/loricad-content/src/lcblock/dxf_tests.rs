@@ -123,10 +123,10 @@ fn a_foreign_file_is_one_block_named_after_the_file() {
     assert!(back.tags().is_empty());
     let def = back.definition().expect("def");
     assert_eq!(def.entities.len(), 2);
-    // A plain drawing writes `$INSBASE` as the origin, and this one is R12,
-    // which has no `$INSUNITS`.
+    // A plain drawing writes `$INSBASE` as the origin; a drawing with a unit
+    // is written as R2000, so its `$INSUNITS` (millimetres) comes back.
     assert_eq!(def.base, Point::new(0.0, 0.0));
-    assert_eq!(def.unit, InsertUnits::UNITLESS);
+    assert_eq!(def.unit, InsertUnits::from_code(4).unwrap());
 }
 
 #[test]

@@ -3,12 +3,10 @@
 use super::*;
 
 #[test]
-fn units_and_its_direction_window_keep_to_their_width() {
+fn units_keeps_to_its_width() {
     let mut app = app();
     run_command(&mut app, "UNITS");
     keeps_to_its_width(&mut app, "Drawing Units");
-    app.units_direction = Some(0.0);
-    keeps_to_its_width(&mut app, "Direction Control");
 }
 
 #[test]

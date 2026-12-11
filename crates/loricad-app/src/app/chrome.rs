@@ -50,14 +50,17 @@ impl LoriCADApp {
         let context = RibbonContext::of(&self.state);
         let hatching = self.state.hatching();
         let shown = &self.ribbon;
-        let plugin_commands = crate::plugins::ribbon::commands(&self.state.automation.plugin_hub);
-        let plugin_keys: Vec<_> = plugin_commands.iter().map(|c| (c.id, c.label)).collect();
+        let plugin_buttons = self.plugin_ribbon_buttons();
         if context != RibbonContext::shown(shown)
             || hatching != has_hatch_tab(shown)
-            || plugin_keys != self.ribbon_plugins
+            || plugin_buttons != self.ribbon_plugins
         {
-            self.ribbon_plugins = plugin_keys;
-            let next = crate::plugins::ribbon::with_tab(ribbon_for(context), &plugin_commands);
+            let next = crate::plugins::ribbon::contribute(
+                ribbon_for(context),
+                &plugin_buttons,
+                &self.state.automation.plugin_hub,
+            );
+            self.ribbon_plugins = plugin_buttons;
             let next = if hatching { with_hatch_tab(next) } else { next };
             let active = self.ribbon_state.active_tab;
             let otherwise = tab_after_change(active, &self.ribbon, &next, context);
@@ -106,8 +109,10 @@ impl LoriCADApp {
                 let flown = crate::ribbon_slots::show(ui, &self.theme, &self.state, slots, layer);
                 edit = flown.or(inline);
             });
-        if let Some(edit) = edit {
-            self.state.apply_slot_edit(edit);
+        match edit {
+            Some(crate::ribbon_slots::SlotEdit::Command(id)) => self.run(id),
+            Some(edit) => self.state.apply_slot_edit(edit),
+            None => {}
         }
         if let Some(id) = clicked.or(quick) {
             self.run(id);
@@ -158,6 +163,7 @@ impl LoriCADApp {
 
     pub(super) fn status_bar(&mut self, root: &mut egui::Ui) {
         let mut toggled = None;
+        let mut plugin_command = None;
         egui::Panel::bottom("status_bar")
             .frame(
                 egui::Frame::new()
@@ -184,6 +190,9 @@ impl LoriCADApp {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         self.coordinate_readout(ui);
+                        if !self.state.home {
+                            self.unit_status(ui);
+                        }
                         ui.separator();
                         toggled = self.mode_toggles(ui);
                         ui.separator();
@@ -194,11 +203,15 @@ impl LoriCADApp {
                                     .color(self.theme.colors.text_weak),
                             );
                         }
+                        plugin_command = self.plugin_status_items(ui);
                     });
                 });
             });
         if let Some(command) = toggled {
             self.run(command);
+        }
+        if let Some(command) = plugin_command {
+            self.run(&format!("{}{command}", crate::plugins::ribbon::PREFIX));
         }
     }
 

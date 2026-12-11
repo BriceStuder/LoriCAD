@@ -145,6 +145,7 @@ const MIXED: &[&str] = &[
     "ribbon_def.rs",
     "schema_move.rs",
     "selection.rs",
+    "units_pick.rs",
     "view_twist_cmd.rs",
     "wblock_cmd.rs",
     "xref_cmd.rs",

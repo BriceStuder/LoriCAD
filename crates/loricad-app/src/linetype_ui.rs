@@ -39,9 +39,11 @@ pub fn pick(
     let choices = choices(document);
     let names: Vec<String> = choices.iter().map(|r| r.name.clone()).collect();
     let sample = |painter: &Painter, area: Rect, i: usize, color: Color32| {
-        if let Some(record) = choices.get(i) {
+        let record = choices.get(i);
+        if let Some(record) = record {
             paint_sample(painter, area, &record.elements, color);
         }
+        record.is_some()
     };
     let picked = loricad_ui::menu::list_menu_sampled(
         ui,

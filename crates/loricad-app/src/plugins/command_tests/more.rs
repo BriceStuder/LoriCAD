@@ -97,6 +97,61 @@ fn a_plugin_shows_a_panel_and_hears_its_button() {
     assert!(hub.panels().is_empty());
 }
 
+const INPUTS: &str = r#"
+import loricad
+
+loricad.set_panel("opts", "Options", [
+    loricad.text_input("name", "Display name", "a"),
+    loricad.row(loricad.checkbox("on", "Switched on"), loricad.number("n", "How many", 1, min=0, max=5)),
+])
+
+@loricad.on("panel.changed")
+def changed(event):
+    with open(loricad.plugin_dir() + "/changed.txt", "a") as out:
+        out.write(event.data["item"] + "=" + repr(event.data["value"]) + ";")
+
+loricad.run()
+"#;
+
+#[test]
+fn a_plugin_hears_the_controls_in_its_panel() {
+    let Some(rig) = rig("inputs", "", INPUTS) else {
+        return;
+    };
+    let hub = Arc::clone(&rig.state.automation.plugin_hub);
+    until("the panel and the subscription", || {
+        !hub.panels().is_empty() && hub.has_listeners()
+    });
+    let panel = hub.panels().remove(0);
+    hub.panel_edit(&panel.port, "opts", "name", &serde_json::json!("b"));
+    hub.panel_edit(&panel.port, "opts", "n", &serde_json::json!(9));
+    let changed = rig.root.join("plug/changed.txt");
+    until("the plugin to hear both", || {
+        std::fs::read_to_string(&changed).is_ok_and(|t| t == "name='b';n=5.0;")
+    });
+}
+
+const TABBED: &str = r#"
+import loricad
+
+loricad.set_panel("wide", "Wide panel", [loricad.text("hello")], tab=True)
+loricad.run()
+"#;
+
+#[test]
+fn a_plugin_can_ask_for_a_tab_of_its_own() {
+    let Some(rig) = rig("tabbed", "", TABBED) else {
+        return;
+    };
+    let hub = Arc::clone(&rig.state.automation.plugin_hub);
+    until("the panel", || !hub.panels().is_empty());
+    assert_eq!(
+        hub.take_new_tabs(),
+        vec![("plug".to_string(), "wide".to_string())]
+    );
+    assert!(hub.panel("plug", "wide").unwrap().tab);
+}
+
 // The first object of a new drawing has id 0, which the scripts name.
 const KEEPS: &str = r#"
 import loricad

@@ -3,30 +3,39 @@
 //! starts each switched-on one as a program of its own (see "Plugins" in
 //! `docs/ARCHITECTURE.md`).
 
+mod binding_decl;
+mod bindings;
 mod call;
 #[cfg(test)]
 mod command_tests;
 mod conn;
 mod discover;
 pub mod events;
+pub mod form;
 mod hub;
 pub mod icons;
 mod launch;
 mod manifest;
+pub mod menu_decl;
 pub mod package;
 pub mod page;
 mod page_row;
 mod port;
 pub mod ribbon;
+mod ribbon_decl;
 mod runner;
 #[cfg(test)]
 mod runner_tests;
 pub mod venv;
 
+pub use bindings::{
+    resolve as resolve_bindings, wanted as wanted_bindings, Bindings, Taken, Wanted,
+};
 pub use call::run as run_command;
 pub(crate) use conn::handle as handle_operation;
 pub use discover::{bundled_dir, discover, user_dir, Plugin, Source};
 pub use hub::Hub;
+pub use hub::PanelState;
 pub use hub::Registered;
 pub use launch::Env;
 pub use manifest::{Manifest, Permissions, API_VERSION};

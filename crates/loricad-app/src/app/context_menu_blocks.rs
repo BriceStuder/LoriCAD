@@ -35,8 +35,13 @@ pub(super) fn rows(blocks: Blocks) -> Vec<Row> {
         t!("Block Editor"),
         "block.edit",
     ));
-    // Not built yet: editing the block where it stands, in the drawing.
-    rows.push(Row::soon(None, t!("Edit Block In-place")));
+    if !blocks.dynamic {
+        rows.push(Row::run(
+            Some(icons::BLOCK_EDIT),
+            t!("Edit Block In-place"),
+            "block.refedit",
+        ));
+    }
     rows.push(Row::rule());
     rows
 }
@@ -104,13 +109,8 @@ mod tests {
             any: true,
             dynamic: true,
         };
-        assert_eq!(
-            labels(dynamic)[..3],
-            ["Reset Block", "Block Editor", "Edit Block In-place"]
-        );
-        // Editing in place is greyed, and the group ends with a rule.
+        assert_eq!(labels(dynamic)[..2], ["Reset Block", "Block Editor"]);
         let all = rows(dynamic);
-        assert!(matches!(all[2].kind, Kind::Soon));
         assert!(matches!(all.last().map(|r| &r.kind), Some(Kind::Rule)));
     }
 }

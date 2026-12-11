@@ -44,6 +44,7 @@ pub(crate) struct Aim<'a> {
     pub track: Option<crate::snap::TrackInput>,
     /// Stand-in objects for what a command has drawn but not yet added.
     pub extra: std::sync::Arc<[loricad_core::Object]>,
+    pub reference_context: Option<std::sync::Arc<crate::view::ReferenceContext>>,
     /// The coordinate system in force: ortho and the grid follow its axes.
     pub ccs: Ccs,
 }
@@ -51,7 +52,24 @@ pub(crate) struct Aim<'a> {
 impl Aim<'_> {
     /// Every snap point under the pointer at `at`, best first.
     pub fn found(&self, at: Point) -> Vec<SnapPoint> {
-        let near = self.document.visible_here_in_rect(probe(at, self.radius));
+        let bounds = probe(at, self.radius);
+        let near = self.document.visible_here_in_rect(bounds);
+        let mut context_objects = Vec::new();
+        if self.modes.enabled {
+            if let Some(context) = &self.reference_context {
+                for object in context.nearby(bounds) {
+                    if let Some(pieces) = context.document.insert_pieces(object) {
+                        context_objects.extend(pieces);
+                    } else {
+                        context_objects.push(object.clone());
+                    }
+                }
+                for object in &mut context_objects {
+                    // Scope host snap ids away from the working set's block-local ids.
+                    object.id = loricad_core::EntityId(object.id.0 ^ (1 << 63));
+                }
+            }
+        }
         let probe = Probe {
             cursor: at,
             tolerance: self.radius,
@@ -66,7 +84,9 @@ impl Aim<'_> {
         };
         snap_all_in(
             self.document,
-            near.into_iter().chain(self.extra.iter()),
+            near.into_iter()
+                .chain(self.extra.iter())
+                .chain(&context_objects),
             &probe,
         )
     }
@@ -195,6 +215,7 @@ mod tests {
             tracks: Vec::new(),
             track: None,
             extra: Default::default(),
+            reference_context: None,
             ccs: Ccs::WORLD,
         }
     }

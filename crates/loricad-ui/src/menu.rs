@@ -80,8 +80,10 @@ pub fn popup_at<R>(
 }
 
 /// Paints a small picture at the right of a menu row: the row's index, the
-/// area to paint in and the row's text colour.
-pub type Sample<'a> = &'a dyn Fn(&egui::Painter, egui::Rect, usize, egui::Color32);
+/// area to paint in and the row's text colour. Returns whether the row has a
+/// picture: a row without one (an action such as "Manage Linetypes...")
+/// gives its label the whole width.
+pub type Sample<'a> = &'a dyn Fn(&egui::Painter, egui::Rect, usize, egui::Color32) -> bool;
 
 /// A popup list of text entries; returns the index picked. The entry at
 /// `current` is highlighted.
@@ -175,10 +177,21 @@ fn row(
     } else if response.hovered() {
         ui.painter().rect_filled(rect, 2.0, c.hover);
     }
-    // The label ends in an ellipsis rather than run under a sample or past the edge.
-    let sample_w = sample.as_ref().map_or(0.0, |s| s.0 + 8.0);
-    let room = (rect.width() - 16.0 - sample_w).max(0.0);
     let text_color = if selected { c.text_on_accent } else { c.text };
+    // The picture first: the label's room depends on whether there is one.
+    let pictured = sample.is_some_and(|(width, paint, index)| {
+        let area = egui::Rect::from_min_max(
+            egui::pos2(rect.right() - width - 8.0, rect.top()),
+            egui::pos2(rect.right() - 8.0, rect.bottom()),
+        );
+        paint(ui.painter(), area, index, text_color)
+    });
+    // The label ends in an ellipsis rather than run under a sample or past the edge.
+    let sample_w = match sample {
+        Some((width, _, _)) if pictured => width + 8.0,
+        _ => 0.0,
+    };
+    let room = (rect.width() - 16.0 - sample_w).max(0.0);
     let font = FontId::proportional(theme.font_size_body);
     let (galley, cut) = ellipsized(ui, label, font, text_color, room);
     let at = egui::pos2(rect.left() + 8.0, rect.center().y - galley.size().y / 2.0);
@@ -188,18 +201,6 @@ fn row(
     } else {
         response
     };
-    if let Some((width, paint, index)) = sample {
-        let area = egui::Rect::from_min_max(
-            egui::pos2(rect.right() - width - 8.0, rect.top()),
-            egui::pos2(rect.right() - 8.0, rect.bottom()),
-        );
-        paint(
-            ui.painter(),
-            area,
-            index,
-            if selected { c.text_on_accent } else { c.text },
-        );
-    }
     response.clicked()
 }
 

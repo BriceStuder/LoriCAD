@@ -377,12 +377,12 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
     importer.scan_dynamic(&records);
     importer.scan_table_styles(&records);
     importer.scan_tables(&records);
-    let mut section = String::new();
-    let mut table = String::new();
+    let (mut section, mut table) = (String::new(), String::new());
     // The block being read in BLOCKS (only a sheet's own is of interest).
     let mut block = String::new();
     // A POLYLINE being collected, with its vertices.
     let mut open_polyline: Option<(&Record, Vec<polyline::Vertex>)> = None;
+    let mut measurement_corrected = false;
 
     for (i, record) in records.iter().enumerate() {
         match record.name.as_str() {
@@ -393,8 +393,9 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
                 }
                 if section == "HEADER" {
                     let groups = record.groups.iter().map(|g| (g.code, g.value.as_str()));
-                    let tilted = super::header::apply(groups, &mut importer.document);
-                    importer.tilted_ccs += usize::from(tilted);
+                    let applied = super::header::apply(groups, &mut importer.document);
+                    importer.tilted_ccs += usize::from(applied.tilted);
+                    measurement_corrected |= applied.measurement_corrected;
                 }
             }
             "ENDSEC" => section.clear(),
@@ -441,6 +442,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
         warnings,
         document: importer.document,
         imported: true,
+        measurement_corrected,
     })
 }
 

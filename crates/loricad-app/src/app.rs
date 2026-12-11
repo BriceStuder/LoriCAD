@@ -53,7 +53,12 @@ mod page_setup_dialog;
 mod panels;
 mod plot_dialog;
 mod plot_start;
+mod plugin_bindings;
+mod plugin_form;
 mod plugin_panels;
+mod plugin_ribbon;
+mod plugin_status;
+mod plugin_windows;
 mod plugins_update;
 mod power_select_dialog;
 mod properties_dialog;
@@ -68,6 +73,8 @@ mod table_style_cells;
 pub(crate) mod table_style_manager;
 mod text_style_dialog;
 mod text_style_preview;
+mod unit_status;
+mod units_compass;
 mod units_dialog;
 mod update_notice;
 mod xref_attach_dialog;
@@ -111,12 +118,17 @@ pub struct LoriCADApp {
     plugin_runner: crate::plugins::Runner,
     plugin_env: crate::plugins::Env,
     /// The plugin commands the ribbon's Plugins tab was built for.
-    ribbon_plugins: Vec<(&'static str, &'static str)>,
+    ribbon_plugins: Vec<crate::plugins::ribbon::Declared>,
+    /// The plugin aliases and keys last handed to the hub, with the user's aliases they were checked against.
+    plugin_bindings: (
+        Vec<crate::plugins::Wanted>,
+        crate::alias_settings::AliasEdits,
+    ),
+    /// The plugin form being filled in: its serial and the items as edited.
+    plugin_form: Option<(u64, Vec<loricad_api::plugin_ops::PanelItem>)>,
     /// Tells the plugins that subscribed what changed on screen.
     plugin_events: crate::plugins::events::Watcher,
     plugin_icons: std::cell::RefCell<crate::plugins::icons::Icons>,
-    /// While Direction Control is open: the base angle to restore on Cancel.
-    units_direction: Option<f64>,
     /// Working copy edited by the Linetype Manager while it is open.
     linetype_draft: Option<linetype_dialog::Draft>,
     /// Working copy edited by the Text Style dialog while it is open.
@@ -233,9 +245,10 @@ impl LoriCADApp {
             )),
             plugin_env: crate::plugins::Env::detect(),
             ribbon_plugins: Vec::new(),
+            plugin_bindings: Default::default(),
+            plugin_form: None,
             plugin_events: Default::default(),
             plugin_icons: Default::default(),
-            units_direction: None,
             linetype_draft: None,
             text_style_draft: None,
             text_style_new: None,
