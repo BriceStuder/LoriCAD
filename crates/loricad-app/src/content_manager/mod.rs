@@ -26,6 +26,7 @@ mod drawing;
 mod filter;
 mod import;
 mod import_window;
+mod linetype_drawing;
 mod linetypes;
 mod list;
 mod name_edit;

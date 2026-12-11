@@ -391,9 +391,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
                 }
                 match name {
                     "VIEWPORT" => match importer.document.active_layout() {
-                        Some(layout) => {
-                            spaces.viewport(record, layout, &mut importer.document);
-                        }
+                        Some(layout) => spaces.viewport(record, layout, &mut importer),
                         None => importer.skip("VIEWPORT"),
                     },
                     _ => importer.shape(record, &mut open_polyline),
