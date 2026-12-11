@@ -201,6 +201,9 @@ pub type Extra<'a> = &'a mut dyn FnMut(&mut Ui);
 #[derive(Clone, Debug, Default)]
 pub struct RibbonState {
     pub active_tab: usize,
+    /// The tabs are centred in the strip; otherwise they start at its left
+    /// (after what the app draws there).
+    pub tabs_centered: bool,
     /// (tab, panel) whose flyout is open.
     pub open_panel: Option<(usize, usize)>,
     /// The item each split button last ran, by the command of its first item.
@@ -300,7 +303,14 @@ impl Ribbon {
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
 
         let before = state.active_tab;
-        tabs::show(ui, theme, &mut state.active_tab, &self.tabs, extra);
+        tabs::show(
+            ui,
+            theme,
+            &mut state.active_tab,
+            state.tabs_centered,
+            &self.tabs,
+            extra,
+        );
         if state.active_tab != before {
             state.open_panel = None;
             state.open_collapsed = None;

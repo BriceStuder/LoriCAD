@@ -61,7 +61,9 @@ impl eframe::App for LoriCADApp {
         self.update_window_title(ctx);
         crate::window_memory::observe(ctx);
         #[cfg(any(target_os = "windows", target_os = "linux"))]
-        if !ctx.input(|i| i.viewport().maximized.unwrap_or(false)) {
+        self.apply_title_bar(ctx);
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        if self.custom_title_bar() && !ctx.input(|i| i.viewport().maximized.unwrap_or(false)) {
             super::detached_frame::resize_zones(ctx, egui::Id::unique("main_window"));
         }
         // Cancel appears once file work has taken a while; get a frame then.

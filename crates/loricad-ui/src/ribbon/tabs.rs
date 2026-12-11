@@ -57,12 +57,14 @@ impl TabLook {
     }
 }
 
-/// Draw the tabs and make the clicked one `selected`. `lead` is drawn before
+/// Draw the tabs and make the clicked one `selected`, centred in the strip or
+/// from its left. `lead` is drawn before
 /// the tabs and `trail` at the right end of the strip.
 pub(super) fn show(
     ui: &mut Ui,
     theme: &Theme,
     selected: &mut usize,
+    centered: bool,
     tabs: &[Tab],
     (lead, trail): (Extra, Extra),
 ) {
@@ -81,7 +83,7 @@ pub(super) fn show(
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let strip = ui.max_rect();
                 lead(ui);
-                // The tabs are centred in the strip, as far as the lead allows.
+                // Centred tabs sit in the middle of the strip, as far as the lead allows.
                 let widths: Vec<f32> = tabs
                     .iter()
                     .map(|t| text_width(ui, &super::tr(t.title), theme.font_size_tab) + 24.0)
@@ -89,7 +91,9 @@ pub(super) fn show(
                 let block =
                     widths.iter().sum::<f32>() + 2.0 * widths.len().saturating_sub(1) as f32;
                 let left = strip.center().x - block / 2.0;
-                ui.add_space((left - ui.next_widget_position().x).max(0.0));
+                if centered {
+                    ui.add_space((left - ui.next_widget_position().x).max(0.0));
+                }
                 for (i, tab) in tabs.iter().enumerate() {
                     let title = super::tr(tab.title);
                     let width = widths[i];
