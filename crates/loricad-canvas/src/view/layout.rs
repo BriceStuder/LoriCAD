@@ -370,11 +370,13 @@ impl View {
                 self.camera = live;
             }
             // Its border is an object of the sheet, drawn with the others;
-            // the one being worked through is marked over it.
+            // the one being worked through is marked over it, wider and
+            // edged in the paper's colour so it reads over any object.
             if is_active {
-                let stroke = Stroke::new(2.5, style.window);
+                let stroke = Stroke::new(window::ACTIVE_WIDTH, style.window);
                 let shape = (frame, outline.as_deref());
-                window::paint_border(painter, shape, stroke, (vp.on, true));
+                let halo = Some(style.background);
+                window::paint_border(painter, shape, stroke, (vp.on, true), halo);
             }
         }
         // What is drawn on the sheet itself goes over the viewports.

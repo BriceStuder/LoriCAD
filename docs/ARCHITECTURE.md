@@ -969,6 +969,20 @@ only the camera turns.
   segment instead, by the rules of CCS Object, and `ROTATEVIEW` has the same
   Object option). It needs the point prompts, so it is dimmed
   and does nothing while another command runs.
+- **Which space the user works in.** On a layout's sheet (paper space) the
+  gizmo's corner shows a disc holding a sheet with its corner folded
+  (`show_paper` in `loricad-app/src/nav_gizmo.rs`, drawn with shapes, tooltip
+  "Paper space: double-click inside a viewport to work in it"), whatever
+  `show_nav_gizmo` says, since it tells rather than acts; it clicks nothing.
+  Inside a viewport the sign goes and the gizmo comes back; in a locked
+  viewport, where the view cannot turn, it is drawn greyed with a padlock on
+  its home button (`show_locked`, tooltip "Viewport locked: the view cannot
+  turn") and answers nothing else, so the corner always tells the space. The active
+  viewport's border is 3.5 points wide (`ACTIVE_WIDTH` in
+  `loricad-canvas/src/view/layout/window.rs`) in the window-selection colour
+  (the theme accent unless the user chose it), edged on both sides by 1 point
+  of the paper's colour so it stands out from what is drawn under it; a
+  clipped viewport's outline gets the same.
 - **Not built.** See `docs/parking_lot.md`, "Plan: custom coordinate system and
   view rotation".
 
