@@ -147,7 +147,8 @@ fn conjugate_ellipse(c: Point, a: [f64; 2], b: [f64; 2], sweep: Option<(f64, f64
     if !(long.is_finite() && short.is_finite()) || long == 0.0 {
         return Plan::Invalid;
     }
-    if short <= 1e-9 * long {
+    // Thinner than an ellipse may be: for the drawing it is a line.
+    if short < crate::ellipse::MIN_RATIO * long {
         return Plan::EdgeOn;
     }
     // The ellipse type runs counter-clockwise from its major axis; when the
@@ -305,5 +306,217 @@ mod tests {
     #[test]
     fn a_zero_extrusion_is_invalid() {
         assert_eq!(plan_of_arc([0.0; 3], [0.0; 3], 1.0, None), Plan::Invalid);
+    }
+
+    /// A small deterministic generator, so the tests need no crate and a
+    /// failure can be repeated.
+    struct Lcg(u64);
+
+    impl Lcg {
+        fn next(&mut self) -> f64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (self.0 >> 11) as f64 / (1u64 << 53) as f64
+        }
+
+        fn between(&mut self, low: f64, high: f64) -> f64 {
+            low + (high - low) * self.next()
+        }
+
+        /// A unit vector no closer than `margin` to the drawing plane's edge-on
+        /// or flat extremes: its Z is between `margin` and `1 - margin`.
+        fn normal(&mut self, margin: f64) -> [f64; 3] {
+            let z = self.between(margin, 1.0 - margin) * if self.next() < 0.5 { -1.0 } else { 1.0 };
+            let turn = self.between(0.0, TAU);
+            let r = (1.0 - z * z).sqrt();
+            [r * turn.cos(), r * turn.sin(), z]
+        }
+    }
+
+    /// Whether `ends` are the two points `a` and `b`, in either order: an arc
+    /// always runs counter-clockwise, so seen mirrored its start is the
+    /// original's end.
+    fn same_ends(ends: (Point, Point), a: Point, b: Point, scale: f64) -> bool {
+        (near(ends.0, a, scale) && near(ends.1, b, scale))
+            || (near(ends.0, b, scale) && near(ends.1, a, scale))
+    }
+
+    fn near(a: Point, b: Point, scale: f64) -> bool {
+        (a.x - b.x).hypot(a.y - b.y) <= 1e-9 * scale.max(1.0)
+    }
+
+    #[test]
+    fn a_tilted_arc_is_the_plan_view_of_the_3d_arc_for_many_planes() {
+        let mut rng = Lcg(0x5eed);
+        for case in 0..2000 {
+            let normal = rng.normal(0.02);
+            let center = [
+                rng.between(-50.0, 50.0),
+                rng.between(-50.0, 50.0),
+                rng.between(-5.0, 5.0),
+            ];
+            let radius = rng.between(0.1, 40.0);
+            let start = rng.between(0.0, TAU);
+            let end = start + rng.between(0.1, TAU - 0.1);
+            let full = case % 5 == 0;
+            let sweep = (!full).then_some((start, end));
+            // The same circle point, from the OCS, seen from above.
+            let seen = |t: f64| {
+                let p = [
+                    center[0] + radius * t.cos(),
+                    center[1] + radius * t.sin(),
+                    center[2],
+                ];
+                plan_point(normal, p).unwrap()
+            };
+            let scale = radius + 100.0;
+            let Plan::Shape(Entity::Ellipse(e)) = plan_of_arc(normal, center, radius, sweep) else {
+                panic!("case {case}: {normal:?} gave no ellipse");
+            };
+            if full {
+                // Every point of the circle lies on the ellipse.
+                for k in 0..16 {
+                    let p = seen(k as f64 * TAU / 16.0);
+                    let found = (0..4000)
+                        .map(|j| e.point_at(j as f64 * TAU / 4000.0))
+                        .any(|q| near(p, q, scale * 1e3));
+                    assert!(found, "case {case}: {p:?} is off the ellipse");
+                }
+            } else {
+                let ends = (e.start_point(), e.end_point());
+                assert!(
+                    same_ends(ends, seen(start), seen(end), scale),
+                    "case {case}: ends"
+                );
+                assert!(
+                    near(e.mid_point(), seen((start + end) / 2.0), scale),
+                    "case {case}: the arc runs the wrong way round"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_tilted_ellipse_is_the_plan_view_of_the_3d_ellipse_for_many_planes() {
+        let mut rng = Lcg(0xe11);
+        for case in 0..2000 {
+            let normal = rng.normal(0.02);
+            // A major axis at right angles to the extrusion.
+            let side = {
+                let across = if normal[2].abs() < 0.9 {
+                    [0.0, 0.0, 1.0]
+                } else {
+                    [1.0, 0.0, 0.0]
+                };
+                let c = [
+                    normal[1] * across[2] - normal[2] * across[1],
+                    normal[2] * across[0] - normal[0] * across[2],
+                    normal[0] * across[1] - normal[1] * across[0],
+                ];
+                let l = c.iter().map(|v| v * v).sum::<f64>().sqrt();
+                c.map(|v| v / l)
+            };
+            let other = [
+                normal[1] * side[2] - normal[2] * side[1],
+                normal[2] * side[0] - normal[0] * side[2],
+                normal[0] * side[1] - normal[1] * side[0],
+            ];
+            let turn = rng.between(0.0, TAU);
+            let length = rng.between(0.5, 30.0);
+            let major: [f64; 3] =
+                std::array::from_fn(|k| length * (turn.cos() * side[k] + turn.sin() * other[k]));
+            let ratio = rng.between(0.05, 1.0);
+            let center = [
+                rng.between(-50.0, 50.0),
+                rng.between(-50.0, 50.0),
+                rng.between(-5.0, 5.0),
+            ];
+            let start = rng.between(0.0, TAU);
+            let end = start + rng.between(0.1, TAU - 0.1);
+            // DXF's minor axis is `ratio` times the extrusion crossed with the major.
+            let minor = [
+                ratio * (normal[1] * major[2] - normal[2] * major[1]),
+                ratio * (normal[2] * major[0] - normal[0] * major[2]),
+            ];
+            let seen = |t: f64| {
+                Point::new(
+                    center[0] + t.cos() * major[0] + t.sin() * minor[0],
+                    center[1] + t.cos() * major[1] + t.sin() * minor[1],
+                )
+            };
+            let Plan::Shape(Entity::Ellipse(e)) =
+                plan_of_ellipse(normal, center, major, ratio, Some((start, end)))
+            else {
+                panic!("case {case}: {normal:?} gave no ellipse");
+            };
+            let scale = length + 100.0;
+            let ends = (e.start_point(), e.end_point());
+            assert!(
+                same_ends(ends, seen(start), seen(end), scale),
+                "case {case}: ends"
+            );
+            assert!(
+                near(e.mid_point(), seen((start + end) / 2.0), scale),
+                "case {case}: the arc runs the wrong way round"
+            );
+        }
+    }
+
+    #[test]
+    fn a_flat_arc_is_the_plan_view_of_the_3d_arc_up_or_down() {
+        let mut rng = Lcg(0xf1a7);
+        for case in 0..500 {
+            let normal = if case % 2 == 0 { UP } else { DOWN };
+            let center = [rng.between(-50.0, 50.0), rng.between(-50.0, 50.0), 0.0];
+            let radius = rng.between(0.1, 40.0);
+            let start = rng.between(0.0, TAU);
+            let end = start + rng.between(0.1, TAU - 0.1);
+            let seen = |t: f64| {
+                plan_point(
+                    normal,
+                    [
+                        center[0] + radius * t.cos(),
+                        center[1] + radius * t.sin(),
+                        0.0,
+                    ],
+                )
+                .unwrap()
+            };
+            let Plan::Shape(Entity::Arc {
+                center: c,
+                radius: r,
+                start: s,
+                end: e,
+            }) = plan_of_arc(normal, center, radius, Some((start, end)))
+            else {
+                panic!("case {case}: an arc");
+            };
+            let point = |t: f64| Point::new(c.x + r * t.cos(), c.y + r * t.sin());
+            let ends = (point(s), point(e));
+            assert!(
+                same_ends(ends, seen(start), seen(end), 100.0),
+                "case {case}: ends"
+            );
+            let mid = s + (e - s).rem_euclid(TAU) / 2.0;
+            assert!(
+                near(point(mid), seen((start + end) / 2.0), 100.0),
+                "case {case}: direction"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plane_almost_edge_on_is_seen_edge_on_not_damaged() {
+        // Tilted so far that the plan view is thinner than an ellipse may be.
+        for z in [1e-3, 1e-5, 1e-6, 1e-7, 1e-8, 1e-10] {
+            let normal = [1.0, 0.0, z];
+            let plan = plan_of_arc(normal, [0.0; 3], 5.0, None);
+            assert!(
+                matches!(plan, Plan::Shape(_) | Plan::EdgeOn),
+                "z {z}: {plan:?}"
+            );
+        }
     }
 }
