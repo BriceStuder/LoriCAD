@@ -157,6 +157,7 @@ impl FileFormat for NativeFormat {
             warnings: Vec::new(),
             imported: false,
             measurement_corrected: false,
+            flattened: 0,
         })
     }
 

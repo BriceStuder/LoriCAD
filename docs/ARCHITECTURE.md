@@ -251,7 +251,11 @@ Rules that follow:
   readers call the module directly; the DWG reader (`loricad-dwg`, which depends on
   nothing) hands over `Shape::TiltedArc` and `Shape::TiltedEllipse` with the raw
   extrusion and `loricad-files/src/dwg/convert.rs` projects them. Nothing keeps the
-  original heights, so saving the drawing writes it flat. Not handled: see "Files" in
+  original heights, so saving the drawing writes it flat. `Loaded::flattened` counts
+  the objects shown from above; the app keeps it as `Doc::flattened_on_open`, and
+  Export DXF to the very file such a drawing was imported from asks first ("Export
+  over the original?", `AppState::export_over`) because that is the one way to lose
+  the heights from the file itself. Not handled: see "Files" in
   `docs/parking_lot.md`.
 - **DXF** (`loricad-files/src/dxf/`) is an exchange format, so it is treated as one:
   opening a `.dxf` is an *import* (a new unsaved drawing with no file of its

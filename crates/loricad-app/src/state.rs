@@ -29,6 +29,9 @@ pub struct Doc {
     pub path: Option<PathBuf>,
     /// Access to the source file, including an imported drawing's origin.
     pub(crate) file_access: Option<crate::drawing_access::Access>,
+    /// Objects of an imported file that were shown from above, their heights
+    /// lost (`Loaded::flattened`); zero for any other drawing.
+    pub(crate) flattened_on_open: usize,
     pub session: Session,
     pub view: View,
     pub dynamic_input: crate::dynamic_input::DynamicInputState,
@@ -65,6 +68,7 @@ impl Doc {
             title,
             path: None,
             file_access: None,
+            flattened_on_open: 0,
             session,
             view: View::default(),
             dynamic_input: Default::default(),
