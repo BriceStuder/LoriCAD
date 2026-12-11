@@ -31,6 +31,7 @@ use std::collections::HashMap;
 
 use egui::{vec2, Frame, Margin, Rect, Sense, Ui};
 
+mod band;
 mod buttons;
 mod collapse;
 mod panel;
@@ -60,7 +61,7 @@ pub(super) const SMALL_PAD: f32 = 4.0;
 pub(super) const SMALL_GAP: f32 = 5.0;
 pub(super) const SMALL_END: f32 = 6.0;
 pub(super) const LABEL_SIZE: f32 = 11.5;
-const PANEL_TITLE_H: f32 = 15.0;
+pub(super) const PANEL_TITLE_H: f32 = 15.0;
 /// Side of an icon-only button in a panel flyout.
 pub(super) const FLY_BTN: f32 = 26.0;
 
@@ -328,10 +329,19 @@ impl Ribbon {
         }
         Frame::new()
             .fill(c.ribbon_bg)
-            .inner_margin(Margin::symmetric(6, 4))
+            .inner_margin(Margin {
+                left: 6,
+                right: 6,
+                top: band::TOP_MARGIN,
+                bottom: 0,
+            })
             .show(ui, |ui| {
+                let left = ui.max_rect().left() - 6.0;
+                let right = ui.max_rect().right() + 6.0;
                 ui.set_min_width(ui.available_width());
-                ui.horizontal_top(|ui| {
+                // Painted under the panels: one strip for every panel's name.
+                let fill = ui.painter().add(egui::Shape::Noop);
+                let row = ui.horizontal_top(|ui| {
                     for (index, panel) in tab.panels.iter().enumerate() {
                         let id = (state.active_tab, index);
                         let height = if collapsed[index] {
@@ -342,16 +352,27 @@ impl Ribbon {
                                 panel::panel_body(ui, &cx, panel, id, state, &mut out.slots);
                             let width = ui.next_widget_position().x - start + collapse::DIVIDER_W;
                             // Kept as the panel needs it, without the spare.
-                            let grown = if stretches(panel) { cx.spare } else { 0.0 };
+                            let grown = if collapse::stretches(panel) {
+                                cx.spare
+                            } else {
+                                0.0
+                            };
                             state.widths.insert((tab.title, panel.title), width - grown);
                             if hit.is_some() {
                                 out.clicked = hit;
                             }
                             height
                         };
-                        divider(ui, c.divider, height);
+                        band::divider(ui, c.divider, height);
                     }
                 });
+                band::paint(
+                    ui,
+                    fill,
+                    row.response.rect,
+                    (left, right),
+                    c.ribbon_caption(),
+                );
             });
         // Dark edge under the ribbon, as in AutoCAD.
         let (edge, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
@@ -385,7 +406,7 @@ impl Ribbon {
             let width = match state.widths.get(&key) {
                 Some(width) => *width,
                 None => {
-                    let width = measure(ui, cx, panel, (state.active_tab, index), state);
+                    let width = collapse::measure(ui, cx, panel, (state.active_tab, index), state);
                     state.widths.insert(key, width);
                     width
                 }
@@ -405,40 +426,4 @@ impl Ribbon {
             .sum();
         (collapsed, used)
     }
-}
-
-/// Whether `panel` holds a [`Column::Stretch`].
-fn stretches(panel: &Panel) -> bool {
-    panel
-        .columns
-        .iter()
-        .any(|c| matches!(c, Column::Stretch { .. }))
-}
-
-/// How wide `panel` is when whole, found by drawing it where it cannot be
-/// seen.
-fn measure(ui: &mut Ui, cx: &Ctx, panel: &Panel, id: (usize, usize), state: &RibbonState) -> f32 {
-    let room = Rect::from_min_size(ui.cursor().min, vec2(4000.0, 400.0));
-    let mut hidden = ui.new_child(
-        egui::UiBuilder::new()
-            .id_salt(("ribbon_measure", panel.title))
-            .max_rect(room)
-            .layout(egui::Layout::left_to_right(egui::Align::Min))
-            .invisible(),
-    );
-    let mut scratch = RibbonState {
-        split_picks: state.split_picks.clone(),
-        ..RibbonState::default()
-    };
-    let cx = Ctx { spare: 0.0, ..*cx };
-    panel::panel_body(&mut hidden, &cx, panel, id, &mut scratch, &mut Vec::new());
-    hidden.min_rect().width() + collapse::DIVIDER_W
-}
-
-/// The line after a panel, as tall as the panel.
-fn divider(ui: &mut Ui, color: egui::Color32, height: f32) {
-    ui.add_space(4.0);
-    let (rect, _) = ui.allocate_exact_size(vec2(1.0, height), Sense::hover());
-    ui.painter().rect_filled(rect, 0.0, color);
-    ui.add_space(4.0);
 }
