@@ -205,12 +205,19 @@ impl Window {
                 self.status = said;
                 self.go(Place::Mine(folder));
             }
-            Err(said) => {
+            Err(NotImported(said)) => {
                 self.status = said;
                 self.import = Some(draft);
             }
         }
     }
+}
+
+/// Why nothing was imported, as said in the status line.
+struct NotImported(String);
+
+fn not_imported(error: impl std::fmt::Display) -> NotImported {
+    NotImported(error.to_string())
 }
 
 /// Imports the ticked blocks; says what was done, or why nothing was.
@@ -219,7 +226,7 @@ fn import_blocks(
     folder: &str,
     into: &str,
     env: &Env,
-) -> Result<String, String> {
+) -> Result<String, NotImported> {
     let ids: Vec<_> = draft
         .candidates
         .iter()
@@ -227,10 +234,10 @@ fn import_blocks(
         .map(|(c, _)| c.id)
         .collect();
     let Some(drawing) = draft.drawing.as_ref().filter(|_| !ids.is_empty()) else {
-        return Err(t!("Tick the blocks to import.").into_owned());
+        return Err(NotImported(t!("Tick the blocks to import.").into_owned()));
     };
     let in_unit = match draft.unit {
-        Some(unit) => Some(in_unit(drawing, unit).map_err(|error| error.to_string())?),
+        Some(unit) => Some(in_unit(drawing, unit).map_err(not_imported)?),
         None => None,
     };
     let drawing = in_unit.as_ref().unwrap_or(drawing);
@@ -240,7 +247,7 @@ fn import_blocks(
         .with(|lib| lib.import(drawing, &ids, folder, policy, now()));
     let report = match result {
         Ok(Ok(report)) => report,
-        Ok(Err(error)) | Err(error) => return Err(error.to_string()),
+        Ok(Err(error)) | Err(error) => return Err(not_imported(error)),
     };
     let added = report.added.len();
     let mut said = if added == 1 {
@@ -271,15 +278,15 @@ fn import_whole(
     folder: &str,
     into: &str,
     env: &Env,
-) -> Result<String, String> {
+) -> Result<String, NotImported> {
     let Some((file, _)) = &draft.whole else {
-        return Err(t!("The file has nothing in model space.").into_owned());
+        return Err(NotImported(t!("The file has nothing in model space.").into_owned()));
     };
     let mut file = file.clone();
     file.set_name(draft.name.trim())
-        .map_err(|error| error.to_string())?;
+        .map_err(not_imported)?;
     if let Some(unit) = draft.unit {
-        file.set_unit(unit).map_err(|error| error.to_string())?;
+        file.set_unit(unit).map_err(not_imported)?;
     }
     let policy = draft.taken.policy();
     let result = env
@@ -289,6 +296,6 @@ fn import_whole(
         Ok(Ok(name)) => {
             Ok(t!("Imported %{name} into %{into}.", name = name, into = into).into_owned())
         }
-        Ok(Err(error)) | Err(error) => Err(error.to_string()),
+        Ok(Err(error)) | Err(error) => Err(not_imported(error)),
     }
 }
