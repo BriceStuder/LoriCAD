@@ -280,11 +280,12 @@ fn import_whole(
     env: &Env,
 ) -> Result<String, NotImported> {
     let Some((file, _)) = &draft.whole else {
-        return Err(NotImported(t!("The file has nothing in model space.").into_owned()));
+        return Err(NotImported(
+            t!("The file has nothing in model space.").into_owned(),
+        ));
     };
     let mut file = file.clone();
-    file.set_name(draft.name.trim())
-        .map_err(not_imported)?;
+    file.set_name(draft.name.trim()).map_err(not_imported)?;
     if let Some(unit) = draft.unit {
         file.set_unit(unit).map_err(not_imported)?;
     }
