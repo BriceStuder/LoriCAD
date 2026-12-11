@@ -1,10 +1,10 @@
 //! The middle of the window: the blocks of the chosen place, as thumbnails or
 //! a list, with the bar for typing a name above them.
 
-use eframe::egui;
+use eframe::egui::{self, Align2};
 use loricad_content::blocks_payload::folder;
 use loricad_content::library::BlockInfo;
-use loricad_ui::{icons, Theme};
+use loricad_ui::{icon_set, icons, Theme};
 
 use super::actions::Action;
 use super::block_menu::library_menu;
@@ -355,16 +355,8 @@ pub(super) fn tile(
             paint(painter, area.shrink(3.0), c.text);
         }
         Picture::Folder => {
-            // The folder icon of the tree, not an emoji: the app's fonts
-            // have none, and it showed as a stack of bars.
-            loricad_ui::icon_set::paint(
-                painter,
-                area.center(),
-                egui::Align2::CENTER_CENTER,
-                icons::CONTENT_FOLDER,
-                40.0,
-                c.text_weak,
-            );
+            let (at, weak) = (area.center(), c.text_weak);
+            icon_set::paint(painter, at, Align2::CENTER_CENTER, icons::CONTENT_FOLDER, 40.0, weak);
         }
         Picture::Empty | Picture::Pending => {
             painter.rect_filled(area, 2.0, c.canvas_bg);
