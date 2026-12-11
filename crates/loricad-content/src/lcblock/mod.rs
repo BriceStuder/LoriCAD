@@ -28,7 +28,9 @@ use crate::blocks_payload::{BlockUuid, BlocksPackage, Entry, PayloadError};
 use crate::envelope::strict_json::{self, JsonError};
 
 pub use dxf::DxfBlock;
-pub use from_file::{read_file_block, FileBlock, FILE_EXTENSIONS};
+pub use from_file::{
+    read_file_block, read_for_import, FileBlock, FileImport, FILE_EXTENSIONS, IMPORT_EXTENSIONS,
+};
 
 pub const FORMAT: &str = "lcblock";
 /// 0 is the development phase: see the module notes.

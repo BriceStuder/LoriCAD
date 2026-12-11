@@ -161,3 +161,16 @@ pub fn choice<T: PartialEq + Copy>(
         }
     });
 }
+
+/// A tick in a round badge, centred on `at`: the mark of a ticked item in an
+/// import window (the interface font has no tick character).
+pub(super) fn paint_tick(painter: &egui::Painter, at: egui::Pos2, theme: &Theme) {
+    painter.circle_filled(at, 8.0, theme.colors.accent);
+    let stroke = egui::Stroke::new(2.0_f32, egui::Color32::WHITE);
+    let points = vec![
+        at + egui::vec2(-4.0, 0.0),
+        at + egui::vec2(-1.0, 3.0),
+        at + egui::vec2(4.0, -3.0),
+    ];
+    painter.add(egui::Shape::line(points, stroke));
+}
