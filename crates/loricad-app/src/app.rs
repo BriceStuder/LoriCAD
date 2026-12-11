@@ -77,6 +77,8 @@ mod unit_status;
 mod units_compass;
 mod units_dialog;
 mod update_notice;
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+mod window_drag;
 mod xref_attach_dialog;
 
 use eframe::egui;

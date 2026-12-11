@@ -156,8 +156,8 @@ impl LoriCADApp {
                         if drag.double_clicked() {
                             let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
                             ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
-                        } else if drag.drag_started_by(egui::PointerButton::Primary) {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                        } else {
+                            super::window_drag::carry(ctx, &drag);
                         }
                     }
                 }
