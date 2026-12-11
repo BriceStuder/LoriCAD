@@ -22,6 +22,7 @@ use super::contents::{tile, Picture};
 use super::import::{ImportDraft, ImportMode, ImportTaken};
 use super::list::{list_header, list_row, list_widths};
 use super::thumbnails::Thumbnails;
+use super::unit_menu::unit_choice;
 use super::{Env, View, Window};
 
 impl Window {
@@ -335,6 +336,9 @@ fn settings(
                     ui.colored_label(egui::Color32::LIGHT_RED, problem.to_string());
                 }
             });
+            ui.end_row();
+            ui.label(t!("Unit"));
+            unit_choice(ui, draft);
             ui.end_row();
             ui.label(t!("A name the library has"));
             ui.horizontal(|ui| {

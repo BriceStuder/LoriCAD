@@ -4,6 +4,8 @@ use super::*;
 use crate::library_cmd_tests::{app_with_library, drawing_with_box};
 use crate::state::AppState;
 
+mod unit;
+
 /// Saves the drawing of `state` as a `.lcad` file in `dir`.
 fn save_drawing(state: &AppState, dir: &std::path::Path, name: &str) -> std::path::PathBuf {
     let path = dir.join(name);

@@ -5,9 +5,9 @@
 //! "Insert a block from a file" reads it). The window is `import_window.rs`.
 
 use loricad_content::blocks_payload::folder;
-use loricad_content::lcblock::{BlockFile, FileImport};
+use loricad_content::lcblock::{in_unit, BlockFile, FileImport};
 use loricad_content::library::{importable, Candidate, NameTaken};
-use loricad_core::Document;
+use loricad_core::{Document, InsertUnits};
 
 use super::{Env, Place, View, Window};
 use crate::content_library::now;
@@ -75,6 +75,8 @@ pub struct ImportDraft {
     /// Where the whole file goes: the folder the window was showing.
     pub(super) whole_folder: String,
     pub(super) taken: ImportTaken,
+    /// The unit the blocks are put in; none keeps the file's.
+    pub(super) unit: Option<InsertUnits>,
     /// Words that narrow the blocks shown (not what is imported).
     pub(super) search: String,
     pub(super) view: View,
@@ -86,6 +88,27 @@ impl ImportDraft {
         match self.mode {
             ImportMode::Blocks => &mut self.blocks_folder,
             ImportMode::Whole => &mut self.whole_folder,
+        }
+    }
+
+    /// The unit the chosen way brings from the file, or none when the
+    /// blocks offered are not all in the same one.
+    pub(super) fn file_unit(&self) -> Option<InsertUnits> {
+        match self.mode {
+            ImportMode::Whole => self
+                .whole
+                .as_ref()
+                .and_then(|(f, _)| f.definition())
+                .map(|d| d.unit),
+            ImportMode::Blocks => {
+                let drawing = self.drawing.as_ref()?;
+                let mut units = self
+                    .candidates
+                    .iter()
+                    .filter_map(|(c, _)| drawing.block(c.id).map(|b| b.unit));
+                let first = units.next()?;
+                units.all(|u| u == first).then_some(first)
+            }
         }
     }
 
@@ -155,6 +178,7 @@ impl Window {
             blocks_folder,
             whole_folder,
             taken: ImportTaken::default(),
+            unit: None,
             search: String::new(),
             view: View::Grid,
         });
@@ -205,6 +229,11 @@ fn import_blocks(
     let Some(drawing) = draft.drawing.as_ref().filter(|_| !ids.is_empty()) else {
         return Err(t!("Tick the blocks to import.").into_owned());
     };
+    let in_unit = match draft.unit {
+        Some(unit) => Some(in_unit(drawing, unit).map_err(|error| error.to_string())?),
+        None => None,
+    };
+    let drawing = in_unit.as_ref().unwrap_or(drawing);
     let policy = draft.taken.policy();
     let result = env
         .library
@@ -249,6 +278,9 @@ fn import_whole(
     let mut file = file.clone();
     file.set_name(draft.name.trim())
         .map_err(|error| error.to_string())?;
+    if let Some(unit) = draft.unit {
+        file.set_unit(unit).map_err(|error| error.to_string())?;
+    }
     let policy = draft.taken.policy();
     let result = env
         .library

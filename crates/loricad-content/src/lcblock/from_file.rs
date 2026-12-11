@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use loricad_core::{BlockId, Document, Point};
+use loricad_core::{BlockId, Document, InsertUnits, Point};
 use loricad_files::{DxfFormat, FileFormat, Loaded};
 
 use super::{BlockFile, LcblockError, EXTENSION, MAX_BYTES};
@@ -91,6 +91,30 @@ pub struct FileImport {
 
 /// The kinds of file the Content Manager imports blocks from.
 pub const IMPORT_EXTENSIONS: &[&str] = &["dxf", "dwg", "lcad", EXTENSION];
+
+/// `doc` with every block in `unit`: for an import that says what unit the
+/// file was drawn in, the blocks it nests included, so they keep their size
+/// inside the others.
+pub fn in_unit(doc: &Document, unit: InsertUnits) -> Result<Document, LcblockError> {
+    let mut doc = doc.clone();
+    let ids: Vec<BlockId> = doc.blocks().iter().map(|b| b.id).collect();
+    for id in ids {
+        let Some(def) = doc.block(id).filter(|d| d.unit != unit) else {
+            continue;
+        };
+        let mut def = (**def).clone();
+        def.unit = unit;
+        // Redefined, so the inserts that hold the block hold the new one.
+        let change = doc
+            .redefined_blocks(def)
+            .map_err(|why| LcblockError::Refused(why.to_owned()))?;
+        doc.set_blocks(change.blocks);
+        for (object, entity) in change.objects {
+            doc.replace(object, entity);
+        }
+    }
+    Ok(doc)
+}
 
 /// Reads `path` for the Content Manager's import. Unlike `read_file_block`, a
 /// DXF of any size is read: its blocks may be small even when it is not.

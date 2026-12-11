@@ -4029,6 +4029,8 @@
 "Import from %{file}": "Importer depuis %{file}"
 "The blocks it holds (%{count}), to choose from": "Les blocs qu'il contient (%{count}), au choix"
 "The whole file, as one block": "Le fichier entier, comme un seul bloc"
+"As in the file (%{unit})": "Comme dans le fichier (%{unit})"
+"As in the file (each block its own)": "Comme dans le fichier (chaque bloc la sienne)"
 "The file holds no blocks.": "Le fichier ne contient aucun bloc."
 "The file has nothing in model space.": "Le fichier n'a rien dans l'espace objet."
 "%{objects}, and 1 block in it": "%{objects}, et 1 bloc imbriqué"
