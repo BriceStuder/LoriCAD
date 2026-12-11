@@ -67,7 +67,7 @@ pub trait ShelfKind: 'static {
 /// The words that name a kind, as English keys (`key!`), translated where
 /// they are shown. `%{...}` parts are filled in by [`fill`].
 pub struct Words {
-    /// Above the kind's part of the tree.
+    /// The kind's tab.
     pub heading: &'static str,
     pub mine: &'static str,
     pub built_in: &'static str,
