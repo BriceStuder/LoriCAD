@@ -200,6 +200,16 @@ pub fn plan_of_ellipse(
     )
 }
 
+/// For an extrusion along the Z axis, whether it points down (so the entity's
+/// own X axis is the drawing's mirrored); `None` for a tilted one.
+pub fn mirrored(normal: [f64; 3]) -> Option<bool> {
+    let length = normal.iter().map(|v| v * v).sum::<f64>().sqrt();
+    let along = length > 0.0
+        && normal[0].abs() <= AXIS_TOLERANCE * length
+        && normal[1].abs() <= AXIS_TOLERANCE * length;
+    along.then_some(normal[2] < 0.0)
+}
+
 /// Whether an entity with this extrusion and height lies in the drawing
 /// plane, so that seeing it from above changes nothing but, for a downward
 /// extrusion, its mirroring.
