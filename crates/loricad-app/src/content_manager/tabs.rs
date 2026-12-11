@@ -6,7 +6,7 @@
 //! to the place last shown in it.
 
 use eframe::egui;
-use loricad_ui::{key, widgets, Theme};
+use loricad_ui::{key, Theme};
 
 use super::actions::Action;
 use loricad_core::linetype::LinetypeDef;
@@ -71,12 +71,17 @@ impl Visited {
 }
 
 impl Window {
-    /// The tabs; a click on another one asks to go to its last place.
+    /// The tabs, drawn as the Blocks palette's are; a click on another one
+    /// asks to go to its last place.
     pub(super) fn tab_row(&self, ui: &mut egui::Ui, theme: &Theme, actions: &mut Vec<Action>) {
-        let mut chosen = Tab::of(&self.place).index();
-        if widgets::tab_strip(ui, theme, &mut chosen, &LABELS) {
-            let tab = TABS.get(chosen).copied().unwrap_or(Tab::Blocks);
-            actions.push(Action::Go(self.visited.target(tab)));
+        let shown = Tab::of(&self.place);
+        let mut chosen = shown;
+        let options: Vec<(Tab, &str)> = TABS.into_iter().zip(LABELS).collect();
+        ui.add_space(2.0);
+        super::chrome::choice(ui, theme, &mut chosen, &options);
+        ui.add_space(2.0);
+        if chosen != shown {
+            actions.push(Action::Go(self.visited.target(chosen)));
         }
     }
 
