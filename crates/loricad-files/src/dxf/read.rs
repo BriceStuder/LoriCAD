@@ -168,6 +168,11 @@ struct Importer {
     layers: HashMap<String, LayerId>,
     skipped: BTreeMap<String, usize>,
     damaged: usize,
+    /// Objects kept as seen from above: at a height, in a tilted plane, or
+    /// with points at different heights.
+    flattened: usize,
+    /// A vertex of the open POLYLINE has a height.
+    vertex_lifted: bool,
     paper_space: usize,
     /// Objects with group 60 set to 1, which the file hides.
     invisible: usize,
@@ -274,11 +279,14 @@ impl Importer {
                     let on_curve = record.int(70).unwrap_or(0) & 16 == 0;
                     if let (true, Some(vertex)) = (on_curve, polyline::vertex(record)) {
                         vertices.push(vertex);
+                        self.vertex_lifted |= Self::lifted(record, &[30]);
                     }
                 }
             }
             "SEQEND" => {
                 if let Some((header, vertices)) = open.take() {
+                    let lifted = std::mem::take(&mut self.vertex_lifted);
+                    self.flattened += usize::from(lifted || Self::lifted(header, &[30]));
                     let closed = header.int(70).unwrap_or(0) & 1 != 0;
                     let default = polyline::header_widths(header);
                     self.polyline(header, &vertices, default, closed);
@@ -297,6 +305,7 @@ impl Importer {
             "DIMENSION" => self.dimension(record),
             "INSERT" => self.insert(record),
             "LWPOLYLINE" => {
+                self.flattened += usize::from(Self::lifted(record, &[38]));
                 let (vertices, constant) = polyline::lw_vertices(record);
                 let closed = record.int(70).unwrap_or(0) & 1 != 0;
                 self.polyline(record, &vertices, (constant, constant), closed);
