@@ -13,6 +13,7 @@ use loricad_core::{Bounds, LayoutId, Viewport, ViewportId};
 
 use super::*;
 
+mod order;
 mod window;
 pub(super) use window::Window;
 
@@ -336,8 +337,7 @@ impl View {
         let active = self.space.viewport();
         let live = self.camera;
         let none = BTreeSet::new();
-        let viewports = document.viewports(layout.id);
-        for (id, vp) in viewports.into_iter().filter(|(_, v)| v.is_valid()) {
+        for (id, vp) in order::viewports_in_paint_order(document, layout.id) {
             let is_active = active == Some(id);
             let (window, outline) = self.on_screen(document, layout.id, vp, rect);
             let frame = match (is_active, &self.clip) {
