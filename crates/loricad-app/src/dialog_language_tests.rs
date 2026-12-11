@@ -53,6 +53,7 @@ const MARKED: &[&str] = &[
     "content_manager/drawing",
     "content_manager/filter",
     "content_manager/import",
+    "content_manager/import_window",
     "content_manager/linetype_drawing",
     "content_manager/linetypes",
     "content_manager/list",

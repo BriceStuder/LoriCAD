@@ -38,10 +38,6 @@ impl Window {
             });
             return;
         }
-        if self.import.is_some() {
-            self.import_panel(ui, actions);
-            return;
-        }
         ui.add_space(2.0);
         ui.horizontal(|ui| {
             ui.label(
