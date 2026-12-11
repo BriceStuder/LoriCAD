@@ -8,18 +8,22 @@
 //! but not into its outline is drawn after it. Where they truly overlap the
 //! stack order stays: the higher one is drawn last.
 
-use loricad_core::{Bounds, Document, Layout, Point, Viewport};
+use loricad_core::{Bounds, Document, LayoutId, Point, Viewport, ViewportId};
 
 /// The valid viewports of `layout` in the order they are drawn.
-pub(super) fn viewports_in_paint_order<'a>(
+pub(super) fn viewports_in_paint_order(
     document: &Document,
-    layout: &'a Layout,
-) -> Vec<&'a Viewport> {
-    let valid: Vec<&Viewport> = layout.viewports.iter().filter(|v| v.is_valid()).collect();
+    layout: LayoutId,
+) -> Vec<(ViewportId, &Viewport)> {
+    let valid: Vec<(ViewportId, &Viewport)> = document
+        .viewports(layout)
+        .into_iter()
+        .filter(|(_, v)| v.is_valid())
+        .collect();
     let placed: Vec<Placed> = valid
         .iter()
-        .map(|vp| {
-            let (window, outline) = document.viewport_window(layout.id, vp);
+        .map(|(_, vp)| {
+            let (window, outline) = document.viewport_window(layout, vp);
             Placed {
                 frame: window.paper_bounds(),
                 // A viewport that is off draws nothing, so covers nothing.
