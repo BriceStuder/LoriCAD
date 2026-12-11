@@ -74,6 +74,7 @@ const MARKED: &[&str] = &[
     "content_manager/shelf/run",
     "content_manager/shelf/tree",
     "content_manager/shelf/words",
+    "content_manager/tabs",
     "content_manager/toolbar",
     "content_manager/tree",
     "content_manager/unit_menu",
