@@ -5,7 +5,8 @@
 //! box of its outline and the part of the box outside the outline is then
 //! painted over in the paper's colour. Text, hatches and pictures are so cut
 //! exactly at the outline. A viewport lower in the stack that shows under
-//! that part of the box is covered too.
+//! that part of the box without reaching the outline is drawn after it
+//! (`order.rs`), so it is not covered; one that truly overlaps is.
 
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
 use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind};
