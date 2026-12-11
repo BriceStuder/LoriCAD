@@ -234,6 +234,29 @@ Rules that follow:
   1 GiB limit are refused before they are read. Its limits (`DwgLimits`) bound
   what a read allocates; one object may be as large as a section (512 MiB),
   since it is read in place and its size allocates nothing.
+- **Seen from above (3D data in an imported file).** LoriCAD is 2D and keeps no Z. Import
+  shows every object as it looks in plan view, so the drawing matches what a CAD
+  program shows from above, and says so once: "Flattened N objects that sat above,
+  below or tilted off the drawing plane." (the same sentence for DXF and DWG). The
+  geometry is `loricad_core::extrusion` (pure, tested): a circle or arc with a -Z
+  extrusion is mirrored in X; one in a tilted plane becomes an ellipse or elliptical
+  arc (conjugate semi-diameters turned into major and minor axes); DXF polylines and
+  block references follow the same rule for a -Z extrusion (a polyline mirrors in X and
+  its bulges turn round; a reference's point, rotation and X scale change sign), and in
+  a tilted plane a straight polyline is projected while one with arcs, or a reference,
+  is skipped by name; `plan_of_ellipse`
+  does the same for an ellipse, whatever its extrusion. A plane seen edge-on has no
+  plan shape and is skipped with its own message. Lines, 3D polylines and the control
+  points of a spline lose their heights (exact for a B-spline, rational or not). DXF
+  readers call the module directly; the DWG reader (`loricad-dwg`, which depends on
+  nothing) hands over `Shape::TiltedArc` and `Shape::TiltedEllipse` with the raw
+  extrusion and `loricad-files/src/dwg/convert.rs` projects them. Nothing keeps the
+  original heights, so saving the drawing writes it flat. `Loaded::flattened` counts
+  the objects shown from above; the app keeps it as `Doc::flattened_on_open`, and
+  Export DXF to the very file such a drawing was imported from asks first ("Export
+  over the original?", `AppState::export_over`) because that is the one way to lose
+  the heights from the file itself. Not handled: see "Files" in
+  `docs/parking_lot.md`.
 - **DXF** (`loricad-files/src/dxf/`) is an exchange format, so it is treated as one:
   opening a `.dxf` is an *import* (a new unsaved drawing with no file of its
   own, so Save asks for an `.lcad` name) and `file.export_dxf` writes a copy
@@ -242,7 +265,7 @@ Rules that follow:
   layer frozen/locked flags and cannot report what it skipped.
   - *Reading* takes any ASCII DXF version: lines, circles, arcs, splines (see
     "Splines"), ellipses (in any group order; a -Z extrusion runs the parameters the other way, a
-    tilted one is skipped), lightweight and old-style polylines (with their bulges as arc segments), layers (colour, true colour, linetype, lineweight,
+    tilted one is shown as seen from above, see "Seen from above"), lightweight and old-style polylines (with their bulges as arc segments), layers (colour, true colour, linetype, lineweight,
     on/frozen/locked), entity colour, linetype and lineweight. ARC entities
     stay arcs and polyline bulges stay bulges. Layouts and their viewports and sheet objects come in too (see "Layouts"), and named blocks with their references (see "Blocks"); hatches (see "Hatches"); everything else (text, dimensions)
     is skipped and counted in a warning shown in the command line. Files over 1 GiB are refused before
