@@ -412,6 +412,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
     importer.document.finish_bulk_load();
     Ok(Loaded {
         warnings,
+        flattened: importer.flattened,
         document: importer.document,
         imported: true,
         measurement_corrected,

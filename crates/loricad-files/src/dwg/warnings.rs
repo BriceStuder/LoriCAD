@@ -96,6 +96,16 @@ fn degraded(how: Degradation, count: u64) -> String {
     }
 }
 
+/// How many objects the report says were shown from above.
+pub(super) fn flattened(report: &ImportReport) -> usize {
+    let count = report
+        .degraded
+        .get(&Degradation::ElevationFlattened)
+        .copied()
+        .unwrap_or(0);
+    usize::try_from(count).unwrap_or(usize::MAX)
+}
+
 /// The sentences for a report: what was skipped, then what was changed.
 pub(super) fn words(report: &ImportReport) -> Vec<String> {
     let mut out = Vec::new();

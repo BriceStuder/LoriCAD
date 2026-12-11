@@ -26,6 +26,9 @@ pub struct FileOpens {
     pub(crate) holder: Option<(PathBuf, Option<String>)>,
     /// Large files waiting for the user to say whether to open them.
     pub(crate) large: Vec<crate::large_file::LargeOpen>,
+    /// A DXF export that would overwrite the file a flattened drawing was
+    /// imported from, waiting for the user to say whether to go on.
+    pub(crate) export_over: Option<PathBuf>,
 }
 
 /// What an opened drawing's unit calls for: a `MEASUREMENT` that was put
@@ -134,6 +137,24 @@ impl AppState {
         self.opens.holder.as_ref().and_then(|(_, who)| who.clone())
     }
 
+    /// The file a DXF export would overwrite, if the user is being asked.
+    pub(crate) fn export_over(&self) -> Option<&Path> {
+        self.opens.export_over.as_deref()
+    }
+
+    /// The answer to the question about overwriting the source of a
+    /// flattened drawing: go on with the export, or leave it.
+    pub(crate) fn answer_export_over(&mut self, go_on: bool) {
+        let Some(path) = self.opens.export_over.take() else {
+            return;
+        };
+        if go_on {
+            self.begin_export(&path);
+        } else {
+            self.tell(key!("Export cancelled.").to_owned());
+        }
+    }
+
     pub(crate) fn answer_read_only_open(&mut self, open: bool) {
         let Some(path) = self.opens.read_only.pop_front() else {
             return;
@@ -192,9 +213,11 @@ impl AppState {
             // An exchange format (DXF, DWG): it opens as a new drawing that
             // has no file of its own yet, so it counts as unsaved.
             let objects = loaded.document.len();
+            let flattened = loaded.flattened;
             let session = Session::recovered(loaded.document);
             let doc = self.install_document(title, session);
             doc.file_access = Some(access);
+            doc.flattened_on_open = flattened;
             doc.show_as_saved();
             self.commit_recent(path);
             let text = if loaded.warnings.is_empty() {
@@ -244,6 +267,7 @@ mod tests {
             warnings: Vec::new(),
             imported: true,
             measurement_corrected,
+            flattened: 0,
         }
     }
 
