@@ -57,6 +57,10 @@ pub struct Words {
     pub id: &'static str,
 }
 
+/// A word a kind never shows: its Built-in place, or its import, for a kind
+/// without them.
+pub const UNUSED: &str = "";
+
 /// The translation of `key` with each `%{name}` replaced.
 pub fn fill(key: &str, values: &[(&str, &str)]) -> String {
     let mut text = tr(key).into_owned();

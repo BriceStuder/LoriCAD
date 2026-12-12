@@ -6,8 +6,9 @@ use loricad_ui::{icons, Theme};
 
 use super::actions::{self, Action};
 use super::chrome;
+use super::kinds::Shelves;
 use super::patterns::{PatternAction, PatternPlace, PatternSnap};
-use super::shelf::{ShelfAction, ShelfKind, ShelfPlace, ShelfSnap};
+use super::shelf::ShelfPlace;
 use super::snapshot::Snapshot;
 use super::{Place, View, Window};
 use loricad_ui::i18n::tr;
@@ -20,29 +21,28 @@ impl Window {
         ui: &mut egui::Ui,
         theme: &Theme,
         units: &[loricad_core::InsertUnits],
+        shelves: Option<&Shelves>,
         actions: &mut Vec<Action>,
     ) {
         ui.add_space(2.0);
         ui.horizontal(|ui| {
             // For a kind other than blocks: the search's hint, the Import
-            // button's tip and what it asks for.
-            let kind = match &self.place {
-                Place::Patterns(_) => Some((
-                    key!("Search patterns"),
-                    key!("Add hatch patterns from a .pat file"),
-                    Action::Pattern(PatternAction::PickFile),
-                )),
-                Place::Linetypes(_) => {
-                    let words = &super::Linetypes::WORDS;
-                    let pick = Action::Linetype(ShelfAction::PickFile);
-                    Some((words.search, words.import_tip, pick))
-                }
+            // button's tip and what it asks for, and whether it has pictures.
+            let kind = match (&self.place, shelves) {
+                (Place::Patterns(_), _) => Some(super::kinds::Bar {
+                    search: key!("Search patterns"),
+                    import: Some((
+                        key!("Add hatch patterns from a .pat file"),
+                        Action::Pattern(PatternAction::PickFile),
+                    )),
+                    pictures: true,
+                }),
+                (_, Some(shown)) => Some(shown.bar()),
                 _ => None,
             };
-            let up = match &self.place {
-                Place::Mine(p)
-                | Place::Patterns(PatternPlace::Mine(p))
-                | Place::Linetypes(ShelfPlace::Mine(p)) => !p.is_empty(),
+            let up = match (&self.place, self.place.shelf()) {
+                (Place::Mine(p) | Place::Patterns(PatternPlace::Mine(p)), _)
+                | (_, Some(ShelfPlace::Mine(p))) => !p.is_empty(),
                 _ => false,
             };
             let nav = [
@@ -68,7 +68,7 @@ impl Window {
             ui.add_space(6.0);
             ui.allocate_ui(egui::vec2(240.0, 24.0), |ui| {
                 let hint = match &kind {
-                    Some((search, _, _)) => tr(search),
+                    Some(bar) => tr(bar.search),
                     None => t!("Search blocks"),
                 };
                 loricad_ui::widgets::text_field(ui, theme, &mut self.search, &hint);
@@ -77,9 +77,11 @@ impl Window {
                 self.filter.menu(ui, theme, units);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if let Some((_, tip, pick)) = &kind {
-                    if ui.button(t!("Import")).on_hover_text(tr(tip)).clicked() {
-                        actions.push(pick.clone());
+                if let Some(bar) = &kind {
+                    if let Some((tip, pick)) = &bar.import {
+                        if ui.button(t!("Import")).on_hover_text(tr(tip)).clicked() {
+                            actions.push(pick.clone());
+                        }
                     }
                 } else {
                     import_menu(ui, actions);
@@ -93,6 +95,9 @@ impl Window {
                         .clicked()
                 {
                     actions.push(Action::AddObjects);
+                }
+                if kind.as_ref().is_some_and(|bar| !bar.pictures) {
+                    return;
                 }
                 ui.add_space(6.0);
                 chrome::segmented(
@@ -114,12 +119,12 @@ impl Window {
         ui: &mut egui::Ui,
         snap: &Snapshot,
         patterns: &PatternSnap,
-        lines: &ShelfSnap<loricad_core::linetype::LinetypeDef>,
+        shelves: Option<&Shelves>,
         actions: &mut Vec<Action>,
     ) {
         ui.horizontal(|ui| {
             if self.pattern_taken_bar(ui, actions)
-                || self.shelf_waiting::<super::Linetypes>(ui, actions)
+                || shelves.is_some_and(|shown| self.shelf_question(ui, shown, actions))
             {
                 return;
             }
@@ -140,17 +145,13 @@ impl Window {
                 if ui.button(t!("Cancel")).clicked() {
                     actions.push(Action::DropOffer);
                 }
-            } else if self.shelf_offer::<super::Linetypes>(ui, actions) {
             } else if self.status.is_empty() {
-                let text = match &self.place {
-                    Place::Patterns(_) => {
+                let text = match (&self.place, shelves) {
+                    (Place::Patterns(_), _) => {
                         let count = patterns.subfolders.len() + patterns.items.len();
                         t!("%{count} items", count = count).into_owned()
                     }
-                    Place::Linetypes(_) => {
-                        let count = lines.subfolders.len() + lines.items.len();
-                        t!("%{count} items", count = count).into_owned()
-                    }
+                    (_, Some(shown)) => t!("%{count} items", count = shown.count()).into_owned(),
                     _ => snap.count_text(self),
                 };
                 ui.weak(text);

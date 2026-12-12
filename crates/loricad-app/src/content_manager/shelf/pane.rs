@@ -9,6 +9,7 @@ use loricad_ui::{icons, key, Theme};
 use rust_i18n::t;
 
 use super::super::actions::Action;
+use super::super::chrome;
 use super::super::contents::{tile, Picture};
 use super::super::list::{empty_state, list_header, list_row, list_widths};
 use super::super::{View, Window};
@@ -38,6 +39,12 @@ impl Window {
         }
         ui.add_space(2.0);
         ui.horizontal(|ui| {
+            if let (ShelfPlace::Drawing, Some((_, tip))) = (place, K::MANAGER) {
+                let icon = K::WORDS.icon;
+                if chrome::icon_button(ui, theme, icon, false, true, tip).clicked() {
+                    actions.push(K::act(ShelfAction::OpenManager));
+                }
+            }
             ui.label(
                 egui::RichText::new(place.title(&K::WORDS))
                     .size(theme.font_size_heading)
@@ -75,7 +82,8 @@ impl Window {
         }
         let chosen = K::state_ref(self).chosen.clone();
         let open = |path: &String| Action::Go(K::wrap(ShelfPlace::Mine(path.clone())));
-        match self.view {
+        let view = if K::PICTURES { self.view } else { View::List };
+        match view {
             View::Grid => {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
@@ -104,7 +112,7 @@ impl Window {
             }
             View::List => {
                 let widths = list_widths(ui);
-                let headings = [key!("Name"), key!("Unit"), key!("Description")];
+                let headings = [key!("Name"), K::FACTS_HEADING, key!("Description")];
                 list_header(ui, theme, widths, headings);
                 for path in &snap.subfolders {
                     let kind = t!("Folder");
@@ -118,7 +126,11 @@ impl Window {
                 }
                 for item in &snap.items {
                     let on = chosen.as_ref() == Some(&item.chosen);
-                    let unit = unit_name(K::metric(&item.def));
+                    let unit = if K::UNITS {
+                        unit_name(K::metric(&item.def))
+                    } else {
+                        K::facts(&item.def)
+                    };
                     let icon = item.favourite.then_some(icons::CONTENT_FAVOURITE);
                     let cells = [item.def.name(), &unit, item.def.description()];
                     let response = list_row(ui, theme, widths, on, cells, icon);

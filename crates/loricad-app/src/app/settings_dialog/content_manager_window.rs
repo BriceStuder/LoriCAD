@@ -89,6 +89,27 @@ impl LoriCADApp {
                     let answer = self.state.load_library_linetype(&name, replace);
                     self.state.command_dialogs.content.linetype_loaded(answer);
                 }
+                Request::Run(id) => self.run(id),
+                Request::LoadTextStyle(name, replace) => {
+                    let answer = self.state.load_library_text_style(&name, replace);
+                    let window = &mut self.state.command_dialogs.content;
+                    window.shelf_loaded::<loricad_content::library::TextStyles>(answer);
+                }
+                Request::LoadDimStyle(name, replace) => {
+                    let answer = self.state.load_library_dim_style(&name, replace);
+                    let window = &mut self.state.command_dialogs.content;
+                    window.shelf_loaded::<loricad_content::library::DimStyles>(answer);
+                }
+                Request::LoadMLeaderStyle(name, replace) => {
+                    let answer = self.state.load_library_mleader_style(&name, replace);
+                    let window = &mut self.state.command_dialogs.content;
+                    window.shelf_loaded::<loricad_content::library::MLeaderStyles>(answer);
+                }
+                Request::LoadTableStyle(name, replace) => {
+                    let answer = self.state.load_library_table_style(&name, replace);
+                    let window = &mut self.state.command_dialogs.content;
+                    window.shelf_loaded::<loricad_content::library::TableStyles>(answer);
+                }
                 Request::Hatch(name) => {
                     let fill = crate::hatch_memory::FillChoice::Named(name.to_uppercase());
                     defaults.hatch.change(|m| {

@@ -39,6 +39,8 @@ pub enum ShelfAction {
     DeleteFolder(String),
     /// Ask for a file to import.
     PickFile,
+    /// Open the kind's own manager.
+    OpenManager,
     RunImport,
     CancelImport,
 }
@@ -78,7 +80,8 @@ impl Window {
                 }
             }
             ShelfAction::Edit(editing) => state.editing = editing,
-            ShelfAction::PickFile => return Some(K::pick_file()),
+            ShelfAction::PickFile => return K::pick_file(),
+            ShelfAction::OpenManager => return K::MANAGER.map(|(id, _)| Request::Run(id)),
             ShelfAction::RunImport => self.run_shelf_import::<K>(env),
             ShelfAction::CancelImport => state.import = None,
             other => {

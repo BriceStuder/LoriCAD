@@ -8,6 +8,11 @@ use loricad_ui::{icon_set, Theme};
 
 const BUTTON: f32 = 24.0;
 
+/// A panel's usual frame with a little room round what is in it.
+pub(super) fn room(ui: &egui::Ui, vertical: i8) -> egui::Frame {
+    egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, vertical))
+}
+
 /// A square icon button, lit while `on`.
 pub fn icon_button(
     ui: &mut egui::Ui,
@@ -134,8 +139,9 @@ pub fn choice<T: PartialEq + Copy>(
     options: &[(T, &str)],
 ) {
     let c = &theme.colors;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 2.0;
+    // Too narrow for them all, the choices go on to another row.
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(2.0, 2.0);
         for (option, text) in options {
             let on = *value == *option;
             let galley = ui.painter().layout_no_wrap(

@@ -26,28 +26,38 @@ use crate::lcblock::BlockFile;
 
 mod capture;
 mod db;
+mod dim_styles;
 mod error;
 mod import;
 mod info;
 mod legacy;
 mod linetypes;
+mod mleader_styles;
 mod organise;
 mod patterns;
 mod search;
 mod shelf;
 mod shelf_edits;
 mod state;
+mod styles;
+mod table_styles;
+mod text_styles;
 mod trash;
 
 pub use capture::{CaptureRequest, Captured, NameTaken};
+pub use dim_styles::{DimStyleDef, DimStyleInfo, DimStyles};
 pub use error::LibraryError;
 pub use import::{importable, Candidate, ImportReport};
 pub use info::BlockInfo;
 pub use linetypes::{check_linetype_name, LinetypeInfo};
+pub use mleader_styles::{MLeaderStyleDef, MLeaderStyleInfo, MLeaderStyles};
 pub use patterns::{check_pattern_name, PatternImport, PatternInfo};
 pub use search::{fold, Query};
 pub use shelf::{Added, Shelved, Stored};
 pub use state::{TrashRecord, MAX_RECENTS, TRASH_DAYS};
+pub use styles::{check_style_name, StyleKind, Styled, MAX_STYLE_NAME};
+pub use table_styles::{TableStyleDef, TableStyleInfo, TableStyles};
+pub use text_styles::{same_text_style, TextStyleDef, TextStyleInfo, TextStyles};
 
 use db::Index;
 

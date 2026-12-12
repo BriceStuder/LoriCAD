@@ -27,6 +27,10 @@ impl Window {
             ui.weak(tr(K::WORDS.details_hint));
             return;
         };
+        if !K::PICTURES {
+            ui.vertical(|ui| self.shelf_facts::<K>(ui, theme, item, actions));
+            return;
+        }
         ui.horizontal_top(|ui| {
             let (rect, _) = ui.allocate_exact_size(egui::vec2(120.0, 120.0), egui::Sense::hover());
             let c = &theme.colors;
@@ -67,15 +71,17 @@ impl Window {
                     NameEdit::Nothing => {}
                 }
                 self.shelf_description::<K>(ui, id, item.def.description(), actions);
-                ui.horizontal(|ui| {
-                    ui.label(t!("Sizes in"));
-                    let mut chosen = metric;
-                    ui.radio_value(&mut chosen, true, t!("millimetres"));
-                    ui.radio_value(&mut chosen, false, t!("inches"));
-                    if chosen != metric {
-                        actions.push(K::act(ShelfAction::SetMetric(id, chosen)));
-                    }
-                });
+                if K::UNITS {
+                    ui.horizontal(|ui| {
+                        ui.label(t!("Sizes in"));
+                        let mut chosen = metric;
+                        ui.radio_value(&mut chosen, true, t!("millimetres"));
+                        ui.radio_value(&mut chosen, false, t!("inches"));
+                        if chosen != metric {
+                            actions.push(K::act(ShelfAction::SetMetric(id, chosen)));
+                        }
+                    });
+                }
                 ui.horizontal(|ui| {
                     use_and_favourite::<K>(ui, item, actions);
                     if ui.button(t!("Delete")).clicked() {
