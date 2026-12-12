@@ -230,7 +230,7 @@ impl Window {
 }
 
 /// Why nothing was imported, as said in the status line.
-struct NotImported(String);
+pub(super) struct NotImported(pub(super) String);
 
 fn not_imported(error: impl std::fmt::Display) -> NotImported {
     NotImported(error.to_string())

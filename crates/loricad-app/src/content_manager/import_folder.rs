@@ -11,7 +11,7 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use loricad_content::blocks_payload::folder;
 use loricad_content::lcblock::{read_for_import, BlockFile, IMPORT_EXTENSIONS};
 
-use super::import::{ImportDraft, ImportMode, ImportTaken};
+use super::import::{ImportDraft, ImportMode, ImportTaken, NotImported};
 use super::{Env, View, Window};
 use crate::content_library::now;
 use rust_i18n::t;
@@ -254,12 +254,12 @@ pub(super) fn import_folder(
     into_folder: &str,
     into: &str,
     env: &Env,
-) -> Result<String, String> {
+) -> Result<String, NotImported> {
     let Some(read) = &draft.folder else {
-        return Err(t!("Tick the blocks to import.").into_owned());
+        return Err(NotImported(t!("Tick the blocks to import.").into_owned()));
     };
     if read.ticked().next().is_none() {
-        return Err(t!("Tick the blocks to import.").into_owned());
+        return Err(NotImported(t!("Tick the blocks to import.").into_owned()));
     }
     let policy = draft.taken.policy();
     let mut added = 0;
@@ -283,7 +283,10 @@ pub(super) fn import_folder(
         }
     }
     if added == 0 {
-        return Err(t!("Not imported: %{names}.", names = skipped.join(", ")).into_owned());
+        let names = skipped.join(", ");
+        return Err(NotImported(
+            t!("Not imported: %{names}.", names = names).into_owned(),
+        ));
     }
     let mut said = if added == 1 {
         t!("Imported 1 block into %{into}.", into = into).into_owned()
