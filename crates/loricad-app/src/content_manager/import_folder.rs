@@ -275,7 +275,7 @@ pub(super) fn import_folder(
             env.library
                 .with(|lib| lib.add_block_file(file, &folder, policy, now()))
                 .and_then(|r| r)
-                .map_err(|e| e.to_string())
+                .map_err(|e| crate::content_library::error_text(&e))
         });
         match result {
             Ok(_) => added += 1,
