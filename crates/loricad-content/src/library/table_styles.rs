@@ -7,7 +7,7 @@ use loricad_core::{Document, TableStyle, TextStyle};
 use super::db::Index;
 use super::shelf::{Kind, Shelf, Shelved};
 use super::styles::{StyleKind, Styled};
-use super::text_styles::{put, same_text_style};
+use super::text_styles::put;
 
 /// The table styles' kind.
 pub struct TableStyles;
@@ -67,11 +67,11 @@ impl StyleKind for TableStyles {
         else {
             return false;
         };
-        if !same_text_style(ta, tb) {
+        if !ta.name.eq_ignore_ascii_case(&tb.name) {
             return false;
         }
-        // Ids differ from one drawing to the other: only the text style's
-        // contents count, so the ids are made to agree first.
+        // Ids differ from one drawing to the other, and loading keeps the
+        // drawing's own text style of the name: only the name counts.
         let mut other: TableStyle = sb.clone();
         other.name = sa.name.clone();
         other.text_style = sa.text_style;

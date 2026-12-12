@@ -57,6 +57,7 @@ fn set_leader(state: &mut AppState, width: f64) {
     let mut style = MLeaderStyle::new(MLeaderStyleId(0), "Repere");
     style.content.text_style = text;
     style.leader_linetype = Attr::Set(line);
+    style.arrow_size = 2.0 * width;
     let mut styles = doc.mleader_styles().to_vec();
     styles.retain(|s| s.name != "Repere");
     let next = doc.next_mleader_style_id();
@@ -99,7 +100,8 @@ fn a_multileader_style_loads_with_its_text_style_and_linetype_only_when_agreed()
     // The same style: nothing to do.
     let answer = state.load_library_mleader_style("repere", false);
     assert!(matches!(answer, Loaded::Said(_)));
-    // Another text style of that name: the drawing's style differs.
+    // Other arrows: the drawing's style differs (its text style's own
+    // settings would not: the drawing keeps its own).
     set_leader(&mut state, 1.0);
     let answer = state.load_library_mleader_style("Repere", false);
     assert_eq!(answer, Loaded::Differs("Repere".into()));
@@ -116,6 +118,9 @@ fn a_multileader_style_loads_with_its_text_style_and_linetype_only_when_agreed()
     assert_eq!(style.content.text_style, plans.id);
     let line = doc.linetypes().named("Tiret").expect("Tiret").id;
     assert_eq!(style.leader_linetype, Attr::Set(line));
+    assert_eq!(style.arrow_size, 1.6);
+    let answer = state.load_library_mleader_style("Repere", false);
+    assert!(matches!(answer, Loaded::Said(_)));
 }
 
 #[test]

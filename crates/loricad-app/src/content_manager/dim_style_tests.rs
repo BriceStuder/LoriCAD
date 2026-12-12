@@ -16,7 +16,8 @@ fn act(a: ShelfAction) -> Vec<Action> {
 }
 
 /// Gives the drawing a text style "Plans" this wide and a dimension style
-/// "Cotes" that writes in it, in place of what they were.
+/// "Cotes" that writes in it with arrows twice that size, in place of what
+/// they were.
 fn set_cotes(state: &mut AppState, width: f64) {
     let doc = state.session().document();
     let mut next = doc.next_text_style_id();
@@ -39,6 +40,7 @@ fn set_cotes(state: &mut AppState, width: f64) {
     let style = DimStyle {
         name: "Cotes".into(),
         text_style: id,
+        arrow_size: 2.0 * width,
         ..DimStyle::default()
     };
     let mut dims = doc.dim_styles().to_vec();
@@ -110,7 +112,8 @@ fn a_dimension_style_loads_with_its_text_style_and_replaces_only_when_agreed() {
     // The same style: nothing to do.
     let answer = state.load_library_dim_style("cotes", false);
     assert!(matches!(answer, Loaded::Said(_)));
-    // Another text style of that name: the drawing's dimension style differs.
+    // Other arrows: the drawing's dimension style differs (its text style's
+    // own settings would not: the drawing keeps its own).
     set_cotes(&mut state, 1.0);
     let answer = state.load_library_dim_style("Cotes", false);
     assert_eq!(answer, Loaded::Differs("Cotes".into()));
@@ -122,4 +125,29 @@ fn a_dimension_style_loads_with_its_text_style_and_replaces_only_when_agreed() {
     let (width, plans) = plans_width(&state).expect("Plans");
     assert_eq!(width, 1.0);
     assert_eq!(cotes_text(&state), Some(plans));
+    let doc = state.session().document();
+    assert_eq!(
+        doc.dim_style_named("Cotes").map(|s| s.arrow_size),
+        Some(1.6)
+    );
+    // Now the same, whatever the text style's width: nothing to ask.
+    let answer = state.load_library_dim_style("Cotes", false);
+    assert!(matches!(answer, Loaded::Said(_)));
+}
+
+#[test]
+fn a_dimension_style_brings_its_text_style_into_a_drawing_without_it() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let _added = added(dir.path());
+    // A new drawing on the same library has neither "Cotes" nor "Plans".
+    let mut state = app_with_library(dir.path());
+    assert!(plans_width(&state).is_none());
+    let answer = state.load_library_dim_style("Cotes", false);
+    assert!(matches!(answer, Loaded::Said(_)));
+    let (width, plans) = plans_width(&state).expect("Plans came in");
+    assert_eq!(width, 0.8);
+    assert_eq!(cotes_text(&state), Some(plans));
+    // One undo step takes both away.
+    state.undo();
+    assert!(plans_width(&state).is_none() && cotes_text(&state).is_none());
 }

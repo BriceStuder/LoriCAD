@@ -69,7 +69,7 @@ fn a_style_is_added_renamed_and_compared_in_the_library() {
     let kept = lib.find_live::<MLeaderStyleDef>("repere_2").unwrap();
     assert!(kept.drawing().mleader_style_named("Repere_2").is_some());
     assert!(kept.same(&def));
-    // A leader linetype of another pattern makes another style.
+    // Only the leader linetype's name counts: loading keeps the drawing's own.
     let mut other = drawing();
     let mut table = other.linetypes().clone();
     let line = table.named("Tiret").unwrap().id;
@@ -78,5 +78,5 @@ fn a_style_is_added_renamed_and_compared_in_the_library() {
     table.replace(record).unwrap();
     other.set_linetypes(table);
     let changed = MLeaderStyleDef::from_drawing(&other, "Repere", "").unwrap();
-    assert!(!changed.same(&def));
+    assert!(changed.same(&def));
 }

@@ -61,7 +61,7 @@ fn a_style_is_added_renamed_and_compared_in_the_library() {
     // The drawing inside follows the new name.
     assert!(kept.drawing().dim_style_named("Cotes_2").is_some());
     assert!(kept.same(&def));
-    // The same style with another text style is another style.
+    // Only the text style's name counts: loading keeps the drawing's own.
     let mut other = drawing();
     let mut style = other.dim_style_named("Cotes").unwrap().clone();
     let plans = other.text_style_named("Plans").unwrap().clone();
@@ -71,5 +71,5 @@ fn a_style_is_added_renamed_and_compared_in_the_library() {
     style.name = "Cotes".into();
     other.set_dim_style(style);
     let changed = DimStyleDef::from_drawing(&other, "Cotes", "").unwrap();
-    assert!(!changed.same(&def));
+    assert!(changed.same(&def));
 }

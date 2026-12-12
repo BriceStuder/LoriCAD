@@ -8,7 +8,7 @@ use loricad_core::{Attr, Document, LinetypeId, MLeaderStyleId, TextStyle};
 use super::db::Index;
 use super::shelf::{Kind, Shelf, Shelved};
 use super::styles::{StyleKind, Styled};
-use super::text_styles::{put, same_text_style};
+use super::text_styles::put;
 
 /// The multileader styles' kind.
 pub struct MLeaderStyles;
@@ -78,13 +78,14 @@ impl StyleKind for MLeaderStyles {
         ) else {
             return false;
         };
-        if !same_text_style(ta, tb)
+        if !ta.name.eq_ignore_ascii_case(&tb.name)
             || !same_linetype(da, &sa.leader_linetype, db, &sb.leader_linetype)
         {
             return false;
         }
-        // Ids differ from one drawing to the other, and the text style and
-        // linetype were compared above: they are made to agree first.
+        // Ids differ from one drawing to the other, and loading keeps the
+        // drawing's own text style and linetype of the name: only their
+        // names count, compared above, so they are made to agree first.
         let mut other = sb.clone();
         other.id = sa.id;
         other.name = sa.name.clone();
@@ -130,7 +131,7 @@ fn copy_linetype(
 fn same_linetype(da: &Document, a: &Attr<LinetypeId>, db: &Document, b: &Attr<LinetypeId>) -> bool {
     match (a, b) {
         (Attr::Set(a), Attr::Set(b)) => match (da.linetypes().get(*a), db.linetypes().get(*b)) {
-            (Some(a), Some(b)) => a.name.eq_ignore_ascii_case(&b.name) && a.elements == b.elements,
+            (Some(a), Some(b)) => a.name.eq_ignore_ascii_case(&b.name),
             _ => false,
         },
         (a, b) => a == b,
