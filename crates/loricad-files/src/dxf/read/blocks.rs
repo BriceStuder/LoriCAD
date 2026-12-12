@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use loricad_core::block::AttributeReference;
 use loricad_core::{Entity, Point};
 
+mod dimension_arrows;
 mod dynamic_import;
 
 use self::dynamic_import::Plan;
@@ -122,6 +123,7 @@ impl Importer {
     /// Reads the definitions in a BLOCKS section, `records` starting after
     /// its SECTION record, and builds them into the block table.
     pub(super) fn read_blocks(&mut self, records: &[Record], spaces: &Spaces) {
+        let arrows = dimension_arrows::only_for_dimensions(records);
         let mut pending: Vec<(PendingBlock<String>, bool)> = Vec::new();
         let mut current: Option<(PendingBlock<String>, bool)> = None;
         let mut open: Option<(&Record, Vec<Vertex>)> = None;
@@ -133,7 +135,7 @@ impl Importer {
                     let flags = record.int(70).unwrap_or(0);
                     let key = name.to_lowercase();
                     current = None;
-                    if is_space(&name, spaces) {
+                    if is_space(&name, spaces) || arrows.contains(&key) {
                         continue;
                     } else if flags & (4 | 8) != 0 {
                         self.blocks.xrefs.push(PendingXref {
