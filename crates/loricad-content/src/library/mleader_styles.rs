@@ -44,12 +44,15 @@ impl StyleKind for MLeaderStyles {
         out.set_units(*doc.units());
         style.content.text_style = put(&mut out, text);
         style.leader_linetype = copy_linetype(doc, &mut out, &style.leader_linetype)?;
-        // The codec wants Standard first: a style of that name takes the table.
+        // The codec wants Standard first, with the id Standard has: a style of
+        // that name takes the table and that id.
         let mut table = out.mleader_styles().to_vec();
         if style.name.eq_ignore_ascii_case("Standard") {
             table.clear();
+            style.id = MLeaderStyleId::STANDARD;
+        } else {
+            style.id = MLeaderStyleId(table.iter().map(|s| s.id.0).max().unwrap_or(0) + 1);
         }
-        style.id = MLeaderStyleId(table.iter().map(|s| s.id.0).max().unwrap_or(0) + 1);
         let id = style.id;
         table.push(style);
         out.set_mleader_styles(table, id, id.0 + 1);

@@ -80,3 +80,12 @@ fn a_style_is_added_renamed_and_compared_in_the_library() {
     let changed = MLeaderStyleDef::from_drawing(&other, "Repere", "").unwrap();
     assert!(changed.same(&def));
 }
+
+#[test]
+fn a_drawings_own_standard_style_reads_back() {
+    // Standard has the first id and is the one the codec insists on.
+    let def = MLeaderStyleDef::from_drawing(&Document::default(), "Standard", "").unwrap();
+    let back = MLeaderStyleDef::from_text(&def.to_text(), def.metric()).unwrap();
+    assert_eq!(back, def);
+    assert!(back.drawing().mleader_style_named("Standard").is_some());
+}
