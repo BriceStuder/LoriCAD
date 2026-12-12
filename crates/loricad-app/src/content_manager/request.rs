@@ -16,10 +16,10 @@ pub enum Request {
     /// Ask for a drawing file (or a folder, each file a block) to import.
     PickImport { folder: bool },
     /// Rename a block of the open drawing (one undo step); the answer comes
-    /// back through [`Window::drawing_block_renamed`].
+    /// back through [`super::Window::drawing_block_renamed`].
     RenameDrawingBlock(BlockId, String),
     /// Put a block of the open drawing in another unit (one undo step); the
-    /// answer comes back through [`Window::drawing_block_changed`].
+    /// answer comes back through [`super::Window::drawing_block_changed`].
     SetDrawingBlockUnit(BlockId, loricad_core::InsertUnits),
     /// Ask where to write this block and write it, as WBLOCK does.
     Export(crate::block_export::Exported),
@@ -32,15 +32,15 @@ pub enum Request {
     PickPatternFile,
     /// Load the linetype of this name into the drawing; the flag says the
     /// user agreed to replace one of the same name. The answer comes back
-    /// through [`Window::linetype_loaded`].
+    /// through [`super::Window::linetype_loaded`].
     LoadLinetype(String, bool),
     /// Ask for a `.lin` file and offer its linetypes for import.
     PickLinetypeFile,
     /// As `LoadLinetype`, for a library text style; the answer comes back
-    /// through [`Window::shelf_loaded`].
+    /// through [`super::Window::shelf_loaded`].
     LoadTextStyle(String, bool),
     /// As `LoadTextStyle`, for a library dimension style (and the text style
-    /// it uses); the answer comes back through [`Window::shelf_loaded`].
+    /// it uses); the answer comes back through [`super::Window::shelf_loaded`].
     LoadDimStyle(String, bool),
     /// As `LoadDimStyle`, for a library multileader style.
     LoadMLeaderStyle(String, bool),
