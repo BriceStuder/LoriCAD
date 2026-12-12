@@ -1,5 +1,5 @@
 //! The Content Manager window: the user's block library beside the drawing.
-//! Tabs for blocks, hatch patterns and linetypes (`tabs.rs`); a tree on the
+//! Tabs for blocks, hatch patterns, linetypes and text styles (`tabs.rs`); a tree on the
 //! left with the chosen tab's places (for blocks: My blocks and its folders,
 //! This drawing, Favourites, Recent, Trash), the blocks of the chosen place as thumbnails or a list, and
 //! the chosen block's details below. It is modeless: it stays open while the
@@ -26,14 +26,17 @@ mod drawing;
 mod filter;
 mod import;
 mod import_window;
+mod kinds;
 mod linetype_drawing;
 mod linetypes;
 mod list;
 mod name_edit;
 pub(crate) mod patterns;
+mod request;
 pub(crate) mod shelf;
 mod snapshot;
 mod tabs;
+mod text_styles;
 pub(crate) mod thumbnails;
 mod toolbar;
 mod tree;
@@ -41,8 +44,8 @@ mod unit_menu;
 
 use actions::Action;
 pub use linetypes::{Linetypes, Loaded};
+pub use request::Request;
 use rust_i18n::t;
-use shelf::ShelfKind;
 use snapshot::Snapshot;
 
 /// What the window is showing.
@@ -58,6 +61,8 @@ pub enum Place {
     Patterns(patterns::PatternPlace),
     /// A place of the linetypes' part of the tree.
     Linetypes(shelf::ShelfPlace),
+    /// A place of the text styles' part of the tree.
+    TextStyles(shelf::ShelfPlace),
 }
 
 impl Default for Place {
@@ -94,40 +99,6 @@ pub enum Editing {
     RenameDrawingBlock { id: BlockId, text: String },
 }
 
-/// What the window asks of the app, which owns the commands.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Request {
-    /// Start LIBINSERT on this block.
-    Insert(BlockUuid),
-    /// Start INSERT on this block of the open drawing, by name.
-    InsertDrawingBlock(String),
-    /// Start LIBADD (on the selected objects, if any).
-    AddObjects,
-    /// Ask for a drawing file and offer its blocks for import.
-    PickImport,
-    /// Rename a block of the open drawing (one undo step); the answer comes
-    /// back through [`Window::drawing_block_renamed`].
-    RenameDrawingBlock(BlockId, String),
-    /// Put a block of the open drawing in another unit (one undo step); the
-    /// answer comes back through [`Window::drawing_block_changed`].
-    SetDrawingBlockUnit(BlockId, loricad_core::InsertUnits),
-    /// Ask where to write this block and write it, as WBLOCK does.
-    Export(crate::block_export::Exported),
-    /// Start HATCH with the pattern of this name.
-    Hatch(String),
-    /// Start HATCH with this pattern of the open drawing, its own lines
-    /// rather than those of the built-in or library pattern of its name.
-    HatchDrawing(loricad_core::hatch::PatternDef),
-    /// Ask for a `.pat` file and offer its patterns for import.
-    PickPatternFile,
-    /// Load the linetype of this name into the drawing; the flag says the
-    /// user agreed to replace one of the same name. The answer comes back
-    /// through [`Window::linetype_loaded`].
-    LoadLinetype(String, bool),
-    /// Ask for a `.lin` file and offer its linetypes for import.
-    PickLinetypeFile,
-}
-
 /// What the window reads of the app.
 pub struct Env<'a> {
     pub library: &'a LibraryHandle,
@@ -158,6 +129,7 @@ pub struct Window {
     unit_menu: bool,
     patterns: patterns::PatternState,
     linetypes: shelf::ShelfState<loricad_core::linetype::LinetypeDef>,
+    text_styles: shelf::ShelfState<loricad_content::library::TextStyleDef>,
     /// The place last shown in each tab.
     visited: tabs::Visited,
 }
@@ -214,7 +186,7 @@ impl Window {
     /// Whether the window has the keys: a name is being typed (a block's or
     /// a folder's), or the list of units is open.
     pub fn typing_a_name(&self) -> bool {
-        let editing = self.patterns.editing.is_some() || self.linetypes.editing.is_some();
+        let editing = self.patterns.editing.is_some() || self.typing_in_shelves();
         self.open && (self.editing.is_some() || self.unit_menu || editing)
     }
 
@@ -300,9 +272,7 @@ impl Window {
         self.editing = None;
         self.patterns.chosen = None;
         self.patterns.editing = None;
-        self.linetypes.chosen = None;
-        self.linetypes.editing = None;
-        self.linetypes.offer = None;
+        self.leave_shelves();
     }
 
     /// Draws the window if it is open and says what the user asked the app to do.
@@ -357,43 +327,35 @@ impl Window {
             .clone()
             .unwrap_or(patterns::PatternPlace::BuiltIn);
         let patterns = patterns::PatternSnap::take(&shown, &self.patterns, &self.search, env);
-        let line_place = Linetypes::unwrap(&self.place).cloned();
-        let shown = line_place.clone().unwrap_or(shelf::ShelfPlace::BuiltIn);
-        let lines = shelf::take::<Linetypes>(&shown, &self.linetypes, &self.search, env);
+        let shelves = kinds::Shelves::take(self, env);
+        let shelves = shelves.as_ref();
         egui::Panel::top("cm_toolbar").show(ui, |ui| {
-            self.toolbar(ui, theme, &snap.units, actions);
+            self.toolbar(ui, theme, &snap.units, shelves, actions);
         });
         egui::Panel::top("cm_tabs").show(ui, |ui| self.tab_row(ui, theme, actions));
         egui::Panel::bottom("cm_status").show(ui, |ui| {
-            self.status_bar(ui, snap, &patterns, &lines, actions);
+            self.status_bar(ui, snap, &patterns, shelves, actions);
         });
-        self.tree_panel(ui, theme, snap, &patterns, &lines, actions);
+        self.tree_panel(ui, theme, snap, &patterns, shelves, actions);
         egui::Panel::bottom("cm_details")
             .exact_size(150.0)
             .resizable(false)
-            .frame(room(ui, 4))
-            .show(ui, |ui| match (&pattern_place, &line_place) {
+            .frame(chrome::room(ui, 4))
+            .show(ui, |ui| match (&pattern_place, shelves) {
                 (Some(_), _) => self.pattern_details(ui, theme, &patterns, actions),
-                (_, Some(_)) => self.shelf_details::<Linetypes>(ui, theme, &lines, actions),
+                (_, Some(shown)) => self.shelf_details_of(ui, theme, shown, actions),
                 _ => self.details_pane(ui, theme, env, snap, actions),
             });
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::central_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, 4)),
             )
-            .show(ui, |ui| match (&pattern_place, &line_place) {
+            .show(ui, |ui| match (&pattern_place, shelves) {
                 (Some(place), _) => self.pattern_contents(ui, theme, place, &patterns, actions),
-                (_, Some(place)) => {
-                    self.shelf_contents::<Linetypes>(ui, theme, place, &lines, actions)
-                }
+                (_, Some(shown)) => self.shelf_contents_of(ui, theme, shown, actions),
                 _ => self.contents_pane(ui, theme, env, snap, actions),
             });
     }
-}
-
-/// A panel's usual frame with a little room round what is in it.
-fn room(ui: &egui::Ui, vertical: i8) -> egui::Frame {
-    egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, vertical))
 }
 
 #[cfg(test)]

@@ -33,7 +33,7 @@ pub use drawing::Drawn;
 pub use drawing::{items as drawing_items, Kin};
 pub use import::Draft;
 pub use run::ShelfAction;
-pub use words::{fill, Words};
+pub use words::{fill, Words, UNUSED};
 
 /// What a kind of definition has of its own.
 pub trait ShelfKind: 'static {
@@ -42,21 +42,36 @@ pub trait ShelfKind: 'static {
     const WORDS: Words;
     /// The import window offers to draw at real size.
     const REAL_SIZE: bool;
+    /// The tree has a Built-in place.
+    const BUILT_IN: bool = true;
+    /// The definitions have a picture (thumbnails, and one in the details);
+    /// a kind without is shown as a list only.
+    const PICTURES: bool = true;
+    /// The definitions have a unit the user chooses (millimetres or inches);
+    /// a kind without shows its `facts` in the list's middle column instead,
+    /// under this heading.
+    const UNITS: bool = true;
+    const FACTS_HEADING: &'static str = loricad_ui::key!("Unit");
 
     /// The app's own definitions, in the order they are shown.
-    fn built_in() -> Vec<Self::Def>;
+    fn built_in() -> Vec<Self::Def> {
+        Vec::new()
+    }
     /// The definitions of a file's text.
-    fn read_file(text: &str) -> Vec<Self::Def>;
+    fn read_file(_text: &str) -> Vec<Self::Def> {
+        Vec::new()
+    }
     /// Whether the definition's lengths are millimetres.
     fn metric(def: &Self::Def) -> bool;
     /// A picture of `def` in `rect`; at its real size when `true_size`.
     fn paint(
-        painter: &egui::Painter,
-        rect: egui::Rect,
-        def: &Self::Def,
-        color: egui::Color32,
-        true_size: bool,
-    );
+        _painter: &egui::Painter,
+        _rect: egui::Rect,
+        _def: &Self::Def,
+        _color: egui::Color32,
+        _true_size: bool,
+    ) {
+    }
     /// A few words on `def` beside its name in the details (translated).
     fn facts(def: &Self::Def) -> String;
     fn wrap(place: ShelfPlace) -> Place;
@@ -67,8 +82,11 @@ pub trait ShelfKind: 'static {
     /// What a double-click asks the app to do with the definition `name`.
     /// the flag says the user agreed to replace the drawing's own.
     fn use_it(name: String, replace: bool) -> Request;
-    /// Ask the app for a file to import.
-    fn pick_file() -> Request;
+    /// What asks the app for a file to import; `None` for a kind with no
+    /// import (no Import button).
+    fn pick_file() -> Option<Request> {
+        None
+    }
     /// The open drawing's own definitions, by name, each with a line on
     /// what uses it (translated).
     fn of_drawing(doc: &Document) -> Vec<(Self::Def, String)>;
@@ -152,6 +170,15 @@ pub struct ShelfState<D> {
     /// Definitions of the drawing to add whose name is taken (built in when
     /// `true`), waiting for the user's answer.
     pub waiting: Vec<(String, bool)>,
+}
+
+impl<D> ShelfState<D> {
+    /// Forgets what was chosen, typed or asked, on going to another place.
+    pub fn leave(&mut self) {
+        self.chosen = None;
+        self.editing = None;
+        self.offer = None;
+    }
 }
 
 impl<D> Default for ShelfState<D> {

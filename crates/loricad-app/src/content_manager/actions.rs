@@ -2,7 +2,7 @@
 
 use loricad_content::blocks_payload::folder;
 use loricad_content::blocks_payload::BlockUuid;
-use loricad_content::library::{CaptureRequest, Library, LibraryError, NameTaken};
+use loricad_content::library::{CaptureRequest, Library, LibraryError, NameTaken, TextStyles};
 use loricad_core::BlockId;
 
 use super::patterns::PatternPlace;
@@ -58,6 +58,8 @@ pub enum Action {
     Pattern(super::patterns::PatternAction),
     /// Something done to a linetype.
     Linetype(super::shelf::ShelfAction),
+    /// Something done to a text style.
+    TextStyle(super::shelf::ShelfAction),
 }
 
 impl Window {
@@ -90,15 +92,21 @@ impl Window {
                         let up = folder::parent(path).to_owned();
                         self.go(Place::Patterns(PatternPlace::Mine(up)));
                     }
-                    Place::Linetypes(ShelfPlace::Mine(path)) => {
-                        let up = folder::parent(path).to_owned();
-                        self.go(Place::Linetypes(ShelfPlace::Mine(up)));
+                    other => {
+                        if let Some(ShelfPlace::Mine(path)) = other.shelf() {
+                            let up = ShelfPlace::Mine(folder::parent(path).to_owned());
+                            if let Some(up) = other.with_shelf(up) {
+                                self.go(up);
+                            }
+                        }
                     }
-                    _ => {}
                 },
                 Action::Pattern(action) => requests.extend(self.pattern_action(action, env)),
                 Action::Linetype(action) => {
                     requests.extend(self.shelf_action::<super::Linetypes>(action, env))
+                }
+                Action::TextStyle(action) => {
+                    requests.extend(self.shelf_action::<TextStyles>(action, env))
                 }
                 Action::Select(selected) => {
                     // A block's name field belongs to the block it was opened on.

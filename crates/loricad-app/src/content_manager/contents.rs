@@ -75,7 +75,7 @@ impl Window {
             Place::Favourites => t!("Favourites").into_owned(),
             Place::Recent => t!("Recent").into_owned(),
             Place::Trash => t!("Trash (kept for 30 days)").into_owned(),
-            Place::Patterns(_) | Place::Linetypes(_) => String::new(),
+            Place::Patterns(_) | Place::Linetypes(_) | Place::TextStyles(_) => String::new(),
         }
     }
 

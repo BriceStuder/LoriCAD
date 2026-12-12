@@ -78,7 +78,7 @@ impl Window {
                 }
             }
             ShelfAction::Edit(editing) => state.editing = editing,
-            ShelfAction::PickFile => return Some(K::pick_file()),
+            ShelfAction::PickFile => return K::pick_file(),
             ShelfAction::RunImport => self.run_shelf_import::<K>(env),
             ShelfAction::CancelImport => state.import = None,
             other => {

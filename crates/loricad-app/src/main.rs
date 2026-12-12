@@ -228,6 +228,7 @@ mod text;
 mod text_commands;
 mod text_memory;
 mod text_style_draft;
+mod text_style_library;
 mod theme_preview;
 mod theme_settings;
 mod trim_memory;

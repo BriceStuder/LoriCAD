@@ -127,8 +127,8 @@ impl ShelfKind for Linetypes {
         Request::LoadLinetype(name, replace)
     }
 
-    fn pick_file() -> Request {
-        Request::PickLinetypeFile
+    fn pick_file() -> Option<Request> {
+        Some(Request::PickLinetypeFile)
     }
 
     fn of_drawing(doc: &Document) -> Vec<(LinetypeDef, String)> {
@@ -157,10 +157,7 @@ impl Window {
     /// Takes the app's answer to [`Request::LoadLinetype`]: says it, or
     /// asks whether to replace the drawing's linetype.
     pub fn linetype_loaded(&mut self, answer: Loaded) {
-        match answer {
-            Loaded::Said(said) => self.status = said,
-            Loaded::Differs(name) => self.linetypes.offer = Some(name),
-        }
+        self.shelf_loaded::<Linetypes>(answer);
     }
 }
 

@@ -192,6 +192,7 @@ mod tests {
         "template_state",
         "text_edit_cmd",
         "text_style_draft",
+        "text_style_library",
         "units_state",
         "view_freeze",
         "dynamic_block_cmd",

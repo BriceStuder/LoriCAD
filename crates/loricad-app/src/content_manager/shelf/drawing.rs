@@ -167,10 +167,12 @@ impl Window {
         };
         ui.label(stands);
         ui.weak(&drawn.uses);
-        ui.weak(t!(
-            "Sizes in %{unit}, the drawing's unit.",
-            unit = unit_name(K::metric(&item.def))
-        ));
+        if K::UNITS {
+            ui.weak(t!(
+                "Sizes in %{unit}, the drawing's unit.",
+                unit = unit_name(K::metric(&item.def))
+            ));
+        }
         ui.horizontal(|ui| add_button::<K>(ui, item, actions));
     }
 

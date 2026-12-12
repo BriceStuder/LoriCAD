@@ -8,6 +8,11 @@ use loricad_ui::{icon_set, Theme};
 
 const BUTTON: f32 = 24.0;
 
+/// A panel's usual frame with a little room round what is in it.
+pub(super) fn room(ui: &egui::Ui, vertical: i8) -> egui::Frame {
+    egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, vertical))
+}
+
 /// A square icon button, lit while `on`.
 pub fn icon_button(
     ui: &mut egui::Ui,

@@ -61,6 +61,9 @@ pub fn show<K: ShelfKind>(
         ),
     ];
     for (target, icon, label, count) in rows {
+        if target == ShelfPlace::BuiltIn && !K::BUILT_IN {
+            continue;
+        }
         let on = here == Some(&target);
         // Rows of the tree have the same words: their ids must differ.
         let response = ui

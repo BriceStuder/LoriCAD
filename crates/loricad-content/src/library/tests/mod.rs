@@ -10,6 +10,7 @@ mod linetypes;
 mod organise;
 mod patterns;
 mod search;
+mod text_styles;
 mod trash;
 
 pub(super) const NOW: u64 = 1_000_000;
