@@ -1,10 +1,10 @@
-//! The Content Manager window: the user's block library beside the drawing.
-//! Tabs for blocks, hatch patterns, linetypes and text styles (`tabs.rs`); a tree on the
-//! left with the chosen tab's places (for blocks: My blocks and its folders,
-//! This drawing, Favourites, Recent, Trash), the blocks of the chosen place as thumbnails or a list, and
-//! the chosen block's details below. It is modeless: it stays open while the
-//! user draws. The state of the library is `loricad_content::library`; this
-//! module only shows it and turns clicks into actions on it.
+//! The Content Manager window: the user's block library beside the drawing. Tabs for blocks,
+//! hatch patterns, linetypes and text, dimension, multileader and table styles (`tabs.rs`); a
+//! tree on the left with the chosen tab's places (for blocks: My blocks and its folders, This
+//! drawing, Favourites, Recent, Trash), the blocks of the chosen place as thumbnails or a list,
+//! and the chosen block's details below. It is modeless: it stays open while the user draws. The
+//! state of the library is `loricad_content::library`; this module only shows it and turns clicks
+//! into actions on it.
 //!
 //! Each frame the window takes a [`snapshot::Snapshot`] of what it shows, draws
 //! from that, and collects [`actions::Action`]s, which are carried out after
@@ -26,6 +26,7 @@ mod dim_styles;
 mod drawing;
 mod filter;
 mod import;
+mod import_folder;
 mod import_window;
 mod kinds;
 mod linetype_drawing;
@@ -350,7 +351,7 @@ impl Window {
         });
         self.tree_panel(ui, theme, snap, &patterns, shelves, actions);
         egui::Panel::bottom("cm_details")
-            .exact_size(150.0)
+            .exact_size(self.details_height(snap, pattern_place.is_some() || line_place.is_some()))
             .resizable(false)
             .frame(chrome::room(ui, 4))
             .show(ui, |ui| match (&pattern_place, shelves) {

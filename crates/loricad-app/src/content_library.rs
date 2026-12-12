@@ -133,6 +133,16 @@ impl crate::state::AppState {
         }
     }
 
+    /// Asks for a folder and offers its drawing and block files to the
+    /// Content Manager for import, each as a block. The files are read on a
+    /// thread of their own; `ctx`, when given, is woken as each one comes.
+    pub(crate) fn pick_folder_to_import(&mut self, ctx: Option<eframe::egui::Context>) {
+        let title = rust_i18n::t!("Import a folder of blocks");
+        if let Some(path) = self.picker.folder(&title) {
+            self.command_dialogs.content.start_folder_import(&path, ctx);
+        }
+    }
+
     /// Asks for a `.pat` file and offers its hatch patterns to the Content
     /// Manager for import.
     pub(crate) fn pick_patterns_to_import(&mut self) {
@@ -175,6 +185,30 @@ pub fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs())
+}
+
+/// What a library error says, in the user's language. The library crate
+/// writes its errors in English; the window shows them through this.
+pub fn error_text(error: &LibraryError) -> String {
+    use rust_i18n::t;
+    match error {
+        LibraryError::Io(why) => t!(
+            "The library could not be read or written: %{why}",
+            why = why
+        )
+        .into_owned(),
+        LibraryError::Corrupt(why) => t!("The library is damaged: %{why}", why = why).into_owned(),
+        LibraryError::NotFound => t!("That is no longer in the library.").into_owned(),
+        LibraryError::NameTaken(name) => t!(
+            "The library already has a block called %{name}.",
+            name = name
+        )
+        .into_owned(),
+        LibraryError::InUse(parents) => {
+            t!("It is part of %{names}.", names = parents.join(", ")).into_owned()
+        }
+        other => other.to_string(),
+    }
 }
 
 #[cfg(test)]

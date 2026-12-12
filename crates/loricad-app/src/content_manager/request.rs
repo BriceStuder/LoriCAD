@@ -13,8 +13,8 @@ pub enum Request {
     InsertDrawingBlock(String),
     /// Start LIBADD (on the selected objects, if any).
     AddObjects,
-    /// Ask for a drawing file and offer its blocks for import.
-    PickImport,
+    /// Ask for a drawing file (or a folder, each file a block) to import.
+    PickImport { folder: bool },
     /// Rename a block of the open drawing (one undo step); the answer comes
     /// back through [`Window::drawing_block_renamed`].
     RenameDrawingBlock(BlockId, String),

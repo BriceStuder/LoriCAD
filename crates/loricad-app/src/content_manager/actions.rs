@@ -37,6 +37,7 @@ pub enum Action {
     /// Run LIBADD in the command line.
     AddObjects,
     ImportFile,
+    ImportFolder,
     RunImport,
     CancelImport,
     AddFromDrawing(String, Taken),
@@ -141,7 +142,8 @@ impl Window {
                 Action::InsertDrawing(name) => requests.push(Request::InsertDrawingBlock(name)),
                 Action::AddObjects => requests.push(Request::AddObjects),
                 Action::Export(which) => requests.push(Request::Export(which)),
-                Action::ImportFile => requests.push(Request::PickImport),
+                Action::ImportFile => requests.push(Request::PickImport { folder: false }),
+                Action::ImportFolder => requests.push(Request::PickImport { folder: true }),
                 Action::RenameDrawingBlock(id, name) => {
                     requests.push(Request::RenameDrawingBlock(id, name))
                 }
@@ -164,7 +166,7 @@ impl Window {
         let result = env.library.with(|lib| self.run(lib, action, env));
         self.status = match result {
             Ok(Ok(said)) => said,
-            Ok(Err(error)) | Err(error) => error.to_string(),
+            Ok(Err(error)) | Err(error) => crate::content_library::error_text(&error),
         };
     }
 
@@ -179,7 +181,7 @@ impl Window {
             Action::RenameBlock(id, name) => {
                 lib.rename_block(id, &name)?;
                 self.editing = None;
-                format!("Renamed to \"{}\".", name.trim())
+                t!("Renamed to \"%{name}\".", name = name.trim()).into_owned()
             }
             Action::SetDescription(id, text) => {
                 lib.set_description(id, &text)?;
@@ -194,7 +196,7 @@ impl Window {
                 if to.is_empty() {
                     t!("Moved to My blocks.").into_owned()
                 } else {
-                    format!("Moved to {to}.")
+                    t!("Moved to %{folder}.", folder = to).into_owned()
                 }
             }
             Action::Favourite(id, on) => {
@@ -205,12 +207,12 @@ impl Window {
                 let name = lib.block(id).map(|b| b.name).unwrap_or_default();
                 lib.delete_block(id, now())?;
                 self.selected = Selected::Nothing;
-                format!("\"{name}\" moved to the Trash.")
+                t!("\"%{name}\" moved to the Trash.", name = name).into_owned()
             }
             Action::NewFolder(path) => {
                 lib.create_folder(&path)?;
                 self.editing = None;
-                format!("Folder {path} made.")
+                t!("Folder %{path} made.", path = path).into_owned()
             }
             Action::RenameFolder(from, to) => {
                 lib.rename_folder(&from, &to)?;
@@ -220,7 +222,7 @@ impl Window {
                         self.place = Place::Mine(moved);
                     }
                 }
-                format!("Folder renamed to {to}.")
+                t!("Folder renamed to %{path}.", path = to).into_owned()
             }
             Action::DeleteFolder(path) => {
                 lib.delete_folder(&path, now())?;
@@ -230,17 +232,21 @@ impl Window {
                     }
                 }
                 self.selected = Selected::Nothing;
-                format!("Folder {path} moved to the Trash.")
+                t!("Folder %{path} moved to the Trash.", path = path).into_owned()
             }
             Action::Restore(id) => {
                 let done = lib.restore(id, NameTaken::KeepBoth, now())?;
                 self.selected = Selected::Block(done.id);
-                format!("\"{}\" restored.", done.name)
+                t!("\"%{name}\" restored.", name = done.name).into_owned()
             }
             Action::EmptyTrash => {
                 let n = lib.empty_trash()?;
                 self.selected = Selected::Nothing;
-                format!("{} removed for good.", crate::text::plural(n, "item"))
+                if n == 1 {
+                    t!("%{count} item removed for good.", count = n).into_owned()
+                } else {
+                    t!("%{count} items removed for good.", count = n).into_owned()
+                }
             }
             Action::AddFromDrawing(name, how) => self.add_from_drawing(lib, env, &name, how)?,
             _ => String::new(),
@@ -267,7 +273,7 @@ impl Window {
             ..CaptureRequest::default()
         };
         match lib.capture(&source, block.id, &request, now()) {
-            Ok(done) => Ok(format!("\"{}\" added to the library.", done.name)),
+            Ok(done) => Ok(t!("\"%{name}\" added to the library.", name = done.name).into_owned()),
             Err(LibraryError::NameTaken(_)) => {
                 self.taken = Some(name.to_owned());
                 Ok(String::new())
