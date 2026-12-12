@@ -8,7 +8,7 @@
 use eframe::egui;
 use loricad_ui::{key, Theme};
 
-use loricad_content::library::TextStyles;
+use loricad_content::library::{DimStyles, TextStyles};
 
 use super::actions::Action;
 use super::kinds::Shelves;
@@ -23,14 +23,22 @@ pub enum Tab {
     Patterns,
     Linetypes,
     TextStyles,
+    DimStyles,
 }
 
-const TABS: [Tab; 4] = [Tab::Blocks, Tab::Patterns, Tab::Linetypes, Tab::TextStyles];
-const LABELS: [&str; 4] = [
+const TABS: [Tab; 5] = [
+    Tab::Blocks,
+    Tab::Patterns,
+    Tab::Linetypes,
+    Tab::TextStyles,
+    Tab::DimStyles,
+];
+const LABELS: [&str; 5] = [
     key!("Blocks"),
     key!("Hatch patterns"),
     <Linetypes as ShelfKind>::WORDS.heading,
     <TextStyles as ShelfKind>::WORDS.heading,
+    <DimStyles as ShelfKind>::WORDS.heading,
 ];
 
 impl Tab {
@@ -40,6 +48,7 @@ impl Tab {
             Place::Patterns(_) => Tab::Patterns,
             Place::Linetypes(_) => Tab::Linetypes,
             Place::TextStyles(_) => Tab::TextStyles,
+            Place::DimStyles(_) => Tab::DimStyles,
             _ => Tab::Blocks,
         }
     }
@@ -55,6 +64,7 @@ impl Tab {
             Tab::Patterns => Place::Patterns(PatternPlace::Mine(String::new())),
             Tab::Linetypes => Place::Linetypes(ShelfPlace::Mine(String::new())),
             Tab::TextStyles => Place::TextStyles(ShelfPlace::Mine(String::new())),
+            Tab::DimStyles => Place::DimStyles(ShelfPlace::Mine(String::new())),
         }
     }
 }
@@ -130,6 +140,8 @@ mod tests {
         assert_eq!(Tab::of(&line), Tab::Linetypes);
         let style = Place::TextStyles(ShelfPlace::Drawing);
         assert_eq!(Tab::of(&style), Tab::TextStyles);
+        let dim = Place::DimStyles(ShelfPlace::Drawing);
+        assert_eq!(Tab::of(&dim), Tab::DimStyles);
     }
 
     #[test]

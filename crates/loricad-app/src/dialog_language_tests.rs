@@ -48,6 +48,7 @@ const MARKED: &[&str] = &[
     "colour_ui/select_color/true_tab",
     "automation/settings_page",
     "content_manager/chrome",
+    "content_manager/dim_styles",
     "content_manager/contents",
     "content_manager/details",
     "content_manager/drawing",

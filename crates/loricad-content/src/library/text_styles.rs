@@ -2,7 +2,7 @@
 //! `styles.rs`): a drawing holding the one style. A text style uses nothing
 //! else: its font is a name, found again on the computer that loads it.
 
-use loricad_core::{Document, TextStyle};
+use loricad_core::{Document, TextStyle, TextStyleId};
 
 use super::db::Index;
 use super::shelf::{Kind, Shelf, Shelved};
@@ -67,16 +67,19 @@ pub fn same_text_style(a: &TextStyle, b: &TextStyle) -> bool {
 }
 
 /// Puts `style` in `doc`: in place of the one of its name, keeping that
-/// one's id, or as a new one.
-fn put(doc: &mut Document, mut style: TextStyle) {
-    match doc.text_style_named(&style.name) {
-        Some(old) => {
-            style.id = old.id;
+/// one's id, or as a new one. Returns the id it has in `doc`.
+pub(super) fn put(doc: &mut Document, mut style: TextStyle) -> TextStyleId {
+    match doc.text_style_named(&style.name).map(|old| old.id) {
+        Some(id) => {
+            style.id = id;
             doc.replace_text_style(style);
+            id
         }
         None => {
             style.id = doc.allocate_text_style_id();
+            let id = style.id;
             doc.push_text_style(style);
+            id
         }
     }
 }

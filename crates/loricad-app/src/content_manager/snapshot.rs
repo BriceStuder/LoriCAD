@@ -103,7 +103,8 @@ impl Snapshot {
                     | Place::Trash
                     | Place::Patterns(_)
                     | Place::Linetypes(_)
-                    | Place::TextStyles(_) => Vec::new(),
+                    | Place::TextStyles(_)
+                    | Place::DimStyles(_) => Vec::new(),
                 }
             };
             if let Selected::Block(id) = selected {
@@ -167,7 +168,13 @@ impl Snapshot {
             (Place::Favourites | Place::Recent, _) => self.shown.len(),
             (Place::Drawing, _) => self.drawing.len(),
             (Place::Trash, _) => self.trash.len(),
-            (Place::Patterns(_) | Place::Linetypes(_) | Place::TextStyles(_), _) => 0,
+            (
+                Place::Patterns(_)
+                | Place::Linetypes(_)
+                | Place::TextStyles(_)
+                | Place::DimStyles(_),
+                _,
+            ) => 0,
         };
         if count == 1 {
             t!("1 item").into_owned()

@@ -82,6 +82,7 @@ mod detached;
 mod dialog_language_tests;
 mod dialogs;
 mod dim_style_draft;
+mod dim_style_library;
 mod dim_style_table;
 mod dim_vars;
 mod dim_vars_extra;

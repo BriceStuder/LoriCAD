@@ -26,6 +26,7 @@ use crate::lcblock::BlockFile;
 
 mod capture;
 mod db;
+mod dim_styles;
 mod error;
 mod import;
 mod info;
@@ -42,6 +43,7 @@ mod text_styles;
 mod trash;
 
 pub use capture::{CaptureRequest, Captured, NameTaken};
+pub use dim_styles::{DimStyleDef, DimStyleInfo, DimStyles};
 pub use error::LibraryError;
 pub use import::{importable, Candidate, ImportReport};
 pub use info::BlockInfo;

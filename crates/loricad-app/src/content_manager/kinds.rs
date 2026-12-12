@@ -5,7 +5,7 @@
 //! state; the rest of the window goes through these.
 
 use eframe::egui;
-use loricad_content::library::{TextStyleDef, TextStyles};
+use loricad_content::library::{DimStyleDef, DimStyles, TextStyleDef, TextStyles};
 use loricad_core::linetype::LinetypeDef;
 use loricad_ui::Theme;
 
@@ -17,6 +17,7 @@ use super::{Env, Linetypes, Loaded, Place, Window};
 pub(super) enum Shelves {
     Linetypes(ShelfPlace, ShelfSnap<LinetypeDef>),
     TextStyles(ShelfPlace, ShelfSnap<TextStyleDef>),
+    DimStyles(ShelfPlace, ShelfSnap<DimStyleDef>),
 }
 
 /// Runs `$body` with `$k` the kind of `$shown`, and `$place` and `$snap`
@@ -31,6 +32,11 @@ macro_rules! with_shelf {
             }
             Shelves::TextStyles($place, $snap) => {
                 type $k = TextStyles;
+                let _ = (&$place, &$snap);
+                $body
+            }
+            Shelves::DimStyles($place, $snap) => {
+                type $k = DimStyles;
                 let _ = (&$place, &$snap);
                 $body
             }
@@ -61,6 +67,10 @@ impl Shelves {
                 let snap = shelf::take::<TextStyles>(p, &window.text_styles, search, env);
                 Self::TextStyles(p.clone(), snap)
             }
+            Place::DimStyles(p) => {
+                let snap = shelf::take::<DimStyles>(p, &window.dim_styles, search, env);
+                Self::DimStyles(p.clone(), snap)
+            }
             _ => return None,
         })
     }
@@ -84,7 +94,7 @@ impl Place {
     /// The place within a kind's part of the tree.
     pub(super) fn shelf(&self) -> Option<&ShelfPlace> {
         match self {
-            Place::Linetypes(p) | Place::TextStyles(p) => Some(p),
+            Place::Linetypes(p) | Place::TextStyles(p) | Place::DimStyles(p) => Some(p),
             _ => None,
         }
     }
@@ -94,6 +104,7 @@ impl Place {
         match self {
             Place::Linetypes(_) => Some(Place::Linetypes(to)),
             Place::TextStyles(_) => Some(Place::TextStyles(to)),
+            Place::DimStyles(_) => Some(Place::DimStyles(to)),
             _ => None,
         }
     }
@@ -148,11 +159,14 @@ impl Window {
     pub(super) fn leave_shelves(&mut self) {
         self.linetypes.leave();
         self.text_styles.leave();
+        self.dim_styles.leave();
     }
 
     /// Whether a name is being typed in one of the kinds.
     pub(super) fn typing_in_shelves(&self) -> bool {
-        self.linetypes.editing.is_some() || self.text_styles.editing.is_some()
+        self.linetypes.editing.is_some()
+            || self.text_styles.editing.is_some()
+            || self.dim_styles.editing.is_some()
     }
 
     /// Takes the app's answer to a kind's request to load a definition into

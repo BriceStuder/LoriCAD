@@ -91,6 +91,11 @@ impl LoriCADApp {
                     let window = &mut self.state.command_dialogs.content;
                     window.shelf_loaded::<loricad_content::library::TextStyles>(answer);
                 }
+                Request::LoadDimStyle(name, replace) => {
+                    let answer = self.state.load_library_dim_style(&name, replace);
+                    let window = &mut self.state.command_dialogs.content;
+                    window.shelf_loaded::<loricad_content::library::DimStyles>(answer);
+                }
                 Request::Hatch(name) => {
                     let fill = crate::hatch_memory::FillChoice::Named(name.to_uppercase());
                     defaults.hatch.change(|m| {

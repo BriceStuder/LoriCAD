@@ -22,6 +22,7 @@ mod block_menu;
 pub(crate) mod chrome;
 mod contents;
 mod details;
+mod dim_styles;
 mod drawing;
 mod filter;
 mod import;
@@ -63,6 +64,8 @@ pub enum Place {
     Linetypes(shelf::ShelfPlace),
     /// A place of the text styles' part of the tree.
     TextStyles(shelf::ShelfPlace),
+    /// A place of the dimension styles' part of the tree.
+    DimStyles(shelf::ShelfPlace),
 }
 
 impl Default for Place {
@@ -130,6 +133,7 @@ pub struct Window {
     patterns: patterns::PatternState,
     linetypes: shelf::ShelfState<loricad_core::linetype::LinetypeDef>,
     text_styles: shelf::ShelfState<loricad_content::library::TextStyleDef>,
+    dim_styles: shelf::ShelfState<loricad_content::library::DimStyleDef>,
     /// The place last shown in each tab.
     visited: tabs::Visited,
 }
