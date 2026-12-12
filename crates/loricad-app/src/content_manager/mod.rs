@@ -351,7 +351,7 @@ impl Window {
         });
         self.tree_panel(ui, theme, snap, &patterns, shelves, actions);
         egui::Panel::bottom("cm_details")
-            .exact_size(self.details_height(snap, pattern_place.is_some() || line_place.is_some()))
+            .exact_size(self.details_height(snap, pattern_place.is_some() || shelves.is_some()))
             .resizable(false)
             .frame(chrome::room(ui, 4))
             .show(ui, |ui| match (&pattern_place, shelves) {

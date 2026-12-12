@@ -30,7 +30,7 @@ impl AppState {
                 let said = t!("No multileader style is called \"%{name}\".", name = name);
                 return Loaded::Said(said.into_owned());
             }
-            Err(error) => return Loaded::Said(error.to_string()),
+            Err(error) => return Loaded::Said(crate::content_library::error_text(&error)),
         };
         let drawing = def.drawing();
         let Some(mut style) = drawing.mleader_style_named(def.name()).cloned() else {

@@ -27,7 +27,7 @@ impl AppState {
                 let said = t!("No text style is called \"%{name}\".", name = name);
                 return Loaded::Said(said.into_owned());
             }
-            Err(error) => return Loaded::Said(error.to_string()),
+            Err(error) => return Loaded::Said(crate::content_library::error_text(&error)),
         };
         let Some(mut style) = def.drawing().text_style_named(def.name()).cloned() else {
             return Loaded::Said(String::new());
