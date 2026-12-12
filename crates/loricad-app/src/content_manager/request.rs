@@ -46,4 +46,6 @@ pub enum Request {
     LoadMLeaderStyle(String, bool),
     /// As `LoadDimStyle`, for a library table style.
     LoadTableStyle(String, bool),
+    /// Run the command of this id (a style manager, from This drawing).
+    Run(&'static str),
 }

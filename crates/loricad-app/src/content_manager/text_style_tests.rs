@@ -83,6 +83,9 @@ fn a_drawing_style_goes_to_the_library_and_every_place_draws_as_a_list() {
     assert!(frame(&mut win, &state).is_empty());
     // A style without an import has no file to ask for.
     assert!(apply(&mut win, &state, act(ShelfAction::PickFile)).is_empty());
+    // This drawing's button opens the Text Style dialog.
+    let asked = apply(&mut win, &state, act(ShelfAction::OpenManager));
+    assert_eq!(asked, [Request::Run("annotate.textstyle")]);
 }
 
 #[test]

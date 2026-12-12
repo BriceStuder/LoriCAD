@@ -52,6 +52,9 @@ pub trait ShelfKind: 'static {
     /// under this heading.
     const UNITS: bool = true;
     const FACTS_HEADING: &'static str = loricad_ui::key!("Unit");
+    /// The command that opens the kind's own manager (its id) and the tip of
+    /// the button that runs it from This drawing, if the kind has one.
+    const MANAGER: Option<(&'static str, &'static str)> = None;
 
     /// The app's own definitions, in the order they are shown.
     fn built_in() -> Vec<Self::Def> {

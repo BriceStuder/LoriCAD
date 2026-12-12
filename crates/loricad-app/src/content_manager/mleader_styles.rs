@@ -24,6 +24,10 @@ impl ShelfKind for MLeaderStyles {
     const PICTURES: bool = false;
     const UNITS: bool = false;
     const FACTS_HEADING: &'static str = key!("Text");
+    const MANAGER: Option<(&'static str, &'static str)> = Some((
+        "annotate.mleaderstyle",
+        key!("Open the Multileader Style Manager"),
+    ));
     const WORDS: Words = Words {
         heading: key!("Multileader styles"),
         mine: key!("My multileader styles"),

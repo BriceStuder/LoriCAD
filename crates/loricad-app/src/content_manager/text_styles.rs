@@ -23,6 +23,8 @@ impl ShelfKind for TextStyles {
     const PICTURES: bool = false;
     const UNITS: bool = false;
     const FACTS_HEADING: &'static str = key!("Font");
+    const MANAGER: Option<(&'static str, &'static str)> =
+        Some(("annotate.textstyle", key!("Open the Text Style dialog")));
     const WORDS: Words = Words {
         heading: key!("Text styles"),
         mine: key!("My text styles"),

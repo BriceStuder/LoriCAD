@@ -23,6 +23,8 @@ impl ShelfKind for DimStyles {
     const PICTURES: bool = false;
     const UNITS: bool = false;
     const FACTS_HEADING: &'static str = key!("Text");
+    const MANAGER: Option<(&'static str, &'static str)> =
+        Some(("dim.style", key!("Open the Dimension Style Manager")));
     const WORDS: Words = Words {
         heading: key!("Dimension styles"),
         mine: key!("My dimension styles"),

@@ -23,6 +23,8 @@ impl ShelfKind for TableStyles {
     const PICTURES: bool = false;
     const UNITS: bool = false;
     const FACTS_HEADING: &'static str = key!("Text");
+    const MANAGER: Option<(&'static str, &'static str)> =
+        Some(("annotate.tablestyle", key!("Open the Table Style Manager")));
     const WORDS: Words = Words {
         heading: key!("Table styles"),
         mine: key!("My table styles"),

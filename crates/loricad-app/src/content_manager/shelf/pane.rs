@@ -9,6 +9,7 @@ use loricad_ui::{icons, key, Theme};
 use rust_i18n::t;
 
 use super::super::actions::Action;
+use super::super::chrome;
 use super::super::contents::{tile, Picture};
 use super::super::list::{empty_state, list_header, list_row, list_widths};
 use super::super::{View, Window};
@@ -38,6 +39,12 @@ impl Window {
         }
         ui.add_space(2.0);
         ui.horizontal(|ui| {
+            if let (ShelfPlace::Drawing, Some((_, tip))) = (place, K::MANAGER) {
+                let icon = K::WORDS.icon;
+                if chrome::icon_button(ui, theme, icon, false, true, tip).clicked() {
+                    actions.push(K::act(ShelfAction::OpenManager));
+                }
+            }
             ui.label(
                 egui::RichText::new(place.title(&K::WORDS))
                     .size(theme.font_size_heading)
