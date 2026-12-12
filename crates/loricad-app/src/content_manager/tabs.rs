@@ -8,7 +8,7 @@
 use eframe::egui;
 use loricad_ui::{key, Theme};
 
-use loricad_content::library::{DimStyles, MLeaderStyles, TextStyles};
+use loricad_content::library::{DimStyles, MLeaderStyles, TableStyles, TextStyles};
 
 use super::actions::Action;
 use super::kinds::Shelves;
@@ -25,23 +25,26 @@ pub enum Tab {
     TextStyles,
     DimStyles,
     MLeaderStyles,
+    TableStyles,
 }
 
-const TABS: [Tab; 6] = [
+const TABS: [Tab; 7] = [
     Tab::Blocks,
     Tab::Patterns,
     Tab::Linetypes,
     Tab::TextStyles,
     Tab::DimStyles,
     Tab::MLeaderStyles,
+    Tab::TableStyles,
 ];
-const LABELS: [&str; 6] = [
+const LABELS: [&str; 7] = [
     key!("Blocks"),
     key!("Hatch patterns"),
     <Linetypes as ShelfKind>::WORDS.heading,
     <TextStyles as ShelfKind>::WORDS.heading,
     <DimStyles as ShelfKind>::WORDS.heading,
     <MLeaderStyles as ShelfKind>::WORDS.heading,
+    <TableStyles as ShelfKind>::WORDS.heading,
 ];
 
 impl Tab {
@@ -53,6 +56,7 @@ impl Tab {
             Place::TextStyles(_) => Tab::TextStyles,
             Place::DimStyles(_) => Tab::DimStyles,
             Place::MLeaderStyles(_) => Tab::MLeaderStyles,
+            Place::TableStyles(_) => Tab::TableStyles,
             _ => Tab::Blocks,
         }
     }
@@ -69,6 +73,7 @@ impl Tab {
             Tab::Linetypes => Place::Linetypes(ShelfPlace::Mine(String::new())),
             Tab::TextStyles => Place::TextStyles(ShelfPlace::Mine(String::new())),
             Tab::DimStyles => Place::DimStyles(ShelfPlace::Mine(String::new())),
+            Tab::TableStyles => Place::TableStyles(ShelfPlace::Mine(String::new())),
             Tab::MLeaderStyles => Place::MLeaderStyles(ShelfPlace::Mine(String::new())),
         }
     }
@@ -149,6 +154,8 @@ mod tests {
         assert_eq!(Tab::of(&dim), Tab::DimStyles);
         let leader = Place::MLeaderStyles(ShelfPlace::Recent);
         assert_eq!(Tab::of(&leader), Tab::MLeaderStyles);
+        let table = Place::TableStyles(ShelfPlace::Drawing);
+        assert_eq!(Tab::of(&table), Tab::TableStyles);
     }
 
     #[test]

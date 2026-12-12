@@ -40,6 +40,7 @@ mod shelf;
 mod shelf_edits;
 mod state;
 mod styles;
+mod table_styles;
 mod text_styles;
 mod trash;
 
@@ -55,6 +56,7 @@ pub use search::{fold, Query};
 pub use shelf::{Added, Shelved, Stored};
 pub use state::{TrashRecord, MAX_RECENTS, TRASH_DAYS};
 pub use styles::{check_style_name, StyleKind, Styled, MAX_STYLE_NAME};
+pub use table_styles::{TableStyleDef, TableStyleInfo, TableStyles};
 pub use text_styles::{same_text_style, TextStyleDef, TextStyleInfo, TextStyles};
 
 use db::Index;

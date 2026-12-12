@@ -37,6 +37,7 @@ pub(crate) mod patterns;
 mod request;
 pub(crate) mod shelf;
 mod snapshot;
+mod table_styles;
 mod tabs;
 mod text_styles;
 pub(crate) mod thumbnails;
@@ -69,6 +70,8 @@ pub enum Place {
     DimStyles(shelf::ShelfPlace),
     /// A place of the multileader styles' part of the tree.
     MLeaderStyles(shelf::ShelfPlace),
+    /// A place of the table styles' part of the tree.
+    TableStyles(shelf::ShelfPlace),
 }
 
 impl Default for Place {
@@ -138,6 +141,7 @@ pub struct Window {
     text_styles: shelf::ShelfState<loricad_content::library::TextStyleDef>,
     dim_styles: shelf::ShelfState<loricad_content::library::DimStyleDef>,
     mleader_styles: shelf::ShelfState<loricad_content::library::MLeaderStyleDef>,
+    table_styles: shelf::ShelfState<loricad_content::library::TableStyleDef>,
     /// The place last shown in each tab.
     visited: tabs::Visited,
 }

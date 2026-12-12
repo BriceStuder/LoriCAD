@@ -44,4 +44,6 @@ pub enum Request {
     LoadDimStyle(String, bool),
     /// As `LoadDimStyle`, for a library multileader style.
     LoadMLeaderStyle(String, bool),
+    /// As `LoadDimStyle`, for a library table style.
+    LoadTableStyle(String, bool),
 }

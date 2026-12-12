@@ -145,6 +145,7 @@ mod tests {
         "dim_override_cmd",
         "dim_style_library",
         "mleader_style_library",
+        "table_style_library",
         "dim_style_table",
         "dim_vars",
         "dimension_angular_cmd",

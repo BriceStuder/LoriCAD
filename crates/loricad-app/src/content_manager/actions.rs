@@ -3,7 +3,8 @@
 use loricad_content::blocks_payload::folder;
 use loricad_content::blocks_payload::BlockUuid;
 use loricad_content::library::{
-    CaptureRequest, DimStyles, Library, LibraryError, MLeaderStyles, NameTaken, TextStyles,
+    CaptureRequest, DimStyles, Library, LibraryError, MLeaderStyles, NameTaken, TableStyles,
+    TextStyles,
 };
 use loricad_core::BlockId;
 
@@ -66,6 +67,8 @@ pub enum Action {
     DimStyle(super::shelf::ShelfAction),
     /// Something done to a multileader style.
     MLeaderStyle(super::shelf::ShelfAction),
+    /// Something done to a table style.
+    TableStyle(super::shelf::ShelfAction),
 }
 
 impl Window {
@@ -119,6 +122,9 @@ impl Window {
                 }
                 Action::MLeaderStyle(action) => {
                     requests.extend(self.shelf_action::<MLeaderStyles>(action, env))
+                }
+                Action::TableStyle(action) => {
+                    requests.extend(self.shelf_action::<TableStyles>(action, env))
                 }
                 Action::Select(selected) => {
                     // A block's name field belongs to the block it was opened on.

@@ -223,6 +223,7 @@ mod system_fonts;
 mod sysvar_line;
 mod sysvars;
 mod table_commands;
+mod table_style_library;
 mod table_style_ops;
 mod template_state;
 mod templates;

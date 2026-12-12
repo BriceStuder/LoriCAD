@@ -12,6 +12,7 @@ mod mleader_styles;
 mod organise;
 mod patterns;
 mod search;
+mod table_styles;
 mod text_styles;
 mod trash;
 

@@ -79,7 +79,8 @@ impl Window {
             | Place::Linetypes(_)
             | Place::TextStyles(_)
             | Place::DimStyles(_)
-            | Place::MLeaderStyles(_) => String::new(),
+            | Place::MLeaderStyles(_)
+            | Place::TableStyles(_) => String::new(),
         }
     }
 

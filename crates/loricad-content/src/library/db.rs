@@ -74,6 +74,7 @@ pub struct Index {
     pub text_styles: super::shelf::Shelf<super::TextStyleDef>,
     pub dim_styles: super::shelf::Shelf<super::DimStyleDef>,
     pub mleader_styles: super::shelf::Shelf<super::MLeaderStyleDef>,
+    pub table_styles: super::shelf::Shelf<super::TableStyleDef>,
 }
 
 fn pragmas(conn: &Connection) -> rusqlite::Result<()> {
@@ -106,6 +107,7 @@ pub(super) fn open(path: &Path) -> Result<Connection, LibraryError> {
     super::shelf::ensure::<super::TextStyleDef>(&conn)?;
     super::shelf::ensure::<super::DimStyleDef>(&conn)?;
     super::shelf::ensure::<super::MLeaderStyleDef>(&conn)?;
+    super::shelf::ensure::<super::TableStyleDef>(&conn)?;
     Ok(conn)
 }
 
@@ -436,5 +438,6 @@ pub(super) fn load(conn: &Connection) -> Result<Index, LibraryError> {
     index.text_styles = super::shelf::load(conn)?;
     index.dim_styles = super::shelf::load(conn)?;
     index.mleader_styles = super::shelf::load(conn)?;
+    index.table_styles = super::shelf::load(conn)?;
     Ok(index)
 }
