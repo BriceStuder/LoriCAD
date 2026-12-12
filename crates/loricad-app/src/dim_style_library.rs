@@ -8,11 +8,32 @@
 
 use loricad_commands::{SetDimStyles, SetTextStyles};
 use loricad_content::library::{DimStyleDef, Stored};
-use loricad_core::TextStyleId;
+use loricad_core::{TextStyle, TextStyleId};
 use rust_i18n::t;
 
 use crate::content_manager::Loaded;
 use crate::state::AppState;
+
+/// The id the drawing's text style of `text`'s name has, which is kept as it
+/// is; a missing one is added to `styles` under the next id (`next`).
+pub(crate) fn text_style_in(
+    styles: &mut Vec<TextStyle>,
+    next: &mut u64,
+    text: &TextStyle,
+) -> TextStyleId {
+    if let Some(own) = styles
+        .iter()
+        .find(|s| s.name.eq_ignore_ascii_case(&text.name))
+    {
+        return own.id;
+    }
+    let id = TextStyleId(*next);
+    *next = next.saturating_add(1);
+    let mut added = text.clone();
+    added.id = id;
+    styles.push(added);
+    id
+}
 
 impl AppState {
     /// Loads the library's dimension style `name` into the drawing. Returns
@@ -52,22 +73,7 @@ impl AppState {
             }
             Some(old) if !replace => return Loaded::Differs(old.name().to_owned()),
             found => {
-                // The drawing's own text style of that name stays; a missing one comes in.
-                let text_id = match text_styles
-                    .iter()
-                    .find(|s| s.name.eq_ignore_ascii_case(&text.name))
-                {
-                    Some(own) => own.id,
-                    None => {
-                        let id = TextStyleId(next_text);
-                        next_text = next_text.saturating_add(1);
-                        let mut added = text.clone();
-                        added.id = id;
-                        text_styles.push(added);
-                        id
-                    }
-                };
-                style.text_style = text_id;
+                style.text_style = text_style_in(&mut text_styles, &mut next_text, &text);
                 match found {
                     // The drawing's own name stays, so what uses it follows.
                     Some(old) => {

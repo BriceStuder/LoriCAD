@@ -42,4 +42,6 @@ pub enum Request {
     /// As `LoadTextStyle`, for a library dimension style (and the text style
     /// it uses); the answer comes back through [`Window::shelf_loaded`].
     LoadDimStyle(String, bool),
+    /// As `LoadDimStyle`, for a library multileader style.
+    LoadMLeaderStyle(String, bool),
 }

@@ -78,7 +78,8 @@ impl Window {
             Place::Patterns(_)
             | Place::Linetypes(_)
             | Place::TextStyles(_)
-            | Place::DimStyles(_) => String::new(),
+            | Place::DimStyles(_)
+            | Place::MLeaderStyles(_) => String::new(),
         }
     }
 

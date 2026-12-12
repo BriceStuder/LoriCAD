@@ -19,15 +19,22 @@ fn act(a: ShelfAction) -> Vec<Action> {
 /// "Cotes" that writes in it, in place of what they were.
 fn set_cotes(state: &mut AppState, width: f64) {
     let doc = state.session().document();
-    let next = doc.next_text_style_id();
+    let mut next = doc.next_text_style_id();
     let current = doc.current_text_style();
     let mut texts = doc.text_styles().to_vec();
+    // Keeps the id of the "Plans" there is, so the styles that use it stay valid.
+    let id = match texts.iter().find(|s| s.name == "Plans") {
+        Some(old) => old.id,
+        None => {
+            next += 1;
+            TextStyleId(next - 1)
+        }
+    };
     texts.retain(|s| s.name != "Plans");
-    let mut plans = TextStyle::new(TextStyleId(next), "Plans");
+    let mut plans = TextStyle::new(id, "Plans");
     plans.width_factor = width;
-    let id = plans.id;
     texts.push(plans);
-    state.perform(SetTextStyles::new(texts, current, next + 1));
+    state.perform(SetTextStyles::new(texts, current, next));
     let doc = state.session().document();
     let style = DimStyle {
         name: "Cotes".into(),

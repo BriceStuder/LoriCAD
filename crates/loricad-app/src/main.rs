@@ -152,6 +152,7 @@ mod mark_colours;
 mod measure_geom_cmd;
 mod message_language;
 mod mleader_commands;
+mod mleader_style_library;
 mod mleader_style_table;
 mod modify_vars;
 mod mtext_editor;

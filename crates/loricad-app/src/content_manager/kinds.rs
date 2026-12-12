@@ -5,7 +5,9 @@
 //! state; the rest of the window goes through these.
 
 use eframe::egui;
-use loricad_content::library::{DimStyleDef, DimStyles, TextStyleDef, TextStyles};
+use loricad_content::library::{
+    DimStyleDef, DimStyles, MLeaderStyleDef, MLeaderStyles, TextStyleDef, TextStyles,
+};
 use loricad_core::linetype::LinetypeDef;
 use loricad_ui::Theme;
 
@@ -18,6 +20,7 @@ pub(super) enum Shelves {
     Linetypes(ShelfPlace, ShelfSnap<LinetypeDef>),
     TextStyles(ShelfPlace, ShelfSnap<TextStyleDef>),
     DimStyles(ShelfPlace, ShelfSnap<DimStyleDef>),
+    MLeaderStyles(ShelfPlace, ShelfSnap<MLeaderStyleDef>),
 }
 
 /// Runs `$body` with `$k` the kind of `$shown`, and `$place` and `$snap`
@@ -37,6 +40,11 @@ macro_rules! with_shelf {
             }
             Shelves::DimStyles($place, $snap) => {
                 type $k = DimStyles;
+                let _ = (&$place, &$snap);
+                $body
+            }
+            Shelves::MLeaderStyles($place, $snap) => {
+                type $k = MLeaderStyles;
                 let _ = (&$place, &$snap);
                 $body
             }
@@ -71,6 +79,10 @@ impl Shelves {
                 let snap = shelf::take::<DimStyles>(p, &window.dim_styles, search, env);
                 Self::DimStyles(p.clone(), snap)
             }
+            Place::MLeaderStyles(p) => {
+                let snap = shelf::take::<MLeaderStyles>(p, &window.mleader_styles, search, env);
+                Self::MLeaderStyles(p.clone(), snap)
+            }
             _ => return None,
         })
     }
@@ -94,7 +106,10 @@ impl Place {
     /// The place within a kind's part of the tree.
     pub(super) fn shelf(&self) -> Option<&ShelfPlace> {
         match self {
-            Place::Linetypes(p) | Place::TextStyles(p) | Place::DimStyles(p) => Some(p),
+            Place::Linetypes(p)
+            | Place::TextStyles(p)
+            | Place::DimStyles(p)
+            | Place::MLeaderStyles(p) => Some(p),
             _ => None,
         }
     }
@@ -105,6 +120,7 @@ impl Place {
             Place::Linetypes(_) => Some(Place::Linetypes(to)),
             Place::TextStyles(_) => Some(Place::TextStyles(to)),
             Place::DimStyles(_) => Some(Place::DimStyles(to)),
+            Place::MLeaderStyles(_) => Some(Place::MLeaderStyles(to)),
             _ => None,
         }
     }
@@ -160,6 +176,7 @@ impl Window {
         self.linetypes.leave();
         self.text_styles.leave();
         self.dim_styles.leave();
+        self.mleader_styles.leave();
     }
 
     /// Whether a name is being typed in one of the kinds.
@@ -167,6 +184,7 @@ impl Window {
         self.linetypes.editing.is_some()
             || self.text_styles.editing.is_some()
             || self.dim_styles.editing.is_some()
+            || self.mleader_styles.editing.is_some()
     }
 
     /// Takes the app's answer to a kind's request to load a definition into

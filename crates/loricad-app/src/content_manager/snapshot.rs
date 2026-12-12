@@ -104,7 +104,8 @@ impl Snapshot {
                     | Place::Patterns(_)
                     | Place::Linetypes(_)
                     | Place::TextStyles(_)
-                    | Place::DimStyles(_) => Vec::new(),
+                    | Place::DimStyles(_)
+                    | Place::MLeaderStyles(_) => Vec::new(),
                 }
             };
             if let Selected::Block(id) = selected {
@@ -172,7 +173,8 @@ impl Snapshot {
                 Place::Patterns(_)
                 | Place::Linetypes(_)
                 | Place::TextStyles(_)
-                | Place::DimStyles(_),
+                | Place::DimStyles(_)
+                | Place::MLeaderStyles(_),
                 _,
             ) => 0,
         };

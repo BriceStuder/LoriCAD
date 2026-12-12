@@ -73,6 +73,7 @@ pub struct Index {
     pub linetypes: super::shelf::Shelf<loricad_core::linetype::LinetypeDef>,
     pub text_styles: super::shelf::Shelf<super::TextStyleDef>,
     pub dim_styles: super::shelf::Shelf<super::DimStyleDef>,
+    pub mleader_styles: super::shelf::Shelf<super::MLeaderStyleDef>,
 }
 
 fn pragmas(conn: &Connection) -> rusqlite::Result<()> {
@@ -104,6 +105,7 @@ pub(super) fn open(path: &Path) -> Result<Connection, LibraryError> {
     super::shelf::ensure::<loricad_core::linetype::LinetypeDef>(&conn)?;
     super::shelf::ensure::<super::TextStyleDef>(&conn)?;
     super::shelf::ensure::<super::DimStyleDef>(&conn)?;
+    super::shelf::ensure::<super::MLeaderStyleDef>(&conn)?;
     Ok(conn)
 }
 
@@ -433,5 +435,6 @@ pub(super) fn load(conn: &Connection) -> Result<Index, LibraryError> {
     index.linetypes = super::shelf::load(conn)?;
     index.text_styles = super::shelf::load(conn)?;
     index.dim_styles = super::shelf::load(conn)?;
+    index.mleader_styles = super::shelf::load(conn)?;
     Ok(index)
 }

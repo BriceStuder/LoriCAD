@@ -31,6 +31,7 @@ mod kinds;
 mod linetype_drawing;
 mod linetypes;
 mod list;
+mod mleader_styles;
 mod name_edit;
 pub(crate) mod patterns;
 mod request;
@@ -66,6 +67,8 @@ pub enum Place {
     TextStyles(shelf::ShelfPlace),
     /// A place of the dimension styles' part of the tree.
     DimStyles(shelf::ShelfPlace),
+    /// A place of the multileader styles' part of the tree.
+    MLeaderStyles(shelf::ShelfPlace),
 }
 
 impl Default for Place {
@@ -134,6 +137,7 @@ pub struct Window {
     linetypes: shelf::ShelfState<loricad_core::linetype::LinetypeDef>,
     text_styles: shelf::ShelfState<loricad_content::library::TextStyleDef>,
     dim_styles: shelf::ShelfState<loricad_content::library::DimStyleDef>,
+    mleader_styles: shelf::ShelfState<loricad_content::library::MLeaderStyleDef>,
     /// The place last shown in each tab.
     visited: tabs::Visited,
 }

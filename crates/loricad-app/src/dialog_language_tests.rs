@@ -49,6 +49,7 @@ const MARKED: &[&str] = &[
     "automation/settings_page",
     "content_manager/chrome",
     "content_manager/dim_styles",
+    "content_manager/mleader_styles",
     "content_manager/contents",
     "content_manager/details",
     "content_manager/drawing",
