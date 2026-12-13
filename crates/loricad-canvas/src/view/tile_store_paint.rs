@@ -8,15 +8,14 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use egui::emath::TSTransform;
 use egui::{Context, Painter, Rect};
 use loricad_core::{Document, EntityId, LayerId, LayoutId};
 
 use super::entity_paint::Highlights;
 use super::tile_paint::Made;
 use super::tile_pool::{TileJob, TilePool, TileWork};
+use super::zoom_ahead;
 use super::{CanvasStyle, View};
-use crate::layer_cache::tiles::{moved, Generation};
 use crate::layer_cache::{
     selection_hash, Coord, Entry, LayerKey, Place, Slot, Tess, TileStore, TileStores, KEEP_FROM,
 };
@@ -182,6 +181,14 @@ impl View {
                 ctx.request_repaint();
             }
         }
+        let idle = missing.is_empty() && !waiting && store.settled();
+        if idle && store.bytes() < self.cache_config.memory_limit / 2 {
+            self.make_tiles_ahead(
+                (place, token, scale),
+                (store, rect, shown, key),
+                (painter, style, document, space, frozen),
+            );
+        }
         if self.draw_tiles(painter, rect, store, &wanted.visible) {
             store.moved += 1;
         }
@@ -197,6 +204,42 @@ impl View {
             token,
             self.cache_config.memory_limit,
         );
+    }
+
+    /// Have the threads make the tiles of the next zoom while nothing else is
+    /// wanted of them.
+    fn make_tiles_ahead(
+        &self,
+        (place, token, scale): (Place, (u64, u64), f32),
+        (store, rect, shown, key): (&mut TileStore, Rect, Rect, &LayerKey),
+        (painter, style, document, space, frozen): (
+            &Painter,
+            &CanvasStyle,
+            &Document,
+            Option<LayoutId>,
+            &[LayerId],
+        ),
+    ) {
+        let ctx = painter.ctx();
+        let Some(shared) = self.shared_for_tiles(ctx, document) else {
+            return;
+        };
+        let tess = Tess::of(ctx);
+        let pool = self.tile_pool.borrow();
+        let Some(pool) = pool.as_ref() else {
+            return;
+        };
+        let common = zoom_ahead::Shared {
+            place,
+            token,
+            scale,
+            style,
+            space,
+            frozen,
+            tess: &tess,
+            document: shared,
+        };
+        self.make_ahead(pool, store, (rect, shown), key, &common);
     }
 
     /// The drawing, shared, when tiles can be made on threads: the app has
@@ -265,57 +308,6 @@ impl View {
             out.push((c, made.unwrap_or_else(|()| empty())));
         }
         out
-    }
-
-    /// Draw the tiles of the screen; where one is not made yet, the generation
-    /// before, moved.
-    /// True if any came from the generation before.
-    fn draw_tiles(
-        &self,
-        painter: &Painter,
-        rect: Rect,
-        store: &TileStore,
-        visible: &[Coord],
-    ) -> bool {
-        let Some(now) = store.current() else {
-            return false;
-        };
-        let mut from_before = false;
-        let by = now.shift(&self.camera, rect);
-        for &c in visible {
-            let place = now.rect_of(c).translate(by);
-            let clipped = painter.with_clip_rect(place.intersect(painter.clip_rect()));
-            match now.entry(c) {
-                Some(entry) => {
-                    if let Some(image) = &entry.image {
-                        image.draw(&clipped, Some(TSTransform::from_translation(by)));
-                    }
-                }
-                None => from_before |= self.draw_previous(&clipped, rect, store.previous()),
-            }
-        }
-        from_before
-    }
-
-    fn draw_previous(&self, painter: &Painter, rect: Rect, previous: Option<&Generation>) -> bool {
-        let Some(old) = previous else {
-            return false;
-        };
-        let Some(by) = moved(old, &self.camera, rect) else {
-            return false;
-        };
-        let mut drew = false;
-        // Only the old tiles that reach the region being filled.
-        let region = painter.clip_rect();
-        for (c, entry) in old.entries() {
-            let place = old.rect_of(c);
-            let there = Rect::from_min_max(by * place.min, by * place.max);
-            if let (true, Some(image)) = (there.intersects(region), &entry.image) {
-                image.draw(painter, Some(by));
-                drew = true;
-            }
-        }
-        drew
     }
 
     /// Whether threads are making tiles (tests wait for them).
