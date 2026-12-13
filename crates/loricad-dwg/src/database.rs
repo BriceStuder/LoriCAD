@@ -106,6 +106,9 @@ impl Database {
                 if c.handle != entry.handle {
                     return Err(bad(DwgErrorKind::InvalidHandle));
                 }
+                if let Some(start) = c.handles_start {
+                    streams.split_handles_at(start).map_err(of)?;
+                }
                 refs = Some(read_common_handles(&mut streams.handles, &c, limits).map_err(of)?);
                 common = Some(c);
             }

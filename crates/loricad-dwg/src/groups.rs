@@ -8,6 +8,7 @@ use crate::error::{DwgError, DwgStage};
 use crate::header::DwgHeader;
 use crate::pass::Pass;
 use crate::types::{FixedType, ObjectKind};
+use crate::version::DwgVersion;
 
 mod tree;
 pub(crate) use tree::GroupLink;
@@ -78,7 +79,10 @@ pub(crate) fn dictionary(
         u64::from(count),
         limits.max_collection_items,
     )?;
-    s.data.bs()?; // cloning flags
+    // R2000 added the cloning flags before the hard-owner byte.
+    if s.version() >= DwgVersion::R2000 {
+        s.data.bs()?; // cloning flags
+    }
     s.data.rc()?; // hard owner
     let mut entries = BTreeMap::new();
     for _ in 0..count {

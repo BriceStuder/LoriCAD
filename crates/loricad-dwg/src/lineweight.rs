@@ -14,6 +14,8 @@ pub enum DwgLineweight {
 /// ByLayer with code 29.)
 pub(crate) const BY_LAYER: u8 = 29;
 pub(crate) const BY_BLOCK: u8 = 30;
+/// The default lineweight (`LWDEFAULT`), which R14 layers have.
+pub(crate) const DEFAULT: u8 = 31;
 
 /// The standard lineweights in hundredths of a millimetre, by DWG code.
 const LINEWEIGHTS: [u16; 24] = [

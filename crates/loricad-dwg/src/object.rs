@@ -9,8 +9,9 @@
 //!
 //! Before R2010 the body opens with the type (a BS) and a 32-bit count of the
 //! bits before the handle stream, which runs from there to the end of the
-//! body. There is no string stream: text sits among the data, in the code
-//! page the file header names.
+//! body; before R2000 that count comes later, among the common fields. There
+//! is no string stream: text sits among the data, in the code page the file
+//! header names.
 
 use crate::bit::BitReader;
 use crate::checksum::{crc16, CRC16_SEED};
@@ -118,25 +119,51 @@ pub(crate) fn split_streams(
 /// Splits the body of an object before R2010, whose type has been read: a
 /// 32-bit count of the bits before the handle stream, then the data up to
 /// there. Returns the streams with `data` just after the count.
+///
+/// Before R2000 the count comes later, among the common fields (§20.4.1):
+/// until it is read, `data` runs to the end of the body and the handle
+/// stream is empty, and [`ObjectStreams::split_handles_at`] splits them.
 fn split_before_r2010<'a>(
     mut data: BitReader<'a>,
     format: Format,
 ) -> Result<ObjectStreams<'a>, DwgError> {
-    let at = data.position();
-    let handles_start = u64::from(data.rl()?);
     let total = data.position() + data.remaining();
-    if handles_start < data.position() || handles_start > total {
-        return Err(invalid(at));
-    }
     let whole = data.window(0, total)?;
+    if format.version < DwgVersion::R2000 {
+        return Ok(ObjectStreams {
+            strings: whole.window(total, total)?,
+            handles: whole.window(total, total)?,
+            data,
+            format,
+        });
+    }
+    let handles_start = u64::from(data.rl()?);
     let mut streams = ObjectStreams {
-        data: whole.window(0, handles_start)?,
-        strings: whole.window(handles_start, handles_start)?,
-        handles: whole.window(handles_start, total)?,
+        data: whole.window(0, total)?,
+        strings: whole.window(total, total)?,
+        handles: whole.window(total, total)?,
         format,
     };
     streams.data.skip(data.position())?;
+    streams.split_handles_at(handles_start)?;
     Ok(streams)
+}
+
+impl ObjectStreams<'_> {
+    /// Ends the data at bit `handles_start` of the body, where the handle
+    /// stream begins and runs to the end. The data must not have been read
+    /// past that point.
+    pub fn split_handles_at(&mut self, handles_start: u64) -> Result<(), DwgError> {
+        let at = self.data.position();
+        let total = at + self.data.remaining();
+        if handles_start < at || handles_start > total {
+            return Err(invalid(at));
+        }
+        self.handles = self.data.window(handles_start, total)?;
+        self.strings = self.data.window(handles_start, handles_start)?;
+        self.data = self.data.window(at, handles_start)?;
+        Ok(())
+    }
 }
 
 /// An object whose envelope has been checked and whose type has been read.

@@ -1,10 +1,12 @@
 //! INSERT, a block reference (Open Design Specification §20.4.9).
 
+use crate::bit::BitReader;
 use crate::entities::Point3;
 use crate::error::{DwgError, DwgErrorKind};
 use crate::handles::DwgHandle;
 use crate::limits::{check, DwgLimits};
 use crate::object::ObjectStreams;
+use crate::version::DwgVersion;
 
 /// A block reference. Its insertion point and rotation are in the system
 /// its extrusion gives, as for a circle.
@@ -23,10 +25,7 @@ pub(crate) struct InsertData {
     pub attribute_handles: Vec<DwgHandle>,
 }
 
-/// INSERT (§20.4.9). The scale is stored by a two-bit
-/// form: 3 is (1, 1, 1); 2 one value for all three; 1 an X of 1 with Y and Z
-/// defaulting to it; 0 X then Y and Z defaulting to X. After the common
-/// handles come the block record, then each owned ATTRIB and their SEQEND.
+/// INSERT (§20.4.9). After the common handles come the block record, then each owned ATTRIB and their SEQEND.
 /// Before R2004 there is no count of attributes, and the handles give the
 /// first and the last, for [`crate::chain::resolve`].
 pub(crate) fn read_insert(
@@ -34,20 +33,11 @@ pub(crate) fn read_insert(
     base: DwgHandle,
     limits: &DwgLimits,
 ) -> Result<InsertData, DwgError> {
+    let old = s.version() < DwgVersion::R2000;
     let d = &mut s.data;
     let insertion = d.bd3()?;
-    let scale = match d.bb()? {
-        3 => [1.0; 3],
-        2 => {
-            let x = d.rd()?;
-            [x; 3]
-        }
-        1 => [1.0, d.dd(1.0)?, d.dd(1.0)?],
-        _ => {
-            let x = d.rd()?;
-            [x, d.dd(x)?, d.dd(x)?]
-        }
-    };
+    // Before R2000 the three scales are plain BDs (§20.4.9, "R13-R14 Only").
+    let scale = if old { d.bd3()? } else { read_scale(d)? };
     let rotation = d.bd()?;
     let extrusion = d.bd3()?;
     let has_attributes = d.bit()?;
@@ -85,5 +75,23 @@ pub(crate) fn read_insert(
         block,
         attributes,
         attribute_handles,
+    })
+}
+
+/// The scale from R2000, stored by a two-bit form: 3 is (1, 1, 1); 2 one
+/// value for all three; 1 an X of 1 with Y and Z defaulting to it; 0 X then
+/// Y and Z defaulting to X.
+fn read_scale(d: &mut BitReader<'_>) -> Result<Point3, DwgError> {
+    Ok(match d.bb()? {
+        3 => [1.0; 3],
+        2 => {
+            let x = d.rd()?;
+            [x; 3]
+        }
+        1 => [1.0, d.dd(1.0)?, d.dd(1.0)?],
+        _ => {
+            let x = d.rd()?;
+            [x, d.dd(x)?, d.dd(x)?]
+        }
     })
 }
