@@ -11,7 +11,7 @@ Naming: the project was called OpenDraft until 1-12-2026 (other projects already
 | `loricad-core` | Document, entities, geometry | anything else |
 | `loricad-commands` | `Registry`/`Command`, `Action`, undo `History`, `Session`, transactions, the `Editor` (user interaction) | egui |
 | `loricad-files` | File formats (`FileFormat` trait; native `.lcad` JSON, DXF import and export, DWG import by converting `loricad-dwg`'s output; the plot writers read pictures with `loricad-raster`), atomic save | egui, the app |
-| `loricad-dwg` | A standalone DWG reader (AC1024, AC1027, AC1032): container, header, tables, flat model-space shapes (ellipses, splines and text included), the text style table, named blocks with block references, and a typed report. No workspace dependencies; `loricad-files` converts its output to a `Document` | everything else in the workspace |
+| `loricad-dwg` | A standalone DWG reader (AC1018, AC1024, AC1027, AC1032): container, header, tables, flat model-space shapes (ellipses, splines and text included), the text style table, named blocks with block references, and a typed report. No workspace dependencies; `loricad-files` converts its output to a `Document` | everything else in the workspace |
 | `loricad-raster` | Safe, bounded raster image probing and decoding (PNG, JPEG, BMP, TIFF) to straight-alpha RGBA, with byte and pixel budgets; resolution (DPI) and bit-depth hints read from the container. No workspace dependencies; only `image` | everything else in the workspace, egui |
 | `loricad-api` | The automation wire contract for out-of-process callers: decimal-string ids, framed JSON messages and the token handshake, the instance descriptor file, request/response envelopes, stable error codes, scopes, limits, version negotiation, the read operations' arguments (with JSON Schema) and results, and read-side entity DTOs. Depends only on `loricad-core` | egui, MCP SDKs, the app |
 | `loricad-mcp` | The `loricad-mcp` binary: MCP over stdio (official `rmcp`, pinned) in front of a blocking client for the app's automation socket. Never owns a drawing | `loricad-app`, egui, `loricad-core` internals |
@@ -234,6 +234,27 @@ Rules that follow:
   1 GiB limit are refused before they are read. Its limits (`DwgLimits`) bound
   what a read allocates; one object may be as large as a section (512 MiB),
   since it is read in place and its size allocates nothing.
+- **DWG versions.** AC1018 (AutoCAD 2004 to 2006) has the same container as
+  AC1024 (pages, compression, masked header), so only the decoding differs, and
+  each difference is a version test in the decoder concerned (`Format` in
+  `loricad-dwg/src/object.rs` carries the version and the code page). Before
+  R2007 an object opens with its type as a BS and a 32-bit count of the bits
+  before its handle stream, and has no string stream: text (TV) sits among the
+  data, in the code page the file header names at 0x13 (`codepage.rs`: ASCII,
+  ISO 8859-1 and Windows-1252 exactly; `\U+XXXX` becomes its character; any other
+  code page is read as Windows-1252 and reported once,
+  `Degradation::TextCodePageGuessed`). Every text goes through
+  `ObjectStreams::text`, never the string stream directly. The header is one
+  stream, text and handles included, ending in four unknown shorts and padding
+  to a byte; the class section has no bit count. Fields R2007 added and AC1018
+  does not have: table records keep the "64" and xref-dependent bits around the
+  xref index (`tables::skip_record_flags`), entities have no material or shadow
+  flags, layers no material handle, block records no units, explodable and
+  scaling fields, MTEXT no box height, attributes no lock bit; R2010 added the
+  attribute version byte, vertex ids (VERTEX and LWPOLYLINE) and the fit points
+  of hatch spline edges. AutoCAD's own 2004 save of a drawing with a dynamic
+  block of a later kind stores its references as anonymous `*U` blocks, as its
+  DXF does.
 - **Seen from above (3D data in an imported file).** LoriCAD is 2D and keeps no Z. Import
   shows every object as it looks in plan view, so the drawing matches what a CAD
   program shows from above, and says so once: "Flattened N objects that sat above,
