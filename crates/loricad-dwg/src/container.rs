@@ -1,7 +1,8 @@
 //! The file header and the container as a whole: probe the version, decode the
 //! header block, follow it to the page map and section map, then hand out
 //! logical sections by name. Before R2004 the file is flat instead (see
-//! `flat.rs`), and its sections are read in place.
+//! `flat.rs`), and its sections are read in place; R2007 has a container of
+//! its own (see `container21.rs`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -11,6 +12,7 @@ use crate::error::{DwgError, DwgErrorKind, DwgStage};
 use crate::flat::parse_locators;
 use crate::limits::{check, DwgLimits};
 use crate::mask::{unmask_file_header, FILE_HEADER_BLOCK};
+use crate::pages21::Layout21;
 use crate::section_map::{
     parse_page_map, parse_section_map, read_system_page, PageMap, SectionInfo, FIRST_PAGE,
     PAGE_MAP_TYPE, SECTION_MAP_TYPE,
@@ -79,6 +81,20 @@ pub(crate) fn check_cancelled(cancelled: &AtomicBool, stage: DwgStage) -> Result
     }
 }
 
+/// §4.1 (and §5.2 for R2007): bit 0x01 of the security flags encrypts every
+/// data section; bit 0x02 only the properties and preview, which are never
+/// read.
+fn refuse_encrypted(bytes: &[u8]) -> Result<(), DwgError> {
+    let security = Cursor::new(bytes.get(0x18..).unwrap_or(&[]), DwgStage::FileHeader).u32()?;
+    if security & 1 != 0 {
+        return Err(DwgError::new(
+            DwgErrorKind::UnsupportedProtection,
+            DwgStage::FileHeader,
+        ));
+    }
+    Ok(())
+}
+
 /// Reads the page map and the section map of an R2004-family file, after its
 /// encryption flags and file header block.
 fn open_paged(
@@ -89,15 +105,7 @@ fn open_paged(
     if bytes.len() < FIRST_PAGE as usize {
         return Err(DwgError::new(DwgErrorKind::Truncated, DwgStage::FileHeader));
     }
-    // §4.1: bit 0x01 encrypts every data section; bit 0x02 only the
-    // properties and preview, which are never read.
-    let security = Cursor::new(bytes.get(0x18..).unwrap_or(&[]), DwgStage::FileHeader).u32()?;
-    if security & 1 != 0 {
-        return Err(DwgError::new(
-            DwgErrorKind::UnsupportedProtection,
-            DwgStage::FileHeader,
-        ));
-    }
+    refuse_encrypted(bytes)?;
     check_cancelled(cancelled, DwgStage::FileHeader)?;
     let header = parse_header_block(bytes)?;
 
@@ -128,10 +136,12 @@ fn open_paged(
     Ok((pages, sections))
 }
 
-/// Where the sections' bytes are: in pages (R2004 and later), or in place at
-/// these addresses, one for each section (before R2004).
+/// Where the sections' bytes are: in pages (R2004 and later), in the pages
+/// of R2007, or in place at these addresses, one for each section (before
+/// R2004).
 enum Layout {
     Paged(PageMap),
+    R2007(Layout21),
     Flat(Vec<u64>),
 }
 
@@ -166,7 +176,11 @@ impl<'a> Container<'a> {
         let truncated = || DwgError::new(DwgErrorKind::Truncated, DwgStage::FileHeader);
         let maintenance = bytes.get(0x0B).copied().ok_or_else(truncated)?;
         let codepage = Cursor::new(bytes.get(0x13..).unwrap_or(&[]), DwgStage::FileHeader).u16()?;
-        let (layout, sections) = if version.is_paged() {
+        let (layout, sections) = if version.has_r2007_container() {
+            refuse_encrypted(bytes)?;
+            let (layout, sections) = crate::container21::open(bytes, limits, cancelled)?;
+            (Layout::R2007(layout), sections)
+        } else if version.is_paged() {
             let (pages, sections) = open_paged(bytes, limits, cancelled)?;
             (Layout::Paged(pages), sections)
         } else {
@@ -241,6 +255,11 @@ impl<'a> Container<'a> {
         )?;
         let data = match &self.layout {
             Layout::Paged(pages) => assemble(self.bytes, pages, &info, &self.limits, cancelled)?,
+            Layout::R2007(layout) => {
+                let index = self.sections.iter().position(|s| s.name == name);
+                let index = index.ok_or_else(missing)?;
+                layout.assemble(self.bytes, index, &info, &self.limits, cancelled)?
+            }
             Layout::Flat(addresses) => {
                 // `parse_locators` checked that every section lies in the file.
                 let index = self.sections.iter().position(|s| s.name == name);

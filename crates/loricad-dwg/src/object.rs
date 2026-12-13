@@ -9,9 +9,10 @@
 //!
 //! Before R2010 the body opens with the type (a BS) and a 32-bit count of the
 //! bits before the handle stream, which runs from there to the end of the
-//! body; before R2000 that count comes later, among the common fields. There
-//! is no string stream: text sits among the data, in the code page the file
-//! header names.
+//! body; before R2000 that count comes later, among the common fields. In
+//! R2007 the string stream ends at that count, as in R2010 at the handle
+//! stream. Before R2007 there is no string stream: text sits among the data,
+//! in the code page the file header names.
 
 use crate::bit::BitReader;
 use crate::checksum::{crc16, CRC16_SEED};
@@ -149,6 +150,22 @@ fn split_before_r2010<'a>(
     Ok(streams)
 }
 
+/// Splits the body of an R2007 object (§20.1): the type (a BS), the count of
+/// bits before the handle stream, then the data and string streams laid out
+/// as in R2010 up to that count. Returns the type and the streams with
+/// `data` just after the count.
+fn split_r2007(body: &[u8], format: Format) -> Result<(u32, ObjectStreams<'_>), DwgError> {
+    let mut head = BitReader::new(body, DwgStage::Object);
+    let type_code = u32::from(head.bs()?);
+    let handles_start = u64::from(head.rl()?);
+    let handle_bits = (body.len() as u64 * 8)
+        .checked_sub(handles_start)
+        .ok_or_else(|| invalid(0))?;
+    let mut streams = split_streams(body, handle_bits, DwgStage::Object, format)?;
+    streams.data.skip(head.position())?;
+    Ok((type_code, streams))
+}
+
 impl ObjectStreams<'_> {
     /// Ends the data at bit `handles_start` of the body, where the handle
     /// stream begins and runs to the end. The data must not have been read
@@ -189,7 +206,7 @@ pub(crate) fn read_object<'a>(
     let mut c = Cursor::new(rest, stage);
     let size = u64::from(c.modular_short().map_err(|e| e.at(offset))?);
     check(stage, "object size", size, limits.max_single_object_bytes)?;
-    let split = format.version.has_string_stream();
+    let split = format.version.has_handle_stream_size();
     let handle_bits = if split {
         let bits = c.modular_char(false).map_err(|e| e.at(offset))?;
         u64::try_from(bits).map_err(|_| invalid(offset))?
@@ -207,6 +224,8 @@ pub(crate) fn read_object<'a>(
             split_streams(body, handle_bits, stage, format).map_err(|e| e.at(offset))?;
         let type_code = streams.data.object_type().map_err(|e| e.at(offset))?;
         (type_code, streams)
+    } else if format.version.has_string_stream() {
+        split_r2007(body, format).map_err(|e| e.at(offset))?
     } else {
         let mut data = BitReader::new(body, stage);
         let type_code = u32::from(data.bs().map_err(|e| e.at(offset))?);
