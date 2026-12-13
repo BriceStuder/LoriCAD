@@ -1,5 +1,5 @@
-//! A safe reader for AutoCAD DWG files: AC1018 (2004), AC1024 (2010),
-//! AC1027 (2013) and AC1032 (2018 and later).
+//! A safe reader for AutoCAD DWG files: AC1015 (2000), AC1018 (2004), AC1024
+//! (2010), AC1027 (2013) and AC1032 (2018 and later).
 //!
 //! This crate knows nothing about LoriCAD. It depends on nothing else in
 //! the workspace and has no dependencies at all, so it can be lifted out and
@@ -13,7 +13,8 @@
 //! What exists so far:
 //!
 //! - the container: [`Container::open`] verifies the file header and page
-//!   maps, and [`Container::read_section`] returns a logical section such as
+//!   maps (before R2004 the section locators), and
+//!   [`Container::read_section`] returns a logical section such as
 //!   `AcDb:Header` or `AcDb:AcDbObjects`, decompressed and checksum-verified;
 //! - the object database: [`Inventory::read`] lists every object with its
 //!   type, owner and layer, after checking each one's envelope and CRC;
@@ -29,6 +30,7 @@
 mod anonymous;
 mod attrib;
 mod bit;
+mod chain;
 mod checksum;
 mod classes;
 mod codepage;
@@ -40,6 +42,7 @@ mod database;
 mod drawing;
 mod entities;
 mod error;
+mod flat;
 mod framed;
 mod geometry;
 mod groups;
@@ -47,6 +50,7 @@ mod handles;
 mod hatch;
 mod header;
 pub use groups::{DwgGroup, GROUP_TREE_KEY, GROUP_TREE_TAG};
+mod insert;
 mod inventory;
 mod limits;
 mod lineweight;
@@ -54,6 +58,8 @@ mod mask;
 mod object;
 mod pass;
 mod polylines;
+#[cfg(test)]
+mod r2000_tests;
 #[cfg(test)]
 mod r2004_tests;
 mod report;

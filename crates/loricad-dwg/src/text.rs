@@ -240,7 +240,12 @@ pub(crate) fn read_mtext(
     let spacing_style = s.data.bs()?;
     let spacing = s.data.bd()?;
     s.data.bit()?; // unknown
-    let background = read_background(s, limits)?;
+                   // R2004 added the background.
+    let background = if version >= DwgVersion::R2004 {
+        read_background(s, limits)?
+    } else {
+        None
+    };
     let columns = has_columns(&mut s.data).unwrap_or(false);
     Ok(MTextData {
         insertion,

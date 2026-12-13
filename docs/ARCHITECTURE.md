@@ -11,7 +11,7 @@ Naming: the project was called OpenDraft until 1-12-2026 (other projects already
 | `loricad-core` | Document, entities, geometry | anything else |
 | `loricad-commands` | `Registry`/`Command`, `Action`, undo `History`, `Session`, transactions, the `Editor` (user interaction) | egui |
 | `loricad-files` | File formats (`FileFormat` trait; native `.lcad` JSON, DXF import and export, DWG import by converting `loricad-dwg`'s output; the plot writers read pictures with `loricad-raster`), atomic save | egui, the app |
-| `loricad-dwg` | A standalone DWG reader (AC1018, AC1024, AC1027, AC1032): container, header, tables, flat model-space shapes (ellipses, splines and text included), the text style table, named blocks with block references, and a typed report. No workspace dependencies; `loricad-files` converts its output to a `Document` | everything else in the workspace |
+| `loricad-dwg` | A standalone DWG reader (AC1015, AC1018, AC1024, AC1027, AC1032): container, header, tables, flat model-space shapes (ellipses, splines and text included), the text style table, named blocks with block references, and a typed report. No workspace dependencies; `loricad-files` converts its output to a `Document` | everything else in the workspace |
 | `loricad-raster` | Safe, bounded raster image probing and decoding (PNG, JPEG, BMP, TIFF) to straight-alpha RGBA, with byte and pixel budgets; resolution (DPI) and bit-depth hints read from the container. No workspace dependencies; only `image` | everything else in the workspace, egui |
 | `loricad-api` | The automation wire contract for out-of-process callers: decimal-string ids, framed JSON messages and the token handshake, the instance descriptor file, request/response envelopes, stable error codes, scopes, limits, version negotiation, the read operations' arguments (with JSON Schema) and results, and read-side entity DTOs. Depends only on `loricad-core` | egui, MCP SDKs, the app |
 | `loricad-mcp` | The `loricad-mcp` binary: MCP over stdio (official `rmcp`, pinned) in front of a blocking client for the app's automation socket. Never owns a drawing | `loricad-app`, egui, `loricad-core` internals |
@@ -256,6 +256,25 @@ Rules that follow:
   of hatch spline edges. AutoCAD's own 2004 save of a drawing with a dynamic
   block of a later kind stores its references as anonymous `*U` blocks, as its
   DXF does.
+  AC1015 (AutoCAD 2000 to 2002) decodes objects as AC1018 does, but its file is
+  flat (`loricad-dwg/src/flat.rs`): no pages, no compression and no masked
+  header; the file header lists numbered section locators (address and size)
+  with a CRC XORed by their count, and the object map's addresses are
+  positions in the file, so `AcDb:AcDbObjects` is handed out as the whole file.
+  What R2004 added and AC1015 lacks: the header's undocumented bit, its two
+  groups of three unknown longs, the MATERIAL and COLOR dictionaries and
+  SORTENTS to PROJECTNAME (AC1015 has the current viewport's handle after the
+  first two longs and VX_CONTROL after the table controls instead); the class
+  section's opening fields and each class's instance count and four longs; the
+  extension-dictionary-missing bit; the ENC colour (an entity's colour and a
+  table's CMC are a bare index, so no true colour); MTEXT backgrounds and
+  HATCH gradients. A graphic's size is 32-bit before R2010. Owners do not list
+  what they own: a block record gives its first and last entity, an INSERT its
+  first and last ATTRIB, a 2D or 3D polyline its first and last vertex, and
+  each entity names the next one (or, with its "no links" bit set, is followed
+  by the next handle). The readers keep the two ends and `chain::resolve`
+  walks between them once every object is read; a chain that breaks off or
+  loops refuses the file.
 - **Seen from above (3D data in an imported file).** LoriCAD is 2D and keeps no Z. Import
   shows every object as it looks in plan view, so the drawing matches what a CAD
   program shows from above, and says so once: "Flattened N objects that sat above,

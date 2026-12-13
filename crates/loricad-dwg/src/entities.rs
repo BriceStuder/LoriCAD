@@ -11,6 +11,8 @@ use crate::limits::{check, DwgLimits};
 use crate::object::ObjectStreams;
 use crate::version::DwgVersion;
 
+pub(crate) use crate::insert::{read_insert, InsertData};
+
 pub(crate) type Point3 = [f64; 3];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -91,23 +93,6 @@ pub(crate) struct Vertex2dData {
     pub start_width: f64,
     pub end_width: f64,
     pub bulge: f64,
-}
-
-/// A block reference. Its insertion point and rotation are in the system
-/// its extrusion gives, as for a circle.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct InsertData {
-    pub insertion: Point3,
-    pub scale: Point3,
-    /// Counter-clockwise radians.
-    pub rotation: f64,
-    pub extrusion: Point3,
-    /// The block record it places.
-    pub block: Option<DwgHandle>,
-    /// How many attributes (ATTRIB) it owns.
-    pub attributes: u32,
-    /// The handles of those attributes, in order.
-    pub attribute_handles: Vec<DwgHandle>,
 }
 
 fn point3(r: &mut BitReader<'_>) -> Result<Point3, DwgError> {
@@ -303,11 +288,15 @@ pub(crate) fn read_polyline2d(
 }
 
 /// The handles of the vertices a polyline owns: a count from the data, then
-/// the handles (the SEQEND handle after them is not needed).
+/// the handles (the SEQEND handle after them is not needed). Before R2004
+/// the first and the last vertex, for [`crate::chain::resolve`].
 fn owned_vertices(
     s: &mut ObjectStreams<'_>,
     limits: &DwgLimits,
 ) -> Result<Vec<DwgHandle>, DwgError> {
+    if !s.version().lists_owned() {
+        return crate::chain::read_ends(&mut s.handles, DwgHandle(0), limits);
+    }
     let d = &mut s.data;
     let owned = d.bl()?;
     check(
@@ -360,63 +349,6 @@ pub(crate) fn read_vertex3d(s: &mut ObjectStreams<'_>) -> Result<Vertex3dData, D
     let d = &mut s.data;
     d.rc()?;
     Ok(Vertex3dData { point: point3(d)? })
-}
-
-/// INSERT (§20.4.9, R2004 and later). The scale is stored by a two-bit
-/// form: 3 is (1, 1, 1); 2 one value for all three; 1 an X of 1 with Y and Z
-/// defaulting to it; 0 X then Y and Z defaulting to X. After the common
-/// handles come the block record, then each owned ATTRIB and their SEQEND.
-pub(crate) fn read_insert(
-    s: &mut ObjectStreams<'_>,
-    base: DwgHandle,
-    limits: &DwgLimits,
-) -> Result<InsertData, DwgError> {
-    let d = &mut s.data;
-    let insertion = d.bd3()?;
-    let scale = match d.bb()? {
-        3 => [1.0; 3],
-        2 => {
-            let x = d.rd()?;
-            [x; 3]
-        }
-        1 => [1.0, d.dd(1.0)?, d.dd(1.0)?],
-        _ => {
-            let x = d.rd()?;
-            [x, d.dd(x)?, d.dd(x)?]
-        }
-    };
-    let rotation = d.bd()?;
-    let extrusion = d.bd3()?;
-    let attributes = if d.bit()? { d.bl()? } else { 0 };
-    check(
-        d.stage(),
-        "block attributes",
-        u64::from(attributes),
-        limits.max_collection_items,
-    )?;
-    let h = &mut s.handles;
-    let block = h
-        .handle(limits.max_handle_bytes)?
-        .resolve(base)
-        .map_err(|e| e.at(h.position()))?;
-    if u64::from(attributes) * 8 > h.remaining() {
-        return Err(h.error(DwgErrorKind::Truncated));
-    }
-    let mut attribute_handles = Vec::with_capacity(attributes as usize);
-    for _ in 0..attributes {
-        let reference = h.handle(limits.max_handle_bytes)?;
-        let handle = reference.resolve(base).map_err(|e| e.at(h.position()))?;
-        attribute_handles.extend(handle);
-    }
-    Ok(InsertData {
-        insertion,
-        scale,
-        rotation,
-        extrusion,
-        block,
-        attributes,
-        attribute_handles,
-    })
 }
 
 /// VERTEX (2D) (§20.4.11). A negative start width stands for both widths.

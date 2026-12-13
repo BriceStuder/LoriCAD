@@ -164,7 +164,8 @@ pub(crate) struct BlockData {
     /// The point an insert puts at its insertion point.
     pub base: [f64; 3],
     pub description: String,
-    /// The entities the block owns, in drawing order.
+    /// The entities the block owns, in drawing order. Before R2004 the
+    /// first and the last until [`crate::chain::resolve`] walks between them.
     pub entities: Vec<DwgHandle>,
     pub layout: Option<DwgHandle>,
 }
@@ -185,8 +186,14 @@ pub(crate) fn read_block_header(
     let is_xref = s.data.bit()?;
     let overlaid = s.data.bit()?;
     s.data.bit()?; // loaded
-                   // An xref owns no entities, and the count is not stored for one.
-    let owned = if is_xref || overlaid { 0 } else { s.data.bl()? };
+    let lists = s.version().lists_owned();
+    // An xref owns no entities, and the count is not stored for one. Before
+    // R2004 there is no count: the first and last entity are given instead.
+    let owned = if is_xref || overlaid || !lists {
+        0
+    } else {
+        s.data.bl()?
+    };
     let base_point = s.data.bd3()?;
     let path = s.text(text_limit)?;
     // One non-zero byte per insert, ended by a zero byte.
@@ -225,7 +232,9 @@ pub(crate) fn read_block_header(
     next_handle(s, base, limits)?; // a null pointer
     next_handle(s, base, limits)?; // the BLOCK entity
     let mut entities = Vec::with_capacity(owned as usize);
-    if !is_xref && !overlaid {
+    if !is_xref && !overlaid && !lists {
+        entities = crate::chain::read_ends(&mut s.handles, base, limits)?;
+    } else if !is_xref && !overlaid {
         for _ in 0..owned {
             if let Some(handle) = next_handle(s, base, limits)? {
                 entities.push(handle);

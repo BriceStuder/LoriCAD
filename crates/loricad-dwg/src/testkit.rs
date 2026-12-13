@@ -186,9 +186,14 @@ impl Buffers {
     /// The streams of an object before R2007: text among the data, in
     /// Windows-1252; the string buffer is not used.
     pub fn streams_2004(&self) -> ObjectStreams<'_> {
+        self.streams_of(DwgVersion::R2004)
+    }
+
+    /// As [`Buffers::streams_2004`], for a file of `version` before R2007.
+    pub fn streams_of(&self, version: DwgVersion) -> ObjectStreams<'_> {
         ObjectStreams {
             format: Format {
-                version: DwgVersion::R2004,
+                version,
                 codepage: 30,
             },
             ..self.streams()

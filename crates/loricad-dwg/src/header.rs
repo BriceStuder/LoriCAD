@@ -97,10 +97,14 @@ impl Streams<'_, '_> {
     }
 
     /// Colours as the tables store them (CMC): index, packed value, flags,
-    /// and a name and a book name when the flags say so.
+    /// and a name and a book name when the flags say so. Before R2004 only
+    /// the index.
     fn colors(&mut self, n: usize) -> Result<(), DwgError> {
         for _ in 0..n {
             self.data.bs()?;
+            if self.format.version < DwgVersion::R2004 {
+                continue;
+            }
             self.data.bl()?;
             let flags = self.data.rc()?;
             self.texts(usize::from(flags & 1) + usize::from(flags >> 1 & 1))?;
@@ -186,7 +190,8 @@ pub(crate) fn parse_header(
             limits,
         }
     };
-    // Fields that R2007 added, and that R2010 added.
+    // Fields that R2004, R2007 and R2010 added.
+    let since_2004 = version >= DwgVersion::R2004;
     let since_2007 = version > DwgVersion::R2004;
     let since_2010 = version >= DwgVersion::R2010;
 
@@ -196,8 +201,11 @@ pub(crate) fn parse_header(
     s.bds(4)?;
     s.texts(4)?;
     s.longs(2)?;
-    // DIMASO .. LIMCHECK (9), an undocumented bit, USRTIMER, SKPOLY.
-    s.bools(9 + 1 + 1 + 1)?;
+    if !since_2004 {
+        s.handles(1)?; // the current viewport's entity header
+    }
+    // DIMASO .. LIMCHECK (9), from R2004 an undocumented bit, USRTIMER, SKPOLY.
+    s.bools(9 + usize::from(since_2004) + 1 + 1)?;
     let angles_clockwise = s.data.bit()?; // ANGDIR
     s.bools(3)?; // SPLFRAME, MIRRTEXT, WORLDVIEW
     let model_space_current = s.data.bit()?; // TILEMODE
@@ -208,7 +216,7 @@ pub(crate) fn parse_header(
     let angular_units = s.data.bs()?;
     let angular_precision = s.data.bs()?;
     s.shorts(2)?; // ATTMODE, PDMODE
-    s.longs(3)?;
+    s.longs(3 * usize::from(since_2004))?;
     s.shorts(5 + 14)?; // USERI1-5, SPLINESEGS .. TEXTQLTY
     let linetype_scale = s.data.bd()?;
     s.bds(2 + 3)?; // TEXTSIZE, TRACEWID, SKETCHINC, FILLETRAD, THICKNESS
@@ -217,7 +225,8 @@ pub(crate) fn parse_header(
     if !since_2007 {
         s.texts(1)?; // MENU (from R2007 among the other strings)
     }
-    s.longs(4 + 3 + 4)?; // TDCREATE, TDUPDATE, unknown, TDINDWG, TDUSRTIMER
+    // TDCREATE, TDUPDATE, from R2004 three unknown longs, TDINDWG, TDUSRTIMER
+    s.longs(4 + 3 * usize::from(since_2004) + 4)?;
     s.colors(1)?; // CECOLOR
     let handle_seed = DwgHandle(s.data.handle(limits.max_handle_bytes)?.value);
     let current_layer = s.handle()?;
@@ -226,14 +235,15 @@ pub(crate) fn parse_header(
     s.space_settings(true)?;
     let model_ucs = s.space_settings(false)?;
     read_dim_vars(&mut s, since_2007, since_2010)?;
-    s.handles(9)?; // the nine table control objects
+    // The nine table control objects; before R2004 also VX_CONTROL.
+    s.handles(9 + usize::from(!since_2004))?;
     let group_dictionary = s.handle()?;
     s.handles(1)?; // ACAD_MLINESTYLE
     let named_objects = s.handle()?;
     s.shorts(2)?; // TSTACKALIGN, TSTACKSIZE
     s.texts(2)?; // HYPERLINKBASE, STYLESHEET
                  // LAYOUTS, PLOTSETTINGS, PLOTSTYLES, MATERIALS, COLORS, VISUALSTYLE
-    s.handles(3 + 2 + usize::from(since_2007))?;
+    s.handles(3 + 2 * usize::from(since_2004) + usize::from(since_2007))?;
     if version >= DwgVersion::R2013 {
         s.handles(1)?;
     }
@@ -244,10 +254,12 @@ pub(crate) fn parse_header(
     }
     // From R2007 an unlisted empty text (MENU's place), FINGERPRINTGUID, VERSIONGUID
     s.texts(usize::from(since_2007) + 2)?;
-    s.bytes(6)?; // SORTENTS .. HALOGAP
-    s.shorts(2)?; // OBSCUREDCOLOR, INTERSECTIONCOLOR
-    s.bytes(2)?; // OBSCUREDLTYPE, INTERSECTIONDISPLAY
-    s.texts(1)?; // PROJECTNAME
+    if since_2004 {
+        s.bytes(6)?; // SORTENTS .. HALOGAP
+        s.shorts(2)?; // OBSCUREDCOLOR, INTERSECTIONCOLOR
+        s.bytes(2)?; // OBSCUREDLTYPE, INTERSECTIONDISPLAY
+        s.texts(1)?; // PROJECTNAME
+    }
     let paper_space = s.handle()?;
     let model_space = s.handle()?;
     s.handles(3)?; // the BYLAYER, BYBLOCK and CONTINUOUS linetypes

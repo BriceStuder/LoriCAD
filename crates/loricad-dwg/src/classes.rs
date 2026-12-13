@@ -10,6 +10,7 @@ use crate::framed::{frame, CLASSES_END, CLASSES_START};
 use crate::limits::{check, DwgLimits};
 use crate::object::{split_streams, Format, ObjectStreams};
 use crate::types::FIRST_CLASS_CODE;
+use crate::version::DwgVersion;
 
 /// `itemclassid` of a class that produces entities; objects use 0x1F3.
 const ENTITY_CLASS: u16 = 0x1F2;
@@ -61,14 +62,18 @@ fn read_class(s: &mut ObjectStreams<'_>, limits: &DwgLimits) -> Result<ClassReco
     let data = &mut s.data;
     let was_zombie = data.bit()?;
     let item_class = data.bs()?;
-    let instance_count = data.bl()?;
-    // Version, maintenance version and two longs that are normally zero. All
-    // four are BL from R2004 on: AutoCAD 2027 writes maintenance versions
-    // above 255, which a BS reads short.
-    data.bl()?;
-    data.bl()?;
-    data.bl()?;
-    data.bl()?;
+    // Before R2004 a class ends here.
+    let mut instance_count = 0;
+    if s.format.version >= DwgVersion::R2004 {
+        instance_count = data.bl()?;
+        // Version, maintenance version and two longs that are normally zero.
+        // All four are BL: AutoCAD 2027 writes maintenance versions above
+        // 255, which a BS reads short.
+        data.bl()?;
+        data.bl()?;
+        data.bl()?;
+        data.bl()?;
+    }
     if item_class != ENTITY_CLASS && item_class != OBJECT_CLASS {
         return Err(data.error(DwgErrorKind::InvalidObject));
     }
@@ -91,7 +96,9 @@ fn read_class(s: &mut ObjectStreams<'_>, limits: &DwgLimits) -> Result<ClassReco
 /// leaves the data stream, the string stream and the string-stream length and
 /// flag in the same arrangement as an object, with the padding in the place of
 /// the handle stream. Before R2007 there is no count and no string stream:
-/// the region is the data, names included, padded to a byte.
+/// the region is the data, names included, padded to a byte. Before R2004
+/// the classes follow one another from the start, without the highest class
+/// number and the three fields after it.
 pub(crate) fn parse_classes(
     data: &[u8],
     format: Format,
@@ -119,8 +126,13 @@ pub(crate) fn parse_classes(
             format,
         }
     };
-    let max_number = streams.data.bs()?;
-    streams.data.skip(16 + 1)?; // two zero bytes and a true bit
+    let max_number = if format.version >= DwgVersion::R2004 {
+        let max = streams.data.bs()?;
+        streams.data.skip(16 + 1)?; // two zero bytes and a true bit
+        max
+    } else {
+        u16::MAX
+    };
     let mut registry = ClassRegistry::default();
     while streams.data.remaining() >= 8 {
         let count = registry.classes.len() as u64 + 1;
