@@ -30,6 +30,8 @@ pub struct FileOpens {
     /// uid: tabs can change while the question is up) was imported from,
     /// waiting for the user to say whether to go on.
     pub(crate) export_over: Option<(u64, PathBuf)>,
+    /// The external references read as their drawing opens (`xref_open.rs`).
+    pub(crate) xrefs: crate::xref_open::XrefOpenLoads,
 }
 
 /// What an opened drawing's unit calls for: a `MEASUREMENT` that was put

@@ -57,8 +57,8 @@ impl AppState {
         if waiting.is_empty() {
             return;
         }
-        self.xref_opens.0.retain(|load| load.uid != uid);
-        self.xref_opens.0.push(OpenLoad {
+        self.opens.xrefs.0.retain(|load| load.uid != uid);
+        self.opens.xrefs.0.push(OpenLoad {
             uid,
             waiting,
             job: None,
@@ -71,7 +71,7 @@ impl AppState {
     /// frame. Nothing starts while a command runs: it may be reading the
     /// drawing.
     pub(crate) fn sync_xref_open(&mut self) {
-        let mut loads = std::mem::take(&mut self.xref_opens.0);
+        let mut loads = std::mem::take(&mut self.opens.xrefs.0);
         loads.retain_mut(|load| {
             if !self.docs.iter().any(|d| d.uid == load.uid) {
                 if let Some(job) = &load.job {
@@ -90,8 +90,8 @@ impl AppState {
         });
         // A read finished inline (tests) may have added none; keep any
         // started meanwhile.
-        loads.append(&mut self.xref_opens.0);
-        self.xref_opens.0 = loads;
+        loads.append(&mut self.opens.xrefs.0);
+        self.opens.xrefs.0 = loads;
     }
 
     /// Start reading the first waiting reference that still waits.
@@ -145,7 +145,8 @@ impl AppState {
         reply: Reply,
     ) {
         let Some(load) = self
-            .xref_opens
+            .opens
+            .xrefs
             .0
             .iter_mut()
             .find(|l| l.uid == uid && l.job.as_ref().is_some_and(|j| j.block == block))

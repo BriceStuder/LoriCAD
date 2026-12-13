@@ -163,7 +163,7 @@ fn a_read_planned_before_an_edit_is_planned_again() {
     let block = record(&state, "base").0.block;
     // A read planned against the drawing as opened, which the user then
     // draws in before the result comes.
-    state.xref_opens.0.push(OpenLoad {
+    state.opens.xrefs.0.push(OpenLoad {
         uid,
         waiting: Vec::new(),
         job: Some(Job {
@@ -204,5 +204,5 @@ fn a_drawing_closed_while_its_reference_is_read_is_forgotten() {
     state.close_document(state.active);
     state.poll_io();
     state.sync_xref_open();
-    assert!(state.xref_opens.0.is_empty());
+    assert!(state.opens.xrefs.0.is_empty());
 }
