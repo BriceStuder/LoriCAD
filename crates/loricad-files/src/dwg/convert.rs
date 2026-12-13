@@ -334,7 +334,7 @@ pub(super) fn to_document(
         for e in &b.entities {
             let attrs = attributes(e, &ids, &mut document, &mut notes.linetypes)?;
             notes.bad_text += attribute::dropped(&e.shape, &styles);
-            match item_with(&e.shape, &styles, &HashSet::new()) {
+            match item_with(&e.shape, &styles, &xref_handles) {
                 Ok(made) => items.push((attribute::numbered(made, &mut document), attrs)),
                 Err(why) => notes.refused(why),
             }
@@ -382,10 +382,9 @@ pub(super) fn to_document(
     notes.linetypes.finish(&mut document);
     notes.blocks = blocks.warnings();
     if attached > 0 {
-        notes.blocks.push(format!(
-            "Attached {} but did not load their drawings; reload each one to show it.",
-            crate::plural(attached, "external reference")
-        ));
+        notes
+            .blocks
+            .push(block_import::external_references(attached));
     }
     document
         .validate()

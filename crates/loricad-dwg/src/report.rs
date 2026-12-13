@@ -48,8 +48,6 @@ pub enum Skipped {
     Invisible,
     /// An entity in paper space (layouts are not imported yet).
     PaperSpace,
-    /// A reference to an external drawing (xref).
-    ExternalReference,
     /// Geometry that cannot exist: a non-finite or huge coordinate, a zero radius.
     InvalidGeometry,
     /// A polyline with fewer than two usable vertices.
