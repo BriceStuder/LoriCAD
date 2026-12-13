@@ -106,6 +106,9 @@ fn decode(
     let (Some(common), Some(refs)) = (&v.common, &v.refs) else {
         return Ok(());
     };
+    if v.is_entity && !v.version.lists_owned() {
+        pass.next.insert(v.handle, refs.next);
+    }
     let ObjectKind::Fixed(kind) = v.kind else {
         if v.is_entity {
             pass.others.insert(v.handle, v.kind.name());
@@ -341,6 +344,9 @@ impl Drawing {
         db.visit(limits, cancelled, |v| {
             decode(v, limits, &mut pass, &db.header)
         })?;
+        if !db.version.lists_owned() {
+            crate::chain::resolve(&mut pass)?;
+        }
 
         let mut report = ImportReport::new(db.version);
         if !db.version.has_string_stream() && !crate::codepage::is_known(db.format.codepage) {

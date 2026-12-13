@@ -275,11 +275,10 @@ pub(crate) fn read(
     }
 }
 
-fn decode(s: &mut ObjectStreams<'_>, limits: &DwgLimits) -> Result<Decoded, DwgError> {
-    let with_fits = s.version() >= DwgVersion::R2010;
-    if s.data.bl()? != 0 {
-        return Ok(Decoded::Unsupported("HATCH (gradient fill)"));
-    }
+/// The gradient fields, which R2004 added. Returns whether the hatch is a
+/// gradient fill; the fields are read either way.
+fn read_gradient(s: &mut ObjectStreams<'_>, limits: &DwgLimits) -> Result<bool, DwgError> {
+    let gradient = s.data.bl()? != 0;
     s.data.bl()?; // reserved
     s.data.bd()?; // gradient angle
     s.data.bd()?; // shift
@@ -292,6 +291,14 @@ fn decode(s: &mut ObjectStreams<'_>, limits: &DwgLimits) -> Result<Decoded, DwgE
         crate::common::read_table_color(s, limits)?;
     }
     s.text(limits.max_string_code_units)?; // gradient name
+    Ok(gradient)
+}
+
+fn decode(s: &mut ObjectStreams<'_>, limits: &DwgLimits) -> Result<Decoded, DwgError> {
+    let with_fits = s.version() >= DwgVersion::R2010;
+    if s.version() >= DwgVersion::R2004 && read_gradient(s, limits)? {
+        return Ok(Decoded::Unsupported("HATCH (gradient fill)"));
+    }
     let d = &mut s.data;
     let elevation = d.bd()?;
     let [x, y, z] = d.bd3()?;

@@ -1,7 +1,7 @@
 //! The fields every object and entity starts with (Open Design Specification
-//! §20.1, §20.2, §20.4.1 and §20.4.2). The "no links" bit the specification
-//! lists after the data-store flag is not in the supplied drawings (R2010 and
-//! later), whose fields then fill the data stream exactly.
+//! §20.1, §20.2, §20.4.1 and §20.4.2). The "no links" bit comes before the
+//! colour only up to R2000; R2004 dropped it with the links it announces,
+//! and the supplied drawings of R2010 and later have no room for it.
 //! Reading them is a check as well as a
 //! step: an object's own handle must match the one the object map gave it.
 
@@ -29,6 +29,12 @@ pub(crate) struct EntityColor {
 pub(crate) struct EntityData {
     /// 0: the owner handle is stored; 1: paper space; 2: model space.
     pub entity_mode: u8,
+    /// The previous and next entity handles follow in the handle stream
+    /// (before R2004, when the "no links" bit is clear).
+    pub links: bool,
+    /// Before R2004, the "no links" bit is set: the neighbours are the
+    /// handles one below and one above.
+    pub assumed_links: bool,
     pub color: EntityColor,
     pub linetype_scale: f64,
     /// 0 ByLayer, 1 ByBlock, 2 Continuous, 3 a handle follows.
@@ -65,12 +71,16 @@ pub(crate) struct CommonHandles {
     pub xdictionary: Option<DwgHandle>,
     pub layer: Option<DwgHandle>,
     pub linetype: Option<DwgHandle>,
+    /// Before R2004, the entity after this one among its owner's: stored, or
+    /// when the "no links" bit is set the next handle (§20.4.1, "links are
+    /// assumed +1, -1"). `None` for the last, and from R2004.
+    pub next: Option<DwgHandle>,
 }
 
-/// A colour as the tables store it (CMC, §2.11, R2004+): an index (zero in
-/// the supplied drawings), a packed value whose top byte says what it is
-/// (0xC2 true colour, 0xC3 an index in the low byte, 0xC0 ByLayer, 0xC1
-/// ByBlock), and optional names.
+/// A colour as the tables store it (CMC, §2.11): an index (zero in the
+/// supplied drawings), a packed value whose top byte says what it is (0xC2
+/// true colour, 0xC3 an index in the low byte, 0xC0 ByLayer, 0xC1 ByBlock),
+/// and optional names. Before R2004 there is only the index.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct TableColor {
     pub index: u16,
@@ -102,6 +112,14 @@ pub(crate) fn read_table_color(
     limits: &DwgLimits,
 ) -> Result<TableColor, DwgError> {
     let index = s.data.bs()?;
+    if s.version() < DwgVersion::R2004 {
+        return Ok(TableColor {
+            index,
+            packed: 0,
+            name: None,
+            book_name: None,
+        });
+    }
     let packed = s.data.bl()?;
     let flags = s.data.rc()?;
     let max = limits.max_string_code_units;
@@ -123,8 +141,17 @@ pub(crate) fn read_table_color(
     })
 }
 
-fn read_color(data: &mut BitReader<'_>) -> Result<EntityColor, DwgError> {
+/// An entity's colour: from R2004 an ENC, before only the index (a CMC).
+fn read_color(data: &mut BitReader<'_>, version: DwgVersion) -> Result<EntityColor, DwgError> {
     let value = data.bs()?;
+    if version < DwgVersion::R2004 {
+        return Ok(EntityColor {
+            index: value,
+            rgb: None,
+            has_book_handle: false,
+            transparency: None,
+        });
+    }
     let rgb = if value & 0x8000 != 0 {
         Some(data.bl()? & 0x00FF_FFFF)
     } else {
@@ -148,7 +175,10 @@ fn read_entity_data(
     version: DwgVersion,
     entity_mode: u8,
 ) -> Result<EntityData, DwgError> {
-    let color = read_color(data)?;
+    let old = version < DwgVersion::R2004;
+    let no_links = old && data.bit()?;
+    let (links, assumed_links) = (old && !no_links, no_links);
+    let color = read_color(data, version)?;
     let linetype_scale = data.bd()?;
     let linetype_flags = data.bb()?;
     let plotstyle_flags = data.bb()?;
@@ -167,6 +197,8 @@ fn read_entity_data(
     let lineweight = data.rc()?;
     Ok(EntityData {
         entity_mode,
+        links,
+        assumed_links,
         color,
         linetype_scale,
         linetype_flags,
@@ -199,13 +231,19 @@ pub(crate) fn read_common_data(
     }
     let mut graphic_bytes = 0;
     if is_entity && data.bit()? {
-        graphic_bytes = data.bll()?;
+        // A 64-bit size from R2010, 32-bit before.
+        graphic_bytes = if version >= DwgVersion::R2010 {
+            data.bll()?
+        } else {
+            u64::from(data.rl()?)
+        };
         let bits = graphic_bytes.checked_mul(8);
         data.skip(bits.ok_or_else(|| data.error(DwgErrorKind::InvalidObject))?)?;
     }
     let entity_mode = if is_entity { data.bb()? } else { 0 };
     let reactor_count = data.bl()?;
-    let xdictionary_missing = data.bit()?;
+    // From R2004 an object may have no extension dictionary handle.
+    let xdictionary_missing = version >= DwgVersion::R2004 && data.bit()?;
     let has_data_store = version.has_r2013_object_binary_flag() && data.bit()?;
     let entity = if is_entity {
         Some(read_entity_data(data, version, entity_mode)?)
@@ -221,6 +259,12 @@ pub(crate) fn read_common_data(
         has_data_store,
         entity,
     })
+}
+
+/// Whether the links of an entity that stores none are its neighbouring
+/// handles: before R2004, when its "no links" bit is set.
+fn common_links_assumed(common: &CommonData) -> bool {
+    common.entity.is_some_and(|e| e.assumed_links)
 }
 
 /// Reads the common handles at the start of an object's handle stream.
@@ -251,6 +295,12 @@ pub(crate) fn read_common_handles(
     let Some(entity) = common.entity else {
         return Ok(out);
     };
+    if entity.links {
+        next(handles)?; // the previous entity
+        out.next = next(handles)?;
+    } else if common_links_assumed(common) {
+        out.next = base.0.checked_add(1).map(DwgHandle);
+    }
     if entity.color.has_book_handle {
         next(handles)?;
     }
