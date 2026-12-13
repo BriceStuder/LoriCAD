@@ -7,6 +7,7 @@ use loricad_ui::Theme;
 mod content_manager_window;
 
 use super::LoriCADApp;
+use crate::locations::Location;
 use crate::settings::Settings;
 use crate::settings_ui::{self, FolderRequest};
 use rust_i18n::t;
@@ -44,6 +45,7 @@ impl LoriCADApp {
         self.image_adjust_window(ctx);
         self.image_manager_window(ctx);
         self.table_insert_window(ctx);
+        self.spell_window(ctx);
         self.table_style_manager_window(ctx);
         self.layer_state_manager_window(ctx);
         self.purge_window(ctx);
@@ -62,6 +64,7 @@ impl LoriCADApp {
     pub(super) fn settings_window(&mut self, ctx: &egui::Context) {
         if !self.state.command_dialogs.settings_open {
             self.settings_draft = None;
+            self.spell_draft = None;
             self.plugins_rescan = true;
             return;
         }
@@ -77,10 +80,20 @@ impl LoriCADApp {
             .settings_draft
             .take()
             .unwrap_or_else(|| self.state.settings.clone());
+        let defaults = self.state.defaults().clone();
+        let mut spell = self
+            .spell_draft
+            .take()
+            .unwrap_or_else(|| defaults.spell.get());
+        let infos = defaults.dictionaries.get().infos();
+        let notes = defaults.dictionaries.notes();
+        let dictionary_folder = Location::Dictionaries
+            .resolve(&draft)
+            .map(|f| f.display().to_string());
         let mut open = true;
         let mut tab = self.settings_tab;
         let mut action = None;
-        let dirty = draft != self.state.settings;
+        let dirty = draft != self.state.settings || spell != defaults.spell.get();
         let document = self.state.docs[self.state.active].title.clone();
         // The in-app assistant's permissions are chosen where it is used,
         // not in this list of outside programs.
@@ -90,6 +103,14 @@ impl LoriCADApp {
             .map(|c| (c.write, c.commands, c.files))
             .collect();
         let mut request = None;
+        let mut spell_page = crate::spell_settings_ui::Page {
+            memory: &mut spell,
+            infos: &infos,
+            notes: &notes,
+            folder: dictionary_folder,
+            rescan: false,
+            add: false,
+        };
         let plugin_request = std::cell::RefCell::new(None);
         // As a window of its own the dialog is as big as the monitor allows,
         // not the main window; inside the main window, as that allows.
@@ -130,14 +151,17 @@ impl LoriCADApp {
                                 &self.theme,
                                 i,
                                 &mut draft,
-                                &mut connections,
-                                &crate::plugins::page::View {
-                                    found: &self.plugins_known,
-                                    runner: &self.plugin_runner,
-                                    icons: &self.plugin_icons,
-                                    request: &plugin_request,
+                                settings_ui::Extras {
+                                    connections: &mut connections,
+                                    plugins: &crate::plugins::page::View {
+                                        found: &self.plugins_known,
+                                        runner: &self.plugin_runner,
+                                        icons: &self.plugin_icons,
+                                        request: &plugin_request,
+                                    },
+                                    request: &mut request,
+                                    spell: &mut spell_page,
                                 },
-                                &mut request,
                             );
                         });
                 },
@@ -147,7 +171,23 @@ impl LoriCADApp {
         });
 
         self.settings_tab = tab;
+        let (mut rescan, add) = (spell_page.rescan, spell_page.add);
+        if add {
+            let folder = Location::Dictionaries.resolve(&draft);
+            if let Some((said, changed)) =
+                crate::spell_settings_ui::add_dictionary(&mut *self.state.picker, folder.as_deref())
+            {
+                self.state.message = said;
+                rescan |= changed;
+            }
+        }
         self.apply_connection_switches(&connections, &shown);
+        if rescan {
+            defaults
+                .dictionaries
+                .reload(Location::Dictionaries.resolve(&draft).as_deref());
+            ctx.request_repaint();
+        }
         if let Some(request) = request {
             match request {
                 FolderRequest::Approve => draft.approve_folder(&mut *self.state.picker),
@@ -165,13 +205,29 @@ impl LoriCADApp {
         if !open {
             action = Some(DialogAction::Cancel);
         }
+        self.finish_settings(ctx, action, draft, spell);
+    }
+
+    /// Do what the buttons asked: commit the draft (Apply, OK), drop it
+    /// (Cancel) or keep it for the next frame.
+    fn finish_settings(
+        &mut self,
+        ctx: &egui::Context,
+        action: Option<DialogAction>,
+        draft: Settings,
+        spell: crate::spell_memory::Memory,
+    ) {
+        let defaults = self.state.defaults().clone();
         match action {
             Some(DialogAction::Apply) => {
                 self.apply_settings(ctx, draft.sanitized());
+                defaults.spell.change(|m| *m = spell.clone());
                 self.settings_draft = Some(self.state.settings.clone());
+                self.spell_draft = Some(spell);
             }
             Some(DialogAction::Ok) => {
                 self.apply_settings(ctx, draft.sanitized());
+                defaults.spell.change(|m| *m = spell);
                 self.state.command_dialogs.settings_open = false;
                 self.settings_draft = None;
             }
@@ -179,7 +235,10 @@ impl LoriCADApp {
                 self.state.command_dialogs.settings_open = false;
                 self.settings_draft = None;
             }
-            None => self.settings_draft = Some(draft),
+            None => {
+                self.settings_draft = Some(draft);
+                self.spell_draft = Some(spell);
+            }
         }
     }
 

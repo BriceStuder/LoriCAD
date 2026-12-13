@@ -67,9 +67,9 @@ use cmd::{
     mleader_align_cmd, mleader_cmd, mleader_edit_cmd, modify, mtext, offset, overkill_cmd,
     overkill_line, pedit_cmd, pedit_curve, pedit_join, pedit_vertex, plot_line, plot_line_said,
     point_cmd, polygon_cmd, polyline_arc, polyline_cmd, purge_cmd, purge_line, rect_variants,
-    rectangle, scale_rotate, single_line_text_cmd, spline_cmd, stretch, table_cmd, table_edit_cmd,
-    table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames, vpclip_cmd, xbind_cmd,
-    xclip_cmd, xline_cmd, xref_apply,
+    rectangle, scale_rotate, single_line_text_cmd, spell_cmd, spell_scope, spline_cmd, stretch,
+    table_cmd, table_edit_cmd, table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames,
+    vpclip_cmd, xbind_cmd, xclip_cmd, xline_cmd, xref_apply,
 };
 mod commands;
 mod content_library;
@@ -210,11 +210,15 @@ mod selection;
 mod selection_vars;
 mod session;
 mod settings;
+mod settings_files_ui;
 mod settings_tracking;
 mod settings_ui;
 mod sidecar;
 mod snap_once;
 mod snap_vars;
+mod spell_dictionaries;
+mod spell_memory;
+mod spell_settings_ui;
 mod spline_memory;
 mod state;
 mod state_selection;
