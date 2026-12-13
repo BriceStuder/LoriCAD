@@ -17,13 +17,14 @@ use crate::io::Done;
 use crate::state::AppState;
 
 impl AppState {
-    /// The folder of the active drawing, for resolving a relative xref path.
-    /// `None` when it has never been saved.
+    /// The folder of the active drawing, for resolving a relative xref path:
+    /// where it is saved or, for a drawing imported from a file it will not
+    /// save over (a DWG, a DXF that lost something), where that file is, as
+    /// its references were saved relative to it. `None` for a new drawing.
     pub(crate) fn xref_host_dir(&self) -> Option<String> {
         self.docs
             .get(self.active)?
-            .path
-            .as_ref()?
+            .source_path()?
             .parent()
             .map(|dir| dir.to_string_lossy().into_owned())
     }
@@ -53,8 +54,7 @@ impl AppState {
             let host = doc.session.document().clone();
             let mut planned = request.clone();
             planned.host_path = doc
-                .path
-                .as_ref()
+                .source_path()
                 .map(|path| path.to_string_lossy().into_owned());
             let key = request.clone();
             let id = self
@@ -137,6 +137,21 @@ mod tests {
             host_dir: None,
             host_path: None,
         }
+    }
+
+    #[test]
+    fn an_imported_drawing_resolves_its_references_from_its_files_folder() {
+        let mut state = AppState::new();
+        assert_eq!(state.xref_host_dir(), None, "a new drawing has no folder");
+        let folder = std::env::temp_dir().join("xref-host");
+        let file = folder.join("plan.dwg");
+        let doc = &mut state.docs[state.active];
+        doc.path = None;
+        doc.file_access = Some(crate::drawing_access::Access::ReadOnly(file));
+        assert_eq!(
+            state.xref_host_dir(),
+            Some(folder.to_string_lossy().into_owned())
+        );
     }
 
     #[test]
