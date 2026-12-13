@@ -22,7 +22,6 @@ fn skipped(why: &Skipped, count: u64) -> Option<String> {
             "Skipped {} in paper space (layouts are not imported yet).",
             plural(count, "object")
         ),
-        Skipped::ExternalReference => block_import::external_references(count),
         Skipped::InvalidGeometry => {
             format!("Skipped {} with damaged geometry.", plural(count, "object"))
         }

@@ -261,7 +261,9 @@ fn shape_of(record: &Record, pass: &Pass, report: &mut ImportReport) -> Result<S
                 }
                 Ok(shape)
             }
-            Some((_, b)) if b.is_xref => Err(Skipped::ExternalReference),
+            // An external reference is placed like a block; the converter
+            // gives it the reference's empty root.
+            Some((h, b)) if b.is_xref || b.overlaid => shapes::insert(d, h, report),
             _ => Err(Skipped::InvalidGeometry),
         },
     }
@@ -608,5 +610,55 @@ mod tests {
         assert_eq!(lineweight(29), DwgLineweight::ByLayer);
         assert_eq!(lineweight(31), DwgLineweight::Default);
         assert_eq!(lineweight(24), DwgLineweight::Default);
+    }
+
+    fn external(overlaid: bool) -> tables::BlockData {
+        tables::BlockData {
+            name: "building".into(),
+            anonymous: false,
+            is_xref: true,
+            overlaid,
+            path: "building.dwg".into(),
+            base: [0.0; 3],
+            description: String::new(),
+            entities: Vec::new(),
+            layout: None,
+        }
+    }
+
+    #[test]
+    fn a_reference_to_an_external_drawing_keeps_its_placement() {
+        let root = DwgHandle(0x30);
+        let insert = InsertData {
+            insertion: [100.0, 50.0, 0.0],
+            scale: [2.0, 2.0, 1.0],
+            rotation: 0.5,
+            extrusion: [0.0, 0.0, 1.0],
+            block: Some(root),
+            attributes: 0,
+            attribute_handles: Vec::new(),
+        };
+        let record = Record {
+            look: look(),
+            stored: Stored::Insert(insert),
+        };
+        for overlaid in [false, true] {
+            let mut pass = pass();
+            pass.blocks.insert(root, external(overlaid));
+            let mut report = ImportReport::new(DwgVersion::R2013);
+            let shape = shape_of(&record, &pass, &mut report);
+            assert_eq!(
+                shape,
+                Ok(Shape::Insert {
+                    block: root,
+                    insertion: [100.0, 50.0],
+                    scale: [2.0, 2.0],
+                    rotation: 0.5,
+                    attributes: Vec::new(),
+                }),
+                "overlaid: {overlaid}"
+            );
+            assert!(report.skipped.is_empty() && report.degraded.is_empty());
+        }
     }
 }
