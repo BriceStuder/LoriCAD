@@ -1,5 +1,6 @@
 //! A safe reader for AutoCAD DWG files: AC1014 (R14), AC1015 (2000), AC1018
-//! (2004), AC1024 (2010), AC1027 (2013) and AC1032 (2018 and later).
+//! (2004), AC1021 (2007), AC1024 (2010), AC1027 (2013) and AC1032 (2018 and
+//! later).
 //!
 //! This crate knows nothing about LoriCAD. It depends on nothing else in
 //! the workspace and has no dependencies at all, so it can be lifted out and
@@ -32,11 +33,14 @@ mod attrib;
 mod bit;
 mod chain;
 mod checksum;
+mod checksum21;
 mod classes;
 mod codepage;
 mod common;
 mod compression;
+mod compression21;
 mod container;
+mod container21;
 mod cursor;
 mod database;
 mod drawing;
@@ -56,6 +60,7 @@ mod limits;
 mod lineweight;
 mod mask;
 mod object;
+mod pages21;
 mod pass;
 mod polylines;
 mod r14;
@@ -67,6 +72,8 @@ mod r14_tests;
 mod r2000_tests;
 #[cfg(test)]
 mod r2004_tests;
+#[cfg(test)]
+mod r2007_tests;
 mod report;
 mod section_map;
 mod sections;

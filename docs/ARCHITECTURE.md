@@ -11,7 +11,7 @@ Naming: the project was called OpenDraft until 1-12-2026 (other projects already
 | `loricad-core` | Document, entities, geometry | anything else |
 | `loricad-commands` | `Registry`/`Command`, `Action`, undo `History`, `Session`, transactions, the `Editor` (user interaction) | egui |
 | `loricad-files` | File formats (`FileFormat` trait; native `.lcad` JSON, DXF import and export, DWG import by converting `loricad-dwg`'s output; the plot writers read pictures with `loricad-raster`), atomic save | egui, the app |
-| `loricad-dwg` | A standalone DWG reader (AC1014, AC1015, AC1018, AC1024, AC1027, AC1032): container, header, tables, flat model-space shapes (ellipses, splines and text included), the text style table, named blocks with block references, and a typed report. No workspace dependencies; `loricad-files` converts its output to a `Document` | everything else in the workspace |
+| `loricad-dwg` | A standalone DWG reader (AC1014, AC1015, AC1018, AC1021, AC1024, AC1027, AC1032): container, header, tables, flat model-space shapes (ellipses, splines and text included), the text style table, named blocks with block references, and a typed report. No workspace dependencies; `loricad-files` converts its output to a `Document` | everything else in the workspace |
 | `loricad-raster` | Safe, bounded raster image probing and decoding (PNG, JPEG, BMP, TIFF) to straight-alpha RGBA, with byte and pixel budgets; resolution (DPI) and bit-depth hints read from the container. No workspace dependencies; only `image` | everything else in the workspace, egui |
 | `loricad-api` | The automation wire contract for out-of-process callers: decimal-string ids, framed JSON messages and the token handshake, the instance descriptor file, request/response envelopes, stable error codes, scopes, limits, version negotiation, the read operations' arguments (with JSON Schema) and results, and read-side entity DTOs. Depends only on `loricad-core` | egui, MCP SDKs, the app |
 | `loricad-mcp` | The `loricad-mcp` binary: MCP over stdio (official `rmcp`, pinned) in front of a blocking client for the app's automation socket. Never owns a drawing | `loricad-app`, egui, `loricad-core` internals |
@@ -296,6 +296,29 @@ Rules that follow:
   and HATCH are classes with their R2000 fields (`FixedType::r14_class`).
   AC1012 (R13) is refused as unsupported: it differs from R14 in details
   (dictionaries, the header) that no supplied drawing shows.
+  AC1021 (AutoCAD 2007 to 2009) has objects as R2010 has them (a string
+  stream of UTF-16 text, materials, shadows, the R2007 header and table
+  fields) but its own container (`container21.rs`, `pages21.rs`,
+  specification chapter 5), which R2010 dropped for R2004's again. The file
+  header at 0x80 is 0x400 bytes: three interleaved Reed-Solomon blocks
+  (255 bytes, 239 of data), whose data holds a compressed 0x110-byte header
+  that gives the page map and the section map. Those two are system pages
+  (interleaved blocks of 239, their data repeated as often as fits); the data
+  pages are blocks of 251, interleaved or not as the section says. The
+  parity bytes are ignored: the code is systematic, a damaged page fails its
+  CRC and the file is refused, not repaired. Every check is verified: the
+  header's two normal 64-bit CRCs, each system page's mirrored CRCs (stored
+  and decompressed), each data page's mirrored CRC and its 32-bit checksum
+  (`checksum21.rs`; the CRC tables are generated from their polynomials, and
+  bytes go in the specification's order within each group of eight). The
+  compression is another LZ77 (`compression21.rs`): a literal run is laid out
+  by the specification's table, each block of a row by its own row (so 2
+  and 3 bytes come reversed, 16 as swapped halves, 4 and 8 as they are);
+  the page checksums fixed that reading. Where the files differ from the
+  text, the files win: a section name's length counts bytes, its terminating
+  zero included. An object opens as before R2010 (a BS type, then the 32-bit
+  bit count before the handle stream, no handle-stream size) and its string
+  stream ends at that count (`object::split_r2007`).
 - **Seen from above (3D data in an imported file).** LoriCAD is 2D and keeps no Z. Import
   shows every object as it looks in plan view, so the drawing matches what a CAD
   program shows from above, and says so once: "Flattened N objects that sat above,

@@ -9,6 +9,8 @@ pub enum DwgVersion {
     R2000,
     /// AC1018: AutoCAD 2004 to 2006.
     R2004,
+    /// AC1021: AutoCAD 2007 to 2009.
+    R2007,
     /// AC1024: AutoCAD 2010 to 2012.
     R2010,
     /// AC1027: AutoCAD 2013 to 2017.
@@ -28,6 +30,7 @@ impl DwgVersion {
             b"AC1014" => Ok(DwgVersion::R14),
             b"AC1015" => Ok(DwgVersion::R2000),
             b"AC1018" => Ok(DwgVersion::R2004),
+            b"AC1021" => Ok(DwgVersion::R2007),
             b"AC1024" => Ok(DwgVersion::R2010),
             b"AC1027" => Ok(DwgVersion::R2013),
             b"AC1032" => Ok(DwgVersion::R2018),
@@ -44,6 +47,7 @@ impl DwgVersion {
             DwgVersion::R14 => "AC1014",
             DwgVersion::R2000 => "AC1015",
             DwgVersion::R2004 => "AC1018",
+            DwgVersion::R2007 => "AC1021",
             DwgVersion::R2010 => "AC1024",
             DwgVersion::R2013 => "AC1027",
             DwgVersion::R2018 => "AC1032",
@@ -56,6 +60,7 @@ impl DwgVersion {
             DwgVersion::R14 => "R14 (AC1014)",
             DwgVersion::R2000 => "2000 to 2002 (AC1015)",
             DwgVersion::R2004 => "2004 to 2006 (AC1018)",
+            DwgVersion::R2007 => "2007 to 2009 (AC1021)",
             DwgVersion::R2010 => "2010 to 2012 (AC1024)",
             DwgVersion::R2013 => "2013 to 2017 (AC1027)",
             DwgVersion::R2018 => "2018 or later (AC1032)",
@@ -63,9 +68,24 @@ impl DwgVersion {
     }
 
     /// The file is in pages, compressed, behind a masked header block (R2004
-    /// and later); before, it is flat.
+    /// and later); before, it is flat. R2007 has pages of its own kind (see
+    /// [`DwgVersion::has_r2007_container`]).
     pub fn is_paged(self) -> bool {
         self >= DwgVersion::R2004
+    }
+
+    /// The R2007 container: a Reed-Solomon coded file header, 64-bit CRCs
+    /// and a compression of its own (Open Design Specification chapter 5).
+    /// R2010 went back to the R2004 container.
+    pub fn has_r2007_container(self) -> bool {
+        self == DwgVersion::R2007
+    }
+
+    /// An object opens with the bit length of its handle stream, and its
+    /// type is an OT (R2010 and later); before, the type is a BS and the
+    /// data's bit length follows it.
+    pub fn has_handle_stream_size(self) -> bool {
+        self >= DwgVersion::R2010
     }
 
     /// Text is UTF-16 in a string stream of its own (R2007 and later);
@@ -101,6 +121,7 @@ mod tests {
         assert_eq!(DwgVersion::probe(b"AC1014"), Ok(DwgVersion::R14));
         assert_eq!(DwgVersion::probe(b"AC1015"), Ok(DwgVersion::R2000));
         assert_eq!(DwgVersion::probe(b"AC1018"), Ok(DwgVersion::R2004));
+        assert_eq!(DwgVersion::probe(b"AC1021"), Ok(DwgVersion::R2007));
         assert_eq!(DwgVersion::probe(b"AC1024xx"), Ok(DwgVersion::R2010));
         assert_eq!(DwgVersion::probe(b"AC1027"), Ok(DwgVersion::R2013));
         assert_eq!(DwgVersion::probe(b"AC1032\0\0"), Ok(DwgVersion::R2018));
@@ -135,6 +156,12 @@ mod tests {
         assert!(!DwgVersion::R2000.is_paged());
         assert!(DwgVersion::R2004.is_paged());
         assert!(!DwgVersion::R2004.has_string_stream());
+        assert!(DwgVersion::R2007.is_paged() && DwgVersion::R2007.has_string_stream());
+        assert!(
+            DwgVersion::R2007.has_r2007_container() && !DwgVersion::R2010.has_r2007_container()
+        );
+        assert!(!DwgVersion::R2007.has_handle_stream_size());
+        assert!(DwgVersion::R2010.has_handle_stream_size());
         assert!(DwgVersion::R2010.has_string_stream());
         assert!(!DwgVersion::R2010.has_r2013_object_binary_flag());
         assert!(DwgVersion::R2013.has_r2013_object_binary_flag());
