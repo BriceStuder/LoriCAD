@@ -3,6 +3,8 @@ use std::sync::Arc;
 
 use loricad_core::{Document, EntityId, LayerId, LayoutId, ModifySettings, ViewportId};
 
+mod opened;
+
 use crate::transaction::Batch;
 use crate::{Action, Changes, History, ModifyEntities, Provenance, Step, StepInfo, Transaction};
 

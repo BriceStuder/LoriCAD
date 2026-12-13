@@ -96,7 +96,11 @@ impl AppState {
     }
 }
 
-fn read_and_plan(host: &Document, request: &XrefLoadRequest, cancelled: &AtomicBool) -> Reply {
+pub(crate) fn read_and_plan(
+    host: &Document,
+    request: &XrefLoadRequest,
+    cancelled: &AtomicBool,
+) -> Reply {
     let host_dir = request.host_dir.as_deref().map(Path::new);
     let path = match resolve(&request.source_path, host_dir) {
         Ok(path) => path,

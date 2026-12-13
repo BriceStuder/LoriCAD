@@ -403,15 +403,23 @@ fn a_bound_layer_and_the_root_block_keep_their_names() {
 fn a_reference_that_was_never_read_is_told_from_one_the_user_unloaded() {
     let (doc, ..) = sample();
     let mut xref = doc.xrefs()[0].clone();
-    assert!(!xref.never_loaded());
-    xref.unloaded = true;
-    assert!(xref.never_loaded());
+    assert!(
+        xref.never_loaded() && !xref.is_loaded(),
+        "to be shown, nothing read yet"
+    );
     xref.stamp = Some(crate::XrefStamp {
         length: 1,
         modified: 1,
     });
+    assert!(!xref.never_loaded() && xref.is_loaded());
+    xref.unloaded = true;
+    assert!(
+        !xref.never_loaded() && !xref.is_loaded(),
+        "an unloaded reference keeps its stamp"
+    );
+    xref.stamp = None;
     assert!(
         !xref.never_loaded(),
-        "an unloaded reference keeps its stamp"
+        "one its file marks unloaded is not waiting to be read"
     );
 }

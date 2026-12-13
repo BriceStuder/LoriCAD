@@ -290,6 +290,20 @@ fn an_unloaded_reference_refuses_binding_instead_of_binding_nothing() {
     assert!(matches!(error, BindError::Unloaded(_)), "{error}");
 }
 
+#[test]
+fn a_reference_not_read_yet_refuses_binding_too() {
+    let (mut doc, root, _chair, _walls) = host();
+    let mut emptied = (**doc.block(root).unwrap()).clone();
+    emptied.entities.clear();
+    doc.set_blocks(vec![Arc::new(emptied)]);
+    assert!(
+        doc.xrefs()[0].never_loaded(),
+        "as a DXF or DWG file gives it"
+    );
+    let error = doc.plan_bind(&[root], BindType::Bind).unwrap_err();
+    assert!(matches!(error, BindError::Unloaded(_)), "{error}");
+}
+
 /// `host()` with the reference's layer `base|inner|Walls`, the layer `Walls`
 /// of a reference `inner` that `base` attaches.
 fn host_with_a_nested_layer() -> (Document, BlockId, LayerId) {

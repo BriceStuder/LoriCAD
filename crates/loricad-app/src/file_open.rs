@@ -30,6 +30,8 @@ pub struct FileOpens {
     /// uid: tabs can change while the question is up) was imported from,
     /// waiting for the user to say whether to go on.
     pub(crate) export_over: Option<(u64, PathBuf)>,
+    /// The external references read as their drawing opens (`xref_open.rs`).
+    pub(crate) xrefs: crate::xref_open::XrefOpenLoads,
 }
 
 /// What an opened drawing's unit calls for: a `MEASUREMENT` that was put
@@ -232,7 +234,9 @@ impl AppState {
             doc.file_access = Some(access);
             doc.flattened_on_open = flattened;
             doc.show_as_saved();
+            let uid = doc.uid;
             self.commit_recent(path);
+            self.load_xrefs_at_open(uid);
             let text = if loaded.warnings.is_empty() {
                 key!("Imported %{file}: %{objects}")
             } else {
@@ -254,7 +258,9 @@ impl AppState {
         doc.path = Some(path.to_owned());
         doc.file_access = Some(access);
         doc.show_as_saved();
+        let uid = doc.uid;
         self.commit_recent(path);
+        self.load_xrefs_at_open(uid);
         if read_only {
             self.report_read_only(&title);
         } else {

@@ -83,6 +83,7 @@ mod tests {
     /// follow in later steps of issue #138.
     const MARKED: &[&str] = &[
         "file_open",
+        "xref_open",
         "arc_cmd",
         "circle",
         "ellipse_cmd",

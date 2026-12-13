@@ -64,7 +64,7 @@ pub(super) fn records(
             } else {
                 XrefKind::Attach
             },
-            unloaded: true,
+            unloaded: xref.unloaded,
             stamp: None,
             layers,
             blocks: Vec::new(),

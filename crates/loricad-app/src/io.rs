@@ -61,6 +61,14 @@ pub enum Done {
         request: Box<loricad_core::XrefLoadRequest>,
         reply: Box<loricad_commands::Reply>,
     },
+    /// A reference of drawing `uid` read and planned as the drawing opened,
+    /// against its drawing at `revision` (`xref_open.rs`).
+    XrefOpened {
+        uid: u64,
+        block: loricad_core::BlockId,
+        revision: u64,
+        reply: Box<loricad_commands::Reply>,
+    },
     /// Nothing to report (a recovery copy was removed).
     Finished,
 }

@@ -174,11 +174,17 @@ pub struct XrefDef {
 }
 
 impl XrefDef {
-    /// Nothing was ever read for this record: it came from a DXF or DWG
-    /// file, which keep the reference and not its snapshot. A reference the
-    /// user unloaded keeps the stamp of the file it last read.
+    /// To be shown, but nothing was read for it yet: it came from a DXF or
+    /// DWG file, which keep the reference and not its snapshot, and its
+    /// source was not read (the app reads it when the drawing opens) or
+    /// could not be. A reference the user unloaded is not waiting for one.
     pub fn never_loaded(&self) -> bool {
-        self.unloaded && self.stamp.is_none()
+        !self.unloaded && self.stamp.is_none()
+    }
+
+    /// Shown, from a snapshot of its source.
+    pub fn is_loaded(&self) -> bool {
+        !self.unloaded && self.stamp.is_some()
     }
 
     pub fn owns_block(&self, id: BlockId) -> bool {

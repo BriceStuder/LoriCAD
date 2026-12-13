@@ -353,7 +353,6 @@ pub(super) fn to_document(
     let mut blocks = ImportedBlocks::build(&mut document, pending);
 
     let records = xrefs::records(drawing, &document, &blocks);
-    let attached = records.len() as u64;
     document.set_xrefs(records);
 
     let mut group_members = super::groups::MemberMap::new(&drawing.groups);
@@ -381,11 +380,6 @@ pub(super) fn to_document(
     super::groups::install(&mut document, &drawing.groups, &group_members);
     notes.linetypes.finish(&mut document);
     notes.blocks = blocks.warnings();
-    if attached > 0 {
-        notes
-            .blocks
-            .push(block_import::external_references(attached));
-    }
     document
         .validate()
         .map_err(|e| FileError::Invalid(e.to_string()))?;

@@ -618,6 +618,7 @@ mod tests {
             anonymous: false,
             is_xref: true,
             overlaid,
+            unloaded: false,
             path: "building.dwg".into(),
             base: [0.0; 3],
             description: String::new(),

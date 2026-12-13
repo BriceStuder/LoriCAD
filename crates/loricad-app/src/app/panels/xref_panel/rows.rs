@@ -287,9 +287,6 @@ fn health(
     if !referenced {
         return Health::Unreferenced;
     }
-    if xref.never_loaded() {
-        return Health::NotLoaded;
-    }
     if xref.unloaded {
         return Health::Unloaded;
     }
@@ -303,6 +300,10 @@ fn health(
             Health::NotFound
         };
     };
+    // Found but not read: being read as the drawing opens, or it could not be.
+    if xref.never_loaded() {
+        return Health::NotLoaded;
+    }
     match xref.stamp {
         Some(stamp)
             if stamp.length != meta.len()

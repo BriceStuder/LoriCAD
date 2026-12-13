@@ -115,7 +115,7 @@ pub(super) fn write_tables(
         let mut flags = i32::from(layer.frozen) + 4 * i32::from(layer.locked);
         if let Some(owner) = document.xref_layer_owner(layer.id) {
             flags |= 16;
-            if document.xref(owner).is_some_and(|xref| !xref.unloaded) {
+            if document.xref(owner).is_some_and(|xref| xref.is_loaded()) {
                 flags |= 32;
             }
         }
