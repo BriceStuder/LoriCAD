@@ -181,12 +181,15 @@ fn read_entity_data(
     let color = read_color(data, version)?;
     let linetype_scale = data.bd()?;
     let linetype_flags = data.bb()?;
-    let plotstyle_flags = data.bb()?;
-    // Materials and shadows came with R2007.
-    let (material_flags, shadow_flags) = if version > DwgVersion::R2004 {
-        (data.bb()?, data.rc()?)
+    // Materials and shadows came with R2007, and in the files they come
+    // before the plot style flags, not after them as the specification lists
+    // them: the same drawing saved in 2004 and 2010 format keeps its values
+    // only when read this way, and then a material flag of 3 is followed by
+    // a MATERIAL handle and a plot style flag of 3 by the named plot style's.
+    let (material_flags, shadow_flags, plotstyle_flags) = if version > DwgVersion::R2004 {
+        (data.bb()?, data.rc()?, data.bb()?)
     } else {
-        (0, 0)
+        (0, 0, data.bb()?)
     };
     let visual_styles = if version >= DwgVersion::R2010 {
         [data.bit()?, data.bit()?, data.bit()?]
@@ -320,4 +323,62 @@ pub(crate) fn read_common_handles(
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::DwgStage;
+    use crate::testkit::BitWriter;
+
+    /// An entity's common data after its mode, with the given flags written
+    /// in the R2010 order: linetype, material, shadow, plot style.
+    fn entity_2010(material: u8, shadow: u8, plotstyle: u8) -> EntityData {
+        let mut w = BitWriter::new();
+        w.bs(256).bd(1.0).bits(0, 2);
+        w.bits(u64::from(material), 2)
+            .rc(shadow)
+            .bits(u64::from(plotstyle), 2);
+        w.bit(false).bit(false).bit(false).bs(0).rc(29);
+        let bytes = w.finish();
+        let mut r = BitReader::new(&bytes, DwgStage::Object);
+        read_entity_data(&mut r, DwgVersion::R2010, 2).unwrap()
+    }
+
+    #[test]
+    fn from_r2007_the_plot_style_flags_follow_the_material_and_shadow_ones() {
+        let e = entity_2010(0, 0, 3);
+        assert_eq!(
+            (e.material_flags, e.shadow_flags, e.plotstyle_flags),
+            (0, 0, 3)
+        );
+        let e = entity_2010(3, 1, 2);
+        assert_eq!(
+            (e.material_flags, e.shadow_flags, e.plotstyle_flags),
+            (3, 1, 2)
+        );
+        assert_eq!(e.lineweight, 29, "the fields after the flags stay in step");
+    }
+
+    #[test]
+    fn a_named_plot_style_handle_comes_before_the_objects_own() {
+        let common = CommonData {
+            handle: DwgHandle(0x40),
+            eed_apps: Vec::new(),
+            graphic_bytes: 0,
+            reactor_count: 0,
+            xdictionary_missing: true,
+            has_data_store: false,
+            entity: Some(entity_2010(0, 0, 3)),
+        };
+        let mut w = BitWriter::new();
+        w.handle(5, 0x10).handle(5, 0x2708).handle(5, 0x2739);
+        let bytes = w.finish();
+        let mut r = BitReader::new(&bytes, DwgStage::Object);
+        let limits = DwgLimits::default();
+        let refs = read_common_handles(&mut r, &common, &limits).unwrap();
+        assert_eq!(refs.layer, Some(DwgHandle(0x10)));
+        let own = r.handle(limits.max_handle_bytes).unwrap().value;
+        assert_eq!(own, 0x2739, "an insert's block, not the plot style");
+    }
 }
