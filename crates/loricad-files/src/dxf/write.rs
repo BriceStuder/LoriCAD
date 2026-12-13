@@ -29,6 +29,8 @@ impl Out {
     }
 
     pub(super) fn pair(&mut self, code: i32, value: impl Display) {
+        // Caret notation keeps a line feed in a value from ending it.
+        let value = super::caret::encode(&value.to_string());
         self.text.push_str(&format!("{code:>3}\r\n{value}\r\n"));
     }
 
