@@ -146,6 +146,11 @@ impl BitWriter {
         self.rc(0)
     }
 
+    /// How many bits have been written.
+    pub fn bit_len(&self) -> u64 {
+        self.bits.len() as u64
+    }
+
     pub fn finish(&self) -> Vec<u8> {
         self.bits
             .chunks(8)

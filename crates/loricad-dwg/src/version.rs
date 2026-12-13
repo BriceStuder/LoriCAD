@@ -3,6 +3,8 @@ use crate::error::{DwgError, DwgErrorKind, DwgStage};
 /// The file-format generations this reader handles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DwgVersion {
+    /// AC1014: AutoCAD R14.
+    R14,
     /// AC1015: AutoCAD 2000 to 2002.
     R2000,
     /// AC1018: AutoCAD 2004 to 2006.
@@ -23,6 +25,7 @@ impl DwgVersion {
             .and_then(|m| m.try_into().ok())
             .ok_or_else(|| DwgError::new(DwgErrorKind::Truncated, DwgStage::Probe))?;
         match &marker {
+            b"AC1014" => Ok(DwgVersion::R14),
             b"AC1015" => Ok(DwgVersion::R2000),
             b"AC1018" => Ok(DwgVersion::R2004),
             b"AC1024" => Ok(DwgVersion::R2010),
@@ -38,6 +41,7 @@ impl DwgVersion {
 
     pub fn marker(self) -> &'static str {
         match self {
+            DwgVersion::R14 => "AC1014",
             DwgVersion::R2000 => "AC1015",
             DwgVersion::R2004 => "AC1018",
             DwgVersion::R2010 => "AC1024",
@@ -49,6 +53,7 @@ impl DwgVersion {
     /// For messages. AC1032 is a generation, not one release.
     pub fn description(self) -> &'static str {
         match self {
+            DwgVersion::R14 => "R14 (AC1014)",
             DwgVersion::R2000 => "2000 to 2002 (AC1015)",
             DwgVersion::R2004 => "2004 to 2006 (AC1018)",
             DwgVersion::R2010 => "2010 to 2012 (AC1024)",
@@ -93,6 +98,7 @@ mod tests {
 
     #[test]
     fn known_markers() {
+        assert_eq!(DwgVersion::probe(b"AC1014"), Ok(DwgVersion::R14));
         assert_eq!(DwgVersion::probe(b"AC1015"), Ok(DwgVersion::R2000));
         assert_eq!(DwgVersion::probe(b"AC1018"), Ok(DwgVersion::R2004));
         assert_eq!(DwgVersion::probe(b"AC1024xx"), Ok(DwgVersion::R2010));
@@ -102,9 +108,9 @@ mod tests {
 
     #[test]
     fn older_versions_are_unsupported_not_invalid() {
-        let err = DwgVersion::probe(b"AC1014").unwrap_err();
-        assert_eq!(err.kind, DwgErrorKind::UnsupportedVersion(*b"AC1014"));
-        assert!(err.user_message().contains("AC1014"));
+        let err = DwgVersion::probe(b"AC1012").unwrap_err();
+        assert_eq!(err.kind, DwgErrorKind::UnsupportedVersion(*b"AC1012"));
+        assert!(err.user_message().contains("AC1012"));
     }
 
     #[test]
@@ -125,6 +131,7 @@ mod tests {
 
     #[test]
     fn feature_predicates() {
+        assert!(!DwgVersion::R14.is_paged() && !DwgVersion::R14.lists_owned());
         assert!(!DwgVersion::R2000.is_paged());
         assert!(DwgVersion::R2004.is_paged());
         assert!(!DwgVersion::R2004.has_string_stream());

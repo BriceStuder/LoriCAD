@@ -65,10 +65,17 @@ pub(crate) fn read_layer(
 ) -> Result<LayerData, DwgError> {
     let name = s.text(limits.max_string_code_units)?;
     skip_record_flags(s)?;
-    let flags = s.data.bs()?;
+    let r14 = s.version() < DwgVersion::R2000;
+    let flags = if r14 {
+        read_r14_layer_flags(s)?
+    } else {
+        s.data.bs()?
+    };
     let color = read_table_color(s, limits)?;
     next_handle(s, base, limits)?; // the external reference block
-    next_handle(s, base, limits)?; // plot style
+    if !r14 {
+        next_handle(s, base, limits)?; // plot style
+    }
     if s.version() > DwgVersion::R2004 {
         next_handle(s, base, limits)?; // material
     }
@@ -83,6 +90,20 @@ pub(crate) fn read_layer(
         color,
         linetype,
     })
+}
+
+/// Before R2000 a layer has four bits in place of the flags short: frozen,
+/// off, frozen in new viewports and locked (§20.4.52, "R13-R14 Only"). They
+/// come back in the short's places; there is no plot bit and no lineweight,
+/// so the layer plots with the default lineweight, as R2000 opens it.
+fn read_r14_layer_flags(s: &mut ObjectStreams<'_>) -> Result<u16, DwgError> {
+    let mut flags = 16 | (u16::from(crate::lineweight::DEFAULT) << 5);
+    for bit in [1, 2, 4, 8] {
+        if s.data.bit()? {
+            flags |= bit;
+        }
+    }
+    Ok(flags)
 }
 
 /// A linetype definition of the drawing's table: its name and, when it could be
@@ -185,7 +206,12 @@ pub(crate) fn read_block_header(
     s.data.bit()?; // has attributes
     let is_xref = s.data.bit()?;
     let overlaid = s.data.bit()?;
-    s.data.bit()?; // loaded
+    // R14 has no "loaded" bit, and nothing after the path but the handles:
+    // no inserts, description or preview, and no layout.
+    let r14 = s.version() < DwgVersion::R2000;
+    if !r14 {
+        s.data.bit()?; // loaded
+    }
     let lists = s.version().lists_owned();
     // An xref owns no entities, and the count is not stored for one. Before
     // R2004 there is no count: the first and last entity are given instead.
@@ -198,7 +224,7 @@ pub(crate) fn read_block_header(
     let path = s.text(text_limit)?;
     // One non-zero byte per insert, ended by a zero byte.
     let mut inserts = 0u64;
-    while s.data.rc()? != 0 {
+    while !r14 && s.data.rc()? != 0 {
         inserts += 1;
         check(
             s.data.stage(),
@@ -207,8 +233,12 @@ pub(crate) fn read_block_header(
             limits.max_collection_items,
         )?;
     }
-    let description = s.text(text_limit)?;
-    let preview = u64::from(s.data.bl()?);
+    let description = if r14 {
+        String::new()
+    } else {
+        s.text(text_limit)?
+    };
+    let preview = if r14 { 0 } else { u64::from(s.data.bl()?) };
     s.data.skip(
         preview
             .checked_mul(8)
@@ -245,7 +275,11 @@ pub(crate) fn read_block_header(
     for _ in 0..inserts {
         next_handle(s, base, limits)?;
     }
-    let layout = next_handle(s, base, limits)?;
+    let layout = if r14 {
+        None
+    } else {
+        next_handle(s, base, limits)?
+    };
     Ok(BlockData {
         name,
         anonymous,

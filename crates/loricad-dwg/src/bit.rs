@@ -7,6 +7,7 @@
 #![allow(dead_code)]
 
 use crate::error::{DwgError, DwgErrorKind, DwgStage};
+use crate::version::DwgVersion;
 
 /// A reader over a window of bits in a byte slice. Positions are absolute bit
 /// indexes into the slice; a read past the window's end is `Truncated`.
@@ -230,6 +231,24 @@ impl<'a> BitReader<'a> {
             Ok(0.0)
         } else {
             self.bd()
+        }
+    }
+
+    /// BE as `version` stores it: before R2000 always three BDs (§2.8).
+    pub fn extrusion_in(&mut self, version: DwgVersion) -> Result<[f64; 3], DwgError> {
+        if version < DwgVersion::R2000 {
+            self.bd3()
+        } else {
+            self.extrusion()
+        }
+    }
+
+    /// BT as `version` stores it: before R2000 always a BD (§2.10).
+    pub fn thickness_in(&mut self, version: DwgVersion) -> Result<f64, DwgError> {
+        if version < DwgVersion::R2000 {
+            self.bd()
+        } else {
+            self.thickness()
         }
     }
 

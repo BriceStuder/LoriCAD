@@ -10,6 +10,11 @@
 //! files") are absent in R2010 and later, the handle stream ends in random
 //! fill, and the string stream holds one more (empty) text than the list has
 //! TV fields, somewhere before the GUIDs.
+//!
+//! R14 keeps a dozen variables that R2000 moved to the registry (BLIPMODE,
+//! ATTDIA, OSMODE...), stores its dimension variables in an older order (see
+//! `header/r14.rs`), and has nothing after the named objects dictionary but the
+//! space blocks and the special linetypes: no INSUNITS.
 
 use crate::bit::BitReader;
 use crate::error::{DwgError, DwgErrorKind, DwgStage};
@@ -18,6 +23,9 @@ use crate::handles::DwgHandle;
 use crate::limits::DwgLimits;
 use crate::object::{split_streams, Format};
 use crate::version::DwgVersion;
+
+mod r14;
+use r14::read_r14_dim_vars;
 
 /// The system variables the importer uses.
 #[derive(Clone, Debug, PartialEq)]
@@ -133,7 +141,8 @@ impl Streams<'_, '_> {
     /// The nine point and view settings that repeat for model and paper space.
     /// Returns the space's UCS: its origin and X and Y directions.
     fn space_settings(&mut self, paper: bool) -> Result<[[f64; 3]; 3], DwgError> {
-        if paper {
+        let r14 = self.format.version < DwgVersion::R2000;
+        if paper && !r14 {
             self.bds(1)?; // PSVPSCALE
         }
         self.bds(3 * 3)?; // INSBASE, EXTMIN, EXTMAX
@@ -145,6 +154,9 @@ impl Streams<'_, '_> {
             *value = self.data.bd()?;
         }
         self.handles(1)?; // UCSNAME
+        if r14 {
+            return Ok(ucs);
+        }
         self.handles(1)?; // (P)UCSORTHOREF
         self.shorts(1)?; // (P)UCSORTHOVIEW
         self.handles(1)?; // (P)UCSBASE
@@ -194,6 +206,8 @@ pub(crate) fn parse_header(
     let since_2004 = version >= DwgVersion::R2004;
     let since_2007 = version > DwgVersion::R2004;
     let since_2010 = version >= DwgVersion::R2010;
+    // Variables R14 kept in the drawing and R2000 moved to the registry.
+    let r14 = version < DwgVersion::R2000;
 
     if version >= DwgVersion::R2013 {
         s.data.bll()?; // REQUIREDVERSIONS
@@ -201,21 +215,26 @@ pub(crate) fn parse_header(
     s.bds(4)?;
     s.texts(4)?;
     s.longs(2)?;
+    s.shorts(usize::from(r14))?; // an unknown short
     if !since_2004 {
         s.handles(1)?; // the current viewport's entity header
     }
-    // DIMASO .. LIMCHECK (9), from R2004 an undocumented bit, USRTIMER, SKPOLY.
-    s.bools(9 + usize::from(since_2004) + 1 + 1)?;
+    // DIMASO .. LIMCHECK (9), in R14 also DIMSAV and BLIPMODE, from R2004 an
+    // undocumented bit, USRTIMER, SKPOLY.
+    s.bools(9 + 2 * usize::from(r14) + usize::from(since_2004) + 1 + 1)?;
     let angles_clockwise = s.data.bit()?; // ANGDIR
-    s.bools(3)?; // SPLFRAME, MIRRTEXT, WORLDVIEW
+                                          // SPLFRAME, in R14 ATTREQ and ATTDIA, MIRRTEXT, WORLDVIEW, in R14 WIREFRAME
+    s.bools(3 + 3 * usize::from(r14))?;
     let model_space_current = s.data.bit()?; // TILEMODE
-    s.bools(2 + 2)?; // PLIMCHECK, VISRETAIN, DISPSILH, PELLIPSE
-    s.shorts(2)?; // PROXYGRAPHICS, TREEDEPTH
+                                             // PLIMCHECK, VISRETAIN, in R14 DELOBJ, DISPSILH, PELLIPSE
+    s.bools(2 + usize::from(r14) + 2)?;
+    s.shorts(2 + usize::from(r14))?; // PROXYGRAPHICS, in R14 DRAGMODE, TREEDEPTH
     let linear_units = s.data.bs()?;
     let linear_precision = s.data.bs()?;
     let angular_units = s.data.bs()?;
     let angular_precision = s.data.bs()?;
-    s.shorts(2)?; // ATTMODE, PDMODE
+    // In R14 OSMODE, ATTMODE, in R14 COORDS, PDMODE, in R14 PICKSTYLE
+    s.shorts(2 + 3 * usize::from(r14))?;
     s.longs(3 * usize::from(since_2004))?;
     s.shorts(5 + 14)?; // USERI1-5, SPLINESEGS .. TEXTQLTY
     let linetype_scale = s.data.bd()?;
@@ -234,26 +253,18 @@ pub(crate) fn parse_header(
     s.handles(2)?; // DIMSTYLE, CMLSTYLE
     s.space_settings(true)?;
     let model_ucs = s.space_settings(false)?;
-    read_dim_vars(&mut s, since_2007, since_2010)?;
+    if r14 {
+        read_r14_dim_vars(&mut s)?;
+    } else {
+        read_dim_vars(&mut s, since_2007, since_2010)?;
+    }
     // The nine table control objects; before R2004 also VX_CONTROL.
     s.handles(9 + usize::from(!since_2004))?;
     let group_dictionary = s.handle()?;
     s.handles(1)?; // ACAD_MLINESTYLE
     let named_objects = s.handle()?;
-    s.shorts(2)?; // TSTACKALIGN, TSTACKSIZE
-    s.texts(2)?; // HYPERLINKBASE, STYLESHEET
-                 // LAYOUTS, PLOTSETTINGS, PLOTSTYLES, MATERIALS, COLORS, VISUALSTYLE
-    s.handles(3 + 2 * usize::from(since_2004) + usize::from(since_2007))?;
-    if version >= DwgVersion::R2013 {
-        s.handles(1)?;
-    }
-    s.data.bl()?; // CELWEIGHT, ENDCAPS, JOINSTYLE and other flags
-    let insert_units = s.data.bs()?;
-    if s.data.bs()? == 3 {
-        s.handles(1)?; // CPSNID
-    }
-    // From R2007 an unlisted empty text (MENU's place), FINGERPRINTGUID, VERSIONGUID
-    s.texts(usize::from(since_2007) + 2)?;
+    // R14 has no INSUNITS: its drawings are unitless.
+    let insert_units = if r14 { 0 } else { read_r2000_vars(&mut s)? };
     if since_2004 {
         s.bytes(6)?; // SORTENTS .. HALOGAP
         s.shorts(2)?; // OBSCUREDCOLOR, INTERSECTIONCOLOR
@@ -293,6 +304,28 @@ pub(crate) fn parse_header(
         handle_seed,
         model_ucs,
     })
+}
+
+/// From TSTACKALIGN to VERSIONGUID, which R2000 added; returns `INSUNITS`.
+fn read_r2000_vars(s: &mut Streams<'_, '_>) -> Result<u16, DwgError> {
+    let version = s.format.version;
+    let since_2004 = version >= DwgVersion::R2004;
+    let since_2007 = version > DwgVersion::R2004;
+    s.shorts(2)?; // TSTACKALIGN, TSTACKSIZE
+    s.texts(2)?; // HYPERLINKBASE, STYLESHEET
+                 // LAYOUTS, PLOTSETTINGS, PLOTSTYLES, MATERIALS, COLORS, VISUALSTYLE
+    s.handles(3 + 2 * usize::from(since_2004) + usize::from(since_2007))?;
+    if version >= DwgVersion::R2013 {
+        s.handles(1)?;
+    }
+    s.data.bl()?; // CELWEIGHT, ENDCAPS, JOINSTYLE and other flags
+    let insert_units = s.data.bs()?;
+    if s.data.bs()? == 3 {
+        s.handles(1)?; // CPSNID
+    }
+    // From R2007 an unlisted empty text (MENU's place), FINGERPRINTGUID, VERSIONGUID
+    s.texts(usize::from(since_2007) + 2)?;
+    Ok(insert_units)
 }
 
 /// The dimension variables, from DIMPOST to DIMLWE.

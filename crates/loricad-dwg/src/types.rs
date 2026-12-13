@@ -153,6 +153,18 @@ impl ObjectKind {
     }
 }
 
+impl FixedType {
+    /// The entities that R14 gives as classes and R2000 as fixed types, with
+    /// the same fields (§20.4.85 and §20.4.86, `LWPOLYLINE` and `HATCH`).
+    fn r14_class(dxf_name: &str) -> Option<FixedType> {
+        match dxf_name {
+            "LWPOLYLINE" => Some(FixedType::Lwpolyline),
+            "HATCH" => Some(FixedType::Hatch),
+            _ => None,
+        }
+    }
+}
+
 /// Names a type code. A class code outside the table is corruption; a fixed
 /// code with no name is merely unknown.
 pub(crate) fn classify(
@@ -161,6 +173,10 @@ pub(crate) fn classify(
 ) -> Result<(ObjectKind, bool), DwgErrorKind> {
     if code >= FIRST_CLASS_CODE {
         let class = classes.get(code).ok_or(DwgErrorKind::InvalidObject)?;
+        // R14 stored these two entities as classes; R2000 gave them codes.
+        if let Some(fixed) = FixedType::r14_class(&class.dxf_name) {
+            return Ok((ObjectKind::Fixed(fixed), true));
+        }
         let kind = ObjectKind::Class {
             number: class.number,
             dxf_name: class.dxf_name.clone(),

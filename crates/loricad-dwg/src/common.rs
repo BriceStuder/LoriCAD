@@ -1,14 +1,18 @@
 //! The fields every object and entity starts with (Open Design Specification
 //! §20.1, §20.2, §20.4.1 and §20.4.2). The "no links" bit comes before the
 //! colour only up to R2000; R2004 dropped it with the links it announces,
-//! and the supplied drawings of R2010 and later have no room for it.
-//! Reading them is a check as well as a
-//! step: an object's own handle must match the one the object map gave it.
+//! and the supplied drawings of R2010 and later have no room for it. Before
+//! R2000 the count of bits before the handle stream sits among these fields,
+//! a bit says whether the linetype is ByLayer, there is no plot style or
+//! lineweight, and the layer and linetype handles come before the links.
+//! Reading them is a check as well as a step: an object's own handle must
+//! match the one the object map gave it.
 
 use crate::bit::BitReader;
 use crate::error::{DwgError, DwgErrorKind};
 use crate::handles::DwgHandle;
 use crate::limits::DwgLimits;
+use crate::lineweight::BY_LAYER;
 use crate::object::ObjectStreams;
 use crate::version::DwgVersion;
 
@@ -57,6 +61,9 @@ pub(crate) struct CommonData {
     /// The application handle of each block of extended entity data.
     pub eed_apps: Vec<DwgHandle>,
     pub graphic_bytes: u64,
+    /// Before R2000, where the handle stream begins, in bits from the start
+    /// of the body; it is stored among these fields.
+    pub handles_start: Option<u64>,
     pub reactor_count: u32,
     pub xdictionary_missing: bool,
     pub has_data_store: bool,
@@ -176,10 +183,29 @@ fn read_entity_data(
     entity_mode: u8,
 ) -> Result<EntityData, DwgError> {
     let old = version < DwgVersion::R2004;
+    // Before R2000 one bit says whether the linetype is ByLayer; otherwise
+    // its handle follows. There is no plot style and no lineweight.
+    let by_layer_linetype = version < DwgVersion::R2000 && data.bit()?;
     let no_links = old && data.bit()?;
     let (links, assumed_links) = (old && !no_links, no_links);
     let color = read_color(data, version)?;
     let linetype_scale = data.bd()?;
+    if version < DwgVersion::R2000 {
+        return Ok(EntityData {
+            entity_mode,
+            links,
+            assumed_links,
+            color,
+            linetype_scale,
+            linetype_flags: if by_layer_linetype { 0 } else { 3 },
+            plotstyle_flags: 0,
+            material_flags: 0,
+            shadow_flags: 0,
+            visual_styles: [false; 3],
+            invisible: data.bs()?,
+            lineweight: BY_LAYER,
+        });
+    }
     let linetype_flags = data.bb()?;
     // Materials and shadows came with R2007, and in the files they come
     // before the plot style flags, not after them as the specification lists
@@ -243,6 +269,11 @@ pub(crate) fn read_common_data(
         let bits = graphic_bytes.checked_mul(8);
         data.skip(bits.ok_or_else(|| data.error(DwgErrorKind::InvalidObject))?)?;
     }
+    let handles_start = if version < DwgVersion::R2000 {
+        Some(u64::from(data.rl()?))
+    } else {
+        None
+    };
     let entity_mode = if is_entity { data.bb()? } else { 0 };
     let reactor_count = data.bl()?;
     // From R2004 an object may have no extension dictionary handle.
@@ -257,6 +288,7 @@ pub(crate) fn read_common_data(
         handle,
         eed_apps,
         graphic_bytes,
+        handles_start,
         reactor_count,
         xdictionary_missing,
         has_data_store,
@@ -298,6 +330,14 @@ pub(crate) fn read_common_handles(
     let Some(entity) = common.entity else {
         return Ok(out);
     };
+    // Before R2000 the layer and the linetype come before the links.
+    let early = common.handles_start.is_some();
+    if early {
+        out.layer = next(handles)?;
+        if entity.linetype_flags == 3 {
+            out.linetype = next(handles)?;
+        }
+    }
     if entity.links {
         next(handles)?; // the previous entity
         out.next = next(handles)?;
@@ -307,9 +347,11 @@ pub(crate) fn read_common_handles(
     if entity.color.has_book_handle {
         next(handles)?;
     }
-    out.layer = next(handles)?;
-    if entity.linetype_flags == 3 {
-        out.linetype = next(handles)?;
+    if !early {
+        out.layer = next(handles)?;
+        if entity.linetype_flags == 3 {
+            out.linetype = next(handles)?;
+        }
     }
     if entity.material_flags == 3 {
         next(handles)?;
@@ -366,6 +408,7 @@ mod tests {
             handle: DwgHandle(0x40),
             eed_apps: Vec::new(),
             graphic_bytes: 0,
+            handles_start: None,
             reactor_count: 0,
             xdictionary_missing: true,
             has_data_store: false,

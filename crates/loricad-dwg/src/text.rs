@@ -114,7 +114,7 @@ pub(crate) fn read_style(
     })
 }
 
-fn style_handle(
+pub(crate) fn style_handle(
     s: &mut ObjectStreams<'_>,
     base: DwgHandle,
     limits: &DwgLimits,
@@ -132,6 +132,9 @@ pub(crate) fn read_text(
     base: DwgHandle,
     limits: &DwgLimits,
 ) -> Result<TextData, DwgError> {
+    if s.version() < DwgVersion::R2000 {
+        return crate::r14::read_text(s, base, limits);
+    }
     let d = &mut s.data;
     let flags = d.rc()?;
     let elevation = if flags & 0x01 == 0 { d.rd()? } else { 0.0 };
@@ -237,10 +240,17 @@ pub(crate) fn read_mtext(
     d.bd()?; // extents width
     let text = s.text(limits.max_string_code_units)?;
     let style = style_handle(s, base, limits)?;
-    let spacing_style = s.data.bs()?;
-    let spacing = s.data.bd()?;
-    s.data.bit()?; // unknown
-                   // R2004 added the background.
+    // R2000 added the line spacing; before, it is AutoCAD's default: at
+    // least once the height of the letters.
+    let (spacing_style, spacing) = if version < DwgVersion::R2000 {
+        (1, 1.0)
+    } else {
+        let style = s.data.bs()?;
+        let spacing = s.data.bd()?;
+        s.data.bit()?; // unknown
+        (style, spacing)
+    };
+    // R2004 added the background.
     let background = if version >= DwgVersion::R2004 {
         read_background(s, limits)?
     } else {

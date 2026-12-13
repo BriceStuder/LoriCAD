@@ -102,6 +102,9 @@ fn point3(r: &mut BitReader<'_>) -> Result<Point3, DwgError> {
 /// LINE (§20.4.21). From R2000 the second point is stored as differences from
 /// the first in the "default" form, and Z is left out when both are zero.
 pub(crate) fn read_line(s: &mut ObjectStreams<'_>) -> Result<LineData, DwgError> {
+    if s.version() < DwgVersion::R2000 {
+        return crate::r14::read_line(s);
+    }
     let d = &mut s.data;
     let flat = d.bit()?;
     let sx = d.rd()?;
@@ -126,21 +129,23 @@ pub(crate) fn read_line(s: &mut ObjectStreams<'_>) -> Result<LineData, DwgError>
 /// POINT (§20.4.28): the point, thickness, extrusion and the angle of the
 /// X axis for a point style that turns (not used).
 pub(crate) fn read_point(s: &mut ObjectStreams<'_>) -> Result<PointData, DwgError> {
+    let version = s.version();
     let d = &mut s.data;
     let at = point3(d)?;
-    d.thickness()?;
-    let extrusion = d.extrusion()?;
+    d.thickness_in(version)?;
+    let extrusion = d.extrusion_in(version)?;
     d.bd()?;
     Ok(PointData { at, extrusion })
 }
 
 /// CIRCLE (§20.4.20).
 pub(crate) fn read_circle(s: &mut ObjectStreams<'_>) -> Result<CircleData, DwgError> {
+    let version = s.version();
     let d = &mut s.data;
     let center = point3(d)?;
     let radius = d.bd()?;
-    d.thickness()?;
-    let extrusion = d.extrusion()?;
+    d.thickness_in(version)?;
+    let extrusion = d.extrusion_in(version)?;
     Ok(CircleData {
         center,
         radius,
@@ -150,11 +155,12 @@ pub(crate) fn read_circle(s: &mut ObjectStreams<'_>) -> Result<CircleData, DwgEr
 
 /// ARC (§20.4.18).
 pub(crate) fn read_arc(s: &mut ObjectStreams<'_>) -> Result<ArcData, DwgError> {
+    let version = s.version();
     let d = &mut s.data;
     let center = point3(d)?;
     let radius = d.bd()?;
-    d.thickness()?;
-    let extrusion = d.extrusion()?;
+    d.thickness_in(version)?;
+    let extrusion = d.extrusion_in(version)?;
     let start = d.bd()?;
     let end = d.bd()?;
     Ok(ArcData {
@@ -238,9 +244,15 @@ pub(crate) fn read_lwpolyline(
     if n_points > 0 {
         points.push(d.rd2()?);
     }
+    // From R2000 each point after the first is stored against the one
+    // before; before, every point is whole.
     for _ in 1..n_points {
         let prev = points.last().copied().unwrap_or([0.0, 0.0]);
-        points.push([d.dd(prev[0])?, d.dd(prev[1])?]);
+        if version < DwgVersion::R2000 {
+            points.push(d.rd2()?);
+        } else {
+            points.push([d.dd(prev[0])?, d.dd(prev[1])?]);
+        }
     }
     let bulges = (0..n_bulges)
         .map(|_| d.bd())
@@ -269,14 +281,15 @@ pub(crate) fn read_polyline2d(
     s: &mut ObjectStreams<'_>,
     limits: &DwgLimits,
 ) -> Result<Polyline2dData, DwgError> {
+    let version = s.version();
     let d = &mut s.data;
     let flags = d.bs()?;
     let curve_type = d.bs()?;
     d.bd()?; // default start width
     d.bd()?; // default end width
-    d.thickness()?;
+    d.thickness_in(version)?;
     let elevation = d.bd()?;
-    let extrusion = d.extrusion()?;
+    let extrusion = d.extrusion_in(version)?;
     let vertices = owned_vertices(s, limits)?;
     Ok(Polyline2dData {
         flags,
