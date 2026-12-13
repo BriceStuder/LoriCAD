@@ -225,36 +225,7 @@ pub(crate) fn parse_header(
     s.handles(2)?; // DIMSTYLE, CMLSTYLE
     s.space_settings(true)?;
     let model_ucs = s.space_settings(false)?;
-    s.texts(2)?; // DIMPOST, DIMAPOST
-    s.bds(9)?; // DIMSCALE .. DIMTM
-    if since_2007 {
-        s.bds(2)?; // DIMFXL, DIMJOGANG
-        s.shorts(1)?; // DIMTFILL
-        s.colors(1)?; // DIMTFILLCLR
-    }
-    s.bools(6)?; // DIMTOL .. DIMSE2
-    s.shorts(3 + usize::from(since_2007))?; // DIMTAD, DIMZIN, DIMAZIN, DIMARCSYM
-    s.bds(8)?; // DIMTXT .. DIMGAP
-    s.bds(1)?; // DIMALTRND
-    s.bools(1)?; // DIMALT
-    s.shorts(1)?; // DIMALTD
-    s.bools(4)?; // DIMTOFL, DIMSAH, DIMTIX, DIMSOXD
-    s.colors(3)?; // DIMCLRD, DIMCLRE, DIMCLRT
-    s.shorts(11)?; // DIMADEC .. DIMJUST
-    s.bools(2)?; // DIMSD1, DIMSD2
-    s.shorts(4)?; // DIMTOLJ, DIMTZIN, DIMALTZ, DIMALTTZ
-    s.bools(1)?; // DIMUPT
-    s.shorts(1)?; // DIMATFIT
-    s.bools(usize::from(since_2007) + usize::from(since_2010))?; // DIMFXLON, DIMTXTDIRECTION
-    if since_2010 {
-        s.bds(1)?; // DIMALTMZF
-        s.texts(1)?; // DIMALTMZS
-        s.bds(1)?; // DIMMZF
-        s.texts(1)?; // DIMMZS
-    }
-    // DIMTXSTY, DIMLDRBLK, DIMBLK, DIMBLK1, DIMBLK2, then DIMLTYPE, DIMLTEX1, DIMLTEX2
-    s.handles(5 + 3 * usize::from(since_2007))?;
-    s.shorts(2)?; // DIMLWD, DIMLWE
+    read_dim_vars(&mut s, since_2007, since_2010)?;
     s.handles(9)?; // the nine table control objects
     let group_dictionary = s.handle()?;
     s.handles(1)?; // ACAD_MLINESTYLE
@@ -310,6 +281,45 @@ pub(crate) fn parse_header(
         handle_seed,
         model_ucs,
     })
+}
+
+/// The dimension variables, from DIMPOST to DIMLWE.
+fn read_dim_vars(
+    s: &mut Streams<'_, '_>,
+    since_2007: bool,
+    since_2010: bool,
+) -> Result<(), DwgError> {
+    s.texts(2)?; // DIMPOST, DIMAPOST
+    s.bds(9)?; // DIMSCALE .. DIMTM
+    if since_2007 {
+        s.bds(2)?; // DIMFXL, DIMJOGANG
+        s.shorts(1)?; // DIMTFILL
+        s.colors(1)?; // DIMTFILLCLR
+    }
+    s.bools(6)?; // DIMTOL .. DIMSE2
+    s.shorts(3 + usize::from(since_2007))?; // DIMTAD, DIMZIN, DIMAZIN, DIMARCSYM
+    s.bds(8)?; // DIMTXT .. DIMGAP
+    s.bds(1)?; // DIMALTRND
+    s.bools(1)?; // DIMALT
+    s.shorts(1)?; // DIMALTD
+    s.bools(4)?; // DIMTOFL, DIMSAH, DIMTIX, DIMSOXD
+    s.colors(3)?; // DIMCLRD, DIMCLRE, DIMCLRT
+    s.shorts(11)?; // DIMADEC .. DIMJUST
+    s.bools(2)?; // DIMSD1, DIMSD2
+    s.shorts(4)?; // DIMTOLJ, DIMTZIN, DIMALTZ, DIMALTTZ
+    s.bools(1)?; // DIMUPT
+    s.shorts(1)?; // DIMATFIT
+    s.bools(usize::from(since_2007) + usize::from(since_2010))?; // DIMFXLON, DIMTXTDIRECTION
+    if since_2010 {
+        s.bds(1)?; // DIMALTMZF
+        s.texts(1)?; // DIMALTMZS
+        s.bds(1)?; // DIMMZF
+        s.texts(1)?; // DIMMZS
+    }
+    // DIMTXSTY, DIMLDRBLK, DIMBLK, DIMBLK1, DIMBLK2, then DIMLTYPE, DIMLTEX1, DIMLTEX2
+    s.handles(5 + 3 * usize::from(since_2007))?;
+    s.shorts(2)?; // DIMLWD, DIMLWE
+    Ok(())
 }
 
 /// The variables R2007 added after the linetype handles: camera, solids,
