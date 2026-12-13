@@ -28,6 +28,7 @@ impl eframe::App for LoriCADApp {
         self.update_plugins(ctx);
         self.state.sync_mtext_editor();
         self.state.sync_xref_load();
+        self.state.sync_xref_open();
         self.handle_files_and_exit(ctx);
         self.file_menu_shortcut(ctx);
         self.route_typing_to_command_line(ctx);

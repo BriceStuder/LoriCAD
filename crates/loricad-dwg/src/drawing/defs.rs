@@ -25,6 +25,8 @@ pub struct DwgXref {
     pub path: String,
     /// True for an overlay, false for an attachment.
     pub overlaid: bool,
+    /// The user unloaded it: it is not read when the drawing opens.
+    pub unloaded: bool,
 }
 
 /// Every xref block record, in the block table's order.
@@ -45,6 +47,7 @@ pub(super) fn collect(pass: &Pass, report: &mut ImportReport) -> Vec<DwgXref> {
                 base,
                 path: block.path.clone(),
                 overlaid: block.overlaid,
+                unloaded: block.unloaded,
             });
         } else {
             report.skip(Skipped::InvalidGeometry);

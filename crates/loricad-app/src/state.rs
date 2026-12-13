@@ -152,6 +152,8 @@ pub struct AppState {
     /// The external-reference read under way for the running command: its
     /// job and the request it answers.
     pub(crate) xref_job: Option<(u64, loricad_core::XrefLoadRequest)>,
+    /// The external references read when their drawing opens (`xref_open.rs`).
+    pub(crate) xref_opens: crate::xref_open::XrefOpenLoads,
     /// Drawings being written, files being read, and the questions asked
     /// before opening one (`file_open.rs`).
     pub(crate) opens: crate::file_open::FileOpens,
@@ -196,6 +198,7 @@ impl AppState {
             autosave: Default::default(),
             io: crate::files::default_io(),
             xref_job: None,
+            xref_opens: Default::default(),
             opens: Default::default(),
             block_requests: Default::default(),
             group_selection: Default::default(),

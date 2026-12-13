@@ -30,6 +30,9 @@ pub(super) struct PendingXref {
     pub path: String,
     pub kind: loricad_core::XrefKind,
     pub unit: loricad_core::InsertUnits,
+    /// The user unloaded it (group 71 = 1, which AutoCAD writes for that
+    /// reference alone): it is not read when the drawing opens.
+    pub unloaded: bool,
 }
 
 /// The importer's block state.
@@ -92,9 +95,6 @@ impl BlockReading {
                 self.anonymous_references,
             ));
         }
-        if !self.xrefs.is_empty() {
-            out.push(block_import::external_references(self.xrefs.len() as u64));
-        }
         out
     }
 }
@@ -148,6 +148,7 @@ impl Importer {
                                 loricad_core::XrefKind::Attach
                             },
                             unit: self.blocks.units.get(&key).copied().unwrap_or_default(),
+                            unloaded: record.int(71) == Some(1),
                         });
                     } else {
                         let anonymous = flags & 1 != 0 || name.starts_with('*');
@@ -235,7 +236,7 @@ impl Importer {
                 path: xref.path.clone(),
                 path_type: crate::xref::classify(&xref.path),
                 kind: xref.kind,
-                unloaded: true,
+                unloaded: xref.unloaded,
                 stamp: None,
                 layers,
                 blocks: Vec::new(),
@@ -539,7 +540,7 @@ mod tests {
     }
 
     #[test]
-    fn external_blocks_are_kept_as_unloaded_references() {
+    fn external_blocks_are_kept_as_references_to_read() {
         let blocks = block("Site", "4", &[]);
         let refs = [
             (0, "INSERT"),
@@ -566,11 +567,29 @@ mod tests {
         assert!(insert.is_xref);
         assert_eq!(
             loaded.warnings,
-            [
-                "Skipped 1 unsupported object: 1 INSERT (array).",
-                &block_import::external_references(1),
-            ]
+            ["Skipped 1 unsupported object: 1 INSERT (array).",],
+            "a reference is kept whole: nothing to warn about"
         );
+        assert!(
+            !doc.xrefs()[0].unloaded,
+            "nothing marks it unloaded: it is read when the drawing opens"
+        );
+    }
+
+    #[test]
+    fn group_71_marks_the_reference_the_user_unloaded() {
+        // As AutoCAD 2010 writes a loaded and an unloaded overlay.
+        let mut blocks = block("Shown", "44", &[(1, "shown.dwg")]);
+        blocks.extend(block("Hidden", "12", &[(71, "1"), (1, "hidden.dwg")]));
+        let mut refs = insert_of("Shown");
+        refs.extend(insert_of("Hidden"));
+        let doc = read(&dxf(&blocks, &refs)).unwrap().document;
+        let unloaded: Vec<(&str, bool)> = doc
+            .xrefs()
+            .iter()
+            .map(|x| (doc.block(x.block).unwrap().name.as_str(), x.unloaded))
+            .collect();
+        assert_eq!(unloaded, [("Shown", false), ("Hidden", true)]);
     }
 
     fn insert_of(name: &str) -> Vec<(i32, &str)> {

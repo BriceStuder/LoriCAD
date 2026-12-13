@@ -107,7 +107,8 @@ impl<'a> Binder<'a> {
     fn bind_reference(&mut self, root: BlockId, record: &crate::XrefDef) -> Result<(), BindError> {
         let name = self.xref_name(root);
         let root_def = self.doc.block(root).ok_or(BindError::NotAnXref(root))?;
-        if record.unloaded {
+        // Its root is empty: binding would lose the path for nothing.
+        if record.unloaded || (record.never_loaded() && root_def.entities.is_empty()) {
             return Err(BindError::Unloaded(name));
         }
         self.check_content(&name, root_def)?;

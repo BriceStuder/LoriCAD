@@ -180,6 +180,9 @@ pub(crate) struct BlockData {
     pub is_xref: bool,
     /// An overlaid reference (not included when the host is itself xrefed).
     pub overlaid: bool,
+    /// A reference the user unloaded: AutoCAD does not read it when the
+    /// drawing opens.
+    pub unloaded: bool,
     /// The saved path (group 1); empty when the file has none.
     pub path: String,
     /// The point an insert puts at its insertion point.
@@ -209,9 +212,10 @@ pub(crate) fn read_block_header(
     // R14 has no "loaded" bit, and nothing after the path but the handles:
     // no inserts, description or preview, and no layout.
     let r14 = s.version() < DwgVersion::R2000;
-    if !r14 {
-        s.data.bit()?; // loaded
-    }
+    // The specification calls this bit "loaded", but AutoCAD 2010 and later
+    // set it for the reference the user unloaded and clear it for the one
+    // shown (the DXF of the same drawing writes group 71 = 1 for that one).
+    let unloaded = if r14 { false } else { s.data.bit()? };
     let lists = s.version().lists_owned();
     // An xref owns no entities, and the count is not stored for one. Before
     // R2004 there is no count: the first and last entity are given instead.
@@ -285,6 +289,7 @@ pub(crate) fn read_block_header(
         anonymous,
         is_xref,
         overlaid,
+        unloaded,
         path,
         base: base_point,
         description,
@@ -420,6 +425,10 @@ mod tests {
         let b = Buffers::new(&data, &strings, &handles);
         let block = read_block_header(&mut b.streams(), BASE, &DwgLimits::default()).unwrap();
         assert!(block.is_xref && !block.overlaid && block.entities.is_empty());
+        assert!(
+            block.unloaded,
+            "the bit after the overlay bit marks it unloaded"
+        );
         assert_eq!(block.path, "..\\Sketch.dwg");
         assert_eq!(block.layout, Some(DwgHandle(0x22)));
     }
@@ -432,7 +441,7 @@ mod tests {
             .bit(false)
             .bit(true)
             .bit(true)
-            .bit(true);
+            .bit(false);
         data.bd3([0.0; 3]).rc(0).bl(0).bs(0).bit(true).rc(1);
         let mut strings = BitWriter::new();
         strings.text("Overlay").text("Site.dwg").text("");
@@ -442,6 +451,10 @@ mod tests {
         let b = Buffers::new(&data, &strings, &handles);
         let block = read_block_header(&mut b.streams(), BASE, &DwgLimits::default()).unwrap();
         assert!(block.is_xref && block.overlaid && block.entities.is_empty());
+        assert!(
+            !block.unloaded,
+            "a cleared bit is a reference AutoCAD shows"
+        );
         assert_eq!(block.path, "Site.dwg");
     }
 

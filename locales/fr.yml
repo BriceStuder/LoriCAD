@@ -2168,6 +2168,7 @@
 "Could not bind the dependent symbols: %{why}": "Impossible de lier les symboles dépendants : %{why}"
 "Could not bind the external reference: %{why}": "Impossible de lier la référence externe : %{why}"
 "Could not reload \"%{name}\": %{why}. It was left as it was.": "Impossible de recharger « %{name} » : %{why}. Elle est restée telle quelle."
+"External reference \"%{name}\" was not loaded: %{why}.": "La référence externe « %{name} » n'a pas été chargée : %{why}."
 "Could not reload the external reference: its blocks form a loop.": "Impossible de recharger la référence externe : ses blocs forment une boucle."
 "Date": "Date"
 "Detach": "Détacher"

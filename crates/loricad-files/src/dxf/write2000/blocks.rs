@@ -35,14 +35,16 @@ pub(super) fn write_definition(
     };
     if let Some(xref) = document.xref(def.id) {
         // The reference, not its contents: an empty xref block with its
-        // saved path and attach/overlay flag.
-        let flags = 4 | if xref.kind.is_overlay() { 8 } else { 0 };
+        // saved path, attach/overlay flag, and whether it is loaded
+        // (resolved, 32) or unloaded by the user.
+        let flags =
+            4 | if xref.kind.is_overlay() { 8 } else { 0 } | if xref.is_loaded() { 32 } else { 0 };
         return block_at(
             out,
             h,
             (&def.name, &def.description),
             (record, def.base),
-            flags,
+            (flags, xref.unloaded),
             &xref.path,
             |_, _| Ok(()),
         );
@@ -52,7 +54,7 @@ pub(super) fn write_definition(
         h,
         (&def.name, &def.description),
         (record, def.base),
-        i32::from(def.name.starts_with("*D")),
+        (i32::from(def.name.starts_with("*D")), false),
         "",
         |out, h| {
             // Nothing is looked up under this id.

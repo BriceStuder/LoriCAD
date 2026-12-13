@@ -171,15 +171,6 @@ pub(crate) fn importable_names<'a>(names: impl Iterator<Item = &'a str> + Clone)
         .collect()
 }
 
-/// The sentence for references to other drawings: they are kept, but their
-/// content is not in this file, so nothing is drawn until they are reloaded.
-pub(crate) fn external_references(count: u64) -> String {
-    format!(
-        "Attached {} but did not load their drawings; reload each one to show it.",
-        plural(count, "external reference")
-    )
-}
-
 impl<K: Clone + Eq + Hash> ImportedBlocks<K> {
     /// Builds every definition and adds them to `document`'s block table in
     /// the order given.

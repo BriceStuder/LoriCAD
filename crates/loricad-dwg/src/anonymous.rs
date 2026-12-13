@@ -63,6 +63,7 @@ mod tests {
             anonymous,
             is_xref: false,
             overlaid: false,
+            unloaded: false,
             path: String::new(),
             base: [0.0; 3],
             description: String::new(),

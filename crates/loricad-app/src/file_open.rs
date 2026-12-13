@@ -232,7 +232,9 @@ impl AppState {
             doc.file_access = Some(access);
             doc.flattened_on_open = flattened;
             doc.show_as_saved();
+            let uid = doc.uid;
             self.commit_recent(path);
+            self.load_xrefs_at_open(uid);
             let text = if loaded.warnings.is_empty() {
                 key!("Imported %{file}: %{objects}")
             } else {
@@ -254,7 +256,9 @@ impl AppState {
         doc.path = Some(path.to_owned());
         doc.file_access = Some(access);
         doc.show_as_saved();
+        let uid = doc.uid;
         self.commit_recent(path);
+        self.load_xrefs_at_open(uid);
         if read_only {
             self.report_read_only(&title);
         } else {

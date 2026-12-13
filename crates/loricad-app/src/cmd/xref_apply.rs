@@ -87,19 +87,24 @@ pub(crate) fn reload(ed: &mut Editor, plan: XrefPlan) -> Result<(), Cancelled> {
         return Ok(());
     };
     ed.transaction("Reload external reference", move |tx| {
-        tables(tx, &plan);
-        let xrefs = with_record(tx.document(), &plan.xref);
-        tx.perform(SetXrefs::new("Reload external reference", xrefs));
-        tx.perform(SetBlocks::new(
-            "Reload external reference",
-            redefinition.blocks,
-        ));
-        tx.perform(ModifyEntities::new(
-            "Reload external reference",
-            redefinition.objects,
-        ));
+        reload_edits(tx, &plan, redefinition, "Reload external reference");
         Ok(())
     })
+}
+
+/// The edits of a reload, `redefinition` being the root of `plan` put in
+/// the drawing: also what loads a reference when its drawing opens.
+pub(crate) fn reload_edits(
+    tx: &mut Transaction,
+    plan: &XrefPlan,
+    redefinition: loricad_core::block::Redefinition,
+    name: &str,
+) {
+    tables(tx, plan);
+    let xrefs = with_record(tx.document(), &plan.xref);
+    tx.perform(SetXrefs::new(name, xrefs));
+    tx.perform(SetBlocks::new(name, redefinition.blocks));
+    tx.perform(ModifyEntities::new(name, redefinition.objects));
 }
 
 /// Unload: empty the root and mark the record, keeping path, stamp and layer

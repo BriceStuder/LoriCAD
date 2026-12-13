@@ -390,19 +390,23 @@ fn block(
         h,
         (name, ""),
         (record, loricad_core::Point::default()),
-        i32::from(name.starts_with("*D") || name.starts_with("*T")),
+        (
+            i32::from(name.starts_with("*D") || name.starts_with("*T")),
+            false,
+        ),
         "",
         body,
     )
 }
 
-/// A BLOCK ... ENDBLK pair with its description and base point.
+/// A BLOCK ... ENDBLK pair with its description and base point, its flags
+/// (group 70), and whether it is an external reference the user unloaded.
 fn block_at(
     out: &mut Out,
     h: &mut Handles,
     (name, description): (&str, &str),
     (record, base): (u32, loricad_core::Point),
-    flags: i32,
+    (flags, unloaded): (i32, bool),
     path: &str,
     mut body: impl FnMut(&mut Out, &mut Handles) -> Result<(), FileError>,
 ) -> Result<(), FileError> {
@@ -414,6 +418,10 @@ fn block_at(
     out.pair(100, "AcDbBlockBegin");
     out.pair(2, name);
     out.pair(70, flags);
+    if unloaded {
+        // As AutoCAD writes it: the reference is not read when it opens.
+        out.pair(71, 1);
+    }
     out.point3(10, finite(base.x)?, finite(base.y)?, 0.0);
     out.pair(3, name);
     out.pair(1, path);
@@ -573,7 +581,10 @@ mod tests {
             path_type: XrefPathType::Relative,
             kind: XrefKind::Overlay,
             unloaded: false,
-            stamp: None,
+            stamp: Some(loricad_core::XrefStamp {
+                length: 1,
+                modified: 1,
+            }),
             layers: vec![XrefLayer {
                 source: "Walls".into(),
                 layer: walls,
@@ -609,7 +620,8 @@ mod tests {
             .iter()
             .find(|b| value(b, 2) == Some("base"))
             .expect("the reference's block");
-        assert_eq!(value(block, 70), Some("12"), "xref and overlay flags");
+        assert_eq!(value(block, 70), Some("44"), "xref, overlay and loaded");
+        assert_eq!(value(block, 71), None, "not unloaded");
         assert_eq!(value(block, 1), Some("parts/base.dwg"));
         let layer = {
             let at = pairs
@@ -626,7 +638,10 @@ mod tests {
         let xref = &back.document.xrefs()[0];
         assert_eq!(xref.path, "parts/base.dwg");
         assert_eq!(xref.kind, XrefKind::Overlay);
-        assert!(xref.unloaded, "DXF keeps the reference, not the snapshot");
+        assert!(
+            !xref.unloaded,
+            "DXF keeps the reference, not the snapshot: it is read again"
+        );
         assert_eq!(xref.layers[0].source, "Walls");
         assert_eq!(back.document.insert_base(), Point::new(1.0, 2.0));
         assert!(!back.document.visretain());
@@ -636,6 +651,19 @@ mod tests {
         };
         assert!(insert.is_xref);
         assert_eq!(insert.insertion, Point::new(10.0, 5.0));
+
+        // One the user unloaded is written as AutoCAD writes it, and stays so.
+        let mut xrefs = doc.xrefs().to_vec();
+        xrefs[0].unloaded = true;
+        doc.set_xrefs(xrefs);
+        let bytes = write(&doc).unwrap().bytes;
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(
+            text.contains(" 70\r\n12\r\n 71\r\n1\r\n"),
+            "flags 12, then 71 = 1"
+        );
+        let again = crate::dxf::read::read(&bytes).unwrap();
+        assert!(again.document.xrefs()[0].unloaded);
     }
 
     #[test]

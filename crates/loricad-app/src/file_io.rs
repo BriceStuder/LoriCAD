@@ -124,6 +124,12 @@ impl AppState {
             Done::FromTemplate { name, result } => self.finish_template(&name, *result),
             Done::Autosaved(results) => self.finish_autosave(results),
             Done::XrefPlanned { request, reply } => self.finish_xref_plan(&request, *reply),
+            Done::XrefOpened {
+                uid,
+                block,
+                revision,
+                reply,
+            } => self.finish_xref_open(uid, block, revision, *reply),
             Done::Finished => {}
         }
     }
