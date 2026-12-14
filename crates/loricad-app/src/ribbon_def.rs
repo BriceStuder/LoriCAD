@@ -77,6 +77,13 @@ pub fn default_ribbon() -> Ribbon {
 
 /// The usual tabs and, last, the contextual tab of `context`, if it has one.
 pub fn ribbon_for(context: RibbonContext) -> Ribbon {
+    // The one gate: nothing declared can make a panel taller. A test holds
+    // the declarations to it, so a surplus item is fixed, not hidden.
+    declared(context).fitted()
+}
+
+/// The ribbon as declared, before `fitted`.
+fn declared(context: RibbonContext) -> Ribbon {
     let mut tabs = vec![
         home::home(),
         insert(),
@@ -221,6 +228,8 @@ fn annotate() -> Tab {
                             "Text Style",
                             icons::ANNOTATE_TEXTSTYLE,
                         ),
+                    ]),
+                    Column::Stack(vec![
                         Item::new("annotate.spell", "Check Spelling", icons::ANNOTATE_SPELL),
                         Item::new("annotate.find", "Find and Replace", icons::CONTEXT_FIND),
                     ]),
@@ -391,6 +400,14 @@ mod tests {
                 .collect();
             assert_eq!(marked, Vec::from_iter(extra));
             assert_eq!(RibbonContext::shown(&ribbon), context);
+        }
+    }
+
+    #[test]
+    fn no_declared_panel_is_taller_than_the_ribbon() {
+        for context in [Normal, Layout, BlockEditor, RibbonContext::ReferenceEditor] {
+            let problems = declared(context).problems();
+            assert!(problems.is_empty(), "{context:?}: {problems:#?}");
         }
     }
 

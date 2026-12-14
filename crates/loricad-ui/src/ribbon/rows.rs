@@ -29,6 +29,7 @@ pub(super) fn show(
     picks: &mut Picks,
     slots: &mut Vec<(&'static str, Rect)>,
 ) -> Option<&'static str> {
+    let rows = &rows[..rows.len().min(super::fit::MAX_ROWS)];
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     // A horizontal row is at least this tall; keep it to a small button's.
     ui.spacing_mut().interact_size.y = SMALL_ROW_H;
