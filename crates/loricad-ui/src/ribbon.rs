@@ -34,6 +34,7 @@ use egui::{vec2, Frame, Margin, Rect, Sense, Ui};
 mod band;
 mod buttons;
 mod collapse;
+mod edit;
 mod fit;
 mod panel;
 mod rows;

@@ -16,6 +16,9 @@ use super::{Cell, Column, Item, Panel, Ribbon, Tab};
 
 /// Rows a column of small controls can hold: a panel's height is three.
 pub const MAX_ROWS: usize = 3;
+/// Controls in one row of a [`Column::Rows`]; more would make the panel wider
+/// than a window has room for.
+pub const MAX_CELLS: usize = 5;
 
 impl Panel {
     /// This panel with no column over [`MAX_ROWS`] rows; the items that did
@@ -38,6 +41,11 @@ impl Panel {
                     if rows.len() > MAX_ROWS {
                         for row in rows.split_off(MAX_ROWS) {
                             spill.extend(row.iter().flat_map(cell_items));
+                        }
+                    }
+                    for row in rows.iter_mut() {
+                        if row.len() > MAX_CELLS {
+                            spill.extend(row.split_off(MAX_CELLS).iter().flat_map(cell_items));
                         }
                     }
                     rows.retain(|row| !row.is_empty());
@@ -76,6 +84,14 @@ impl Panel {
             if empty {
                 out.push(format!("panel {:?}, column {i}: empty", self.title));
             }
+            if let Column::Rows(rows) = column {
+                if rows.iter().any(|row| row.len() > MAX_CELLS) {
+                    out.push(format!(
+                        "panel {:?}, column {i}: a row has more than {MAX_CELLS} controls",
+                        self.title
+                    ));
+                }
+            }
         }
         out
     }
@@ -93,6 +109,7 @@ fn cell_items(cell: &Cell) -> Vec<Item> {
 impl Tab {
     pub fn fitted(mut self) -> Tab {
         self.panels = self.panels.into_iter().map(Panel::fitted).collect();
+        self.panels.retain(|p| !p.columns.is_empty());
         self
     }
 
@@ -190,6 +207,21 @@ mod tests {
         let q = p.clone().fitted();
         assert_eq!(q.columns.len(), 2);
         assert!(q.extra.is_empty());
+    }
+
+    #[test]
+    fn a_long_row_spills_its_last_controls() {
+        let cells = |ids: &[&'static str]| -> Vec<Cell> {
+            ids.iter().map(|id| Cell::Button(item(id))).collect()
+        };
+        let p = panel(vec![Column::Rows(vec![cells(&[
+            "a", "b", "c", "d", "e", "f", "g",
+        ])])]);
+        assert_eq!(p.problems().len(), 1);
+        let p = p.fitted();
+        assert!(p.problems().is_empty());
+        let spilled: Vec<_> = p.extra.iter().map(|i| i.command).collect();
+        assert_eq!(spilled, ["f", "g"]);
     }
 
     #[test]

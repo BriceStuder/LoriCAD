@@ -201,6 +201,7 @@ mod recovery;
 mod rect_memory;
 mod reveal;
 mod ribbon_def;
+mod ribbon_overlay;
 mod ribbon_property_lists;
 mod ribbon_slots;
 mod schema_move;

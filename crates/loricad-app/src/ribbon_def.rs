@@ -82,6 +82,25 @@ pub fn ribbon_for(context: RibbonContext) -> Ribbon {
     declared(context).fitted()
 }
 
+/// The usual tabs as declared, before `fitted`.
+pub(crate) fn declared_normal() -> Ribbon {
+    declared(RibbonContext::Normal)
+}
+
+/// Every command id some button of some ribbon names: what a user's ribbon
+/// file may refer to.
+pub(crate) fn known_commands() -> Vec<&'static str> {
+    use RibbonContext::*;
+    let mut ids: Vec<&'static str> = [Normal, Layout, BlockEditor, ReferenceEditor]
+        .into_iter()
+        .flat_map(|c| declared(c).items())
+        .map(|i| i.command)
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
 /// The ribbon as declared, before `fitted`.
 fn declared(context: RibbonContext) -> Ribbon {
     let mut tabs = vec![
