@@ -87,18 +87,15 @@ pub(crate) fn declared_normal() -> Ribbon {
     declared(RibbonContext::Normal)
 }
 
-/// Every command id some button of some ribbon names: what a user's ribbon
-/// file may refer to.
-pub(crate) fn known_commands() -> Vec<&'static str> {
+/// What a user's ribbon file may name: the buttons and controls of every
+/// ribbon.
+pub(crate) fn catalogue() -> crate::ribbon_overlay::Catalogue {
     use RibbonContext::*;
-    let mut ids: Vec<&'static str> = [Normal, Layout, BlockEditor, ReferenceEditor]
+    let all: Vec<Ribbon> = [Normal, Layout, BlockEditor, ReferenceEditor]
         .into_iter()
-        .flat_map(|c| declared(c).items())
-        .map(|i| i.command)
+        .map(declared)
         .collect();
-    ids.sort_unstable();
-    ids.dedup();
-    ids
+    crate::ribbon_overlay::Catalogue::union(&all)
 }
 
 /// The ribbon as declared, before `fitted`.
@@ -234,6 +231,11 @@ fn annotate() -> Tab {
         panels: vec![
             Panel {
                 title: "Annotation",
+                launcher: Some(Item::new(
+                    "annotate.textstyle",
+                    "Text Style",
+                    icons::ANNOTATE_TEXTSTYLE,
+                )),
                 columns: vec![
                     Column::Large(Item::new(
                         "annotate.mtext",
@@ -270,6 +272,7 @@ fn annotate() -> Tab {
             },
             Panel {
                 title: "Dimensions",
+                launcher: Some(Item::new("dim.style", "Dimension Style", icons::DIM_STYLE)),
                 columns: vec![
                     Column::Large(Item::new("dim.linear", "Linear", icons::DIM_LINEAR)),
                     Column::Stack(vec![
@@ -353,34 +356,11 @@ fn manage() -> Tab {
     }
 }
 
-/// Every command id on `tab`, in its panels and their flyouts.
+/// Every command id on `tab`, in its panels, their flyouts and launchers.
 #[cfg(test)]
 fn commands(tab: &Tab) -> Vec<&'static str> {
-    use loricad_ui::ribbon::Cell;
-    let mut ids = Vec::new();
-    for panel in &tab.panels {
-        for column in &panel.columns {
-            match column {
-                Column::Large(item) => ids.push(item.command),
-                Column::LargeSplit(split) => ids.extend(split.items.iter().map(|i| i.command)),
-                Column::Stack(items) => ids.extend(items.iter().map(|i| i.command)),
-                Column::Rows(rows) => {
-                    for cell in rows.iter().flatten() {
-                        match cell {
-                            Cell::Button(item) | Cell::Icon(item) => ids.push(item.command),
-                            Cell::Split(split) | Cell::IconSplit(split) => {
-                                ids.extend(split.items.iter().map(|i| i.command))
-                            }
-                            Cell::Slot { .. } => {}
-                        }
-                    }
-                }
-                Column::Slot { .. } | Column::Stretch { .. } => {}
-            }
-        }
-        ids.extend(panel.extra.iter().map(|i| i.command));
-    }
-    ids
+    let on = |p: &Panel| p.items().into_iter().chain(p.launcher).collect::<Vec<_>>();
+    tab.panels.iter().flat_map(on).map(|i| i.command).collect()
 }
 
 #[cfg(test)]

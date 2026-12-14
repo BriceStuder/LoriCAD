@@ -5,7 +5,7 @@ use egui::{vec2, Rect, Sense, Ui};
 
 use super::buttons::{icon_button, labelled_width, small_button};
 use super::split::{self, Picks};
-use super::{tr, Cell, Ctx, ICON_SMALL, SMALL_ROW_H};
+use super::{tr, Cell, Ctx, ICON_SMALL, SEP_W, SMALL_ROW_H};
 
 /// Width of an icon-only button in a row.
 const ICON_W: f32 = 22.0;
@@ -17,6 +17,7 @@ fn natural_width(ui: &Ui, cell: &Cell, picks: &Picks) -> f32 {
         Cell::Split(s) => split::small_width(ui, s, picks, false),
         Cell::IconSplit(s) => split::small_width(ui, s, picks, true),
         Cell::Slot { width, .. } => *width,
+        Cell::Separator => SEP_W,
     }
 }
 
@@ -49,8 +50,8 @@ pub(super) fn show(
             for (i, (cell, &width)) in row.iter().zip(widths).enumerate() {
                 // The last labelled control takes the room left over, so
                 // stacked buttons line up and hover alike.
-                let stretch =
-                    i + 1 == row.len() && !matches!(cell, Cell::Icon(_) | Cell::IconSplit(_));
+                let stretch = i + 1 == row.len()
+                    && !matches!(cell, Cell::Icon(_) | Cell::IconSplit(_) | Cell::Separator);
                 let width = if stretch { width + spare } else { width };
                 let hit = match cell {
                     Cell::Button(item) => small_button(ui, cx, item, width).then_some(item.command),
@@ -60,6 +61,10 @@ pub(super) fn show(
                     }
                     Cell::Split(s) => split::small(ui, cx, s, false, width, picks),
                     Cell::IconSplit(s) => split::small(ui, cx, s, true, width, picks),
+                    Cell::Separator => {
+                        super::panel::separator(ui, vec2(width, SMALL_ROW_H), 3.0);
+                        None
+                    }
                     Cell::Slot { id, .. } => {
                         let (rect, _) =
                             ui.allocate_exact_size(vec2(width, SMALL_ROW_H), Sense::hover());

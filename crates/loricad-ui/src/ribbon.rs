@@ -41,6 +41,9 @@ mod rows;
 mod split;
 mod tabs;
 
+pub use edit::{Control, ControlPlace};
+pub use fit::{MAX_CELLS, MAX_ROWS};
+
 use crate::Theme;
 
 pub(super) const SMALL_ROW_H: f32 = 22.0;
@@ -66,6 +69,8 @@ pub(super) const LABEL_SIZE: f32 = 11.5;
 pub(super) const PANEL_TITLE_H: f32 = 15.0;
 /// Side of an icon-only button in a panel flyout.
 pub(super) const FLY_BTN: f32 = 26.0;
+/// Width of a separator, in a row or between columns.
+pub(super) const SEP_W: f32 = 7.0;
 
 /// `text` (a tab, panel or button label written in English) in the language
 /// of the interface. The ribbon's data stays in English, which the app
@@ -95,7 +100,7 @@ pub(super) fn two_lines(text: &'static str) -> (String, String) {
 }
 
 /// A clickable ribbon button.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Item {
     /// Command id, returned from [`Ribbon::show`] when clicked.
     pub command: &'static str,
@@ -116,7 +121,7 @@ impl Item {
 
 /// A button with a list of items under its arrow. Its face runs the item
 /// last picked from the list, the first to begin with.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Split {
     /// Shown whichever item was picked; `None` shows the picked item's label.
     pub label: Option<&'static str>,
@@ -139,7 +144,7 @@ impl Split {
 }
 
 /// One control in a row of a [`Column::Rows`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Cell {
     /// Small icon and label.
     Button(Item),
@@ -151,10 +156,12 @@ pub enum Cell {
     IconSplit(Split),
     /// Room `width` wide for a control the app draws, named by `id`.
     Slot { id: &'static str, width: f32 },
+    /// A thin line between the controls on either side.
+    Separator,
 }
 
 /// One column of a panel.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Column {
     /// Big icon over a (up to) two-line label.
     Large(Item),
@@ -170,17 +177,22 @@ pub enum Column {
     /// As [`Column::Slot`], at least `width` wide, and taking as well the
     /// width the tab leaves over (a gallery). One to a tab.
     Stretch { id: &'static str, width: f32 },
+    /// A thin line between the columns on either side, as tall as a panel.
+    Separator,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Panel {
     pub title: &'static str,
     pub columns: Vec<Column>,
     /// Items in the flyout under the title; none means no arrow.
     pub extra: Vec<Item>,
+    /// The command of the panel's dialog launcher, a small arrow at the
+    /// right of its title; none shows no arrow.
+    pub launcher: Option<Item>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Tab {
     pub title: &'static str,
     pub panels: Vec<Panel>,

@@ -57,6 +57,15 @@ impl Panel {
                 other => columns.push(other),
             }
         }
+        tidy(&mut columns, |c| matches!(c, Column::Separator));
+        for column in &mut columns {
+            if let Column::Rows(rows) = column {
+                rows.iter_mut()
+                    .for_each(|row| tidy(row, |c| matches!(c, Cell::Separator)));
+                rows.retain(|row| !row.is_empty());
+            }
+        }
+        columns.retain(|c| !matches!(c, Column::Rows(rows) if rows.is_empty()));
         self.columns = columns;
         for item in spill {
             if !self.extra.iter().any(|e| e.command == item.command) {
@@ -69,6 +78,12 @@ impl Panel {
     /// What [`Panel::fitted`] would change, one line each.
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
+        if !tidy_already(&self.columns, |c| matches!(c, Column::Separator)) {
+            out.push(format!(
+                "panel {:?}: a separator at an end or next to another",
+                self.title
+            ));
+        }
         for (i, column) in self.columns.iter().enumerate() {
             let (rows, empty) = match column {
                 Column::Stack(items) => (items.len(), items.is_empty()),
@@ -85,6 +100,15 @@ impl Panel {
                 out.push(format!("panel {:?}, column {i}: empty", self.title));
             }
             if let Column::Rows(rows) = column {
+                if rows
+                    .iter()
+                    .any(|r| !tidy_already(r, |c| matches!(c, Cell::Separator)))
+                {
+                    out.push(format!(
+                        "panel {:?}, column {i}: a separator at an end of a row or next to another",
+                        self.title
+                    ));
+                }
                 if rows.iter().any(|row| row.len() > MAX_CELLS) {
                     out.push(format!(
                         "panel {:?}, column {i}: a row has more than {MAX_CELLS} controls",
@@ -97,12 +121,41 @@ impl Panel {
     }
 }
 
-/// The items a cell holds (none for a slot, which has no command).
+/// Take out the separators of `list` at its ends and next to another.
+fn tidy<T>(list: &mut Vec<T>, is_separator: impl Fn(&T) -> bool) {
+    let mut after_separator = true;
+    list.retain(|x| {
+        let this = is_separator(x);
+        let drop = this && after_separator;
+        if !drop {
+            after_separator = this;
+        }
+        !drop
+    });
+    while list.last().is_some_and(&is_separator) {
+        list.pop();
+    }
+}
+
+/// Whether [`tidy`] would leave `list` as it is.
+fn tidy_already<T>(list: &[T], is_separator: impl Fn(&T) -> bool) -> bool {
+    let mut after_separator = true;
+    for x in list {
+        let this = is_separator(x);
+        if this && after_separator {
+            return false;
+        }
+        after_separator = this;
+    }
+    list.last().is_none_or(|x| !is_separator(x))
+}
+
+/// The items a cell holds (none for a slot or a separator, which have no command).
 fn cell_items(cell: &Cell) -> Vec<Item> {
     match cell {
         Cell::Button(item) | Cell::Icon(item) => vec![*item],
         Cell::Split(s) | Cell::IconSplit(s) => s.items.clone(),
-        Cell::Slot { .. } => Vec::new(),
+        Cell::Slot { .. } | Cell::Separator => Vec::new(),
     }
 }
 
@@ -138,6 +191,7 @@ impl Ribbon {
     /// Every panel fitted (see [`Panel::fitted`]).
     pub fn fitted(mut self) -> Ribbon {
         self.tabs = self.tabs.into_iter().map(Tab::fitted).collect();
+        self.tabs.retain(|t| t.contextual || !t.panels.is_empty());
         self
     }
 
@@ -164,7 +218,7 @@ mod tests {
         Panel {
             title: "P",
             columns,
-            extra: vec![],
+            ..Default::default()
         }
     }
 
@@ -222,6 +276,41 @@ mod tests {
         assert!(p.problems().is_empty());
         let spilled: Vec<_> = p.extra.iter().map(|i| i.command).collect();
         assert_eq!(spilled, ["f", "g"]);
+    }
+
+    #[test]
+    fn stray_separators_are_taken_out() {
+        let sep = Cell::Separator;
+        let b = |id| Cell::Button(item(id));
+        let p = panel(vec![
+            Column::Separator,
+            Column::Large(item("x")),
+            Column::Separator,
+            Column::Separator,
+            Column::Rows(vec![vec![
+                sep.clone(),
+                b("a"),
+                sep.clone(),
+                sep.clone(),
+                b("b"),
+                sep,
+            ]]),
+            Column::Separator,
+        ]);
+        // The columns, the row, and the row's six controls.
+        assert_eq!(p.problems().len(), 3);
+        let p = p.fitted();
+        assert!(p.problems().is_empty());
+        let kinds: Vec<_> = p
+            .columns
+            .iter()
+            .map(|c| matches!(c, Column::Separator))
+            .collect();
+        assert_eq!(kinds, [false, true, false]);
+        let Column::Rows(rows) = &p.columns[2] else {
+            panic!("rows")
+        };
+        assert_eq!(rows[0].len(), 3, "a, one separator, b");
     }
 
     #[test]
