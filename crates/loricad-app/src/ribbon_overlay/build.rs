@@ -7,7 +7,6 @@ use loricad_ui::icons;
 use loricad_ui::ribbon::{Cell, Column, ControlPlace, Item, Panel, Split};
 
 use super::spec::{Catalogue, CellSpec, ColumnSpec, ItemRef, PanelSpec, SEPARATOR};
-#[cfg(test)]
 use super::spec::{CellTable, ItemCustom};
 
 /// Text the ribbon keeps for the run. The ribbon wants `'static` text, and it
@@ -146,8 +145,7 @@ fn cells(row: &[CellSpec], cat: &Catalogue, names: &Names) -> Vec<Cell> {
 }
 
 /// The file's form of `panel`: what [`panel`] reads back as the same panel.
-/// For the tests until the editor, which starts from a built-in tab, uses it.
-#[cfg(test)]
+/// The editor starts from it.
 pub fn spec_of(panel: &Panel, cat: &Catalogue) -> PanelSpec {
     let one = |i: &Item| item_ref(i, cat);
     let many = |items: &[Item]| -> Vec<ItemRef> { items.iter().map(one).collect() };
@@ -184,7 +182,6 @@ pub fn spec_of(panel: &Panel, cat: &Catalogue) -> PanelSpec {
 
 /// `item` by command, with a label or icon of its own only where it differs
 /// from the one the ribbon first gives that command.
-#[cfg(test)]
 fn item_ref(item: &Item, cat: &Catalogue) -> ItemRef {
     let base = cat.item(item.command);
     let label = base.is_none_or(|b| b.label != item.label);
@@ -200,7 +197,6 @@ fn item_ref(item: &Item, cat: &Catalogue) -> ItemRef {
     })
 }
 
-#[cfg(test)]
 fn cell_spec(cell: &Cell, cat: &Catalogue) -> CellSpec {
     let one = |i: &Item| item_ref(i, cat);
     let many = |s: &Split| s.items.iter().map(one).collect();

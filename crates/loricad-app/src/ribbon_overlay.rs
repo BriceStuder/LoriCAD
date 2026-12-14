@@ -45,17 +45,57 @@ use loricad_ui::ribbon::{Panel, Ribbon, Tab};
 
 mod build;
 mod check;
+mod draft;
 mod merge;
 mod spec;
 #[cfg(test)]
 mod tests;
 
+pub use draft::{Clip, ColumnView, Draft, NewColumn, Node, PanelView, Refused};
 pub use spec::Catalogue;
-use spec::{File, FILE, FORMAT};
+pub use spec::FILE;
+use spec::{File, FORMAT};
 
 /// The panel the new buttons of a release go in when the file's tab has no
 /// panel of the built-in one's name.
 const NEW_PANEL: &str = "New";
+
+/// The overlay the ribbon is built with, and whether it changed since the
+/// ribbon last was.
+#[derive(Debug, Default)]
+pub struct Live {
+    overlay: Overlay,
+    changed: bool,
+}
+
+impl Live {
+    /// The overlay in the profile folder, its problems said in the command line.
+    pub fn load_saying(cmdline: &mut crate::cmdline::CommandLine) -> Live {
+        Live {
+            overlay: Overlay::load_saying(cmdline),
+            changed: false,
+        }
+    }
+
+    pub fn overlay(&self) -> &Overlay {
+        &self.overlay
+    }
+
+    pub fn apply(&self, ribbon: Ribbon) -> Ribbon {
+        self.overlay.apply(ribbon)
+    }
+
+    /// Use `overlay` from now on; the ribbon is to be built again.
+    pub fn set(&mut self, overlay: Overlay) {
+        self.overlay = overlay;
+        self.changed = true;
+    }
+
+    /// Whether the overlay was set since this was last asked.
+    pub fn take_changed(&mut self) -> bool {
+        std::mem::take(&mut self.changed)
+    }
+}
 
 /// What the file asks for, checked.
 #[derive(Clone, Debug, Default)]
