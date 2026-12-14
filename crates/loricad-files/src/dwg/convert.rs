@@ -329,6 +329,7 @@ pub(super) fn to_document(
     }
 
     let styles = text::import_styles(&mut document, &drawing.text_styles);
+    super::dimstyle::import_styles(&mut document, &drawing.dim_styles, &styles);
     let xref_handles = xrefs::handles(drawing);
     let mut pending = Vec::with_capacity(drawing.blocks.len() + drawing.xrefs.len());
     let names = block_import::importable_names(drawing.blocks.iter().map(|b| b.name.as_str()));

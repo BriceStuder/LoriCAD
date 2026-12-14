@@ -70,6 +70,8 @@ pub struct DwgEntity {
 mod attributes;
 /// Block-table records (named blocks and external references).
 mod defs;
+/// The layer table as the importer wants it.
+mod layers;
 use attributes::attributes;
 pub(crate) use attributes::table_color;
 pub use defs::{DwgBlock, DwgXref};
@@ -90,6 +92,8 @@ pub struct Drawing {
     pub xrefs: Vec<DwgXref>,
     /// The text styles, in handle order (the order they were made).
     pub text_styles: Vec<DwgTextStyle>,
+    /// The dimension styles, in handle order (the order they were made).
+    pub dim_styles: Vec<crate::DwgDimStyle>,
     pub groups: Vec<crate::DwgGroup>,
     pub report: ImportReport,
 }
@@ -133,6 +137,13 @@ fn decode(
         FixedType::BlockHeader => {
             pass.blocks
                 .insert(v.handle, tables::read_block_header(s, v.handle, limits)?);
+            return Ok(());
+        }
+        FixedType::Dimstyle => {
+            // A style that does not read is left out; its dimensions use Standard.
+            if let Ok(style) = crate::dimstyle::read_dimstyle(s, v.handle, limits) {
+                pass.dim_styles.insert(v.handle, style);
+            }
             return Ok(());
         }
         FixedType::Style => {
@@ -409,29 +420,10 @@ impl Drawing {
             });
         }
 
-        let layers = pass
-            .layers
-            .iter()
-            .map(|(&handle, l)| DwgLayer {
-                handle,
-                name: l.name.clone(),
-                frozen: l.frozen,
-                locked: l.locked,
-                on: l.on,
-                plot: l.plot,
-                color: table_color(&l.color),
-                linetype: l
-                    .linetype
-                    .and_then(|h| pass.linetypes.get(&h))
-                    .map(|l| l.name.clone()),
-                lineweight: match lineweight(l.lineweight) {
-                    DwgLineweight::ByLayer => DwgLineweight::Default,
-                    other => other,
-                },
-            })
-            .collect();
+        let layers = layers::layers(&pass);
         let linetypes = pass.linetypes.values().cloned().collect();
         let text_styles = pass.styles.values().cloned().collect();
+        let dim_styles = crate::dimstyle::finish(&pass.dim_styles, &pass.blocks);
         let groups = crate::groups::finish(pass);
         Ok(Drawing {
             version: db.version,
@@ -442,6 +434,7 @@ impl Drawing {
             blocks,
             xrefs,
             text_styles,
+            dim_styles,
             groups,
             report,
         })

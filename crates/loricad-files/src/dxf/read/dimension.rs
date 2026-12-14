@@ -13,7 +13,7 @@ use loricad_core::dimension::lines_angle_points;
 use loricad_core::{DimStyle, DimText, Dimension, Entity, Point};
 
 use super::{decode, Group, Importer, Record};
-use crate::dxf::dimstyle_codec::{apply, finish, Value};
+use crate::dxf::dimstyle_codec::{apply, finish, install, Value};
 
 /// The dimension styles of the file's table, in its order.
 #[derive(Default)]
@@ -102,23 +102,10 @@ impl Importer {
 
     /// Put the table in the drawing, `Standard` first and current.
     pub(super) fn finish_dim_styles(&mut self) {
-        let mut table = std::mem::take(&mut self.dim_styles.table);
-        if table.is_empty() {
-            return;
-        }
-        match table
-            .iter()
-            .position(|s| s.name.eq_ignore_ascii_case("Standard"))
-        {
-            Some(0) => {}
-            Some(i) => {
-                let standard = table.remove(i);
-                table.insert(0, standard);
-            }
-            None => table.insert(0, DimStyle::default()),
-        }
-        let current = table[0].clone();
-        self.document.set_dim_styles(table, current);
+        install(
+            &mut self.document,
+            std::mem::take(&mut self.dim_styles.table),
+        );
     }
 
     pub(super) fn dimension(&mut self, record: &Record) {
