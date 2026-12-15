@@ -27,6 +27,8 @@ pub(super) enum Verb {
 pub(super) enum Request {
     Select(Node),
     Do(Node, Verb),
+    /// An entry dragged to another.
+    Move(Node, Node),
 }
 
 /// The tab or panel being renamed, what is typed, and whether the box has taken focus.
@@ -148,7 +150,22 @@ fn label(ui: &mut egui::Ui, v: &mut View, node: Node, text: &str) {
         }
     }
     let shown = v.sel == Some(node);
-    let response = ui.selectable_label(shown, text);
+    let button = egui::Button::selectable(shown, text).sense(egui::Sense::click_and_drag());
+    let response = ui.add(button);
+    if response.drag_started() {
+        response.dnd_set_drag_payload(node);
+    }
+    if let Some(from) = response.dnd_hover_payload::<Node>() {
+        if !node.is_inside(*from) {
+            let stroke = ui.visuals().selection.stroke;
+            let rect = response.rect;
+            ui.painter()
+                .rect_stroke(rect, 3.0, stroke, egui::StrokeKind::Inside);
+        }
+    }
+    if let Some(from) = response.dnd_release_payload::<Node>() {
+        v.out.push(Request::Move(*from, node));
+    }
     if response.clicked() || response.secondary_clicked() {
         v.out.push(Request::Select(node));
     }

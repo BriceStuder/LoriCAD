@@ -74,6 +74,90 @@ impl Node {
     }
 }
 
+impl Node {
+    /// What kind of node it is, and its indices from the tab down.
+    fn parts(self) -> (u8, [usize; 5], usize) {
+        match self {
+            Node::Tab(t) => (0, [t, 0, 0, 0, 0], 1),
+            Node::Panel(t, p) => (1, [t, p, 0, 0, 0], 2),
+            Node::Column(t, p, c) => (2, [t, p, c, 0, 0], 3),
+            Node::Row(t, p, c, r) => (3, [t, p, c, r, 0], 4),
+            Node::Cell(t, p, c, r, i) => (4, [t, p, c, r, i], 5),
+            Node::Item(t, p, c, i) => (5, [t, p, c, i, 0], 4),
+            Node::Launcher(t, p) => (6, [t, p, 0, 0, 0], 2),
+            Node::Flyout(t, p, i) => (7, [t, p, i, 0, 0], 3),
+        }
+    }
+
+    fn rebuild(kind: u8, a: [usize; 5]) -> Node {
+        match kind {
+            0 => Node::Tab(a[0]),
+            1 => Node::Panel(a[0], a[1]),
+            2 => Node::Column(a[0], a[1], a[2]),
+            3 => Node::Row(a[0], a[1], a[2], a[3]),
+            4 => Node::Cell(a[0], a[1], a[2], a[3], a[4]),
+            5 => Node::Item(a[0], a[1], a[2], a[3]),
+            6 => Node::Launcher(a[0], a[1]),
+            _ => Node::Flyout(a[0], a[1], a[2]),
+        }
+    }
+
+    /// The node's place in its list.
+    pub fn index(self) -> usize {
+        let (_, a, len) = self.parts();
+        a[len - 1]
+    }
+
+    /// The node is `outer`, or is somewhere under it.
+    pub fn is_inside(self, outer: Node) -> bool {
+        let mut at = Some(self);
+        while let Some(node) = at {
+            if node == outer {
+                return true;
+            }
+            at = node.parent();
+        }
+        false
+    }
+
+    /// Where the node is after `at`'s list has changed there: `f` gives the
+    /// new place of an index in that list, or none when it is gone.
+    fn moved(self, at: Node, f: impl Fn(usize) -> Option<usize>) -> Option<Node> {
+        let (kind, mut a, _) = self.parts();
+        let (at_kind, _, _) = at.parts();
+        if at_kind == 6 {
+            return Some(self);
+        }
+        let mut level = Some(self);
+        while let Some(node) = level {
+            let (k, _, len) = node.parts();
+            if k == at_kind && node.parent() == at.parent() {
+                a[len - 1] = f(a[len - 1])?;
+                break;
+            }
+            level = node.parent();
+        }
+        Some(Node::rebuild(kind, a))
+    }
+
+    /// Where the node is after something was put in `at`.
+    pub fn after_insert(self, at: Node) -> Node {
+        let from = at.index();
+        let found = self.moved(at, |i| Some(if i >= from { i + 1 } else { i }));
+        found.unwrap_or(self)
+    }
+
+    /// Where the node is after `at` was taken out; none if it was in it.
+    pub fn after_removal(self, at: Node) -> Option<Node> {
+        let gone = at.index();
+        self.moved(at, |i| match i.cmp(&gone) {
+            std::cmp::Ordering::Equal => None,
+            std::cmp::Ordering::Greater => Some(i - 1),
+            std::cmp::Ordering::Less => Some(i),
+        })
+    }
+}
+
 /// Why a change was not made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {

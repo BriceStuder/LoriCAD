@@ -16,6 +16,13 @@ impl Editor {
                 self.selected = Some(node);
                 return;
             }
+            Request::Move(from, to) => {
+                match self.draft.move_to(from, to) {
+                    Ok(at) => self.selected = Some(at),
+                    Err(why) => self.refused = Some(why),
+                }
+                return;
+            }
             Request::Do(node, verb) => (node, verb),
         };
         self.selected = Some(node);

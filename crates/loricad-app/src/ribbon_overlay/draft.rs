@@ -17,12 +17,15 @@ use super::{build, Overlay};
 mod add;
 mod clip;
 mod describe;
+mod drag;
 mod edit;
 mod node;
 mod props;
 mod size;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_drag;
 #[cfg(test)]
 mod tests_more;
 
