@@ -36,6 +36,7 @@ pub(crate) enum Stored {
     Attrib(AttribData),
     Attdef(AttribData),
     MText(MTextData),
+    Dimension(Box<crate::dimension::DimensionData>),
 }
 
 /// What an entity says about its look, before handles are resolved.

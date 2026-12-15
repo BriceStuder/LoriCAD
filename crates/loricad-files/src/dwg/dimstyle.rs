@@ -3,10 +3,10 @@
 //! from names, DWG reads from handles: the arrowhead blocks and the text
 //! style.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use loricad_core::{Arrow, DimStyle, Document};
-use loricad_dwg::{DimValue, DwgDimStyle};
+use loricad_dwg::{DimValue, DwgDimStyle, DwgHandle};
 
 use super::text::Styles;
 use crate::dxf::dimstyle_codec::{apply, finish, install, Value};
@@ -72,23 +72,54 @@ fn style_of(record: &DwgDimStyle, styles: &Styles) -> DimStyle {
     style.sanitized()
 }
 
+/// The drawing's dimension styles by the handle of their record.
+#[derive(Default)]
+pub(super) struct DimStyles {
+    by_handle: HashMap<DwgHandle, DimStyle>,
+    /// `Standard`, for a dimension whose style is not there.
+    standard: DimStyle,
+}
+
+impl DimStyles {
+    pub(super) fn get(&self, handle: Option<DwgHandle>) -> &DimStyle {
+        handle
+            .and_then(|h| self.by_handle.get(&h))
+            .unwrap_or(&self.standard)
+    }
+}
+
 /// Put the file's dimension styles in the drawing, `Standard` first and
 /// current. A record with no name, or with the name of one before it, is
-/// left out.
-pub(super) fn import_styles(document: &mut Document, records: &[DwgDimStyle], styles: &Styles) {
-    let mut taken = HashSet::new();
-    let table = records
-        .iter()
-        .map(|r| style_of(r, styles))
-        .filter(|s| !s.name.is_empty() && taken.insert(s.name.to_lowercase()))
-        .collect();
+/// left out; its dimensions are in `Standard`, or in the one before it.
+pub(super) fn import_styles(
+    document: &mut Document,
+    records: &[DwgDimStyle],
+    styles: &Styles,
+) -> DimStyles {
+    let mut table: Vec<DimStyle> = Vec::with_capacity(records.len());
+    let mut by_name: HashMap<String, usize> = HashMap::new();
+    let mut by_handle = HashMap::new();
+    for record in records {
+        let style = style_of(record, styles);
+        if style.name.is_empty() {
+            continue;
+        }
+        let at = *by_name.entry(style.name.to_lowercase()).or_insert_with(|| {
+            table.push(style);
+            table.len() - 1
+        });
+        by_handle.insert(record.handle, table[at].clone());
+    }
     install(document, table);
+    DimStyles {
+        by_handle,
+        standard: document.dim_style().clone(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use loricad_dwg::DwgHandle;
 
     fn record(name: &str, vars: Vec<(i32, DimValue)>, arrows: [Option<&str>; 3]) -> DwgDimStyle {
         DwgDimStyle {
