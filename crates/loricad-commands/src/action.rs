@@ -104,6 +104,8 @@ pub struct RemoveEntities {
     applied: Vec<EntityId>,
     groups: Option<Vec<loricad_core::ObjectGroup>>,
     groups_changed: bool,
+    /// The array records before the erase, when it changed them.
+    arrays: Option<Vec<loricad_core::ArrayRecord>>,
 }
 
 impl RemoveEntities {
@@ -118,6 +120,7 @@ impl RemoveEntities {
             applied: Vec::new(),
             groups: None,
             groups_changed: false,
+            arrays: None,
         }
     }
 }
@@ -135,12 +138,16 @@ impl Action for RemoveEntities {
         self.applied = self.removed.iter().map(|(_, o)| o.id).collect();
         self.groups = doc.prune_groups(&self.applied);
         self.groups_changed = self.groups.is_some();
+        self.arrays = doc.prune_arrays(&self.applied);
     }
 
     fn revert(&mut self, doc: &mut Document) {
         doc.insert_many(std::mem::take(&mut self.removed));
         if let Some(groups) = self.groups.take() {
             doc.set_groups(groups);
+        }
+        if let Some(arrays) = self.arrays.take() {
+            doc.set_arrays(arrays);
         }
     }
 

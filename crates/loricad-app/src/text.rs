@@ -17,6 +17,11 @@ pub fn items(count: usize) -> Wording {
 /// every crate: `loricad_core::plural`.
 pub use loricad_core::plural;
 
+/// "1 array", "3 arrays", translated where it is shown.
+pub fn arrays(count: usize) -> Wording {
+    Wording::count(count, key!("%{count} array"), key!("%{count} arrays"))
+}
+
 /// "1 drawing", "3 drawings", translated where it is shown.
 pub fn drawings(count: usize) -> Wording {
     Wording::count(count, key!("%{count} drawing"), key!("%{count} drawings"))
