@@ -53,6 +53,7 @@ impl Palette {
     pub(super) fn show(
         &mut self,
         ui: &mut egui::Ui,
+        theme: &loricad_ui::Theme,
         draft: &Draft,
         height: f32,
         can_add: bool,
@@ -66,44 +67,46 @@ impl Palette {
         ui.checkbox(&mut self.hidden_only, t!("Not in the ribbon"));
         let needle = self.search.trim().to_lowercase();
         let mut ask = Ask::Nothing;
-        egui::ScrollArea::vertical()
-            .id_salt("ribbon-editor-commands")
-            .max_height(height)
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                let all = entries(draft);
-                let twice = |label: &str| all.iter().filter(|e| e.label == label).count() > 1;
-                let names: Vec<bool> = all.iter().map(|e| twice(&e.label)).collect();
-                for (entry, twice) in all.into_iter().zip(names) {
-                    let found = needle.is_empty()
-                        || [&entry.label, &entry.english, &entry.id]
-                            .iter()
-                            .any(|text| text.to_lowercase().contains(&needle));
-                    if !found || (self.hidden_only && entry.shown) {
-                        continue;
+        super::framed(ui, theme, |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt("ribbon-editor-commands")
+                .max_height(height)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let all = entries(draft);
+                    let twice = |label: &str| all.iter().filter(|e| e.label == label).count() > 1;
+                    let names: Vec<bool> = all.iter().map(|e| twice(&e.label)).collect();
+                    for (entry, twice) in all.into_iter().zip(names) {
+                        let found = needle.is_empty()
+                            || [&entry.label, &entry.english, &entry.id]
+                                .iter()
+                                .any(|text| text.to_lowercase().contains(&needle));
+                        if !found || (self.hidden_only && entry.shown) {
+                            continue;
+                        }
+                        let on = self.chosen.as_deref() == Some(entry.id.as_str());
+                        let mut text = entry.label.clone();
+                        if twice {
+                            text = format!("{text} [{}]", entry.id);
+                        }
+                        if !entry.shown {
+                            text = format!("{text} ({})", t!("not shown"));
+                        }
+                        let button =
+                            egui::Button::selectable(on, text).sense(egui::Sense::click_and_drag());
+                        let response = ui.add(button).on_hover_text(&entry.id);
+                        if response.drag_started() {
+                            response.dnd_set_drag_payload(Dragged(entry.id.clone()));
+                        }
+                        if response.clicked() {
+                            self.chosen = Some(entry.id.clone());
+                        }
+                        if response.double_clicked() && can_add {
+                            ask = Ask::Add(entry.id);
+                        }
                     }
-                    let on = self.chosen.as_deref() == Some(entry.id.as_str());
-                    let mut text = entry.label.clone();
-                    if twice {
-                        text = format!("{text} [{}]", entry.id);
-                    }
-                    if !entry.shown {
-                        text = format!("{text} ({})", t!("not shown"));
-                    }
-                    let button =
-                        egui::Button::selectable(on, text).sense(egui::Sense::click_and_drag());
-                    let response = ui.add(button).on_hover_text(&entry.id);
-                    if response.drag_started() {
-                        response.dnd_set_drag_payload(Dragged(entry.id.clone()));
-                    }
-                    if response.clicked() {
-                        self.chosen = Some(entry.id.clone());
-                    }
-                    if response.double_clicked() && can_add {
-                        ask = Ask::Add(entry.id);
-                    }
-                }
-            });
+                });
+        });
         let chosen = self.chosen.clone();
         let add = ui.add_enabled(
             can_add && chosen.is_some(),
