@@ -117,7 +117,7 @@ Dynamic blocks come last of these, and are built in stages that show a user noth
 What to build next, roughly in order, beside the phases above. The details of each are in `docs/parking_lot.md`; take an item off this list when it is done.
 
 1. The commands still dimmed on the Home tab (`NOT_BUILT` in `loricad-app/src/ribbon_def/home.rs`): Gradient, Blend, the multileader item Collect (Add Leader, Remove Leader and Align are built), Edit Attributes (`block.eattedit`), Volume and QuickCalc. Table is built, with its styles (fills, borders, title and header rows), the Insert Table dialog and DXF import and export (08-12-2026; its leftovers, such as DWG import, are in the parking lot), and so are Layer States and Isolate/Unisolate (07-12-2026).
-2. Associative arrays as one object, with grips.
+2. Associative arrays as one object, with grips, in the seven steps of `private_material/array_specification.md`: step 1 (one layout function for rectangular, polar and path arrays; rows, base point, fill path and item overrides in the record and `.lcad`) is built, 15-12-2026; next is step 2, the array as one object.
 3. Annotation: the MTEXT toolbar's font menu and symbols, then its ruler (waits for AutoCAD paragraph samples); the dimensions that are left, starting with DWG dimension import; leaders and multileaders.
 4. LC Roman: the PDF hidden text layer, the DXF round trip, and the glyphs still to draw.
 5. Layouts: non-rectangular viewport clips (shown, plotted and kept in files since 06-12-2026; made with VPCLIP and MVIEW's Object and Polygonal options since 07-12-2026; left: the outline moving its viewport, see `docs/parking_lot.md`); open the R2000 export in AutoCAD.

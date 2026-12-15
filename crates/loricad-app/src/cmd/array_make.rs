@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use loricad_commands::{Cancelled, Editor, SetArrays};
 use loricad_core::array::{Placement, MAX_ITEMS};
+use loricad_core::array_layout::with_overrides;
 use loricad_core::{ArrayRecord, ArrayShape, Attributes, Bounds, Entity, EntityId, Point};
 use loricad_ui::key;
 
@@ -120,6 +121,14 @@ pub(crate) fn make(
     shape: ArrayShape,
     editing: Option<ArrayRecord>,
 ) -> Result<(), Cancelled> {
+    // What was done to single items by hand stays done.
+    let items: Vec<Placement> = match &editing {
+        Some(old) => with_overrides(items, &old.overrides)
+            .into_iter()
+            .flatten()
+            .collect(),
+        None => items,
+    };
     let count = items.len();
     let keep = editing.is_some() || !ed.defaults().array_plain.get();
     let copies: Vec<(Entity, Attributes)> = items
@@ -163,6 +172,8 @@ pub(crate) fn make(
                     sources,
                     items: made,
                     shape,
+                    base: None,
+                    overrides: Vec::new(),
                 }),
             }
             tx.perform(SetArrays::new(records));

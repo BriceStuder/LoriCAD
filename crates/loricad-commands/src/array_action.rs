@@ -52,12 +52,9 @@ mod tests {
             id: 1,
             sources: vec![EntityId(1)],
             items: vec![EntityId(2)],
-            shape: ArrayShape::Polar {
-                center: Point::new(0.0, 0.0),
-                items: 2,
-                fill: 3.0,
-                rotate: false,
-            },
+            shape: ArrayShape::polar(Point::new(0.0, 0.0), 2, 3.0, false),
+            base: None,
+            overrides: Vec::new(),
         };
         let mut action = SetArrays::new(vec![record.clone()]);
         action.apply(&mut doc);

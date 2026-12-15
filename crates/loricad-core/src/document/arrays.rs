@@ -36,12 +36,9 @@ mod tests {
             id,
             sources: sources.iter().map(|i| EntityId(*i)).collect(),
             items: items.iter().map(|i| EntityId(*i)).collect(),
-            shape: ArrayShape::Polar {
-                center: Point::new(0.0, 0.0),
-                items: 3,
-                fill: 1.0,
-                rotate: true,
-            },
+            shape: ArrayShape::polar(Point::new(0.0, 0.0), 3, 1.0, true),
+            base: None,
+            overrides: Vec::new(),
         }
     }
 
