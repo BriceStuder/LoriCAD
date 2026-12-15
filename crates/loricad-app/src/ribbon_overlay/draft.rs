@@ -20,8 +20,11 @@ mod describe;
 mod edit;
 mod node;
 mod props;
+mod size;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_more;
 
 pub use clip::Clip;
 pub use describe::{ColumnView, PanelView};

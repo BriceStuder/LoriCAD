@@ -297,6 +297,9 @@ impl Editor {
             Change::Label(text) => self.draft.set_label(node, &text),
             Change::Icon(name) => self.draft.set_icon(node, name.as_deref()),
             Change::IconOnly(only) => self.draft.set_icon_only(node, only),
+            Change::Large(large) => self.draft.set_size(node, large).map(|at| {
+                self.selected = Some(at);
+            }),
         };
         self.refused = done.err();
     }

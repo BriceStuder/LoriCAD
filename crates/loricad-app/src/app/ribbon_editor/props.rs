@@ -14,6 +14,8 @@ pub(super) enum Change {
     /// An icon by name, or the button's own.
     Icon(Option<String>),
     IconOnly(bool),
+    /// Large (true) or small.
+    Large(bool),
 }
 
 /// The search typed in the icon list.
@@ -45,6 +47,14 @@ impl Strip {
                 .desired_width(150.0);
             if ui.add(edit).changed() {
                 change = Some(Change::Label(text));
+            }
+            if let Some(large) = props.large {
+                ui.label(t!("Size"));
+                for (is_large, text) in [(true, t!("Large")), (false, t!("Small"))] {
+                    if ui.selectable_label(large == is_large, text).clicked() && large != is_large {
+                        change = Some(Change::Large(is_large));
+                    }
+                }
             }
             if props.kind == Kind::Dropdown {
                 return;

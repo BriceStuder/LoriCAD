@@ -28,6 +28,8 @@ pub struct Props {
     /// The icon the user set (a constant of `loricad_ui::icons`), or empty.
     pub icon: String,
     pub default_icon: String,
+    /// Large (`Some(true)`) or small, when the button can be either.
+    pub large: Option<bool>,
 }
 
 pub(super) fn icon_name(icon: char) -> String {
@@ -215,6 +217,7 @@ impl Draft {
                 default_label: first.map(|i| i.label.to_owned()).unwrap_or_default(),
                 icon: String::new(),
                 default_icon: String::new(),
+                large: self.large(node),
             });
         }
         let (item, kind) = self.item_of(node)?;
@@ -229,6 +232,7 @@ impl Draft {
             default_label: base.map(|b| b.label.to_owned()).unwrap_or_default(),
             icon: icon.unwrap_or_default(),
             default_icon: base.map(|b| icon_name(b.icon)).unwrap_or_default(),
+            large: self.large(node),
         })
     }
 
