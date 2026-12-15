@@ -28,7 +28,7 @@ fn cell_of(item: &ItemRef) -> CellSpec {
 }
 
 /// The button a cell is, when it is one a stack or dropdown can hold.
-fn item_of(cell: &CellSpec) -> Option<ItemRef> {
+pub(super) fn item_of(cell: &CellSpec) -> Option<ItemRef> {
     match cell {
         CellSpec::Plain(id) if id != SEPARATOR => Some(ItemRef::Id(id.clone())),
         CellSpec::Table(t)

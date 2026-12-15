@@ -22,12 +22,15 @@ mod edit;
 mod node;
 mod props;
 mod size;
+mod slot;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_drag;
 #[cfg(test)]
 mod tests_more;
+#[cfg(test)]
+mod tests_slot;
 
 pub use clip::Clip;
 pub use describe::{ColumnView, PanelView};

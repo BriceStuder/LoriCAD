@@ -8,7 +8,7 @@ use super::{ColumnSpec, Draft};
 use crate::ribbon_overlay::spec::{CellSpec, CellTable, ItemRef, SEPARATOR};
 
 /// The column a cell becomes when made large, if it can be.
-fn column_of(cell: &CellSpec) -> Option<ColumnSpec> {
+pub(super) fn column_of(cell: &CellSpec) -> Option<ColumnSpec> {
     match cell {
         CellSpec::Plain(id) if id != SEPARATOR => Some(ColumnSpec::Large {
             item: ItemRef::Id(id.clone()),

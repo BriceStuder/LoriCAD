@@ -30,8 +30,12 @@ pub(super) enum Request {
     Do(Node, Verb),
     /// An entry dragged to another.
     Move(Node, Node),
+    /// An entry dragged to a place between entries.
+    MoveTo(Node, Node),
     /// A command dragged from the list to an entry.
     Add(String, Node),
+    /// A command dragged to a place between entries.
+    AddAt(String, Node),
 }
 
 /// The tab or panel being renamed, what is typed, and whether the box has taken focus.
@@ -112,7 +116,7 @@ fn column_ui(ui: &mut egui::Ui, v: &mut View, at: (usize, usize, usize), column:
 fn leaf(ui: &mut egui::Ui, v: &mut View, node: Node, text: &str) {
     ui.horizontal(|ui| {
         ui.add_space(ui.spacing().indent);
-        label(ui, v, node, text);
+        label(ui, v, node, text, true);
     });
 }
 
@@ -125,12 +129,47 @@ fn branch(
     body: impl FnOnce(&mut egui::Ui, &mut View),
 ) {
     let id = ui.make_persistent_id(node);
-    egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, open)
-        .show_header(ui, |ui| label(ui, v, node, text))
+    let state =
+        egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, open);
+    // A drop below an open entry would look as if it were inside it.
+    let below = !state.is_open();
+    state
+        .show_header(ui, |ui| label(ui, v, node, text, below))
         .body(|ui| body(ui, v));
 }
 
-fn label(ui: &mut egui::Ui, v: &mut View, node: Node, text: &str) {
+/// Where on an entry something dragged is: on its top edge, to go before it,
+/// on its bottom edge, to go after it, or on it.
+#[derive(Clone, Copy, PartialEq)]
+enum Zone {
+    Before,
+    Onto,
+    After,
+}
+
+fn zone_of(rect: egui::Rect, y: Option<f32>, node: Node, below: bool) -> Zone {
+    let Some(y) = y.filter(|_| !matches!(node, Node::Launcher(..))) else {
+        return Zone::Onto;
+    };
+    let edge = rect.height() * 0.3;
+    if y < rect.top() + edge {
+        Zone::Before
+    } else if y > rect.bottom() - edge && below {
+        Zone::After
+    } else {
+        Zone::Onto
+    }
+}
+
+/// The place between entries a drop on `zone` of `node` is.
+fn slot_of(node: Node, zone: Zone) -> Node {
+    match zone {
+        Zone::After => node.at(node.index() + 1),
+        _ => node,
+    }
+}
+
+fn label(ui: &mut egui::Ui, v: &mut View, node: Node, text: &str, below: bool) {
     if let Some((at, typed, started)) = v.renaming.as_mut() {
         if *at == node {
             let edit = ui.add(egui::TextEdit::singleline(typed).desired_width(170.0));
@@ -160,21 +199,42 @@ fn label(ui: &mut egui::Ui, v: &mut View, node: Node, text: &str) {
     }
     let moving = response.dnd_hover_payload::<Node>();
     let adding = response.dnd_hover_payload::<Dragged>();
+    let y = ui.input(|i| i.pointer.hover_pos()).map(|p| p.y);
+    let zone = zone_of(response.rect, y, node, below);
     if adding.is_some() || moving.as_ref().is_some_and(|from| !node.is_inside(**from)) {
         let stroke = ui.visuals().selection.stroke;
         let rect = response.rect;
-        ui.painter()
-            .rect_stroke(rect, 3.0, stroke, egui::StrokeKind::Inside);
+        match zone {
+            Zone::Onto => {
+                ui.painter()
+                    .rect_stroke(rect, 3.0, stroke, egui::StrokeKind::Inside);
+            }
+            Zone::Before => {
+                let line = egui::Stroke::new(2.5, stroke.color);
+                ui.painter().hline(rect.x_range(), rect.top(), line);
+            }
+            Zone::After => {
+                let line = egui::Stroke::new(2.5, stroke.color);
+                ui.painter().hline(rect.x_range(), rect.bottom(), line);
+            }
+        }
     }
     // Taking a payload of one type takes whatever is held, so only the
     // type that is being dragged is asked for.
     if moving.is_some() {
         if let Some(from) = response.dnd_release_payload::<Node>() {
-            v.out.push(Request::Move(*from, node));
+            v.out.push(match zone {
+                Zone::Onto => Request::Move(*from, node),
+                _ => Request::MoveTo(*from, slot_of(node, zone)),
+            });
         }
     } else if adding.is_some() {
         if let Some(command) = response.dnd_release_payload::<Dragged>() {
-            v.out.push(Request::Add(command.0.clone(), node));
+            let id = command.0.clone();
+            v.out.push(match zone {
+                Zone::Onto => Request::Add(id, node),
+                _ => Request::AddAt(id, slot_of(node, zone)),
+            });
         }
     }
     if response.clicked() || response.secondary_clicked() {

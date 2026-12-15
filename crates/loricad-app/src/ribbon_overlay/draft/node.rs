@@ -140,6 +140,13 @@ impl Node {
         Some(Node::rebuild(kind, a))
     }
 
+    /// Where a place to insert is after `at` was taken out of its list: the
+    /// place `at` was in is still a place to insert, before what followed it.
+    pub fn slot_after_removal(self, at: Node) -> Option<Node> {
+        let gone = at.index();
+        self.moved(at, |i| Some(if i > gone { i - 1 } else { i }))
+    }
+
     /// Where the node is after something was put in `at`.
     pub fn after_insert(self, at: Node) -> Node {
         let from = at.index();

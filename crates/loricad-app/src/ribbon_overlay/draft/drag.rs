@@ -43,7 +43,7 @@ impl Draft {
     }
 
     /// Take `node` out of its list, leaving what it was in as it is.
-    fn take(&mut self, node: Node) -> Result<(), Refused> {
+    pub(super) fn take(&mut self, node: Node) -> Result<(), Refused> {
         if let Node::Launcher(t, p) = node {
             self.panel_mut(t, p).ok_or(Refused::NoRoom)?.launcher = None;
             return Ok(());
@@ -58,7 +58,7 @@ impl Draft {
 
     /// A row or column that `from` was the last in, and nothing was put in,
     /// goes too. `placed` is where the node was put; returns where it is now.
-    fn prune_after(&mut self, from: Node, placed: Node) -> Node {
+    pub(super) fn prune_after(&mut self, from: Node, placed: Node) -> Node {
         let mut now = placed;
         let mut up = from.parent();
         while let Some(parent) = up {

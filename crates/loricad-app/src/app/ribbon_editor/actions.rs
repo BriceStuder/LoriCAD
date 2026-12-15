@@ -23,6 +23,20 @@ impl Editor {
                 }
                 return;
             }
+            Request::MoveTo(from, slot) => {
+                match self.draft.move_to_slot(from, slot) {
+                    Ok(at) => self.selected = Some(at),
+                    Err(why) => self.refused = Some(why),
+                }
+                return;
+            }
+            Request::AddAt(id, slot) => {
+                match self.draft.add_at(&id, slot) {
+                    Ok(at) => self.selected = Some(at),
+                    Err(why) => self.refused = Some(why),
+                }
+                return;
+            }
             Request::Add(id, to) => {
                 match self.draft.add_command(to, &id) {
                     Ok(at) => self.selected = Some(at),
