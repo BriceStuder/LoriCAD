@@ -1,4 +1,4 @@
-//! A place in the tree of a [`Draft`], and why a change to it was refused.
+//! A place in the tree of a [`super::Draft`], and why a change to it was refused.
 
 use crate::ribbon_overlay::spec::TITLE_MAX;
 
