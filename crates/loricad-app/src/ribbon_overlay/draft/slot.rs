@@ -130,10 +130,11 @@ impl Draft {
         let Node::Tab(at) = slot else {
             return Err(Refused::NoRoom);
         };
-        if from >= self.tabs.len() {
+        let last = self.context_start();
+        if from >= last {
             return Err(Refused::NoRoom);
         }
-        let at = at.min(self.tabs.len());
+        let at = at.min(last);
         let tab = self.tabs.remove(from);
         let at = if at > from { at - 1 } else { at };
         self.tabs.insert(at, tab);

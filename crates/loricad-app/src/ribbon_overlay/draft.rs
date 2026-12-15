@@ -26,6 +26,8 @@ mod slot;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_context;
+#[cfg(test)]
 mod tests_drag;
 #[cfg(test)]
 mod tests_more;
@@ -39,7 +41,8 @@ pub use props::{Kind, Props};
 
 #[derive(Clone, Debug)]
 pub struct Draft {
-    /// Every tab of the usual ribbon, in order: the built-in ones first.
+    /// Every tab of the ribbon, in order: the built-in ones first, the
+    /// contextual ones last.
     pub tabs: Vec<TabSpec>,
     /// The built-in tabs as built, to compare with and to restore.
     builtin: Vec<TabSpec>,
@@ -61,7 +64,7 @@ impl Draft {
         };
         let shown = |ribbon: &Ribbon| -> Vec<TabSpec> {
             let all = ribbon.tabs.iter();
-            all.filter(|t| !t.contextual).map(spec).collect()
+            all.map(spec).collect()
         };
         let builtin = shown(declared);
         let tabs = shown(&overlay.apply_unfitted(declared.clone()));
@@ -82,6 +85,18 @@ impl Draft {
         };
         draft.start = draft.to_file();
         draft
+    }
+
+    /// The tab is a contextual one: only there in its context, last, and
+    /// neither moved, copied nor taken out.
+    pub fn is_contextual(&self, name: &str) -> bool {
+        crate::ribbon_def::is_contextual_title(name)
+    }
+
+    /// Where the contextual tabs start: after the last of the others.
+    pub(super) fn context_start(&self) -> usize {
+        let first = self.tabs.iter().position(|t| self.is_contextual(&t.name));
+        first.unwrap_or(self.tabs.len())
     }
 
     /// The tab is one of the built-in ones.
@@ -157,7 +172,8 @@ impl Draft {
     /// The order of the tabs the file has to say: none when it is the one
     /// the ribbon has, the built-in tabs in their order, then the user's.
     fn order(&self) -> Vec<String> {
-        let names: Vec<String> = self.tabs.iter().map(|t| t.name.clone()).collect();
+        let usual = self.tabs.iter().filter(|t| !self.is_contextual(&t.name));
+        let names: Vec<String> = usual.map(|t| t.name.clone()).collect();
         let built = self.builtin.iter().filter(|b| names.contains(&b.name));
         let mut natural: Vec<String> = built.map(|b| b.name.clone()).collect();
         natural.extend(names.iter().filter(|n| !self.is_built_in(n)).cloned());

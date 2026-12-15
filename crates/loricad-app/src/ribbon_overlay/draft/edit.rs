@@ -52,6 +52,10 @@ impl Draft {
     /// Take `node` out. What it was in goes too if nothing is left in it.
     /// Returns what to pick next.
     pub fn delete(&mut self, node: Node) -> Option<Node> {
+        if matches!(node, Node::Tab(t) if self.tabs.get(t).is_some_and(|t| self.is_contextual(&t.name)))
+        {
+            return None;
+        }
         if let Node::Launcher(t, p) = node {
             self.panel_mut(t, p)?.launcher = None;
             return Some(Node::Panel(t, p));
@@ -78,6 +82,10 @@ impl Draft {
 
     /// Put a copy of `node` after it.
     pub fn duplicate(&mut self, node: Node) -> Result<Node, Refused> {
+        if matches!(node, Node::Tab(t) if self.tabs.get(t).is_some_and(|t| self.is_contextual(&t.name)))
+        {
+            return Err(Refused::NoRoom);
+        }
         let full = match node {
             Node::Tab(_) => (self.tabs.len() >= TABS_MAX).then_some(Refused::TabLimit),
             Node::Panel(t, _) => {
@@ -221,11 +229,15 @@ impl Draft {
             return Err(Refused::TabLimit);
         }
         let name = unique_name(&self.tab_names(), "New Tab");
-        self.tabs.push(TabSpec {
-            name,
-            panel: Vec::new(),
-        });
-        Ok(Node::Tab(self.tabs.len() - 1))
+        let at = self.context_start();
+        self.tabs.insert(
+            at,
+            TabSpec {
+                name,
+                panel: Vec::new(),
+            },
+        );
+        Ok(Node::Tab(at))
     }
 
     pub fn add_panel(&mut self, t: usize) -> Result<Node, Refused> {

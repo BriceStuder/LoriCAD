@@ -16,9 +16,11 @@ mod hatch;
 mod home;
 mod layout;
 mod raster;
+mod reference;
 mod view;
 
 pub use block_editor::{BLOCK_NAME, BLOCK_UNIT};
+use hatch::HATCH_CREATION_TAB;
 pub use hatch::{
     has_hatch_tab, OPTIONS as HATCH_OPTIONS, PATTERN_GALLERY, PROPERTIES as HATCH_PROPERTIES,
 };
@@ -103,7 +105,32 @@ pub(crate) fn catalogue() -> crate::ribbon_overlay::Catalogue {
         .into_iter()
         .map(declared)
         .collect();
+    let mut all = all;
+    all.push(Ribbon {
+        tabs: vec![hatch::creation()],
+    });
     crate::ribbon_overlay::Catalogue::union(&all)
+}
+
+/// The usual tabs and every contextual tab, for the editor of the ribbon.
+pub(crate) fn declared_all() -> Ribbon {
+    let mut ribbon = declared_normal();
+    ribbon.tabs.push(layout::layout());
+    ribbon.tabs.push(block_editor::block_editor());
+    ribbon.tabs.push(reference::reference_editor());
+    ribbon.tabs.push(hatch::creation());
+    ribbon
+}
+
+/// Whether `title` is that of a contextual tab, which is only there in its context.
+pub(crate) fn is_contextual_title(title: &str) -> bool {
+    [
+        LAYOUT_TAB,
+        BLOCK_EDITOR_TAB,
+        REFERENCE_EDITOR_TAB,
+        HATCH_CREATION_TAB,
+    ]
+    .contains(&title)
 }
 
 /// The ribbon as declared, before `fitted`.
@@ -120,20 +147,7 @@ fn declared(context: RibbonContext) -> Ribbon {
         RibbonContext::Normal => {}
         RibbonContext::Layout => tabs.push(layout::layout()),
         RibbonContext::BlockEditor => tabs.push(block_editor::block_editor()),
-        RibbonContext::ReferenceEditor => tabs.push(Tab {
-            title: REFERENCE_EDITOR_TAB,
-            panels: vec![Panel {
-                title: "Close",
-                columns: vec![Column::Large(Item::new(
-                    "block.refclose",
-                    "Close Reference Edit",
-                    icons::BLOCK_CLOSE,
-                ))],
-                ..Default::default()
-            }],
-            contextual: true,
-            collapse_first: vec![],
-        }),
+        RibbonContext::ReferenceEditor => tabs.push(reference::reference_editor()),
     }
     Ribbon { tabs }
 }

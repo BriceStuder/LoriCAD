@@ -65,7 +65,11 @@ pub(super) fn show(
         out: &mut out,
     };
     for (t, tab) in draft.outline().iter().enumerate() {
-        branch(ui, &mut v, Node::Tab(t), &tab.name, t == 0, |ui, v| {
+        let label = match draft.is_contextual(&tab.name) {
+            true => format!("{} {}", tab.name, t!("(contextual)")),
+            false => tab.name.clone(),
+        };
+        branch(ui, &mut v, Node::Tab(t), &label, t == 0, |ui, v| {
             for (p, panel) in tab.panels.iter().enumerate() {
                 panel_ui(ui, v, t, p, panel);
             }
@@ -261,6 +265,14 @@ fn menu(ui: &mut egui::Ui, v: &mut View, node: Node) {
             .is_some_and(|x| v.draft.is_built_in(&x.name)),
         _ => false,
     };
+    let pinned = match node {
+        Node::Tab(t) => v
+            .draft
+            .tabs
+            .get(t)
+            .is_some_and(|x| v.draft.is_contextual(&x.name)),
+        _ => false,
+    };
     let rows = v.draft.holds_rows(node);
     match node {
         Node::Tab(_) => {
@@ -298,12 +310,12 @@ fn menu(ui: &mut egui::Ui, v: &mut View, node: Node) {
     }
     let renamable = matches!(node, Node::Panel(..)) || (matches!(node, Node::Tab(_)) && !built_in);
     ask(ui, t!("Rename").into(), Verb::Rename, renamable);
-    ask(ui, t!("Cut").into(), Verb::Cut, true);
+    ask(ui, t!("Cut").into(), Verb::Cut, !pinned);
     ask(ui, t!("Copy").into(), Verb::Copy, true);
     ask(ui, t!("Paste").into(), Verb::Paste, v.can_paste);
-    ask(ui, t!("Duplicate").into(), Verb::Duplicate, true);
-    ask(ui, t!("Delete").into(), Verb::Delete, true);
+    ask(ui, t!("Duplicate").into(), Verb::Duplicate, !pinned);
+    ask(ui, t!("Delete").into(), Verb::Delete, !pinned);
     ui.separator();
-    ask(ui, t!("Move Up").into(), Verb::Up, true);
-    ask(ui, t!("Move Down").into(), Verb::Down, true);
+    ask(ui, t!("Move Up").into(), Verb::Up, !pinned);
+    ask(ui, t!("Move Down").into(), Verb::Down, !pinned);
 }

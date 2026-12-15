@@ -9,7 +9,7 @@ use loricad_ui::{widgets, Theme};
 use rust_i18n::t;
 
 use super::LoriCADApp;
-use crate::ribbon_def::{catalogue, declared_normal};
+use crate::ribbon_def::{catalogue, declared_all};
 use crate::ribbon_overlay::{Clip, Draft, Node, Overlay, Refused};
 use crate::state::AppState;
 use actions::refusal;
@@ -127,7 +127,7 @@ impl LoriCADApp {
 impl Editor {
     pub(crate) fn new(current: &Overlay) -> Self {
         Self {
-            draft: Draft::new(current, &declared_normal()),
+            draft: Draft::new(current, &declared_all()),
             selected: None,
             clip: None,
             renaming: None,

@@ -30,7 +30,8 @@ impl Draft {
 
     /// The tabs can be put in any order; the user's own go where they are put.
     fn move_tab(&mut self, from: usize, to: usize) -> Result<Node, Refused> {
-        if from >= self.tabs.len() || to >= self.tabs.len() {
+        let last = self.context_start();
+        if from >= last || to >= last {
             return Err(Refused::NoRoom);
         }
         let tab = self.tabs.remove(from);

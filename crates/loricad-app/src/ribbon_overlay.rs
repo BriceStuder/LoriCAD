@@ -127,7 +127,7 @@ impl Overlay {
             Err(e) => return (Overlay::default(), vec![format!("{FILE}: {e}")]),
         };
         let (overlay, mut problems) = Overlay::parse(&text, &crate::ribbon_def::catalogue());
-        let built = overlay.apply_unfitted(crate::ribbon_def::declared_normal());
+        let built = overlay.apply_unfitted(crate::ribbon_def::declared_all());
         problems.extend(built.problems());
         if built.tabs.iter().all(|t| t.contextual) {
             problems.push(format!("{FILE}: it would leave no tab, so it is not used"));
@@ -174,15 +174,17 @@ impl Overlay {
         let cat = Catalogue::of(&ribbon);
         let mentioned: HashSet<&str> = self.file.refs().into_iter().collect();
         for spec in &self.file.tab {
+            let present = ribbon.tabs.iter().any(|t| t.title == spec.name);
+            if !present && crate::ribbon_def::is_contextual_title(&spec.name) {
+                // A contextual tab of another context: not in this ribbon.
+                continue;
+            }
             let mut panels: Vec<Panel> = spec
                 .panel
                 .iter()
                 .map(|p| build::panel(p, &cat, &self.names))
                 .collect();
-            let built_in = ribbon
-                .tabs
-                .iter()
-                .position(|t| !t.contextual && t.title == spec.name);
+            let built_in = ribbon.tabs.iter().position(|t| t.title == spec.name);
             let Some(at) = built_in else {
                 let end = ribbon.tabs.iter().position(|t| t.contextual);
                 let at = end.unwrap_or(ribbon.tabs.len());
