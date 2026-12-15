@@ -13,6 +13,8 @@ use crate::error::DwgError;
 use crate::handles::DwgHandle;
 use crate::limits::DwgLimits;
 use crate::object::ObjectStreams;
+use crate::pass::Pass;
+use crate::report::{ImportReport, Skipped};
 use crate::tables::{next_handle, skip_record_flags, BlockData};
 use crate::version::DwgVersion;
 
@@ -236,6 +238,29 @@ pub(crate) fn read_dimstyle(
     })
 }
 
+/// Reads a style into the pass. One that does not read is left out and
+/// counted; its dimensions use Standard.
+pub(crate) fn store(
+    s: &mut ObjectStreams<'_>,
+    handle: DwgHandle,
+    limits: &DwgLimits,
+    pass: &mut Pass,
+) {
+    match read_dimstyle(s, handle, limits) {
+        Ok(style) => {
+            pass.dim_styles.insert(handle, style);
+        }
+        Err(_) => pass.unread_dim_styles += 1,
+    }
+}
+
+/// Puts the styles that did not read in the report.
+pub(crate) fn count_unread(pass: &Pass, report: &mut ImportReport) {
+    for _ in 0..pass.unread_dim_styles {
+        report.skip(Skipped::Unsupported("DIMSTYLE (unreadable)".into()));
+    }
+}
+
 /// The styles in handle order, each arrowhead named after its block.
 pub(crate) fn finish(
     styles: &BTreeMap<DwgHandle, DimStyleData>,
@@ -258,6 +283,24 @@ pub(crate) fn finish(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_style_that_does_not_read_is_counted() {
+        let empty = BitWriter::new();
+        let b = Buffers::new(&empty, &empty, &empty);
+        let mut pass = Pass::default();
+        store(
+            &mut b.streams(),
+            DwgHandle(0x21),
+            &DwgLimits::default(),
+            &mut pass,
+        );
+        assert!(pass.dim_styles.is_empty());
+        let mut report = ImportReport::new(DwgVersion::R2010);
+        count_unread(&pass, &mut report);
+        let name = Skipped::Unsupported("DIMSTYLE (unreadable)".into());
+        assert_eq!(report.skipped.get(&name), Some(&1));
+    }
     use crate::testkit::{BitWriter, Buffers};
 
     const BASE: DwgHandle = DwgHandle(0x40);

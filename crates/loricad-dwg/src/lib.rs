@@ -26,8 +26,7 @@
 //!   settings, and an [`ImportReport`] of everything else. Text (TEXT and
 //!   MTEXT, with the style table) and dimensions (with theirs) are read,
 //!   and so are the anonymous blocks a reference places (as ordinary
-//!   blocks); paper space and the rest are
-//!   counted, not read.
+//!   blocks); paper space and the rest are counted, not read.
 
 mod anonymous;
 mod attrib;

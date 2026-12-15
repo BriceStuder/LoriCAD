@@ -5,7 +5,8 @@
 //!
 //! Linear and aligned, radius, diameter, angular (from three points and from
 //! two lines) and ordinate dimensions are read, and a large radial dimension
-//! as a jogged radius (`dimension_import`, shared with the DWG reader). `ARC_DIMENSION` and the others are skipped by name.
+//! as a jogged radius (`dimension_import`, shared with the DWG reader).
+//! `ARC_DIMENSION` and the others are skipped by name.
 
 use loricad_core::{DimStyle, Dimension, Entity};
 
