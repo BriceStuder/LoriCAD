@@ -118,6 +118,7 @@ mod tangent_three_curves;
 pub mod text;
 pub mod text_style;
 mod transform;
+pub mod trim_crossings;
 pub mod units;
 mod validate;
 mod vertex_edit;
