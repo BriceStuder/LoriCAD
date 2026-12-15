@@ -285,3 +285,70 @@ fn a_control_taken_out_goes_back_in_its_own_kind_of_place() {
     let (_, problems) = draft.text(&catalogue());
     assert!(problems.is_empty(), "{problems:?}");
 }
+
+#[test]
+fn a_label_and_an_icon_are_set_and_taken_off_again() {
+    let mut draft = fresh();
+    let one = a_button(&draft, "Home");
+    let at = locate(&draft, "Home", &one).expect("there");
+    let base = draft.props(at).expect("properties");
+    assert_eq!(base.kind, Kind::Button);
+    assert!(base.label.is_empty() && !base.default_label.is_empty());
+    draft.set_label(at, "Mine").expect("label");
+    draft.set_icon(at, Some("DRAW_LINE")).expect("icon");
+    assert_eq!(
+        draft.set_icon(at, Some("NO_SUCH_ICON")),
+        Err(Refused::NoRoom)
+    );
+    assert_eq!(draft.set_label(at, &"x".repeat(25)), Err(Refused::Name));
+    let (ribbon, _, problems) = made(&draft);
+    assert!(problems.is_empty(), "{problems:?}");
+    let tab = ribbon
+        .tabs
+        .iter()
+        .find(|t| t.title == "Home")
+        .expect("Home");
+    let found = tab
+        .panels
+        .iter()
+        .flat_map(|p| p.items())
+        .find(|i| i.command == one);
+    assert_eq!(found.map(|i| i.label), Some("Mine"));
+    draft.set_label(at, "").expect("label off");
+    draft.set_icon(at, None).expect("icon off");
+    assert!(draft.is_default());
+}
+
+#[test]
+fn a_cell_shows_its_icon_alone_and_a_dropdown_takes_a_label() {
+    let mut draft = fresh();
+    let cell = locate(&draft, "Home", "modify.erase").expect("a cell");
+    assert!(matches!(cell, Node::Cell(..)));
+    let was = draft.props(cell).expect("properties").kind;
+    assert!(matches!(was, Kind::Cell { .. }));
+    draft.set_icon_only(cell, true).expect("icon only");
+    assert_eq!(
+        draft.props(cell).expect("properties").kind,
+        Kind::Cell { icon_only: true }
+    );
+    draft.set_icon_only(cell, false).expect("label back");
+    let back = draft.props(cell).expect("properties").kind;
+    assert_eq!(back, Kind::Cell { icon_only: false });
+    let t = cell.tab();
+    let split = draft.tabs[t]
+        .panel
+        .iter()
+        .enumerate()
+        .find_map(|(p, panel)| {
+            let at = panel
+                .column
+                .iter()
+                .position(|c| matches!(c, ColumnSpec::Split { .. }));
+            at.map(|c| Node::Column(t, p, c))
+        });
+    let split = split.expect("a dropdown column on Home");
+    assert_eq!(draft.props(split).expect("properties").kind, Kind::Dropdown);
+    draft.set_label(split, "Pick").expect("label");
+    let (_, _, problems) = made(&draft);
+    assert!(problems.is_empty(), "{problems:?}");
+}

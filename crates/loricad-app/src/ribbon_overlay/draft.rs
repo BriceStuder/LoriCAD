@@ -19,12 +19,14 @@ mod clip;
 mod describe;
 mod edit;
 mod node;
+mod props;
 #[cfg(test)]
 mod tests;
 
 pub use clip::Clip;
 pub use describe::{ColumnView, PanelView};
 pub use node::{NewColumn, Node, Refused};
+pub use props::{Kind, Props};
 
 #[derive(Clone, Debug)]
 pub struct Draft {

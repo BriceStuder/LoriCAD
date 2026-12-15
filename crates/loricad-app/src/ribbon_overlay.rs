@@ -51,7 +51,7 @@ mod spec;
 #[cfg(test)]
 mod tests;
 
-pub use draft::{Clip, ColumnView, Draft, NewColumn, Node, PanelView, Refused};
+pub use draft::{Clip, ColumnView, Draft, Kind, NewColumn, Node, PanelView, Props, Refused};
 pub use spec::Catalogue;
 pub use spec::FILE;
 use spec::{File, FORMAT};

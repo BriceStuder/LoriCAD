@@ -12,10 +12,14 @@ use super::LoriCADApp;
 use crate::ribbon_def::{catalogue, declared_normal};
 use crate::ribbon_overlay::{Clip, Draft, Node, Overlay, Refused};
 use crate::state::AppState;
+use actions::refusal;
 use palette::{Ask, Palette};
+use props::{Change, Strip};
 use tree::{Renaming, Request, Verb};
 
+mod actions;
 mod palette;
+mod props;
 mod tree;
 
 /// The command, for the command table.
@@ -35,6 +39,7 @@ pub(crate) struct Editor {
     clip: Option<Clip>,
     renaming: Renaming,
     palette: Palette,
+    strip: Strip,
     refused: Option<Refused>,
     problems: Vec<String>,
     confirm_reset: bool,
@@ -62,7 +67,7 @@ impl LoriCADApp {
         let dirty = editor.draft.is_changed();
         let room = ctx.content_rect().size();
         let width = (room.x - 60.0).clamp(420.0, 860.0);
-        let height = (room.y - 330.0).clamp(140.0, 460.0);
+        let height = (room.y - 400.0).clamp(120.0, 420.0);
         let mut open = true;
         let action = widgets::dialog(
             ctx,
@@ -127,6 +132,7 @@ impl Editor {
             clip: None,
             renaming: None,
             palette: Palette::default(),
+            strip: Strip::default(),
             refused: None,
             problems: Vec::new(),
             confirm_reset: false,
@@ -195,15 +201,20 @@ impl Editor {
             })
             .inner;
         if let (Ask::Add(id), Some(at)) = (ask, self.selected) {
+            ui.ctx().request_repaint();
             self.refused = None;
             match self.draft.add_command(at, &id) {
                 Ok(node) => self.selected = Some(node),
                 Err(why) => self.refused = Some(why),
             }
         }
+        if !requests.is_empty() {
+            ui.ctx().request_repaint();
+        }
         for request in requests {
             self.apply(request);
         }
+        self.properties(ui);
         self.keys(ui);
         self.status(ui);
         ui.separator();
@@ -269,6 +280,27 @@ impl Editor {
         });
     }
 
+    /// The strip for the entry picked, and what it changes.
+    fn properties(&mut self, ui: &mut egui::Ui) {
+        ui.separator();
+        let at = self.selected;
+        let props = at.and_then(|node| self.draft.props(node));
+        let Some(change) = self.strip.show(ui, props.as_ref()) else {
+            return;
+        };
+        let Some(node) = at else {
+            return;
+        };
+        self.refused = None;
+        ui.ctx().request_repaint();
+        let done = match change {
+            Change::Label(text) => self.draft.set_label(node, &text),
+            Change::Icon(name) => self.draft.set_icon(node, name.as_deref()),
+            Change::IconOnly(only) => self.draft.set_icon_only(node, only),
+        };
+        self.refused = done.err();
+    }
+
     fn keys(&mut self, ui: &egui::Ui) {
         let Some(node) = self.selected else {
             return;
@@ -301,92 +333,4 @@ impl Editor {
             ui.weak(t!("Right-click an entry for its menu."));
         }
     }
-
-    fn apply(&mut self, request: Request) {
-        self.refused = None;
-        self.problems.clear();
-        let (node, verb) = match request {
-            Request::Select(node) => {
-                self.selected = Some(node);
-                return;
-            }
-            Request::Do(node, verb) => (node, verb),
-        };
-        self.selected = Some(node);
-        let result: Result<Option<Node>, Refused> = match verb {
-            Verb::Delete => Ok(self.draft.delete(node)),
-            Verb::Duplicate => self.draft.duplicate(node).map(Some),
-            Verb::Up => Ok(self.draft.shift(node, false)),
-            Verb::Down => Ok(self.draft.shift(node, true)),
-            Verb::Copy => {
-                self.clip = self.draft.copy(node);
-                Ok(Some(node))
-            }
-            Verb::Cut => {
-                self.clip = self.draft.copy(node);
-                Ok(self.clip.as_ref().and_then(|_| self.draft.delete(node)))
-            }
-            Verb::Paste => match self.clip.clone() {
-                Some(clip) => self.draft.paste(&clip, node).map(Some),
-                None => Ok(Some(node)),
-            },
-            Verb::Rename => {
-                let name = match &self.renaming {
-                    Some((at, typed, true)) if *at == node => Some(typed.clone()),
-                    _ => None,
-                };
-                match name {
-                    Some(name) => {
-                        self.renaming = None;
-                        self.draft.rename(node, &name).map(|()| Some(node))
-                    }
-                    None => {
-                        self.renaming = self.start_rename(node);
-                        Ok(Some(node))
-                    }
-                }
-            }
-            Verb::NewPanel => self.draft.add_panel(node.tab()).map(Some),
-            Verb::NewColumn(kind) => self.draft.add_column(node, kind).map(Some),
-            Verb::NewRow => self.draft.add_row(node).map(Some),
-            Verb::Separator => self.draft.add_separator(node).map(Some),
-            Verb::RestoreTab => {
-                if let Some(tab) = self.draft.tabs.get(node.tab()) {
-                    let name = tab.name.clone();
-                    self.draft.restore_tab(&name);
-                }
-                Ok(Some(node))
-            }
-        };
-        match result {
-            Ok(next) => self.selected = next,
-            Err(why) => self.refused = Some(why),
-        }
-    }
-
-    /// The text to start renaming `node` from, when it can be renamed.
-    fn start_rename(&self, node: Node) -> Renaming {
-        let name = match node {
-            Node::Tab(t) => self.draft.tabs.get(t).map(|t| t.name.clone()),
-            Node::Panel(t, p) => self.draft.tabs.get(t)?.panel.get(p).map(|p| p.name.clone()),
-            _ => None,
-        }?;
-        Some((node, name, false))
-    }
-}
-
-fn refusal(why: Refused) -> String {
-    match why {
-        Refused::Name => t!("A name is 1 to 24 characters."),
-        Refused::Taken => t!("Another tab has that name."),
-        Refused::TabLimit => t!("The ribbon has the most tabs it can."),
-        Refused::PanelLimit => t!("A tab has the most panels it can."),
-        Refused::RowLimit => t!("A column holds at most three rows."),
-        Refused::CellLimit => t!("A row holds at most five cells."),
-        Refused::StackLimit => t!("A stack holds at most three buttons."),
-        Refused::BuiltIn => t!("The ribbon's own tabs keep their names and places."),
-        Refused::Control => t!("The ribbon's own controls cannot be copied."),
-        Refused::NoRoom => t!("That does not go there."),
-    }
-    .into()
 }
