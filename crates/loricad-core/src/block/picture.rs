@@ -11,7 +11,7 @@
 use crate::block::affine::Similarity;
 use crate::block::attribute::traits_of;
 use crate::block::{inherited, Affine, Insert, MAX_EXPANSION, MAX_NESTING};
-use crate::{bulge, Attributes, Bounds, Ellipse, Entity, LayerId, LayerLook, Point};
+use crate::{bulge, Attributes, Bounds, Dimension, Ellipse, Entity, LayerId, LayerLook, Point};
 
 /// One drawn object of an insert, with its layer and properties after
 /// inheritance from the insert (see [`inherited`]).
@@ -119,6 +119,13 @@ impl Insert {
                         walk.push(&text, &map, &child_attrs);
                     }
                 }
+                Entity::Dimension(d) => {
+                    walk.out
+                        .extend(dimension(d, &map).into_iter().map(|entity| Piece {
+                            entity,
+                            attrs: child_attrs.clone(),
+                        }));
+                }
                 entity => walk
                     .out
                     .extend(mapped(entity, &map).into_iter().map(|entity| Piece {
@@ -213,6 +220,38 @@ pub(crate) fn mapped(entity: &Entity, map: &Affine) -> Vec<Entity> {
     match map.similarity() {
         Some(s) => vec![similar(entity, &s)],
         None => uneven(entity, map),
+    }
+}
+
+/// A block's dimension as an insert draws it: at another size its picture is
+/// scaled whole, words and arrowheads with it and the words still saying what
+/// the block measures, as in AutoCAD. (SCALE, and exploding the insert, scale
+/// the dimension itself, which measures again and keeps its style's sizes.)
+fn dimension(d: &Dimension, map: &Affine) -> Vec<Entity> {
+    let whole = Entity::Dimension(Box::new(d.clone()));
+    match map.similarity() {
+        Some(s) if s.scale != 1.0 => {
+            let turned = Similarity {
+                scale: 1.0,
+                tx: 0.0,
+                ty: 0.0,
+                ..s
+            };
+            let sized = Similarity {
+                rotation: 0.0,
+                mirrored: false,
+                ..s
+            };
+            let Entity::Dimension(turned) = similar(&whole, &turned) else {
+                return Vec::new();
+            };
+            turned
+                .picture()
+                .iter()
+                .map(|piece| similar(piece, &sized))
+                .collect()
+        }
+        _ => mapped(&whole, map),
     }
 }
 
