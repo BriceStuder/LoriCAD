@@ -6,6 +6,7 @@ use egui::{pos2, vec2, Align2, FontId, Frame, Rect, Sense, Stroke, Ui};
 use super::buttons::{icon_button, large_button, paint_hover, stack, text_width};
 use super::{
     rows, split, tr, Column, Ctx, Panel, RibbonState, FLY_BTN, LABEL_SIZE, LARGE_H, PANEL_TITLE_H,
+    SEP_W,
 };
 
 /// The panel title centered in `rect`, with the flyout arrow beside it when
@@ -56,6 +57,45 @@ pub(super) fn title_bar(ui: &mut Ui, cx: &Ctx, panel: &Panel, rect: Rect, open: 
     expandable && response.clicked()
 }
 
+/// A thin vertical line centred in a new space of `size`, `inset` short of
+/// its top and bottom.
+pub(super) fn separator(ui: &mut Ui, size: egui::Vec2, inset: f32) {
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let x = rect.center().x;
+    let line = Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color);
+    ui.painter().line_segment(
+        [pos2(x, rect.top() + inset), pos2(x, rect.bottom() - inset)],
+        line,
+    );
+}
+
+/// The panel's dialog launcher: a corner arrow at the right of the title
+/// strip `rect`. Returns its command when clicked.
+fn launcher(ui: &mut Ui, cx: &Ctx, panel: &Panel, rect: Rect) -> Option<&'static str> {
+    let item = panel.launcher?;
+    let size = PANEL_TITLE_H;
+    let spot = Rect::from_min_size(pos2(rect.right() - size, rect.top()), vec2(size, size));
+    let id = ui.scope_id().with(("ribbon_launcher", panel.title));
+    let response = ui
+        .interact(spot, id, Sense::click())
+        .on_hover_text(tr(item.label));
+    if response.hovered() {
+        paint_hover(ui, cx.theme, &response, spot, false);
+    }
+    let colors = &cx.theme.colors;
+    let color = if cx.source.is_enabled(item.command) {
+        colors.text_weak
+    } else {
+        colors.text_disabled
+    };
+    let (c, line) = (spot.center(), Stroke::new(1.0, color));
+    let painter = ui.painter();
+    painter.line_segment([c + vec2(-2.5, -2.5), c + vec2(2.5, 2.5)], line);
+    painter.line_segment([c + vec2(2.5, 2.5), c + vec2(2.5, -0.5)], line);
+    painter.line_segment([c + vec2(2.5, 2.5), c + vec2(-0.5, 2.5)], line);
+    (response.clicked() && cx.source.is_enabled(item.command)).then_some(item.command)
+}
+
 pub(super) fn panel_body(
     ui: &mut Ui,
     cx: &Ctx,
@@ -86,6 +126,10 @@ pub(super) fn panel_body(
                             ui.vertical(|ui| rows::show(ui, cx, rows, picks, slots))
                                 .inner
                         }
+                        Column::Separator => {
+                            separator(ui, vec2(SEP_W, LARGE_H), 4.0);
+                            None
+                        }
                         Column::Slot { id, width } | Column::Stretch { id, width } => {
                             let grow = matches!(column, Column::Stretch { .. });
                             let width = if grow { width + cx.spare } else { *width };
@@ -103,12 +147,24 @@ pub(super) fn panel_body(
 
             // Panel title, centered under the buttons.
             let arrow_w = if panel.extra.is_empty() { 0.0 } else { 14.0 };
+            let launcher_w = if panel.launcher.is_some() {
+                PANEL_TITLE_H
+            } else {
+                0.0
+            };
             let title_w = text_width(ui, &tr(panel.title), LABEL_SIZE - 1.0);
-            let width = row.response.rect.width().max(title_w + arrow_w + 10.0);
+            let width = row
+                .response
+                .rect
+                .width()
+                .max(title_w + arrow_w + 10.0 + 2.0 * launcher_w);
             let (rect, _) = ui.allocate_exact_size(vec2(width, PANEL_TITLE_H), Sense::hover());
             title_rect = rect;
             if !is_open {
                 toggled = title_bar(ui, cx, panel, rect, false);
+            }
+            if let Some(command) = launcher(ui, cx, panel, rect) {
+                clicked = Some(command);
             }
         })
         .response

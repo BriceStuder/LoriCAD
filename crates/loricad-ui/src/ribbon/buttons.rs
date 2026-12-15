@@ -42,6 +42,8 @@ pub(super) fn labelled_width(ui: &Ui, label: &str) -> f32 {
 
 pub(super) fn stack(ui: &mut Ui, cx: &Ctx, items: &[Item]) -> Option<&'static str> {
     let mut clicked = None;
+    // Never taller than a panel (see `fit.rs`), whatever was declared.
+    let items = &items[..items.len().min(super::fit::MAX_ROWS)];
     ui.spacing_mut().item_spacing.y = 0.0;
     let width = items
         .iter()

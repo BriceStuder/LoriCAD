@@ -64,6 +64,7 @@ mod plugins_update;
 mod power_select_dialog;
 mod properties_dialog;
 pub(crate) mod purge_dialog;
+pub(crate) mod ribbon_editor;
 mod screen_pointer;
 mod settings_dialog;
 mod shortcuts;
@@ -126,6 +127,8 @@ pub struct LoriCADApp {
     plugin_env: crate::plugins::Env,
     /// The plugin commands the ribbon's Plugins tab was built for.
     ribbon_plugins: Vec<crate::plugins::ribbon::Declared>,
+    /// The user's changes to the ribbon (`ribbon.toml`), read at start-up.
+    ribbon_overlay: crate::ribbon_overlay::Live,
     /// The plugin aliases and keys last handed to the hub, with the user's aliases they were checked against.
     plugin_bindings: (
         Vec<crate::plugins::Wanted>,
@@ -214,6 +217,7 @@ impl LoriCADApp {
         state.set_defaults(defaults);
         // Read fresh each launch, so redrawn icons show without a rebuild.
         crate::icon_library::load(&mut state.cmdline);
+        let ribbon_overlay = crate::ribbon_overlay::Live::load_saying(&mut state.cmdline);
         state.recent = recent;
         state.use_folders_of(&settings);
         let recovery = Location::Recovery.resolve(&settings);
@@ -268,7 +272,8 @@ impl LoriCADApp {
             registry,
             shortcuts,
             state,
-            ribbon: ribbon_def::default_ribbon(),
+            ribbon: ribbon_overlay.apply(ribbon_def::default_ribbon()),
+            ribbon_overlay,
             ribbon_state: RibbonState::default(),
             tab_before_hatch: None,
             dock,

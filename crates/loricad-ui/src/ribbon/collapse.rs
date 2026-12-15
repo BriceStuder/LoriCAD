@@ -72,9 +72,9 @@ fn icon_of(panel: &Panel) -> char {
             Column::Rows(rows) => rows.iter().flatten().find_map(|cell| match cell {
                 Cell::Button(item) | Cell::Icon(item) => Some(item),
                 Cell::Split(split) | Cell::IconSplit(split) => split.items.first(),
-                Cell::Slot { .. } => None,
+                Cell::Slot { .. } | Cell::Separator => None,
             }),
-            Column::Slot { .. } | Column::Stretch { .. } => None,
+            Column::Slot { .. } | Column::Stretch { .. } | Column::Separator => None,
         };
         if let Some(item) = item {
             return item.icon;
@@ -95,9 +95,10 @@ fn any_enabled(cx: &Ctx, panel: &Panel) -> bool {
             Cell::Button(item) | Cell::Icon(item) => on(item),
             Cell::Split(split) | Cell::IconSplit(split) => split.items.iter().any(on),
             Cell::Slot { .. } => cx.source.slots_enabled(),
+            Cell::Separator => false,
         }),
         Column::Slot { .. } => cx.source.slots_enabled(),
-        Column::Stretch { .. } => false,
+        Column::Stretch { .. } | Column::Separator => false,
     })
 }
 

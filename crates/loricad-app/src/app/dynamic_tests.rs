@@ -46,6 +46,7 @@ fn app() -> LoriCADApp {
         plugin_runner: crate::plugins::Runner::new(Default::default()),
         plugin_env: crate::plugins::Env::detect(),
         ribbon_plugins: Vec::new(),
+        ribbon_overlay: Default::default(),
         plugin_form: None,
         plugin_bindings: Default::default(),
         plugin_events: Default::default(),
