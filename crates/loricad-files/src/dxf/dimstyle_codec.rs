@@ -4,11 +4,11 @@
 //! `DimStyle` keeps are here; the rest of a record is AutoCAD's defaults on
 //! the way out and ignored on the way in.
 
-use loricad_core::{AngleFormat, Arrow, DimStyle, LengthFormat};
+use loricad_core::{AngleFormat, Arrow, DimStyle, Document, LengthFormat};
 
 /// A variable's value as it is written.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Value {
+pub(crate) enum Value {
     Real(f64),
     Int(i64),
     Text(String),
@@ -165,7 +165,7 @@ pub(super) fn differences(style: &DimStyle, base: &DimStyle) -> Vec<(i32, Value)
 
 /// Put a value read under `code` into `style`; false for a code that is not
 /// one of the variables kept.
-pub(super) fn apply(style: &mut DimStyle, code: i32, value: &Value) -> bool {
+pub(crate) fn apply(style: &mut DimStyle, code: i32, value: &Value) -> bool {
     match ENTRIES.iter().find(|e| e.code == code) {
         Some(entry) => {
             (entry.set)(style, value);
@@ -177,10 +177,32 @@ pub(super) fn apply(style: &mut DimStyle, code: i32, value: &Value) -> bool {
 
 /// Settle what depends on several variables after they are all set: a
 /// tolerance with equal plus and minus is a symmetrical one.
-pub(super) fn finish(style: &mut DimStyle) {
+pub(crate) fn finish(style: &mut DimStyle) {
     if style.tol_mode == 2 && (style.tol_plus - style.tol_minus).abs() < 1e-12 {
         style.tol_mode = 1;
     }
+}
+
+/// Put a file's dimension style table in the drawing, `Standard` first and
+/// current (one is added when the file has none). An empty table leaves the
+/// drawing's own.
+pub(crate) fn install(document: &mut Document, mut table: Vec<DimStyle>) {
+    if table.is_empty() {
+        return;
+    }
+    match table
+        .iter()
+        .position(|s| s.name.eq_ignore_ascii_case("Standard"))
+    {
+        Some(0) => {}
+        Some(i) => {
+            let standard = table.remove(i);
+            table.insert(0, standard);
+        }
+        None => table.insert(0, DimStyle::default()),
+    }
+    let current = table[0].clone();
+    document.set_dim_styles(table, current);
 }
 
 /// The text of a variable as a group value.

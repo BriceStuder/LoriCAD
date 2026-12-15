@@ -9,7 +9,7 @@ mod blocks;
 mod caret;
 mod ccs;
 mod dimensions;
-mod dimstyle_codec;
+pub(crate) mod dimstyle_codec;
 mod header;
 #[cfg(test)]
 mod linetype_tests;
