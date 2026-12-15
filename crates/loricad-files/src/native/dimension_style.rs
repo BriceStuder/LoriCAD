@@ -13,6 +13,7 @@ use super::names::{
     AngleFormatDto, ArcSymbolDto, ArrowDto, FitDto, LengthFormatDto, TextJustifyDto, TextMoveDto,
     TextPlacementDto, ToleranceDto,
 };
+use super::ColorDto;
 use crate::FileError;
 
 #[derive(Serialize, Deserialize)]
@@ -56,6 +57,9 @@ struct DimStyleDto {
     alt_post: String,
     text_frame: bool,
     text_fill: bool,
+    /// The fill's own colour, when it is not the window's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    text_fill_color: Option<ColorDto>,
     /// The second arrowhead, when it differs from the first.
     #[serde(skip_serializing_if = "Option::is_none")]
     arrow2: Option<ArrowDto>,
@@ -123,6 +127,7 @@ impl TryFrom<&DimStyle> for DimStyleDto {
             alt_post: s.alt_post.clone(),
             text_frame: s.text_frame,
             text_fill: s.text_fill,
+            text_fill_color: s.text_fill_color.map(Into::into),
             arrow2: s.arrow2.map(Into::into),
             ext_fixed: s.ext_fixed,
             angle_format: s.angle_format.into(),
@@ -199,6 +204,7 @@ impl DimStyleDto {
             alt_post: self.alt_post,
             text_frame: self.text_frame,
             text_fill: self.text_fill,
+            text_fill_color: self.text_fill_color.map(Into::into),
             arrow2: self.arrow2.map(Into::into),
             ext_fixed: self.ext_fixed.filter(|l| *l > 0.0),
             angle_format: self.angle_format.into(),

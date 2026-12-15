@@ -8,7 +8,7 @@
 
 use std::rc::Rc;
 
-use super::MText;
+use super::{BackgroundFill, MText};
 use crate::grip::{Grip, GripKind};
 use crate::text::{memoized_layout, TextLayout};
 use crate::text_style::TextStyle;
@@ -96,6 +96,24 @@ impl MText {
             self.at(right, bottom),
             self.at(left, bottom),
         ]
+    }
+
+    /// The corners of the mask behind the text, laid out as `layout`, and its
+    /// fill; `None` for text without one. It reaches past the text on every
+    /// side by the part of the text's height its scale is over 1.
+    pub fn mask(&self, layout: &TextLayout) -> Option<([Point; 4], BackgroundFill)> {
+        let background = self.background?;
+        let margin = (background.scale - 1.0).max(0.0) * self.nominal_height;
+        let (left, right) = (-margin, layout.frame_width + margin);
+        let (top, bottom) = (margin, -layout.actual_height - margin);
+        let corner = |x, y| self.world_point(layout, x, y);
+        let corners = [
+            corner(left, top),
+            corner(right, top),
+            corner(right, bottom),
+            corner(left, bottom),
+        ];
+        Some((corners, background.fill))
     }
 
     /// Whether `p` lies on the area the text fills (its edges count).

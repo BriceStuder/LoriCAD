@@ -77,7 +77,7 @@ In the order to take them (worked out 23-10-2026):
 6. `DIMASSOC` in DXF (files lose the ties; needs a handle for every entity written).
 7. Annotative scales.
 
-Also: Override and Compare in the style manager, the angle between two lines as an associative tie, angular dimensions' Quadrant option and tolerance and alternate text, baseline and continue from angular and ordinate dimensions, DIM's other options, the MTEXT editor for DIMEDIT New, and a style update that follows into dimensions inside blocks. Nothing the DXF writer emits for dimensions has been opened in AutoCAD.
+Also: Override and Compare in the style manager, the angle between two lines as an associative tie, angular dimensions' Quadrant option and tolerance and alternate text, baseline and continue from angular and ordinate dimensions, DIM's other options, the MTEXT editor for DIMEDIT New, and a style update that follows into dimensions inside blocks. Nothing the DXF writer emits for dimensions has been opened in AutoCAD. A text background in a true colour comes in from a DWG as the foreground, and is written to DXF as its nearest index. Checks still owed: AutoCAD reading `DIMTFILLCLR` (a second group 70) in a DIMSTYLE record of an R2000 file.
 
 ## Leaders and multileaders
 

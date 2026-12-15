@@ -120,7 +120,11 @@ pub fn set_variable(style: &mut DimStyle, name: &str, value: &str) -> Result<(),
                 value.to_owned()
             }
         }
-        "DIMTFILL" => style.text_fill = flag()?,
+        "DIMTFILL" => crate::dim_vars_extra::set_fill_mode(style, choice(2)?),
+        "DIMTFILLCLR" => match choice(255)? {
+            0 => return Err(key!("Requires a value above zero.").to_owned()),
+            index => crate::dim_vars_extra::set_fill_color(style, index),
+        },
         "DIMFXLON" => {
             style.ext_fixed = if flag()? {
                 Some(style.ext_fixed.unwrap_or(1.0))

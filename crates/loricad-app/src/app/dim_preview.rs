@@ -2,7 +2,7 @@
 //! (`dim_style_draft::sample`) drawn black on white, the way AutoCAD shows it.
 
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, Stroke};
-use loricad_canvas::{paint_text, Camera};
+use loricad_canvas::{paint_mask, paint_text, Camera};
 use loricad_core::{arc, bulge, Bounds, Document, Entity, Point, TextStyle};
 use loricad_ui::Theme;
 
@@ -153,6 +153,8 @@ fn draw(
                 }
             };
             let layout = text.layout(style);
+            let grounds = (Color32::WHITE, Color32::BLACK);
+            paint_mask(painter, camera, rect, text, &layout, grounds);
             paint_text(painter, camera, rect, text, &layout, &|_| colour);
         }
         _ => {}

@@ -4,6 +4,7 @@ use loricad_core::linetype::dash::{dash_path, Piece};
 use loricad_core::linetype::paths::curve_outlines;
 use loricad_core::{Object, StrokeElement};
 
+use super::text_mask::paint_mask;
 use super::*;
 
 /// A pattern whose repeat is shorter than this on screen is drawn solid: a
@@ -24,7 +25,9 @@ fn repeat_shows(period: f64, zoom: f64) -> bool {
 
 impl View {
     /// Stroke an object's entity with its linetype when it has a pattern that
-    /// shows at this zoom, and as a solid line otherwise.
+    /// shows at this zoom, and as a solid line otherwise. A dimension's words
+    /// get their mask when `grounds` (the window's colour and the foreground)
+    /// are given.
     pub(super) fn stroke_object(
         &self,
         painter: &egui::Painter,
@@ -32,6 +35,7 @@ impl View {
         document: &Document,
         object: &Object,
         stroke: Stroke,
+        grounds: Option<(Color32, Color32)>,
     ) {
         if let Some(pieces) = object.dimension_picture() {
             for piece in pieces.iter() {
@@ -47,6 +51,9 @@ impl View {
                             }
                         };
                         let layout = text.layout(style);
+                        if let Some(grounds) = grounds {
+                            paint_mask(painter, &self.camera, rect, text, &layout, grounds);
+                        }
                         self.fill_text(painter, rect, text, &layout, &|_| stroke.color);
                     }
                     other => self.stroke_entity(painter, rect, other, stroke),

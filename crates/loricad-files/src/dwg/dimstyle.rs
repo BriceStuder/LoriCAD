@@ -145,6 +145,8 @@ mod tests {
             (271, DimValue::Int(1)),
             (3, DimValue::Text("<> mm".to_owned())),
             (147, DimValue::Real(-0.8)),
+            (69, DimValue::Int(2)),
+            (70, DimValue::Int(2)),
         ];
         let document = imported(&[record("Plans", vars, [None; 3])]);
         let style = document.dim_style_named("Plans").unwrap();
@@ -153,6 +155,8 @@ mod tests {
         assert_eq!(style.precision, 1);
         assert_eq!(style.post, "<> mm");
         assert!(style.text_frame && style.text_gap == 0.8);
+        let yellow = loricad_core::Color::Rgb(255, 255, 0);
+        assert_eq!(style.text_fill_color, Some(yellow));
         assert_eq!(style.arrow, Arrow::Closed);
     }
 

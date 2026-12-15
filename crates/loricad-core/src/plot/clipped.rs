@@ -60,7 +60,7 @@ fn push_cut_fill(sheet: &mut PlotSheet, fill: PlotFill, pieces: &[(Vec<Point>, B
         }
     }
     if !contours.is_empty() {
-        sheet.push_fill(contours, fill.rgb);
+        sheet.push_text_fill(contours, fill.rgb, fill.paper);
     }
 }
 
