@@ -89,6 +89,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     Some(Built {
         pieces: out.pieces,
         text_centre: centre,
+        text_lift: (0.0, 0.0),
     })
 }
 

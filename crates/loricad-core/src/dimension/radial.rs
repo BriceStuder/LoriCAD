@@ -5,7 +5,7 @@ use std::f64::consts::FRAC_PI_2;
 use super::centre::centre_segments;
 use super::font;
 use super::sketch::{
-    along, direction, dist, outside_box, readable, sub, unit, words_width, Sketch,
+    along, cross, direction, dist, outside_box, readable, sub, unit, words_width, Sketch,
 };
 use super::{Arrow, Built, DimKind, Dimension};
 use crate::Point;
@@ -114,6 +114,20 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     };
 
     let text_angle = dim.text_angle.unwrap_or(text_angle);
+    // Moved text stands over the line; horizontal text outside the circle
+    // also starts a gap after the turn of the line.
+    let text_lift = if s.text_above == 0 || below.is_some() {
+        (0.0, 0.0)
+    } else {
+        let rise = if s.text_above == 4 { -1.0 } else { 1.0 } * (g + th / 2.0);
+        let up = direction(text_angle + FRAC_PI_2);
+        let after = if horizontal && !text_in {
+            sx(centre.x - pt.x) * (g + width / 2.0)
+        } else {
+            0.0
+        };
+        (up.0 * rise + after, up.1 * rise)
+    };
     let mut out = Sketch::default();
     // Arrows touch the circle from inside.
     out.arrow(s.arrow, pt, (-u.0, -u.1), size);
@@ -145,7 +159,19 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     }
     // Text left free (DIMTMOVE 2) has no line to it.
     let free = dim.text_pos.is_some() && s.text_move == 2;
-    if !text_in && !free {
+    let anchor = centre.translated(-text_lift.0, -text_lift.1);
+    let lifted = dim.text_pos.is_some() && text_lift != (0.0, 0.0);
+    if !text_in && !free && lifted && cross(u, sub(anchor, c)).abs() <= 1e-6 * r {
+        // The line runs on under the text, as in AutoCAD.
+        if horizontal {
+            let dx = sx(centre.x - pt.x);
+            let end = Point::new(anchor.x + dx * (width + g), anchor.y);
+            out.polyline(vec![pt, anchor, end]);
+        } else {
+            let dir = unit(sub(anchor, pt)).unwrap_or(u);
+            out.line(pt, along(anchor, dir, width / 2.0 + g));
+        }
+    } else if !text_in && !free {
         // From the circle out to the text, with a landing for horizontal text.
         let stop = |toward: Point| {
             let dir = unit(sub(toward, pt)).unwrap_or(u);
@@ -181,6 +207,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     Some(Built {
         pieces: out.pieces,
         text_centre: centre,
+        text_lift,
     })
 }
 
@@ -253,6 +280,20 @@ pub(super) fn text_moved(dim: &Dimension, to: Point) -> Option<Dimension> {
     let mut out = dim.clone();
     out.text_pos = Some(to);
     if dim.style.resolved().text_move != 0 {
+        return Some(out);
+    }
+    // Text along its line, above or below it: the line points at where the
+    // text stands. The turn changes the text's angle a little, so this settles in a few steps.
+    let lifted =
+        landing_reach(dim).is_none() && out.build().is_some_and(|b| b.text_lift != (0.0, 0.0));
+    if lifted {
+        for _ in 0..8 {
+            let toward = out.text_anchor()?;
+            let DimKind::Radial { chord_point, .. } = &mut out.kind else {
+                break;
+            };
+            *chord_point = along(c, unit(sub(toward, c))?, r);
+        }
         return Some(out);
     }
     // Horizontal text outside the circle: the line points at the turn
@@ -337,6 +378,36 @@ mod tests {
             },
         );
         assert!(on.picture().len() > off.picture().len());
+    }
+
+    /// AutoCAD's own picture of a radius of 50 whose text was moved: the text
+    /// over the line, which runs on under it.
+    #[test]
+    fn text_moved_outside_stands_over_its_line() {
+        let style = DimStyle {
+            outside_horizontal: false,
+            ..DimStyle::default()
+        };
+        let mut d = Dimension::radius(p(0.0, 0.0), p(50.0, 0.0), &style);
+        d = d.with_text_anchor(p(80.0, 0.0));
+        let centre = d.text_centre().unwrap();
+        assert!((centre.x - 80.0).abs() < 1e-9);
+        assert!((centre.y - (style.text_gap + style.text_height / 2.0)).abs() < 1e-9);
+        let under = |d: &Dimension| {
+            has_line(d, |a, b| {
+                a.y.abs() < 1e-9 && b.y.abs() < 1e-9 && a.x == 50.0 && b.x > 80.0
+            })
+        };
+        assert!(under(&d));
+        // Dragged along by its grip, the text still stands over the line.
+        let moved = d.with_text_at(p(0.0, 90.0));
+        let DimKind::Radial { chord_point, .. } = moved.kind else {
+            panic!("a radius")
+        };
+        let on_line = moved.text_anchor().unwrap();
+        let turn = chord_point.x * on_line.y - chord_point.y * on_line.x;
+        assert!(turn.abs() < 1e-6, "{turn}");
+        assert!(dist(moved.text_centre().unwrap(), p(0.0, 90.0)) < 1e-9);
     }
 
     #[test]

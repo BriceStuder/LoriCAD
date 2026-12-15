@@ -78,7 +78,7 @@ pub(super) fn entity(
     let Some((block, _)) = ids.dim_blocks.get(&object.id) else {
         return Err(FileError::Invalid("a dimension has no block".into()));
     };
-    let Some(centre) = d.text_centre() else {
+    let Some(text) = d.text_anchor() else {
         return Err(FileError::Invalid("a dimension draws nothing".into()));
     };
     let (kind_flag, definition) = match &d.kind {
@@ -123,7 +123,7 @@ pub(super) fn entity(
     out.pair(100, "AcDbDimension");
     out.pair(2, block);
     point(out, 10, definition)?;
-    point(out, 11, centre)?;
+    point(out, 11, text)?;
     out.pair(70, flags);
     out.pair(71, 5);
     match &d.text {
@@ -388,6 +388,8 @@ mod tests {
             );
             assert_eq!(got.text, want.text);
             assert_eq!(got.text_pos.is_some(), want.text_pos.is_some());
+            let moved = got.text_pos.zip(want.text_pos);
+            assert!(moved.is_none_or(|(a, b)| near(a, b)), "{want:?}");
             assert_eq!(got.text_angle.is_some(), want.text_angle.is_some());
             assert!((got.measurement().unwrap() - want.measurement().unwrap()).abs() < 1e-9);
             // They were made in the default style, which the file's table

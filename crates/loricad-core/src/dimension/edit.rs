@@ -305,6 +305,27 @@ impl Dimension {
         })
     }
 
+    /// Where a file keeps the text (DXF group 11): its middle, or for text the
+    /// user moved, the point of the dimension line it stands over.
+    pub fn text_anchor(&self) -> Option<Point> {
+        let built = self.build()?;
+        let (x, y) = match self.text_pos {
+            Some(_) => built.text_lift,
+            None => (0.0, 0.0),
+        };
+        Some(built.text_centre.translated(-x, -y))
+    }
+
+    /// With the user's text standing over `anchor`, as a file keeps it (see
+    /// [`Dimension::text_anchor`]). The text's angle must be set before.
+    pub fn with_text_anchor(mut self, anchor: Point) -> Dimension {
+        self.text_pos = Some(anchor);
+        if let Some(built) = self.build() {
+            self.text_pos = Some(anchor.translated(built.text_lift.0, built.text_lift.1));
+        }
+        self
+    }
+
     /// With the text turned to `angle` radians (`None` for the style's own
     /// angle).
     pub fn with_text_angle(&self, angle: Option<f64>) -> Dimension {
