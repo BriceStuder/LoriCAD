@@ -23,6 +23,13 @@ impl Editor {
                 }
                 return;
             }
+            Request::Add(id, to) => {
+                match self.draft.add_command(to, &id) {
+                    Ok(at) => self.selected = Some(at),
+                    Err(why) => self.refused = Some(why),
+                }
+                return;
+            }
             Request::Do(node, verb) => (node, verb),
         };
         self.selected = Some(node);

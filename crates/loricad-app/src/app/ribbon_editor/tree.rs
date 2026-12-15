@@ -3,6 +3,7 @@
 use eframe::egui;
 use rust_i18n::t;
 
+use super::palette::Dragged;
 use crate::ribbon_overlay::{ColumnView, Draft, NewColumn, Node, PanelView};
 
 /// What is asked of the draft, done after the tree is drawn.
@@ -29,6 +30,8 @@ pub(super) enum Request {
     Do(Node, Verb),
     /// An entry dragged to another.
     Move(Node, Node),
+    /// A command dragged from the list to an entry.
+    Add(String, Node),
 }
 
 /// The tab or panel being renamed, what is typed, and whether the box has taken focus.
@@ -155,16 +158,24 @@ fn label(ui: &mut egui::Ui, v: &mut View, node: Node, text: &str) {
     if response.drag_started() {
         response.dnd_set_drag_payload(node);
     }
-    if let Some(from) = response.dnd_hover_payload::<Node>() {
-        if !node.is_inside(*from) {
-            let stroke = ui.visuals().selection.stroke;
-            let rect = response.rect;
-            ui.painter()
-                .rect_stroke(rect, 3.0, stroke, egui::StrokeKind::Inside);
-        }
+    let moving = response.dnd_hover_payload::<Node>();
+    let adding = response.dnd_hover_payload::<Dragged>();
+    if adding.is_some() || moving.as_ref().is_some_and(|from| !node.is_inside(**from)) {
+        let stroke = ui.visuals().selection.stroke;
+        let rect = response.rect;
+        ui.painter()
+            .rect_stroke(rect, 3.0, stroke, egui::StrokeKind::Inside);
     }
-    if let Some(from) = response.dnd_release_payload::<Node>() {
-        v.out.push(Request::Move(*from, node));
+    // Taking a payload of one type takes whatever is held, so only the
+    // type that is being dragged is asked for.
+    if moving.is_some() {
+        if let Some(from) = response.dnd_release_payload::<Node>() {
+            v.out.push(Request::Move(*from, node));
+        }
+    } else if adding.is_some() {
+        if let Some(command) = response.dnd_release_payload::<Dragged>() {
+            v.out.push(Request::Add(command.0.clone(), node));
+        }
     }
     if response.clicked() || response.secondary_clicked() {
         v.out.push(Request::Select(node));

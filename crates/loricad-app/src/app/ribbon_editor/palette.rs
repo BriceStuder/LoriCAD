@@ -15,6 +15,9 @@ pub(super) struct Palette {
     chosen: Option<String>,
 }
 
+/// A command dragged from the list, to drop on the tree.
+pub(super) struct Dragged(pub String);
+
 /// What the list asks for.
 pub(super) enum Ask {
     Nothing,
@@ -87,7 +90,12 @@ impl Palette {
                     if !entry.shown {
                         text = format!("{text} ({})", t!("not shown"));
                     }
-                    let response = ui.selectable_label(on, text).on_hover_text(&entry.id);
+                    let button =
+                        egui::Button::selectable(on, text).sense(egui::Sense::click_and_drag());
+                    let response = ui.add(button).on_hover_text(&entry.id);
+                    if response.drag_started() {
+                        response.dnd_set_drag_payload(Dragged(entry.id.clone()));
+                    }
                     if response.clicked() {
                         self.chosen = Some(entry.id.clone());
                     }
