@@ -138,7 +138,7 @@ impl Draft {
         Ok(Node::Tab(i))
     }
 
-    fn paste_cell(&mut self, cell: &CellSpec, at: Node) -> Result<Node, Refused> {
+    pub(super) fn paste_cell(&mut self, cell: &CellSpec, at: Node) -> Result<Node, Refused> {
         let item = || {
             let control = matches!(cell, CellSpec::Table(t) if t.control.is_some());
             item_of(cell).ok_or(if control {

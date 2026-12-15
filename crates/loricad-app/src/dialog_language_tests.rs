@@ -35,6 +35,8 @@ const MARKED: &[&str] = &[
     "app/page_setup_dialog/boxes/stored",
     "app/plot_dialog",
     "app/ribbon_editor",
+    "app/ribbon_editor/palette",
+    "app/ribbon_editor/tree",
     "app/power_select_dialog",
     "app/properties_dialog",
     "app/purge_dialog",

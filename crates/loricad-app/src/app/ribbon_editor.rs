@@ -12,8 +12,10 @@ use super::LoriCADApp;
 use crate::ribbon_def::{catalogue, declared_normal};
 use crate::ribbon_overlay::{Clip, Draft, Node, Overlay, Refused};
 use crate::state::AppState;
+use palette::{Ask, Palette};
 use tree::{Renaming, Request, Verb};
 
+mod palette;
 mod tree;
 
 /// The command, for the command table.
@@ -32,6 +34,7 @@ pub(crate) struct Editor {
     selected: Option<Node>,
     clip: Option<Clip>,
     renaming: Renaming,
+    palette: Palette,
     refused: Option<Refused>,
     problems: Vec<String>,
     confirm_reset: bool,
@@ -58,7 +61,7 @@ impl LoriCADApp {
         };
         let dirty = editor.draft.is_changed();
         let room = ctx.content_rect().size();
-        let width = (room.x - 60.0).clamp(420.0, 600.0);
+        let width = (room.x - 60.0).clamp(420.0, 860.0);
         let height = (room.y - 330.0).clamp(140.0, 460.0);
         let mut open = true;
         let action = widgets::dialog(
@@ -123,6 +126,7 @@ impl Editor {
             selected: None,
             clip: None,
             renaming: None,
+            palette: Palette::default(),
             refused: None,
             problems: Vec::new(),
             confirm_reset: false,
@@ -163,20 +167,40 @@ impl Editor {
         }
         self.toolbar(ui, theme);
         ui.add_space(4.0);
-        let requests = egui::ScrollArea::both()
-            .max_height(height)
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                let can_paste = self.clip.is_some();
-                tree::show(
-                    ui,
-                    &self.draft,
-                    self.selected,
-                    &mut self.renaming,
-                    can_paste,
-                )
+        let can_paste = self.clip.is_some();
+        let can_add = self.selected.is_some();
+        let pane = egui::Layout::top_down(egui::Align::Min);
+        let half = ((ui.available_width() - ui.spacing().item_spacing.x) / 2.0).floor() - 1.0;
+        let (requests, ask) = ui
+            .horizontal_top(|ui| {
+                let requests = ui
+                    .allocate_ui_with_layout(egui::vec2(half, height), pane, |ui| {
+                        egui::ScrollArea::both()
+                            .id_salt("ribbon-editor-tree")
+                            .max_height(height)
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                let sel = self.selected;
+                                tree::show(ui, &self.draft, sel, &mut self.renaming, can_paste)
+                            })
+                            .inner
+                    })
+                    .inner;
+                let ask = ui
+                    .allocate_ui_with_layout(egui::vec2(half, height), pane, |ui| {
+                        self.palette.show(ui, &self.draft, height - 70.0, can_add)
+                    })
+                    .inner;
+                (requests, ask)
             })
             .inner;
+        if let (Ask::Add(id), Some(at)) = (ask, self.selected) {
+            self.refused = None;
+            match self.draft.add_command(at, &id) {
+                Ok(node) => self.selected = Some(node),
+                Err(why) => self.refused = Some(why),
+            }
+        }
         for request in requests {
             self.apply(request);
         }

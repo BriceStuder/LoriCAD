@@ -14,6 +14,7 @@ use loricad_ui::ribbon::{Ribbon, Tab};
 use super::spec::{Catalogue, ColumnSpec, File, PanelSpec, TabSpec, FORMAT};
 use super::{build, Overlay};
 
+mod add;
 mod clip;
 mod describe;
 mod edit;

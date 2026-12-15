@@ -238,3 +238,50 @@ fn emptying_a_row_takes_the_row_and_the_column_with_it() {
         assert_eq!(left.len(), rows.len() - 1);
     }
 }
+
+#[test]
+fn a_deleted_button_comes_back_where_it_is_added_and_is_no_longer_hidden() {
+    let mut draft = fresh();
+    let gone = a_button(&draft, "Home");
+    let at = locate(&draft, "Home", &gone).expect("it is on Home");
+    draft.delete(at);
+    assert!(draft.to_file().hide.contains(&gone));
+    assert!(!draft.mentions().contains(&gone));
+    let t = at.tab();
+    let added = draft.add_command(Node::Panel(t, 1), &gone).expect("added");
+    assert!(matches!(added, Node::Column(..)));
+    assert!(draft.mentions().contains(&gone));
+    let (ribbon, _, problems) = made(&draft);
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(count(&ribbon, &gone, "Home"), 1);
+}
+
+#[test]
+fn a_button_added_to_a_stack_or_a_row_is_a_button_there() {
+    let mut draft = fresh();
+    let a = draft.add_tab().expect("a tab");
+    let panel = draft.add_panel(a.tab()).expect("a panel");
+    let stack = draft.add_column(panel, NewColumn::Stack).expect("a stack");
+    let rows = draft.add_column(panel, NewColumn::Rows).expect("rows");
+    let one = a_button(&draft, "Home");
+    assert!(matches!(draft.add_command(stack, &one), Ok(Node::Item(..))));
+    assert!(matches!(draft.add_command(rows, &one), Ok(Node::Cell(..))));
+    assert!(matches!(
+        draft.add_command(Node::Tab(a.tab()), &one),
+        Ok(Node::Column(..))
+    ));
+    assert_eq!(draft.add_command(stack, "no.such"), Err(Refused::NoRoom));
+}
+
+#[test]
+fn a_control_taken_out_goes_back_in_its_own_kind_of_place() {
+    let mut draft = fresh();
+    let at = locate(&draft, "Home", "layer.list").expect("the layer list");
+    draft.delete(at);
+    assert!(!draft.mentions().contains("layer.list"));
+    let panel = Node::Panel(at.tab(), at.panel().map_or(0, |(_, p)| p));
+    draft.add_command(panel, "layer.list").expect("added");
+    assert!(draft.mentions().contains("layer.list"));
+    let (_, problems) = draft.text(&catalogue());
+    assert!(problems.is_empty(), "{problems:?}");
+}
