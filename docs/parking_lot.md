@@ -67,11 +67,12 @@ Built: the pure core, the Hunspell engine with en-US and en-GB, `SPELL` with its
 
 ## Dimensions
 
+Text beside its line where AutoCAD puts it above: a radius text that is horizontal and dragged in the app (beside its landing), and an ordinate dimension's text (beside its leader).
+
 In the order to take them (worked out 23-10-2026):
 
 1. DWG: the overrides of one dimension (`ACAD`/`DSTYLE` extended data), which need the reader to decode extended data; until then such a dimension comes in with its style's own values. (The DIMSTYLE table is read since 13-12-2026 and the dimensions since 15-12-2026.) `ARC_DIMENSION` and `LARGE_RADIAL_DIMENSION` in DWG are skipped and counted. Checks still owed: one with slanted extension lines and one with a -Z extrusion in a DWG AutoCAD saved (unit tests only). Separately, a DXF writer fix: write code 42 (the measurement) and bit 32 of 70, as AutoCAD does; and a DXF reader one: the arrowheads of a DIMSTYLE saved by AutoCAD 2000 or later are block handles (342 to 344), which are not read, so the same drawing shows its style's ticks from the DWG and filled arrowheads from the DXF.
 2. Colours, linetypes and lineweights (`DIMCLRD`, `DIMCLRE`, `DIMCLRT`, `DIMLWD`, `DIMLWE`, `DIMLTYPE`): a dimension's picture has no per-piece properties yet.
-   A moved radius text that is horizontal and dragged in the app sits beside its landing, where AutoCAD puts it above; an ordinate dimension's text is beside its leader, where AutoCAD puts it above.
 3. The standard arrowhead set (dot, box, datum, integral, oblique, open 30 and 90...), then arrowheads from the user's own blocks.
 4. `ARC_DIMENSION` and jogged radius as real DXF (both are written as pictures today).
 5. DIMBREAK and DIMINSPECT.
