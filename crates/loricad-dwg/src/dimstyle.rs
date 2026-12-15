@@ -103,7 +103,7 @@ impl Vars<'_, '_> {
                 0xC0 => 256,
                 0xC1 => 0,
                 0xC3 => i64::from(c.packed as u8),
-                _ => i64::from(c.index as i16),
+                _ => i64::from(c.index),
             };
             self.out.push((code, DimValue::Int(index)));
         }

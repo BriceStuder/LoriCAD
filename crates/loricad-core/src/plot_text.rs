@@ -72,12 +72,15 @@ pub(crate) fn fills(
             paper: fill == BackgroundFill::Window,
         });
     }
+    // Words in the mask's colour stay out of its fill: wound the other way,
+    // they would be holes in it.
+    let words = out.len();
     let mut add = |contours: Vec<Vec<Point>>, rgb: [u8; 3]| {
         if contours.is_empty() {
             return;
         }
-        match out.last_mut() {
-            Some(last) if last.rgb == rgb && !last.paper => last.contours.extend(contours),
+        match out[words..].last_mut() {
+            Some(last) if last.rgb == rgb => last.contours.extend(contours),
             _ => out.push(Fill {
                 contours,
                 rgb,
@@ -302,10 +305,13 @@ mod tests {
         for (fill, rgb, paper) in [
             (BackgroundFill::Window, [255; 3], true),
             (yellow, [255, 255, 0], false),
+            // The words' own colour: still two fills, or they would be holes.
+            (BackgroundFill::Color(Color::Foreground), [0, 0, 0], false),
         ] {
             text.background = Some(crate::mtext::MTextBackground { fill, scale: 1.1 });
             let fills = fills(&document, &text, 0.01, [0, 0, 0]);
             assert_eq!(fills.len(), 2);
+            assert_eq!(fills[0].contours.len(), 1, "the mask alone");
             assert_eq!((fills[0].rgb, fills[0].paper), (rgb, paper));
             assert_eq!((fills[1].rgb, fills[1].paper), ([0, 0, 0], false));
         }

@@ -95,6 +95,29 @@ impl View {
         }
     }
 
+    /// Stroke one piece of a selected or hovered block reference in the
+    /// highlight's colour, its words over their mask when `grounds` (the
+    /// window's colour and the foreground) are given.
+    pub(super) fn stroke_piece(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        document: &Document,
+        piece: &loricad_core::Object,
+        stroke: Stroke,
+        grounds: Option<(egui::Color32, egui::Color32)>,
+    ) {
+        match &piece.entity {
+            Entity::Dimension(_) => {
+                self.stroke_object(painter, rect, document, piece, stroke, grounds);
+            }
+            Entity::MText(text) => {
+                self.stroke_words(painter, rect, document, text, stroke, grounds);
+            }
+            entity => self.stroke_entity(painter, rect, entity, stroke),
+        }
+    }
+
     /// How strongly a piece of a block reference is drawn: `None` if it is
     /// off screen or one of the many tiny ones left out (see [`strength`]).
     /// A point has no size of its own: its mode gives it one.

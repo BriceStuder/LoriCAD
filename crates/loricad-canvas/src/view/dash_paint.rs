@@ -24,6 +24,32 @@ fn repeat_shows(period: f64, zoom: f64) -> bool {
 }
 
 impl View {
+    /// Text in one colour, the stroke's, in its own text style and over its
+    /// mask when `grounds` are given.
+    pub(super) fn stroke_words(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        document: &Document,
+        text: &loricad_core::MText,
+        stroke: Stroke,
+        grounds: Option<(Color32, Color32)>,
+    ) {
+        let stock;
+        let style = match document.text_style(text.style) {
+            Some(s) => s,
+            None => {
+                stock = loricad_core::TextStyle::standard();
+                &stock
+            }
+        };
+        let layout = text.layout(style);
+        if let Some(grounds) = grounds {
+            paint_mask(painter, &self.camera, rect, text, &layout, grounds);
+        }
+        self.fill_text(painter, rect, text, &layout, &|_| stroke.color);
+    }
+
     /// Stroke an object's entity with its linetype when it has a pattern that
     /// shows at this zoom, and as a solid line otherwise. A dimension's words
     /// get their mask when `grounds` (the window's colour and the foreground)
@@ -42,19 +68,7 @@ impl View {
                 match piece {
                     // The words take the dimension's own text style.
                     Entity::MText(text) => {
-                        let stock;
-                        let style = match document.text_style(text.style) {
-                            Some(s) => s,
-                            None => {
-                                stock = loricad_core::TextStyle::standard();
-                                &stock
-                            }
-                        };
-                        let layout = text.layout(style);
-                        if let Some(grounds) = grounds {
-                            paint_mask(painter, &self.camera, rect, text, &layout, grounds);
-                        }
-                        self.fill_text(painter, rect, text, &layout, &|_| stroke.color);
+                        self.stroke_words(painter, rect, document, text, stroke, grounds);
                     }
                     other => self.stroke_entity(painter, rect, other, stroke),
                 }

@@ -248,31 +248,27 @@ impl View {
         let visible = self.visible_in(rect);
         // A linetype cuts the line into dashes; the glow follows them.
         // The pieces of a block reference each keep their own lineweight.
-        // The mask behind a dimension's words goes under the glow.
-        let draw = |stroke: Stroke, weighted: bool, first: bool| match kept
-            .as_ref()
-            .and_then(|k| k.as_ref())
-        {
-            Some(pieces) => {
-                for (index, piece) in pieces
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, p)| !frozen.contains(&p.attrs.layer))
-                {
-                    let key = super::insert_paint::piece_key(*id, index);
-                    if let Some(strength) = self.coverage_of(&piece.entity, &visible, key) {
-                        let width = match weighted {
-                            true => stroke.width.max(self.line_px(document, piece)),
-                            false => stroke.width,
-                        };
-                        let stroke = Stroke::new(width, stroke.color.gamma_multiply(strength));
-                        self.stroke_entity(painter, rect, &piece.entity, stroke);
-                    }
-                }
-            }
-            None => {
-                let grounds = first.then_some((style.background, style.entity));
+        // The mask behind words goes under the glow.
+        let draw = |stroke: Stroke, weighted: bool, first: bool| {
+            let grounds = first.then_some((style.background, style.entity));
+            let Some(pieces) = kept.as_ref().and_then(|k| k.as_ref()) else {
                 self.stroke_object(painter, rect, document, object, stroke, grounds);
+                return;
+            };
+            for (index, piece) in pieces
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| !frozen.contains(&p.attrs.layer))
+            {
+                let key = super::insert_paint::piece_key(*id, index);
+                if let Some(strength) = self.coverage_of(&piece.entity, &visible, key) {
+                    let width = match weighted {
+                        true => stroke.width.max(self.line_px(document, piece)),
+                        false => stroke.width,
+                    };
+                    let stroke = Stroke::new(width, stroke.color.gamma_multiply(strength));
+                    self.stroke_piece(painter, rect, document, piece, stroke, grounds);
+                }
             }
         };
         // Selected and hovered entities get a wide translucent overlay

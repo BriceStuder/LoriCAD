@@ -150,11 +150,14 @@ pub(in crate::app) fn tolerances(ui: &mut egui::Ui, theme: &Theme, draft: &mut D
 
 /// What is behind the text: nothing, the window's colour or one of its own.
 pub(super) fn text_fill(ui: &mut egui::Ui, theme: &Theme, s: &mut DimStyle) {
-    let mut fill = usize::from(fill_mode(s));
+    let before = usize::from(fill_mode(s));
+    let mut fill = before;
     row(ui, theme, key!("Fill:"), |ui| {
         choice(ui, theme, "dim_text_fill", &FILLS, &mut fill)
     });
-    set_fill_mode(s, fill as u8);
+    if fill != before {
+        set_fill_mode(s, fill as u8);
+    }
     if let Some(color) = &mut s.text_fill_color {
         row(ui, theme, key!("Fill colour:"), |ui| {
             let (id, size) = (
