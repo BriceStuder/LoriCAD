@@ -67,7 +67,7 @@ impl LoriCADApp {
         let dirty = editor.draft.is_changed();
         let room = ctx.content_rect().size();
         let width = (room.x - 60.0).clamp(420.0, 860.0);
-        let height = (room.y - 400.0).clamp(120.0, 420.0);
+        let height = (room.y - 330.0).clamp(160.0, 480.0);
         let mut open = true;
         let action = widgets::dialog(
             ctx,
@@ -181,20 +181,24 @@ impl Editor {
             .horizontal_top(|ui| {
                 let requests = ui
                     .allocate_ui_with_layout(egui::vec2(half, height), pane, |ui| {
-                        egui::ScrollArea::both()
-                            .id_salt("ribbon-editor-tree")
-                            .max_height(height)
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| {
-                                let sel = self.selected;
-                                tree::show(ui, &self.draft, sel, &mut self.renaming, can_paste)
-                            })
-                            .inner
+                        ui.strong(t!("Ribbon"));
+                        framed(ui, theme, |ui| {
+                            egui::ScrollArea::both()
+                                .id_salt("ribbon-editor-tree")
+                                .max_height(height - 34.0)
+                                .auto_shrink([false, false])
+                                .show(ui, |ui| {
+                                    let sel = self.selected;
+                                    tree::show(ui, &self.draft, sel, &mut self.renaming, can_paste)
+                                })
+                                .inner
+                        })
                     })
                     .inner;
                 let ask = ui
                     .allocate_ui_with_layout(egui::vec2(half, height), pane, |ui| {
-                        self.palette.show(ui, &self.draft, height - 70.0, can_add)
+                        self.palette
+                            .show(ui, theme, &self.draft, height - 96.0, can_add)
                     })
                     .inner;
                 (requests, ask)
@@ -217,8 +221,9 @@ impl Editor {
         self.properties(ui);
         self.keys(ui);
         self.status(ui);
+        ui.add_space(2.0);
         ui.separator();
-        ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let save = ui
                 .add_enabled_ui(dirty, |ui| widgets::primary_button(ui, theme, &t!("Save")))
                 .inner;
@@ -232,20 +237,16 @@ impl Editor {
             if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
                 return Action::AskToDiscard;
             }
-            if !self.draft.is_default()
-                && widgets::secondary_button(ui, theme, &t!("Reset All")).clicked()
-            {
-                self.confirm_reset = true;
-            }
             Action::KeepOpen
         })
         .inner
     }
 
-    /// The buttons that do what the menu does to the node picked.
+    /// The buttons that do what the menu does to the node picked: always
+    /// there, dimmed when nothing is picked, so the dialog does not shift.
     fn toolbar(&mut self, ui: &mut egui::Ui, theme: &Theme) {
         let at = self.selected;
-        ui.horizontal_wrapped(|ui| {
+        ui.horizontal(|ui| {
             if widgets::secondary_button(ui, theme, &t!("New Tab")).clicked() {
                 self.refused = None;
                 match self.draft.add_tab() {
@@ -264,19 +265,28 @@ impl Editor {
                     }
                 });
             }
-            let Some(node) = at else {
-                return;
-            };
-            for (text, verb) in [
-                (t!("Move Up"), Verb::Up),
-                (t!("Move Down"), Verb::Down),
-                (t!("Duplicate"), Verb::Duplicate),
-                (t!("Delete"), Verb::Delete),
-            ] {
-                if widgets::secondary_button(ui, theme, &text).clicked() {
-                    self.apply(Request::Do(node, verb));
+            ui.separator();
+            ui.add_enabled_ui(at.is_some(), |ui| {
+                for (text, verb) in [
+                    (t!("Move Up"), Verb::Up),
+                    (t!("Move Down"), Verb::Down),
+                    (t!("Duplicate"), Verb::Duplicate),
+                    (t!("Delete"), Verb::Delete),
+                ] {
+                    let clicked = widgets::secondary_button(ui, theme, &text).clicked();
+                    if let (true, Some(node)) = (clicked, at) {
+                        self.apply(Request::Do(node, verb));
+                    }
                 }
-            }
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let reset = ui.add_enabled_ui(!self.draft.is_default(), |ui| {
+                    widgets::secondary_button(ui, theme, &t!("Reset All"))
+                });
+                if reset.inner.clicked() {
+                    self.confirm_reset = true;
+                }
+            });
         });
     }
 
@@ -285,7 +295,11 @@ impl Editor {
         ui.separator();
         let at = self.selected;
         let props = at.and_then(|node| self.draft.props(node));
-        let Some(change) = self.strip.show(ui, props.as_ref()) else {
+        let shown = ui.scope(|ui| {
+            ui.set_min_height(46.0);
+            self.strip.show(ui, props.as_ref())
+        });
+        let Some(change) = shown.inner else {
             return;
         };
         let Some(node) = at else {
@@ -336,4 +350,23 @@ impl Editor {
             ui.weak(t!("Right-click an entry for its menu."));
         }
     }
+}
+
+/// `add_contents` in a box of the input colour with a thin border, as wide as
+/// the pane, so the two lists read as areas of their own.
+pub(super) fn framed<R>(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    add_contents: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    egui::Frame::new()
+        .fill(theme.colors.input_bg)
+        .stroke(egui::Stroke::new(1.0, theme.colors.border))
+        .corner_radius(egui::CornerRadius::same(theme.radius))
+        .inner_margin(egui::Margin::same(4))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add_contents(ui)
+        })
+        .inner
 }
