@@ -181,16 +181,6 @@ impl Draft {
 
     /// Move `node` one place later or earlier among its parent's.
     pub fn shift(&mut self, node: Node, later: bool) -> Option<Node> {
-        if let Node::Tab(t) = node {
-            let to = if later { t + 1 } else { t.checked_sub(1)? };
-            let movable = |i: usize| {
-                let tab = self.tabs.get(i);
-                tab.is_some_and(|tab| !self.is_built_in(&tab.name))
-            };
-            if !movable(t) || !movable(to) {
-                return None;
-            }
-        }
         let (list, i) = self.list(node)?;
         let to = if later { i + 1 } else { i.checked_sub(1)? };
         if to >= list.count() {

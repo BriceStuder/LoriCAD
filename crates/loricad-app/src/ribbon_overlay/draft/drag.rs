@@ -28,14 +28,10 @@ impl Draft {
         moved
     }
 
-    /// The user's tabs can be put in any order among themselves.
+    /// The tabs can be put in any order; the user's own go where they are put.
     fn move_tab(&mut self, from: usize, to: usize) -> Result<Node, Refused> {
-        let user = |draft: &Draft, i: usize| {
-            let tab = draft.tabs.get(i);
-            tab.is_some_and(|t| !draft.is_built_in(&t.name))
-        };
-        if !user(self, from) || !user(self, to) {
-            return Err(Refused::BuiltIn);
+        if from >= self.tabs.len() || to >= self.tabs.len() {
+            return Err(Refused::NoRoom);
         }
         let tab = self.tabs.remove(from);
         self.tabs.insert(to, tab);

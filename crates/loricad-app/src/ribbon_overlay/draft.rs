@@ -150,6 +150,21 @@ impl Draft {
             format: FORMAT,
             hide,
             tab,
+            order: self.order(),
+        }
+    }
+
+    /// The order of the tabs the file has to say: none when it is the one
+    /// the ribbon has, the built-in tabs in their order, then the user's.
+    fn order(&self) -> Vec<String> {
+        let names: Vec<String> = self.tabs.iter().map(|t| t.name.clone()).collect();
+        let built = self.builtin.iter().filter(|b| names.contains(&b.name));
+        let mut natural: Vec<String> = built.map(|b| b.name.clone()).collect();
+        natural.extend(names.iter().filter(|n| !self.is_built_in(n)).cloned());
+        if names == natural {
+            Vec::new()
+        } else {
+            names
         }
     }
 
@@ -173,6 +188,7 @@ fn names_in(tabs: &[TabSpec]) -> HashSet<String> {
         format: FORMAT,
         hide: Vec::new(),
         tab: tabs.to_vec(),
+        order: Vec::new(),
     };
     file.refs().into_iter().map(str::to_owned).collect()
 }

@@ -73,6 +73,19 @@ pub fn sanitize(file: &mut File, cat: &Catalogue, problems: &mut Vec<String>) {
     let mut say = Say { problems, cat };
     file.hide.retain(|id| say.knows(id));
     let mut seen: Vec<String> = Vec::new();
+    let mut named: Vec<String> = Vec::new();
+    let order = std::mem::take(&mut file.order);
+    for name in order {
+        if too_long(&name) {
+            say.line(format!(
+                "a tab in order needs a name of 1 to {TITLE_MAX} characters"
+            ));
+        } else if !named.contains(&name) {
+            named.push(name);
+        }
+    }
+    named.truncate(TABS_MAX * 2);
+    file.order = named;
     let mut tabs = std::mem::take(&mut file.tab);
     tabs.retain_mut(|tab| {
         if too_long(&tab.name) {

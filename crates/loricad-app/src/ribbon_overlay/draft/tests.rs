@@ -155,7 +155,7 @@ fn a_deleted_built_in_tab_stays_gone_and_comes_back_when_restored() {
 fn the_built_in_tabs_keep_their_names_and_places() {
     let mut draft = fresh();
     assert_eq!(draft.rename(Node::Tab(0), "Mine"), Err(Refused::BuiltIn));
-    assert_eq!(draft.shift(Node::Tab(1), false), None);
+    assert_eq!(draft.shift(Node::Tab(0), false), None);
     let a = draft.add_tab().expect("a tab");
     let b = draft.add_tab().expect("another");
     assert_eq!(draft.shift(b, false), Some(a));

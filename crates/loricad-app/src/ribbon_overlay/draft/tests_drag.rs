@@ -8,6 +8,7 @@ fn total(draft: &Draft) -> usize {
         format: 1,
         hide: Vec::new(),
         tab: draft.tabs.clone(),
+        order: Vec::new(),
     };
     file.refs().len()
 }
@@ -93,13 +94,19 @@ fn the_last_button_of_a_stack_dropped_elsewhere_takes_the_stack_with_it() {
 }
 
 #[test]
-fn user_tabs_reorder_and_built_in_tabs_stay() {
+fn tabs_reorder_built_in_ones_too() {
     let mut draft = fresh();
     let a = draft.add_tab().expect("a tab");
     let b = draft.add_tab().expect("another");
     assert_eq!(draft.move_to(b, a), Ok(a));
-    assert_eq!(draft.move_to(Node::Tab(0), a), Err(Refused::BuiltIn));
-    assert_eq!(draft.move_to(a, Node::Tab(0)), Err(Refused::BuiltIn));
+    let name = draft.tabs[0].name.clone();
+    assert_eq!(draft.move_to(Node::Tab(0), a), Ok(a));
+    assert_ne!(draft.tabs[0].name, name);
+    assert_eq!(draft.tabs[a.tab()].name, name);
+    assert_eq!(
+        draft.move_to(Node::Tab(0), Node::Tab(99)),
+        Err(Refused::NoRoom)
+    );
 }
 
 #[test]

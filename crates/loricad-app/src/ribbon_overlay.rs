@@ -7,6 +7,7 @@
 //! ```toml
 //! format = 1
 //! hide = ["annotate.leader"]        # buttons and controls taken out everywhere
+//! order = ["Home", "Manage"]       # tabs in this order, any other after the one before it
 //!
 //! [[tab]]
 //! name = "Annotate"                 # a built-in tab, laid out as the file says; or a new tab
@@ -159,7 +160,7 @@ impl Overlay {
 
     /// `ribbon` with the overlay in it, fitted.
     pub fn apply(&self, ribbon: Ribbon) -> Ribbon {
-        if self.file.hide.is_empty() && self.file.tab.is_empty() {
+        if self.file.hide.is_empty() && self.file.tab.is_empty() && self.file.order.is_empty() {
             return ribbon;
         }
         let built = self.apply_unfitted(ribbon.clone()).fitted();
@@ -203,9 +204,40 @@ impl Overlay {
             }
             ribbon.tabs[at].panels = panels;
         }
+        self.reorder(&mut ribbon);
         let hidden: HashSet<&str> = self.file.hide.iter().map(String::as_str).collect();
         ribbon.remove_commands(&|id| hidden.contains(id));
         ribbon
+    }
+
+    /// The tabs in the order the file gives. The tabs it lists come in its
+    /// order, the others each after the tab that came before it; the
+    /// contextual tabs stay where they are.
+    fn reorder(&self, ribbon: &mut Ribbon) {
+        if self.file.order.is_empty() {
+            return;
+        }
+        let slots: Vec<usize> = (0..ribbon.tabs.len())
+            .filter(|&i| !ribbon.tabs[i].contextual)
+            .collect();
+        let current: Vec<Tab> = slots.iter().map(|&i| ribbon.tabs[i].clone()).collect();
+        let listed = |title: &str| self.file.order.iter().any(|name| name == title);
+        let mut result: Vec<Tab> = Vec::new();
+        for name in &self.file.order {
+            let found = current.iter().find(|t| t.title == name);
+            result.extend(found.cloned());
+        }
+        let mut before: Option<&str> = None;
+        for tab in &current {
+            if !listed(tab.title) {
+                let after = before.and_then(|b| result.iter().position(|t| t.title == b));
+                result.insert(after.map_or(0, |i| i + 1), tab.clone());
+            }
+            before = Some(tab.title);
+        }
+        for (slot, tab) in slots.into_iter().zip(result) {
+            ribbon.tabs[slot] = tab;
+        }
     }
 
     /// Put what is new in a built-in panel in the panel of that name, or in

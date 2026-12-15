@@ -118,7 +118,7 @@ pub(super) fn refusal(why: Refused) -> String {
         Refused::RowLimit => t!("A column holds at most three rows."),
         Refused::CellLimit => t!("A row holds at most five cells."),
         Refused::StackLimit => t!("A stack holds at most three buttons."),
-        Refused::BuiltIn => t!("The ribbon's own tabs keep their names and places."),
+        Refused::BuiltIn => t!("The ribbon's own tabs keep their names."),
         Refused::Control => t!("The ribbon's own controls cannot be copied."),
         Refused::NoRoom => t!("That does not go there."),
     }

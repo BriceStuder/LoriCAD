@@ -7,6 +7,7 @@ fn total(draft: &Draft) -> usize {
         format: 1,
         hide: Vec::new(),
         tab: draft.tabs.clone(),
+        order: Vec::new(),
     };
     file.refs().len()
 }
@@ -117,7 +118,7 @@ fn a_place_inside_what_is_moved_is_refused_and_a_failed_move_changes_nothing() {
 }
 
 #[test]
-fn user_tabs_go_between_user_tabs_and_not_before_a_built_in_one() {
+fn tabs_go_between_tabs_built_in_or_not() {
     let mut draft = fresh();
     let built = draft.tabs.len();
     let a = draft.add_tab().expect("a tab");
@@ -127,11 +128,39 @@ fn user_tabs_go_between_user_tabs_and_not_before_a_built_in_one() {
     let moved = draft.move_to_slot(c, Node::Tab(a.tab())).expect("moved");
     assert_eq!(moved, Node::Tab(built));
     assert_eq!(draft.tabs[built].name, name);
-    assert_eq!(draft.move_to_slot(b, Node::Tab(0)), Err(Refused::BuiltIn));
+    let first = draft
+        .move_to_slot(b, Node::Tab(0))
+        .expect("before the first");
+    assert_eq!(first, Node::Tab(0));
     let end = draft
         .move_to_slot(moved, Node::Tab(draft.tabs.len()))
         .expect("to the end");
     assert_eq!(end, Node::Tab(draft.tabs.len() - 1));
+}
+
+#[test]
+fn a_reordered_ribbon_is_written_as_an_order_and_read_back_the_same() {
+    let mut draft = fresh();
+    assert!(draft.to_file().order.is_empty());
+    let first = draft.tabs[0].name.clone();
+    let second = draft.tabs[1].name.clone();
+    draft
+        .move_to_slot(Node::Tab(1), Node::Tab(0))
+        .expect("moved");
+    assert!(draft.is_changed());
+    let file = draft.to_file();
+    assert_eq!(file.order[0], second);
+    assert_eq!(file.order[1], first);
+    let (ribbon, overlay, problems) = made(&draft);
+    assert!(problems.is_empty(), "{problems:?}");
+    assert_eq!(ribbon.tabs[0].title, second);
+    assert_eq!(ribbon.tabs[1].title, first);
+    let again = Draft::new(&overlay, &crate::ribbon_def::declared_normal());
+    assert_eq!(again.to_file(), file);
+    draft
+        .move_to_slot(Node::Tab(0), Node::Tab(2))
+        .expect("moved back");
+    assert!(draft.is_default());
 }
 
 #[test]

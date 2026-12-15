@@ -22,6 +22,10 @@ pub struct File {
     pub hide: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tab: Vec<TabSpec>,
+    /// The order of the tabs, by name, built-in or new: the listed ones first
+    /// in this order, and any other after the tab that came before it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<String>,
 }
 
 /// A tab that is made, or a built-in tab whose panels the file lays out.

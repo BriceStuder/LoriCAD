@@ -39,6 +39,7 @@ fn text_of(name: &str) -> String {
     };
     let file = File {
         format: FORMAT,
+        order: Vec::new(),
         tab: vec![spec],
         ..Default::default()
     };
@@ -262,4 +263,41 @@ fn a_file_naming_too_much_is_not_used() {
         overlay.apply(declared_normal()).tabs,
         declared_normal().tabs
     );
+}
+
+#[test]
+fn the_order_puts_the_listed_tabs_first_and_each_other_after_the_one_before_it() {
+    let built = declared_normal();
+    let names: Vec<&str> = built
+        .tabs
+        .iter()
+        .filter(|t| !t.contextual)
+        .map(|t| t.title)
+        .collect();
+    assert!(names.len() >= 4);
+    let (last, first) = (names[names.len() - 1], names[0]);
+    let text = format!("format = 1\norder = [\"{last}\", \"No Such Tab\", \"{first}\"]\n");
+    let (overlay, problems) = parse(&text);
+    assert!(problems.is_empty(), "{problems:?}");
+    let ribbon = overlay.apply_unfitted(declared_normal());
+    let now: Vec<&str> = ribbon
+        .tabs
+        .iter()
+        .filter(|t| !t.contextual)
+        .map(|t| t.title)
+        .collect();
+    assert_eq!(now.len(), names.len());
+    assert_eq!(now[0], last);
+    assert_eq!(now[1], first);
+    // What the file does not list follows the tab that came before it.
+    assert_eq!(&now[2..], &names[1..names.len() - 1]);
+}
+
+#[test]
+fn an_order_with_bad_names_is_cleaned_and_said() {
+    let long = "x".repeat(30);
+    let text = format!("format = 1\norder = [\"Home\", \"Home\", \"{long}\"]\n");
+    let (overlay, problems) = parse(&text);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(overlay.file.order, ["Home"]);
 }

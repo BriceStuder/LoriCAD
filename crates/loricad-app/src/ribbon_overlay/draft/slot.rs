@@ -125,16 +125,13 @@ impl Draft {
         moved
     }
 
-    /// The user's tabs go in any place after the built-in ones.
+    /// A tab goes to the place between tabs `slot` is.
     fn move_tab_to(&mut self, from: usize, slot: Node) -> Result<Node, Refused> {
         let Node::Tab(at) = slot else {
             return Err(Refused::NoRoom);
         };
-        let built_in = |draft: &Draft, i: usize| draft.is_built_in(&draft.tabs[i].name);
-        let first_free = (0..self.tabs.len()).rev().find(|i| built_in(self, *i));
-        let first_free = first_free.map_or(0, |i| i + 1);
-        if from >= self.tabs.len() || built_in(self, from) || at < first_free {
-            return Err(Refused::BuiltIn);
+        if from >= self.tabs.len() {
+            return Err(Refused::NoRoom);
         }
         let at = at.min(self.tabs.len());
         let tab = self.tabs.remove(from);
