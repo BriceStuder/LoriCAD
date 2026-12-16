@@ -195,34 +195,15 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
             out.line(pt, along(anchor, dir, width / 2.0 + g));
         }
     } else if !text_in && !free {
-        // From the circle out to the text, with a landing for horizontal text.
-        let stop = |toward: Point| {
-            let dir = unit(sub(toward, pt)).unwrap_or(u);
-            along(centre, dir, -(width / 2.0 + g))
-        };
-        if horizontal {
-            let dx = sx(centre.x - pt.x);
-            let edge = Point::new(centre.x - dx * (width / 2.0 + g), centre.y);
-            if dim.text_pos.is_some() {
-                // The line goes on from the circle as the dimension line,
-                // then turns along the text, as in AutoCAD.
-                match knee(c, u, r, centre.y, edge.x, dx) {
-                    Some(k) => out.polyline(vec![pt, k, edge]),
-                    None => out.line(pt, edge),
-                }
-            } else {
-                out.polyline(vec![pt, Point::new(edge.x - dx * size, edge.y), edge]);
-            }
-        } else {
-            out.line(
-                pt,
-                if dim.text_pos.is_some() {
-                    stop(centre)
-                } else {
-                    along(c, u, r + leader)
-                },
-            );
-        }
+        let circle = (c, u, r, pt);
+        text_line(
+            &mut out,
+            dim,
+            circle,
+            centre,
+            width / 2.0 + g,
+            (horizontal, size, leader),
+        );
     }
     if has_text {
         out.words(&s, &contents, below.as_deref(), width, centre, text_angle);
@@ -232,6 +213,42 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
         text_centre: centre,
         text_lift,
     })
+}
+
+/// The line from the circle out to the text that stands outside it, with a
+/// landing for horizontal text. `circle` is its centre, the unit direction to
+/// the point dimensioned, its radius and that point; `half` is half the text's
+/// width and its gap; `tail` says whether the text is horizontal, the
+/// arrowhead's size and the length of the line outside.
+fn text_line(
+    out: &mut Sketch,
+    dim: &Dimension,
+    circle: (Point, (f64, f64), f64, Point),
+    centre: Point,
+    half: f64,
+    tail: (bool, f64, f64),
+) {
+    let (c, u, r, pt) = circle;
+    let (horizontal, size, leader) = tail;
+    if horizontal {
+        let dx = if centre.x < pt.x { -1.0 } else { 1.0 };
+        let edge = Point::new(centre.x - dx * half, centre.y);
+        if dim.text_pos.is_some() {
+            // The line goes on from the circle as the dimension line, then
+            // turns along the text, as in AutoCAD.
+            match knee(c, u, r, centre.y, edge.x, dx) {
+                Some(k) => out.polyline(vec![pt, k, edge]),
+                None => out.line(pt, edge),
+            }
+        } else {
+            out.polyline(vec![pt, Point::new(edge.x - dx * size, edge.y), edge]);
+        }
+    } else if dim.text_pos.is_some() {
+        let dir = unit(sub(centre, pt)).unwrap_or(u);
+        out.line(pt, along(centre, dir, -half));
+    } else {
+        out.line(pt, along(c, u, r + leader));
+    }
 }
 
 /// Where the line from the circle along `u` meets the row of the text at
