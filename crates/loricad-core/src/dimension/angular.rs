@@ -8,7 +8,7 @@ use std::f64::consts::{PI, TAU};
 
 use super::arc_length::{draw, Layout};
 use super::sketch::{dist, sub};
-use super::{Arrow, Built, DimKind, Dimension};
+use super::{Built, DimKind, Dimension};
 use crate::Point;
 
 /// An angle swept counter-clockwise from `start`.
@@ -131,11 +131,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
             r1.max(r2)
         }
     };
-    let size = if dim.style.arrow == Arrow::None {
-        0.0
-    } else {
-        dim.style.arrow_size * dim.style.scale
-    };
+    let size = dim.style.arrow_room() * dim.style.scale;
     let reach = r1.max(r2);
     let on_arc = dist(*vertex, *arc_point);
     draw(

@@ -7,8 +7,20 @@ use super::font;
 use super::sketch::{
     along, direction, dist, outside_box, readable, sub, unit, words_width, Sketch,
 };
-use super::{Arrow, Built, DimKind, Dimension};
+use super::{Arrow, Built, DimKind, DimStyle, Dimension};
 use crate::Point;
+
+/// The arrowheads at the far end of the line and at the point on the circle,
+/// and the length they take. In AutoCAD the point has the second one, on a
+/// radius too, which has no other.
+fn arrowheads(dim: &Dimension, s: &DimStyle) -> ([Arrow; 2], f64) {
+    let [first, second] = s.arrows();
+    match &dim.kind {
+        DimKind::Radial { diameter: true, .. } => ([first, second], s.arrow_room()),
+        _ if second == Arrow::None => ([Arrow::None; 2], 0.0),
+        _ => ([Arrow::None, second], s.arrow_size),
+    }
+}
 
 pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let DimKind::Radial {
@@ -30,11 +42,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let s = dim.style.resolved();
     let label = dim.label();
     let (h, g) = (s.text_height, s.text_gap);
-    let size = if s.arrow == Arrow::None {
-        0.0
-    } else {
-        s.arrow_size
-    };
+    let ([at_far, at_point], size) = arrowheads(dim, &s);
     // Words after AutoCAD's `\X` go below the line, the rest above it.
     let (contents, below) = dim.contents_parts();
     let width = words_width(&contents, below.as_deref(), h);
@@ -116,10 +124,8 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let text_angle = dim.text_angle.unwrap_or(text_angle);
     let mut out = Sketch::default();
     // Arrows touch the circle from inside.
-    out.arrow(s.arrow, pt, (-u.0, -u.1), size);
-    if *diameter {
-        out.arrow(s.arrow, far, u, size);
-    }
+    out.arrow(at_point, pt, (-u.0, -u.1), size);
+    out.arrow(at_far, far, u, size);
     // Centre mark.
     // Text centred on a diameter would sit on top of the mark.
     if !(*diameter && text_in && has_text && dim.text_pos.is_none()) {
@@ -204,11 +210,7 @@ fn landing_reach(dim: &Dimension) -> Option<f64> {
     if !s.outside_horizontal {
         return None;
     }
-    let size = if s.arrow == Arrow::None {
-        0.0
-    } else {
-        s.arrow_size
-    };
+    let (_, size) = arrowheads(dim, &s);
     let (above, below) = dim.contents_parts();
     let width = below
         .iter()
@@ -277,7 +279,7 @@ pub(super) fn text_moved(dim: &Dimension, to: Point) -> Option<Dimension> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{DimStyle, Entity};
+    use crate::Entity;
 
     fn p(x: f64, y: f64) -> Point {
         Point::new(x, y)
@@ -288,6 +290,36 @@ mod tests {
             Entity::Line { start, end } => f(start, end),
             _ => false,
         })
+    }
+
+    #[test]
+    fn the_point_on_the_circle_has_the_second_arrowhead() {
+        type Make = fn(Point, Point, &DimStyle) -> Dimension;
+        // Where the filled arrowheads, tapering to their tip, have it.
+        let tips_of = |make: Make, arrow, arrow2| -> Vec<f64> {
+            let style = DimStyle {
+                arrow,
+                arrow2,
+                ..DimStyle::default()
+            };
+            let d = make(p(0.0, 0.0), p(50.0, 0.0), &style);
+            let tip = |e: Entity| match e {
+                Entity::Polyline { points, widths, .. } if !widths.is_empty() => {
+                    points.last().map(|p| p.x)
+                }
+                _ => None,
+            };
+            d.picture().into_iter().filter_map(tip).collect()
+        };
+        let tips = |arrow, arrow2| tips_of(Dimension::diameter, arrow, arrow2);
+        let far: Vec<f64> = tips(Arrow::Closed, Some(Arrow::None));
+        assert!(far.len() == 1 && (far[0] + 50.0).abs() < 1e-9, "{far:?}");
+        let near: Vec<f64> = tips(Arrow::None, Some(Arrow::Closed));
+        assert!(near.len() == 1 && (near[0] - 50.0).abs() < 1e-9, "{near:?}");
+        assert_eq!(tips(Arrow::Closed, None).len(), 2);
+        let radius = |arrow, arrow2| tips_of(Dimension::radius, arrow, arrow2).len();
+        assert_eq!(radius(Arrow::Closed, Some(Arrow::None)), 0);
+        assert_eq!(radius(Arrow::None, Some(Arrow::Closed)), 1);
     }
 
     #[test]
