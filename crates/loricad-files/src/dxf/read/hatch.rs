@@ -388,7 +388,17 @@ fn read(record: &Record, budget: &mut usize) -> Result<HatchEntity, Fail> {
 impl Importer {
     pub(super) fn hatch(&mut self, record: &Record) {
         match read(record, &mut self.hatch_budget) {
-            Ok(h) => {
+            Ok(mut h) => {
+                // An R2000 file keeps a gradient beside a solid hatch.
+                let kept = super::clips::extension_dictionary(record)
+                    .and_then(|dictionary| self.gradients.get(&dictionary));
+                if let (HatchFill::Solid, Some(gradient)) = (&h.fill, kept) {
+                    let solid =
+                        std::mem::replace(&mut h.fill, HatchFill::Gradient(gradient.clone()));
+                    if h.validate().is_err() {
+                        h.fill = solid;
+                    }
+                }
                 // Block definitions do not resolve source handles as drawing objects.
                 let h = if self.reading_block() {
                     h.detached()

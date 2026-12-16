@@ -55,6 +55,16 @@ pub(super) fn handles(document: &Document, h: &mut Handles) -> Vec<(EntityId, Cl
         .collect()
 }
 
+/// Name the extension dictionary of a clipped reference, right after its
+/// handle: AutoCAD refuses the file if it comes later in the entity.
+pub(super) fn extension(out: &mut Out, ids: &Ids, id: EntityId, kind: &str) {
+    if let Some(handles) = ids.clip_handles(id).filter(|_| kind == "INSERT") {
+        out.pair(102, "{ACAD_XDICTIONARY");
+        out.pair(360, hex(handles.dictionary));
+        out.pair(102, "}");
+    }
+}
+
 /// The extension dictionary, `ACAD_FILTER` dictionary and `SPATIAL_FILTER` of
 /// one clipped reference.
 pub(super) fn objects(out: &mut Out, handles: &ClipHandles, clip: &XrefClip) {
@@ -63,9 +73,10 @@ pub(super) fn objects(out: &mut Out, handles: &ClipHandles, clip: &XrefClip) {
         out.pair(5, hex(handle));
         out.pair(330, hex(owner));
         out.pair(100, "AcDbDictionary");
+        out.pair(280, 1);
         out.pair(281, 1);
         out.pair(3, name);
-        out.pair(350, hex(target));
+        out.pair(360, hex(target));
     };
     dictionary(
         out,

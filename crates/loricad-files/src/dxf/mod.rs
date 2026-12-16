@@ -10,6 +10,7 @@ mod caret;
 mod ccs;
 mod dimensions;
 pub(crate) mod dimstyle_codec;
+mod gradient_record;
 mod header;
 #[cfg(test)]
 mod linetype_tests;
