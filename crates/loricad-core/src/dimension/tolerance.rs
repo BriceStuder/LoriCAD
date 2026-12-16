@@ -201,7 +201,7 @@ mod tests {
                 ..DimStyle::default()
             },
         );
-        assert_eq!(angular.label(), "90", "angles have no alternate");
+        assert_eq!(angular.label(), "90°", "angles have no alternate");
     }
 
     #[test]

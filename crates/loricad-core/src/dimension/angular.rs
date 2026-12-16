@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn the_text_reads_in_degrees() {
-        assert_eq!(angular(p(7.0, 7.0), false).label(), "90");
+        assert_eq!(angular(p(7.0, 7.0), false).label(), "90°");
         let precise = Dimension::angular(
             p(0.0, 0.0),
             p(10.0, 0.0),
@@ -225,7 +225,21 @@ mod tests {
                 ..DimStyle::default()
             },
         );
-        assert_eq!(precise.label(), "45.00");
+        assert_eq!(precise.label(), "45.00°");
+    }
+
+    #[test]
+    fn degrees_have_their_sign_and_the_other_units_their_letter() {
+        use crate::units::AngleFormat;
+        let text = |angle_format, angle_precision| {
+            let mut d = angular(p(7.0, 7.0), false);
+            (d.style.angle_format, d.style.angle_precision) = (angle_format, angle_precision);
+            d.label()
+        };
+        assert_eq!(text(AngleFormat::DecimalDegrees, 1), "90.0°");
+        assert_eq!(text(AngleFormat::DegreesMinutesSeconds, 2), "90°00'00\"");
+        assert_eq!(text(AngleFormat::Gradians, 0), "100g");
+        assert_eq!(text(AngleFormat::Radians, 2), "1.57r");
     }
 
     #[test]
