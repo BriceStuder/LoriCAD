@@ -52,6 +52,8 @@ pub(super) struct Notes {
     /// Text whose values make none.
     pub bad_text: usize,
     pub bad_hatches: usize,
+    /// Dimensions whose points measure nothing.
+    pub bad_dimensions: usize,
     /// Circles, arcs and ellipses whose plane is seen edge-on from above.
     pub edge_on: usize,
 }
@@ -64,6 +66,7 @@ impl Notes {
             Refused::FitSpline => self.fit_splines += 1,
             Refused::Text => self.bad_text += 1,
             Refused::Hatch => self.bad_hatches += 1,
+            Refused::Dimension => self.bad_dimensions += 1,
             Refused::EdgeOn => self.edge_on += 1,
         }
     }
@@ -174,6 +177,12 @@ pub(super) fn conversion_words(notes: &Notes) -> Vec<String> {
         out.push(format!(
             "Skipped {} with invalid hatch geometry or pattern data.",
             plural(notes.bad_hatches as u64, "hatch object")
+        ));
+    }
+    if notes.bad_dimensions > 0 {
+        out.push(format!(
+            "Skipped {} whose points measure nothing.",
+            plural(notes.bad_dimensions as u64, "dimension")
         ));
     }
     if notes.bad_text > 0 {

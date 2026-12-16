@@ -36,6 +36,7 @@ pub(crate) enum Stored {
     Attrib(AttribData),
     Attdef(AttribData),
     MText(MTextData),
+    Dimension(Box<crate::dimension::DimensionData>),
 }
 
 /// What an entity says about its look, before handles are resolved.
@@ -63,6 +64,8 @@ pub(crate) struct Pass {
     pub(crate) blocks: BTreeMap<DwgHandle, BlockData>,
     pub(crate) styles: BTreeMap<DwgHandle, DwgTextStyle>,
     pub(crate) dim_styles: BTreeMap<DwgHandle, crate::dimstyle::DimStyleData>,
+    /// How many dimension styles did not read.
+    pub(crate) unread_dim_styles: u64,
     pub(crate) records: BTreeMap<DwgHandle, Record>,
     pub(crate) groups: BTreeMap<DwgHandle, crate::DwgGroup>,
     pub(crate) group_names: BTreeMap<DwgHandle, String>,

@@ -5,14 +5,13 @@
 //!
 //! Linear and aligned, radius, diameter, angular (from three points and from
 //! two lines) and ordinate dimensions are read, and a large radial dimension
-//! as a jogged radius. `ARC_DIMENSION` and the others are skipped by name.
+//! as a jogged radius (`dimension_import`, shared with the DWG reader).
+//! `ARC_DIMENSION` and the others are skipped by name.
 
-use std::f64::consts::TAU;
-
-use loricad_core::dimension::lines_angle_points;
-use loricad_core::{DimStyle, DimText, Dimension, Entity, Point};
+use loricad_core::{DimStyle, Dimension, Entity};
 
 use super::{decode, Group, Importer, Record};
+use crate::dimension_import::Parts;
 use crate::dxf::dimstyle_codec::{apply, finish, install, Value};
 
 /// The dimension styles of the file's table, in its order.
@@ -139,74 +138,31 @@ impl Importer {
             .groups
             .iter()
             .any(|g| g.code == 100 && g.value == "AcDbRadialDimensionLarge");
-        let mut dimension = match flags & 15 {
-            0 | 1 => {
-                let (p1, p2, line_point) = (at(13)?, at(14)?, at(10)?);
-                let aligned = flags & 15 == 1;
-                let line = if aligned {
-                    (p2.y - p1.y).atan2(p2.x - p1.x)
-                } else {
-                    degrees(record, 50).unwrap_or(0.0)
-                };
-                let mut d = if aligned {
-                    Dimension::aligned(p1, p2, line_point, &style)
-                } else {
-                    Dimension::linear(p1, p2, line_point, line, &style)
-                };
-                if let (Some(slant), loricad_core::DimKind::Linear { oblique, .. }) =
-                    (degrees(record, 52), &mut d.kind)
-                {
-                    if (slant - std::f64::consts::FRAC_PI_2).abs() > 1e-9 {
-                        *oblique = Some((line + slant).rem_euclid(TAU));
-                    }
-                }
-                d
-            }
-            2 => {
-                let first = (at(13)?, at(14)?);
-                let second = (at(15)?, at(10)?);
-                let (vertex, p1, p2) = lines_angle_points(first, second)?;
-                Dimension::angular(vertex, p1, p2, at(16)?, true, &style)
-            }
-            5 => Dimension::angular(at(15)?, at(13)?, at(14)?, at(10)?, false, &style),
-            3 => {
-                let (far, chord) = (at(10)?, at(15)?);
-                let centre = Point::new((far.x + chord.x) / 2.0, (far.y + chord.y) / 2.0);
-                Dimension::diameter(centre, chord, &style)
-            }
-            4 if large => Dimension::jogged(at(10)?, at(13)?, at(14)?, at(15)?, &style),
-            4 => Dimension::radius(at(10)?, at(15)?, &style),
-            6 => {
-                // Measured from the UCS origin (10), its X axis turned by
-                // the negative of the horizontal direction (51).
-                let turn = -degrees(record, 51).unwrap_or(0.0);
-                let frame = loricad_core::Ccs::new(at(10).unwrap_or_default(), turn);
-                Dimension::ordinate_in(frame, at(13)?, at(14)?, flags & 64 != 0, &style)
-            }
-            _ => return None,
-        };
-        if let loricad_core::DimKind::Radial {
-            leader_length,
-            jog: None,
-            ..
-        } = &mut dimension.kind
-        {
-            if let Some(length) = record.number(40).filter(|l| *l >= 0.0) {
-                *leader_length = length;
-            }
+        Parts {
+            kind: flags & 15,
+            large,
+            x_datum: flags & 64 != 0,
+            p10: at(10),
+            p13: at(13),
+            p14: at(14),
+            p15: at(15),
+            p16: at(16),
+            rotation: degrees(record, 50).unwrap_or(0.0),
+            oblique: degrees(record, 52),
+            horizontal: degrees(record, 51).unwrap_or(0.0),
+            leader_length: record.number(40),
+            text: record.text(1).map(decode).unwrap_or_default(),
+            text_position: at(11).filter(|_| flags & 128 != 0),
+            text_angle: degrees(record, 53),
         }
-        dimension.text = DimText::from_entry(&record.text(1).map(decode).unwrap_or_default());
-        if flags & 128 != 0 {
-            dimension.text_pos = at(11);
-        }
-        dimension.text_angle = degrees(record, 53);
-        Some(dimension)
+        .build(&style)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use loricad_core::DimText;
 
     fn group(code: i32, value: &str) -> Group {
         Group {
