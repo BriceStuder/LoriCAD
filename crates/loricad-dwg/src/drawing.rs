@@ -130,7 +130,9 @@ fn decode(
         return Ok(());
     };
     let s = &mut *v.streams;
-    if crate::dimension::store(s, v.handle, kind, (common, refs), limits, pass) {
+    if crate::dimension::store(s, v.handle, kind, (common, refs), limits, pass)
+        || crate::viewport::store(s, kind, (common, refs), limits, pass)
+    {
         return Ok(());
     }
     let stored = match kind {
@@ -274,6 +276,7 @@ fn shape_of(record: &Record, pass: &Pass, report: &mut ImportReport) -> Result<S
         Stored::Attdef(d) => attrib::definition(d, report),
         Stored::MText(d) => text::mtext(d, report),
         Stored::Dimension(d) => crate::dimension::dimension(d, pass, report),
+        Stored::Viewport(d) => crate::viewport::viewport(d, pass),
         Stored::Insert(d) => match d.block.and_then(|h| Some((h, pass.blocks.get(&h)?))) {
             Some((h, b)) if anonymous::is_importable(b) => {
                 let mut shape = shapes::insert(d, h, report)?;
@@ -389,7 +392,7 @@ impl Drawing {
             .ok_or_else(|| DwgError::new(DwgErrorKind::InvalidObject, DwgStage::Header))?;
 
         let entities = entities_of(&model.entities, &pass, &mut report)?;
-        let layouts = layouts::collect(&pass, model, &mut report)?;
+        let layouts = layouts::collect(&pass, model, db.header.paper_limits, &mut report)?;
         let mut blocks = Vec::new();
         let xrefs = defs::collect(&pass, &mut report);
         let roots = std::iter::once(&model.entities).chain(
@@ -464,7 +467,7 @@ mod tests {
         }
     }
 
-    fn pass() -> Pass {
+    pub(super) fn pass() -> Pass {
         let mut pass = Pass::default();
         let color = TableColor {
             index: 0,
@@ -488,7 +491,7 @@ mod tests {
         pass
     }
 
-    fn look() -> Look {
+    pub(super) fn look() -> Look {
         Look {
             layer: Some(LAYER),
             color_index: 256,

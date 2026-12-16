@@ -56,7 +56,12 @@ pub struct DwgHeader {
     pub handle_seed: DwgHandle,
     /// Model space's current UCS: `UCSORG`, `UCSXDIR` and `UCSYDIR`, in WCS.
     pub model_ucs: [[f64; 3]; 3],
+    /// `PLIMMIN` and `PLIMMAX`: the corners of the paper space's limits.
+    pub paper_limits: [[f64; 2]; 2],
 }
+
+/// A space's UCS (origin, X and Y directions) and the corners of its limits.
+type SpaceSettings = ([[f64; 3]; 3], [[f64; 2]; 2]);
 
 /// Before R2007 the header is one stream: text and handles sit among the data.
 struct Streams<'a, 'b> {
@@ -139,15 +144,14 @@ impl Streams<'_, '_> {
     }
 
     /// The nine point and view settings that repeat for model and paper space.
-    /// Returns the space's UCS: its origin and X and Y directions.
-    fn space_settings(&mut self, paper: bool) -> Result<[[f64; 3]; 3], DwgError> {
+    /// Returns the space's UCS (its origin and X and Y directions) and limits.
+    fn space_settings(&mut self, paper: bool) -> Result<SpaceSettings, DwgError> {
         let r14 = self.format.version < DwgVersion::R2000;
         if paper && !r14 {
             self.bds(1)?; // PSVPSCALE
         }
         self.bds(3 * 3)?; // INSBASE, EXTMIN, EXTMAX
-        self.data.rd2()?; // LIMMIN
-        self.data.rd2()?; // LIMMAX
+        let limits = [self.data.rd2()?, self.data.rd2()?]; // LIMMIN, LIMMAX
         self.bds(1)?; // ELEVATION
         let mut ucs = [[0.0; 3]; 3]; // UCSORG, UCSXDIR, UCSYDIR
         for value in ucs.iter_mut().flatten() {
@@ -155,13 +159,13 @@ impl Streams<'_, '_> {
         }
         self.handles(1)?; // UCSNAME
         if r14 {
-            return Ok(ucs);
+            return Ok((ucs, limits));
         }
         self.handles(1)?; // (P)UCSORTHOREF
         self.shorts(1)?; // (P)UCSORTHOVIEW
         self.handles(1)?; // (P)UCSBASE
         self.bds(6 * 3)?; // the six orthographic origins
-        Ok(ucs)
+        Ok((ucs, limits))
     }
 }
 
@@ -251,8 +255,8 @@ pub(crate) fn parse_header(
     let current_layer = s.handle()?;
     s.handles(2 + usize::from(since_2007))?; // TEXTSTYLE, CELTYPE, CMATERIAL
     s.handles(2)?; // DIMSTYLE, CMLSTYLE
-    s.space_settings(true)?;
-    let model_ucs = s.space_settings(false)?;
+    let (_, paper_limits) = s.space_settings(true)?;
+    let (model_ucs, _) = s.space_settings(false)?;
     if r14 {
         read_r14_dim_vars(&mut s)?;
     } else {
@@ -303,6 +307,7 @@ pub(crate) fn parse_header(
         named_objects,
         handle_seed,
         model_ucs,
+        paper_limits,
     })
 }
 

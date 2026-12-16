@@ -34,6 +34,7 @@ pub struct DwgAttribute {
 pub enum Shape {
     Hatch(Box<crate::hatch::DwgHatch>),
     Dimension(Box<crate::dimension::DwgDimension>),
+    Viewport(Box<crate::viewport::DwgViewport>),
     Point {
         at: [f64; 2],
     },

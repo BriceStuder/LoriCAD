@@ -21,6 +21,7 @@ use crate::FileError;
 mod header;
 mod layouts;
 mod splines;
+mod viewports;
 mod xrefs;
 
 use splines::{fit_spline, spline};
@@ -65,6 +66,8 @@ pub(super) enum Refused {
     Hatch,
     /// A dimension whose points measure nothing.
     Dimension,
+    /// A viewport that does not look straight down on the model.
+    View,
     /// A circle, arc or ellipse in a plane seen edge-on from above, which has
     /// no shape there.
     EdgeOn,
@@ -102,6 +105,8 @@ fn item_with(
         Shape::Dimension(d) => Entity::Dimension(Box::new(
             super::dimension::dimension(d, dim_styles, styles).ok_or(Refused::Dimension)?,
         )),
+        // Only a sheet has them (see `viewports`).
+        Shape::Viewport(_) => return Err(Refused::View),
         Shape::Face { corners, hidden } => {
             loricad_core::face::plan_outline(*corners, *hidden).ok_or(Refused::EdgeOn)?
         }

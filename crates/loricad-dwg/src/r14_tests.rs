@@ -165,10 +165,10 @@ fn r14_header() -> Vec<u8> {
     (0..4).for_each(|_| {
         d.handle(5, 0);
     });
-    for _ in 0..2 {
+    for limits in [[420.0, 297.0], [12.0, 9.0]] {
         // The space settings, without R2000's orthographic UCS.
         bds(&mut d, 9);
-        d.rd2([0.0; 2]).rd2([0.0; 2]);
+        d.rd2([0.0; 2]).rd2(limits);
         bds(&mut d, 1 + 9);
         d.handle(5, 0);
     }
@@ -220,6 +220,7 @@ fn the_header_keeps_r14_variables_and_lacks_r2000_ones() {
     assert_eq!(header.named_objects, Some(DwgHandle(0x0C)));
     assert_eq!(header.model_space, Some(DwgHandle(0x1F)));
     assert_eq!(header.paper_space, Some(DwgHandle(0x1B)));
+    assert_eq!(header.paper_limits, [[0.0; 2], [420.0, 297.0]]);
     assert_eq!(header.insert_units, 0, "R14 has no INSUNITS");
     // Read as R2000, the same bytes do not end where the variables do.
     let r2000 = Format {

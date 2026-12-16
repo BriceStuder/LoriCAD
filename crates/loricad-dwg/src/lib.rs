@@ -27,8 +27,8 @@
 //!   MTEXT, with the style table) and dimensions (with theirs, and what one
 //!   dimension changes in its style) are read,
 //!   and so are the anonymous blocks a reference places (as ordinary
-//!   blocks); the layouts come with what is on their sheets, except
-//!   viewports, which are counted with the rest, not read.
+//!   blocks); the layouts come with what is on their sheets, their
+//!   viewports included.
 
 mod anonymous;
 mod attrib;
@@ -94,6 +94,7 @@ mod testkit;
 mod text;
 mod types;
 mod version;
+mod viewport;
 
 pub use classes::{ClassRecord, ClassRegistry};
 pub use container::{section_names, Container};
@@ -119,5 +120,6 @@ pub use tables::DwgLinetypeDef;
 pub use text::DwgTextStyle;
 pub use types::{FixedType, ObjectKind};
 pub use version::DwgVersion;
+pub use viewport::DwgViewport;
 
 pub(crate) use container::check_cancelled;
