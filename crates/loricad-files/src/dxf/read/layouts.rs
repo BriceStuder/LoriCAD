@@ -15,6 +15,7 @@ use loricad_core::{Document, Entity, EntityId, Layout, LayoutId, Point, Viewport
 use super::{decode, Importer, Record};
 
 mod plot_settings;
+mod plot_window;
 
 /// Where an entity belongs.
 pub(super) enum Space {
