@@ -12,6 +12,7 @@
 //! reported as a [`LayoutIssue`] rather than dropped without a word.
 
 mod alignment;
+mod decorate;
 mod items;
 mod lines;
 mod spacing;
@@ -109,6 +110,10 @@ pub struct LaidOutLine {
     pub baseline: f64,
     /// The tallest text on the line.
     pub height: f64,
+    /// How far stacks reach above the baseline (0 without one), and below it
+    /// to the baseline of their lower part.
+    pub stack_up: f64,
+    pub stack_down: f64,
     /// Its caret stops, left to right, in [`TextLayout::carets`].
     pub carets: Range<usize>,
     /// Where the visible text ends (trailing spaces excluded).

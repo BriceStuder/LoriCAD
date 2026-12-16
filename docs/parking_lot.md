@@ -67,6 +67,8 @@ Built: the pure core, the Hunspell engine with en-US and en-GB, `SPELL` with its
 
 ## Dimensions
 
+Tolerances and stacked text: the proportions were measured on deviations at the bottom and in the middle (`DIMTOLJ` 0 and 1) and on a fraction with a bar that AutoCAD drew. Not compared with AutoCAD: the top position, slanted fractions (`#`), limits, and how far a stack pushes lines apart. A symmetrical tolerance smaller than the text stays on its baseline whatever `DIMTOLJ` says, and `\A` moves stacks only, not smaller plain text.
+
 In the order to take them (worked out 23-10-2026):
 
 1. DWG dimensions (read with their styles and, since 16-12-2026, with what one dimension changes in its style): `ARC_DIMENSION` and `LARGE_RADIAL_DIMENSION` in DWG are skipped and counted. Checks still owed: one with slanted extension lines and one with a -Z extrusion in a DWG AutoCAD saved (unit tests only); and R14's own `DIMFIT` and `DIMUNIT` among the changes on one dimension, which none of my drawings has. A style of a file saved in a format before 2007 comes in without its fixed extension lines and text background, which such a record has no room for. A DXF AutoCAD saves as R12 names no style on any dimension, so they come in with the stock style and only what each changes; R14's `DIMFIT` and `DIMUNIT` (287, 270) are read from a DWG, not a DXF. Separately, DXF writer fixes: write code 42 (the measurement) and bit 32 of 70, as AutoCAD does; and write the arrowheads as blocks (342 to 344), as open arrowheads, none, and a second one that differs are lost on saving today.
