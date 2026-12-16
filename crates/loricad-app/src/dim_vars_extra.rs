@@ -76,6 +76,13 @@ pub fn variables() -> Vec<SysVar<AppState>> {
             |s, v| change(s, |d| d.tol_scale = real(v)),
         ),
         SysVar::int(
+            "DIMTOLJ",
+            key!("Vertical position of stacked tolerances: 0 bottom, 1 middle, 2 top"),
+            (0, 2),
+            |s| Value::Int(i64::from(s.dim_style().tol_just)),
+            |s, v| change(s, |d| d.tol_just = int(v) as u8),
+        ),
+        SysVar::int(
             "DIMALT",
             key!("Show the measurement in alternate units too: 0 off, 1 on"),
             (0, 1),

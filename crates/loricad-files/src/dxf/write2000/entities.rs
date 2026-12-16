@@ -71,7 +71,7 @@ fn write_viewport(
         .unwrap_or(0);
     let id = i32::try_from(place + 2).unwrap_or(2);
     let status = if v.on { id } else { 0 };
-    let flags = if v.locked { 0x4000 } else { 0 };
+    let flags = if v.locked { 0x4000 } else { 0 } | if v.on { 0 } else { 0x2_0000 };
     // A clipped viewport's rectangle is its outline's box, as in AutoCAD.
     match ids.outlines.viewports.get(&object.id) {
         Some(&(_, outline)) => {
@@ -174,6 +174,7 @@ pub(super) fn entity_head(
         })
         .unwrap_or_else(|| h.next());
     out.pair(5, hex(handle));
+    super::clip::extension(out, ids, id, kind);
     let shapes = drawing_object
         .then(|| ids.outlines.objects.get(&id).map(|o| o.1))
         .flatten();
@@ -260,7 +261,7 @@ pub(super) fn write_object(
         }
         Entity::MText(text) => {
             head(out, h, "MTEXT");
-            super::text::mtext(out, document, text)?;
+            super::text::mtext(out, ids.version, document, text)?;
         }
         Entity::Text(text) => {
             head(out, h, "TEXT");
@@ -268,7 +269,7 @@ pub(super) fn write_object(
         }
         Entity::Hatch(hatch) => {
             head(out, h, "HATCH");
-            super::hatch::hatch(out, hatch)?;
+            super::hatch::hatch(out, ids.version, hatch)?;
         }
         Entity::Xline { origin, direction } | Entity::Ray { origin, direction } => {
             let ray = matches!(object.entity, Entity::Ray { .. });

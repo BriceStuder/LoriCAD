@@ -33,6 +33,7 @@ mod table;
 mod table_style;
 mod tables;
 mod text;
+mod version;
 
 use super::block_file::BlockExtras;
 use entities::{write_object, write_viewports};
@@ -59,6 +60,7 @@ pub(super) fn hex(handle: u32) -> String {
 
 /// The handles that other objects refer to, made before anything is written.
 struct Ids {
+    version: version::Version,
     model_record: u32,
     model_layout: u32,
     /// Per layout, in tab order.
@@ -140,6 +142,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     let mut h = Handles(0x0F);
     let has_tables = table::count(document) > 0;
     let mut ids = Ids {
+        version: version::Version::of(document),
         model_record: h.next(),
         model_layout: h.next(),
         records: layouts.iter().map(|_| h.next()).collect(),
@@ -206,13 +209,17 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
         .iter()
         .filter(|o| matches!(o.entity, loricad_core::Entity::MLeader(_)))
         .count();
-    let classes = classes::section(&classes::Counts {
-        layouts: layouts.len() + 1,
-        mleader_styles: document.mleader_styles().len(),
-        multileaders,
-        tables: table::count(document),
-        table_styles: ids.table_styles.len(),
-    });
+    let classes = classes::section(
+        ids.version,
+        &classes::Counts {
+            layouts: layouts.len() + 1,
+            mleader_styles: document.mleader_styles().len(),
+            multileaders,
+            tables: table::count(document),
+            table_styles: ids.table_styles.len(),
+            clips: ids.clips.len(),
+        },
+    );
 
     let mut tables = Out::new();
     write_tables(&mut tables, &mut h, &ids, document, &linetypes);
@@ -309,19 +316,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     let mut out = Out::new();
     out.section("HEADER");
     out.pair(9, "$ACADVER");
-    // Multileaders need AutoCAD 2008's file (AC1021); a clip frame is a short
-    // (0/1/2) only from R2010 (AC1024), which also holds multileaders.
-    let has_clips = document.xrefs().iter().any(|xref| xref.clip.is_some());
-    out.pair(
-        1,
-        if has_clips {
-            "AC1024"
-        } else if leaders || has_tables {
-            "AC1021"
-        } else {
-            "AC1015"
-        },
-    );
+    out.pair(1, ids.version.code());
     out.pair(9, "$ACADMAINTVER");
     out.pair(70, 6);
     out.pair(9, "$DWGCODEPAGE");
@@ -343,7 +338,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     }
     out.pair(9, "$VISRETAIN");
     out.pair(70, i32::from(document.visretain()));
-    if has_clips {
+    if ids.version >= version::Version::R2010 {
         out.pair(9, "$XCLIPFRAME");
         out.pair(280, i32::from(document.xclip_frame()));
     }
@@ -1355,6 +1350,12 @@ mod tests {
         let bytes = super::super::write::write(&doc).unwrap().bytes;
         dxf::Drawing::load(&mut std::io::Cursor::new(bytes.clone())).expect("a valid DXF");
         let text = String::from_utf8_lossy(&bytes);
+        // The dictionary is named right after the handle, or AutoCAD refuses
+        // the file.
+        let insert = text.split("\r\nINSERT\r\n").nth(1).unwrap();
+        let mut lines = insert.split("\r\n").skip(2).map(str::trim);
+        assert_eq!(lines.next(), Some("102"));
+        assert_eq!(lines.next(), Some("{ACAD_XDICTIONARY"));
         for needed in ["ACAD_FILTER", "SPATIAL_FILTER", "$XCLIPFRAME"] {
             assert!(text.contains(needed), "{needed} is written");
         }

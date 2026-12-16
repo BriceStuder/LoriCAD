@@ -12,15 +12,12 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 
 use loricad_core::block::{TextHorizontal, TextVertical};
-use loricad_core::mtext::{
-    BackgroundFill, EntityLineSpacing, LineSpacingStyle, MTextAttachment, MTextBackground,
-    MTextFlow,
-};
+use loricad_core::mtext::{EntityLineSpacing, LineSpacingStyle, MTextAttachment, MTextFlow};
 use loricad_core::{Entity, FontDescriptor, MText, Point, SingleLineText, TextStyle, TextStyleId};
 
 use loricad_core::text::percent_codes;
 
-use super::{aci_color, decode, Importer, Record};
+use super::{decode, Importer, Record};
 
 /// The text styles the file named, by lower-cased name and by handle.
 #[derive(Default)]
@@ -305,15 +302,7 @@ impl Importer {
                 factor,
             };
         }
-        let fill = record.int(90).unwrap_or(0);
-        if fill & 3 != 0 {
-            let scale = record.number(45).filter(|s| *s >= 1.0).unwrap_or(1.5);
-            let fill = match (fill & 1 != 0, record.int(63)) {
-                (true, Some(index)) => BackgroundFill::Color(aci_color(index.abs())),
-                _ => BackgroundFill::Window,
-            };
-            text.background = Some(MTextBackground { fill, scale });
-        }
+        text.background = super::mtext_background::background(record);
         Ok(text)
     }
 }

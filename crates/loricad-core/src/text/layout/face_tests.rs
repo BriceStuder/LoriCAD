@@ -95,12 +95,12 @@ fn bars(layout: &TextLayout) -> Vec<&Decoration> {
 }
 
 #[test]
-fn a_fraction_is_two_smaller_runs_centred_over_a_bar() {
-    let l = lay(&text("\\S1/22;"));
+fn a_fraction_is_two_runs_centred_over_a_bar() {
+    let l = lay(&text("{\\H0.7x;\\A1;\\S1/22;}"));
     assert_eq!(l.glyphs.len(), 3);
     let (one, two) = (&l.glyphs[0], &l.glyphs[1]);
     assert!((one.scale_y / l.glyphs[1].scale_y - 1.0).abs() < 1e-9);
-    // At 70% of the height, the numerator above the baseline, the denominator below.
+    // As tall as the text says, with nothing taken off on top of it.
     let plain = lay(&text("1"));
     assert!((one.scale_y / plain.glyphs[0].scale_y - 0.7).abs() < 1e-9);
     assert!(one.y > l.lines[0].baseline && two.y < l.lines[0].baseline);
@@ -245,4 +245,67 @@ fn a_character_the_installed_font_lacks_is_drawn_in_the_bundled_one() {
     assert_eq!(l.glyphs[2].face, system);
     assert!(l.glyphs[0].x < l.glyphs[1].x && l.glyphs[1].x < l.glyphs[2].x);
     assert!(l.diagnostics.is_empty(), "{:?}", l.diagnostics);
+}
+
+/// The places of the first glyph of the upper part and of the lower one,
+/// from the baseline, in heights of the text beside the stack.
+fn parts_of(contents: &str, lower: usize) -> (f64, f64) {
+    let l = lay(&text(contents));
+    let from = |i: usize| (l.glyphs[i].y - l.lines[0].baseline) / H;
+    (from(1), from(lower))
+}
+
+/// A tolerance as AutoCAD writes it for text of 2.5, and the proportions it
+/// draws: the lower value on the baseline of the measurement, the upper one
+/// 1.5 times their height above, their signs one under the other.
+#[test]
+fn a_tolerance_stands_where_autocad_puts_it() {
+    let (upper, lower) = parts_of("9{\\H0.7x;\\S+1^-2;}", 3);
+    assert!((upper - 1.05).abs() < 1e-9 && lower.abs() < 1e-9);
+    let l = lay(&text("9{\\H0.7x;\\S+1^-2;}"));
+    assert!((l.glyphs[1].x - l.glyphs[3].x).abs() < 1e-9);
+}
+
+/// As AutoCAD draws one: the two numbers a third of their height apart, the
+/// bar half way between them, all centred on the text beside it.
+#[test]
+fn a_fraction_stands_where_autocad_puts_it() {
+    let contents = "9{\\H0.7x;\\A1;\\S1/2;}";
+    let (upper, lower) = parts_of(contents, 2);
+    assert!((upper - lower - 0.7 * 4.0 / 3.0).abs() < 1e-9);
+    assert!(((upper + 0.7 + lower) / 2.0 - 0.5).abs() < 1e-9);
+    let l = lay(&text(contents));
+    assert!((bars(&l)[0].y - l.lines[0].baseline - 0.5 * H).abs() < 1e-9);
+}
+
+#[test]
+fn the_alignment_control_sets_a_stack_against_the_text_beside_it() {
+    // 0.7 high, the stack is 1.75 tall.
+    let (upper, lower) = parts_of("9{\\H0.7x;\\A1;\\S1^2;}", 2);
+    assert!((lower + 0.375).abs() < 1e-9 && (upper - 0.675).abs() < 1e-9);
+    let (upper, lower) = parts_of("9{\\H0.7x;\\A2;\\S1^2;}", 2);
+    assert!((lower + 0.75).abs() < 1e-9 && (upper - 0.3).abs() < 1e-9);
+    // It ends with its group.
+    let l = lay(&text("{\\A2;9}\\S1^2;"));
+    assert!((l.glyphs[2].y - l.lines[0].baseline).abs() < 1e-9);
+}
+
+#[test]
+fn a_stack_pushes_the_lines_round_it_apart() {
+    let gaps = |contents: &str| {
+        let l = lay(&text(contents));
+        assert!(l.glyphs.iter().all(|g| g.y <= 1e-9 - g.scale_y));
+        (
+            l.lines[0].baseline - l.lines[1].baseline,
+            l.lines[1].baseline - l.lines[2].baseline,
+        )
+    };
+    let plain = gaps("9\\P9\\P9");
+    let low = gaps("9\\P9{\\H0.7x;\\S1/2;}\\P9");
+    assert!(low.0 > plain.0 + 0.6 * H && (low.1 - plain.1).abs() < 1e-9);
+    let centred = gaps("9\\P9{\\H0.7x;\\A1;\\S1/2;}\\P9");
+    assert!(centred.0 > plain.0 && centred.1 > plain.1);
+    // The first line starts low enough for what stands above its text.
+    let first = lay(&text("9{\\H0.7x;\\S1^2;}"));
+    assert!((first.lines[0].baseline + 1.75 * H).abs() < 1e-9);
 }

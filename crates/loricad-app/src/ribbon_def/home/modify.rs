@@ -65,5 +65,6 @@ pub(super) fn modify() -> Panel {
             item("modify.pedit", "Edit Polyline", icons::MODIFY_PEDIT),
             item("modify.hatchedit", "Edit Hatch", icons::MODIFY_HATCHEDIT),
         ],
+        launcher: None,
     }
 }

@@ -120,6 +120,7 @@ entries! {
     280 => |d| Value::Int(i64::from(d.text_just)), |s, v| if let Some(i) = int(v) { s.text_just = i.clamp(0, 4) as u8 };
     281 => |d| flag(d.suppress_line[0]), |s, v| if let Some(i) = int(v) { s.suppress_line[0] = i != 0 };
     282 => |d| flag(d.suppress_line[1]), |s, v| if let Some(i) = int(v) { s.suppress_line[1] = i != 0 };
+    283 => |d| Value::Int(i64::from(d.tol_just)), |s, v| if let Some(i) = int(v) { s.tol_just = i.clamp(0, 2) as u8 };
     289 => |d| Value::Int(i64::from(d.fit)), |s, v| if let Some(i) = int(v) { s.fit = i.clamp(0, 3) as u8 };
 }
 
@@ -236,6 +237,7 @@ mod tests {
             tol_minus: 0.05,
             tol_scale: 0.7,
             tol_precision: 3,
+            tol_just: 2,
             alt_on: true,
             alt_factor: 2.0,
             alt_precision: 1,

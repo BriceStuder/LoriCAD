@@ -14,6 +14,7 @@ use loricad_core::hatch::{
 };
 use loricad_core::Color;
 
+use super::version::Version;
 use crate::dxf::write::{aci_for, finite, Out};
 use crate::FileError;
 
@@ -23,7 +24,7 @@ fn degrees(angle: f64, clockwise: bool) -> Result<f64, FileError> {
     finite(a.to_degrees())
 }
 
-fn edge(out: &mut Out, e: &HatchEdge) -> Result<(), FileError> {
+fn edge(out: &mut Out, version: Version, e: &HatchEdge) -> Result<(), FileError> {
     match e {
         HatchEdge::Line { start, end } => {
             out.pair(72, 1);
@@ -65,12 +66,15 @@ fn edge(out: &mut Out, e: &HatchEdge) -> Result<(), FileError> {
             out.pair(51, degrees(*end_param, !counter_clockwise)?);
             out.pair(73, i32::from(*counter_clockwise));
         }
-        HatchEdge::Spline(s) => spline(out, s)?,
+        HatchEdge::Spline(s) => spline(out, version, s)?,
     }
     Ok(())
 }
 
-fn spline(out: &mut Out, s: &HatchSpline) -> Result<(), FileError> {
+/// A spline edge. The count of its fit points (97), the points and the end
+/// tangents came with R2010, and AutoCAD refuses an older file that has them;
+/// the control points alone give the same curve.
+fn spline(out: &mut Out, version: Version, s: &HatchSpline) -> Result<(), FileError> {
     let rational = s.weights.iter().any(|w| *w != 1.0);
     out.pair(72, 4);
     out.pair(94, s.degree);
@@ -87,6 +91,9 @@ fn spline(out: &mut Out, s: &HatchSpline) -> Result<(), FileError> {
         if rational {
             out.pair(42, finite(s.weights.get(i).copied().unwrap_or(1.0))?);
         }
+    }
+    if version < Version::R2010 {
+        return Ok(());
     }
     out.pair(97, s.fit_points.len());
     for q in &s.fit_points {
@@ -125,7 +132,7 @@ fn gradient_tail(out: &mut Out, g: &HatchGradient) -> Result<(), FileError> {
 }
 
 /// The record after the common entity groups.
-pub(super) fn hatch(out: &mut Out, h: &HatchEntity) -> Result<(), FileError> {
+pub(super) fn hatch(out: &mut Out, version: Version, h: &HatchEntity) -> Result<(), FileError> {
     h.validate()
         .map_err(|why| FileError::Invalid(format!("a hatch is not valid: {why}")))?;
     let (name, solid) = match &h.fill {
@@ -159,7 +166,7 @@ pub(super) fn hatch(out: &mut Out, h: &HatchEntity) -> Result<(), FileError> {
             HatchBoundary::Edges(edges) => {
                 out.pair(93, edges.len());
                 for e in edges {
-                    edge(out, e)?;
+                    edge(out, version, e)?;
                 }
             }
         }

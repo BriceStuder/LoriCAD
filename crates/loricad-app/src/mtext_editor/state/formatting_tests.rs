@@ -197,7 +197,7 @@ fn selected_text_is_stacked_and_unstacked_in_one_undoable_step_each() {
     }
     assert_eq!(selected(&e), "1/2");
     assert!(e.toggle_stack(0.0));
-    assert_eq!(e.contents(), "x \\S1/2; y");
+    assert_eq!(e.contents(), "x {\\H0.7x;\\A1;\\S1/2;} y");
     assert_eq!(selected(&e), "\\S1/2;", "the stack stays selected");
     assert_eq!(
         e.layout().carets.len(),
@@ -210,6 +210,24 @@ fn selected_text_is_stacked_and_unstacked_in_one_undoable_step_each() {
     assert!(e.undo() && e.undo());
     assert_eq!(e.contents(), "x 1/2 y");
     assert!(!e.is_changed());
+}
+
+#[test]
+fn what_is_typed_beside_a_new_stack_is_not_made_small() {
+    for (start, steps) in [("1/2", 0), ("a1/2", 1)] {
+        let mut e = editor(start);
+        caret_at(&mut e, steps);
+        for _ in 0..3 {
+            e.move_caret(Move::Right, true);
+        }
+        assert!(e.toggle_stack(0.0));
+        e.move_caret(Move::Right, false);
+        e.insert("b", 1.0);
+        assert_eq!(
+            e.contents(),
+            format!("{}{{\\H0.7x;\\A1;\\S1/2;}}b", &start[..steps])
+        );
+    }
 }
 
 #[test]
