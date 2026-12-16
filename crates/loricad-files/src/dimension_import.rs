@@ -33,7 +33,7 @@ pub(crate) struct Parts {
     pub leader_length: Option<f64>,
     /// Group 1, empty for the measurement.
     pub text: String,
-    /// Where the user put the middle of the text.
+    /// Where the user put the text: the point of the line it stands over.
     pub text_position: Option<Point>,
     /// Group 53.
     pub text_angle: Option<f64>,
@@ -98,9 +98,11 @@ impl Parts {
             }
         }
         dimension.text = DimText::from_entry(&self.text);
-        dimension.text_pos = self.text_position;
         dimension.text_angle = self.text_angle;
-        Some(dimension)
+        Some(match self.text_position {
+            Some(at) => dimension.with_text_anchor(at),
+            None => dimension,
+        })
     }
 }
 

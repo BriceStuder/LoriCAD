@@ -2,26 +2,38 @@
 //! read, since a dimension is rebuilt from its points and its style names the
 //! arrow, so a block only that picture inserts (`_CLOSEDFILLED` and the like,
 //! which hold a SOLID) is left out: reading it would skip the SOLID and say so,
-//! and the file would look like a lossy import.
+//! and the file would look like a lossy import. The same goes for the
+//! arrowheads we write, which only a style or a dimension names: the pictures
+//! we write hold their own lines.
 
 use std::collections::HashSet;
 
 use super::super::{decode, Record};
 
-/// The lower-cased names of the blocks inserted by dimension pictures and by
-/// nothing else (no entity and no other block places them).
+/// The arrowhead blocks we write (`write2000/arrows.rs`), lower-cased. They
+/// are AutoCAD's own: a block by one of these names is an arrowhead to it.
+const ARROWHEADS: [&str; 3] = ["_none", "_oblique", "_open"];
+
+/// The lower-cased names of the blocks inserted by dimension pictures, and
+/// of the arrowheads we write, that nothing else places (no entity and no other
+/// block).
 pub(super) fn only_for_dimensions(records: &[Record]) -> HashSet<String> {
     let mut container = String::new();
-    let mut by_picture = HashSet::new();
+    let mut arrows = HashSet::new();
     let mut elsewhere = HashSet::new();
     for record in records {
         match record.name.as_str() {
-            "BLOCK" => container = decode(record.text(2).unwrap_or("")).to_lowercase(),
+            "BLOCK" => {
+                container = decode(record.text(2).unwrap_or("")).to_lowercase();
+                if ARROWHEADS.contains(&container.as_str()) {
+                    arrows.insert(container.clone());
+                }
+            }
             "ENDBLK" => container.clear(),
             "INSERT" => {
                 let name = decode(record.text(2).unwrap_or("")).to_lowercase();
                 if container.starts_with("*d") {
-                    by_picture.insert(name);
+                    arrows.insert(name);
                 } else {
                     elsewhere.insert(name);
                 }
@@ -29,8 +41,8 @@ pub(super) fn only_for_dimensions(records: &[Record]) -> HashSet<String> {
             _ => {}
         }
     }
-    by_picture.retain(|name| !elsewhere.contains(name));
-    by_picture
+    arrows.retain(|name| !elsewhere.contains(name));
+    arrows
 }
 
 #[cfg(test)]
@@ -78,6 +90,17 @@ mod tests {
     fn an_arrow_only_a_dimension_picture_places_is_not_read_or_reported() {
         let mut blocks = block("*D1", &insert("_CLOSEDFILLED"));
         blocks.extend(block("_CLOSEDFILLED", &SOLID));
+        let loaded = read(&file(&blocks, &[])).unwrap();
+        assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
+        assert!(loaded.document.blocks().is_empty());
+    }
+
+    #[test]
+    fn an_arrowhead_we_write_is_a_block_only_when_the_drawing_places_it() {
+        let blocks = [block("_None", &[]), block("_Open", &SOLID)].concat();
+        let loaded = read(&file(&blocks, &insert("_OPEN"))).unwrap();
+        let names: Vec<_> = loaded.document.blocks().iter().map(|b| &b.name).collect();
+        assert_eq!(names, ["_Open"]);
         let loaded = read(&file(&blocks, &[])).unwrap();
         assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
         assert!(loaded.document.blocks().is_empty());

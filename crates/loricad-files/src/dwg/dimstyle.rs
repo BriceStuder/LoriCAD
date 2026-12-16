@@ -176,7 +176,8 @@ mod tests {
         let style = changed(&plans, two);
         assert_eq!(
             (style.arrow, style.arrow2),
-            (Arrow::Tick, Some(Arrow::Closed))
+            (Arrow::Tick, Some(Arrow::Open)),
+            "one with no block is the style's"
         );
         let closed = DwgDimOverrides {
             arrows: [name(""), None, None],

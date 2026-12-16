@@ -3,7 +3,8 @@
 //! overrides as `ACAD`/`DSTYLE` extended data. Only the variables
 //! `DimStyle` keeps are here; the rest of a record is AutoCAD's defaults on
 //! the way out and ignored on the way in. The arrowheads and the text style,
-//! which are handles, are the readers' (`dimstyle_import`).
+//! which are handles, are the readers' (`dimstyle_import`) and the writer's
+//! (`write2000/arrows.rs`, `write2000/dimension.rs`).
 
 use loricad_core::aci::{aci_rgb, nearest_aci};
 use loricad_core::{AngleFormat, Arrow, Color, DimStyle, Document, LengthFormat};
@@ -75,7 +76,9 @@ entries! {
     90 => |d| Value::Int(i64::from(d.arc_symbol)), |s, v| if let Some(i) = int(v) { s.arc_symbol = i.clamp(0, 2) as u8 };
     140 => |d| Value::Real(d.text_height), |s, v| if let Some(r) = real(v) { s.text_height = r };
     141 => |d| Value::Real(d.centre_mark), |s, v| if let Some(r) = real(v) { s.centre_mark = r };
-    142 => |d| Value::Real(if d.arrow == Arrow::Tick { d.arrow_size } else { 0.0 }),
+    // Read only. Ticks are written as their block, as AutoCAD does: it does
+    // not draw a size of them on an angular dimension.
+    142 => |_d| Value::Real(0.0),
         |s, v| if let Some(r) = real(v) { if r > 0.0 { s.arrow = Arrow::Tick; s.arrow_size = r } };
     144 => |d| Value::Real(d.linear_factor), |s, v| if let Some(r) = real(v) { s.linear_factor = r };
     // A gap below zero is how AutoCAD says "box the text".
@@ -158,6 +161,11 @@ fn written(entry: &&Entry, style: &DimStyle) -> bool {
         70 => style.text_fill_color.is_some(),
         _ => true,
     }
+}
+
+/// Whether the two arrowheads differ (`DIMSAH`).
+pub(super) fn separate_arrows(style: &DimStyle) -> bool {
+    style.arrow2.is_some_and(|second| second != style.arrow)
 }
 
 /// Every variable of `style` as (group code, value).
@@ -250,7 +258,6 @@ mod tests {
     fn custom() -> DimStyle {
         DimStyle {
             scale: 2.0,
-            arrow: Arrow::Tick,
             arrow_size: 1.5,
             text_height: 3.5,
             text_gap: 0.9,
@@ -314,6 +321,14 @@ mod tests {
             (again.tol_mode, again.tol_plus, again.tol_minus),
             (1, 0.2, 0.2)
         );
+    }
+
+    #[test]
+    fn a_tick_size_is_read_and_never_written() {
+        let mut ticks = DimStyle::default();
+        apply(&mut ticks, 142, &Value::Real(1.5));
+        assert_eq!((ticks.arrow, ticks.arrow_size), (Arrow::Tick, 1.5));
+        assert!(codes(&ticks).contains(&(142, Value::Real(0.0))));
     }
 
     #[test]

@@ -14,6 +14,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use loricad_core::{Attr, Color, Document, Entity, LayerId, Layout, Lineweight, Viewport};
 
+mod arrows;
 mod blocks;
 mod classes;
 mod clip;
@@ -88,6 +89,8 @@ struct Ids {
     dim_styles: Vec<u32>,
     /// The block record of each of the drawing's block definitions.
     blocks: HashMap<loricad_core::BlockId, u32>,
+    /// The blocks dimension styles name their arrowheads by.
+    arrows: arrows::ArrowBlocks,
     /// The handles of each clipped reference's insert, extension dictionary,
     /// `ACAD_FILTER` dictionary and `SPATIAL_FILTER`.
     clips: Vec<(loricad_core::EntityId, clip::ClipHandles)>,
@@ -163,6 +166,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
         dim_blocks: HashMap::new(),
         dim_styles: document.dim_styles().iter().map(|_| h.next()).collect(),
         blocks: HashMap::new(),
+        arrows: Default::default(),
         clips: Vec::new(),
         outlines: Default::default(),
         groups: Default::default(),
@@ -170,6 +174,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     for def in document.blocks() {
         ids.blocks.insert(def.id, h.next());
     }
+    ids.arrows = arrows::ArrowBlocks::new(document, &ids.blocks, &mut h);
     ids.clips = clip::handles(document, &mut h);
     for (id, name) in dimension::block_names(document) {
         ids.dim_blocks.insert(id, (name, h.next()));
@@ -294,6 +299,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     for def in document.blocks() {
         blocks::write_definition(&mut blocks, &mut h, &ids, document, def)?;
     }
+    ids.arrows.write(&mut blocks, &mut h)?;
     blocks.end_section();
     entities.end_section();
 
