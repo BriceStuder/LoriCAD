@@ -146,6 +146,10 @@ fn decode(
             crate::dimstyle::store(s, v.handle, limits, pass);
             return Ok(());
         }
+        FixedType::Appid => {
+            crate::dim_override::store_app(s, v.handle, limits, pass);
+            return Ok(());
+        }
         FixedType::Style => {
             // A style that does not read leaves its text on the standard one.
             if let Ok(style) = text::read_style(s, v.handle, limits) {
@@ -262,7 +266,7 @@ fn shape_of(record: &Record, pass: &Pass, report: &mut ImportReport) -> Result<S
         Stored::Attrib(_) => Err(Skipped::Unsupported("ATTRIB".into())),
         Stored::Attdef(d) => attrib::definition(d, report),
         Stored::MText(d) => text::mtext(d, report),
-        Stored::Dimension(d) => crate::dimension::dimension(d, report),
+        Stored::Dimension(d) => crate::dimension::dimension(d, pass, report),
         Stored::Insert(d) => match d.block.and_then(|h| Some((h, pass.blocks.get(&h)?))) {
             Some((h, b)) if anonymous::is_importable(b) => {
                 let mut shape = shapes::insert(d, h, report)?;

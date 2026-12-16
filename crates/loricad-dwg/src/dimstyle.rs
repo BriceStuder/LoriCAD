@@ -153,10 +153,31 @@ fn read_r2000(v: &mut Vars<'_, '_>) -> Result<(), DwgError> {
     Ok(())
 }
 
+/// `DIMFIT` (before R2000) as `DIMATFIT` and `DIMTMOVE`, as AutoCAD converts
+/// it.
+pub(crate) fn r14_fit(fit: i64) -> [(i32, DimValue); 2] {
+    let moves = fit.saturating_sub(3).max(0);
+    [
+        (289, DimValue::Int(fit.min(3))),
+        (279, DimValue::Int(moves)),
+    ]
+}
+
+/// `DIMUNIT` (before R2000) as `DIMLUNIT`.
+pub(crate) fn r14_unit(unit: i64) -> (i32, DimValue) {
+    let unit = match unit {
+        4 | 6 => 4,
+        5 | 7 => 5,
+        8 => 6,
+        u => u,
+    };
+    (277, DimValue::Int(unit))
+}
+
 /// The variables of R13 and R14, in another order and with some as bytes.
 /// The arrowheads are names (returned), not handles. `DIMFIT` and `DIMUNIT`
-/// come out as the R2000 variables that replaced them (`DIMATFIT` with
-/// `DIMTMOVE`, `DIMLUNIT`), as AutoCAD converts them.
+/// come out as the R2000 variables that replaced them (see [`r14_fit`] and
+/// [`r14_unit`]).
 fn read_r14(v: &mut Vars<'_, '_>) -> Result<[Option<String>; 3], DwgError> {
     // DIMTOL, DIMLIM, DIMTIH, DIMTOH, DIMSE1, DIMSE2, DIMALT, DIMTOFL,
     // DIMSAH, DIMTIX, DIMSOXD
@@ -165,18 +186,11 @@ fn read_r14(v: &mut Vars<'_, '_>) -> Result<[Option<String>; 3], DwgError> {
     v.bits(&[281, 282])?; // DIMSD1, DIMSD2
     v.bytes(&[283, 280])?; // DIMTOLJ, DIMJUST
     let fit = v.s.data.rc()?;
-    v.out.push((289, DimValue::Int(i64::from(fit.min(3)))));
-    v.out
-        .push((279, DimValue::Int(i64::from(fit.saturating_sub(3)))));
+    v.out.extend(r14_fit(i64::from(fit)));
     v.bits(&[288])?; // DIMUPT
     v.bytes(&[284, 285, 286, 77])?; // DIMTZIN, DIMALTZ, DIMALTTZ, DIMTAD
-    let unit = match v.s.data.bs()? {
-        4 | 6 => 4,
-        5 | 7 => 5,
-        8 => 6,
-        u => i64::from(u),
-    };
-    v.out.push((277, DimValue::Int(unit)));
+    let unit = v.s.data.bs()?;
+    v.out.push(r14_unit(i64::from(unit)));
     v.shorts(&[275, 271, 272, 273, 274])?; // DIMAUNIT, DIMDEC, DIMTDEC, DIMALTU, DIMALTTD
     v.reals(&[40, 41, 42, 43, 44, 45, 46, 47, 48])?; // DIMSCALE .. DIMTM
                                                      // DIMTXT, DIMCEN, DIMTSZ, DIMALTF, DIMLFAC, DIMTVP, DIMTFAC, DIMGAP

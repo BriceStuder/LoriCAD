@@ -9,6 +9,7 @@
 use std::f64::consts::PI;
 
 use crate::common::{CommonData, CommonHandles};
+use crate::dim_override::{self, DwgDimOverrides, StoredOverrides};
 use crate::entities::Point3;
 use crate::error::DwgError;
 use crate::geometry::{elevation_matters, Orientation};
@@ -71,6 +72,8 @@ pub struct DwgDimension {
     pub text_angle: Option<f64>,
     /// One of the drawing's dimension styles.
     pub style: Option<DwgHandle>,
+    /// What this dimension changes in it.
+    pub overrides: DwgDimOverrides,
 }
 
 /// A dimension as stored.
@@ -87,7 +90,9 @@ pub(crate) struct DimensionData {
     pub p13: Option<Point3>,
     pub p14: Option<Point3>,
     pub p15: Option<Point3>,
-    /// The kind, the angles, the text and the style. Its points are not set.
+    pub overrides: Vec<StoredOverrides>,
+    /// The kind, the angles, the text and the style. Its points and what it
+    /// changes in the style are not set.
     pub flat: DwgDimension,
 }
 
@@ -153,6 +158,7 @@ pub(crate) fn read_dimension(
         p13: None,
         p14: None,
         p15: None,
+        overrides: Vec::new(),
         flat: DwgDimension {
             kind,
             p10: [0.0; 2],
@@ -169,6 +175,7 @@ pub(crate) fn read_dimension(
             text_position: None,
             text_angle,
             style: None,
+            overrides: DwgDimOverrides::default(),
         },
     };
     match kind {
@@ -230,7 +237,8 @@ pub(crate) fn store(
     };
     let look = crate::mesh::look_of(common, refs);
     match read_dimension(s, kind, handle, limits) {
-        Ok(data) => {
+        Ok(mut data) => {
+            data.overrides = dim_override::read(s, common, limits);
             let stored = Stored::Dimension(Box::new(data));
             pass.records.insert(handle, Record { look, stored });
         }
@@ -247,7 +255,11 @@ fn plan(p: Point3) -> [f64; 2] {
 
 /// The dimension seen from above. Under a downward extrusion what is stored
 /// in its own plane is mirrored in X (see [`mirror_angles`]).
-pub(crate) fn dimension(d: &DimensionData, report: &mut ImportReport) -> Result<Shape, Skipped> {
+pub(crate) fn dimension(
+    d: &DimensionData,
+    pass: &Pass,
+    report: &mut ImportReport,
+) -> Result<Shape, Skipped> {
     let points = [Some(d.p10), d.p13, d.p14, d.p15];
     let coords: Vec<f64> = points.iter().flatten().flatten().copied().collect();
     let mut flat = d.flat.clone();
@@ -282,6 +294,7 @@ pub(crate) fn dimension(d: &DimensionData, report: &mut ImportReport) -> Result<
     if o == Orientation::Mirrored {
         mirror_angles(&mut flat);
     }
+    flat.overrides = dim_override::resolve(&d.overrides, pass, report);
     Ok(Shape::Dimension(Box::new(flat)))
 }
 
@@ -356,7 +369,7 @@ mod tests {
 
     fn flat(d: &DimensionData) -> DwgDimension {
         let mut report = ImportReport::new(DwgVersion::R2010);
-        match dimension(d, &mut report) {
+        match dimension(d, &Pass::default(), &mut report) {
             Ok(Shape::Dimension(d)) => {
                 assert!(report.degraded.is_empty());
                 *d
@@ -507,17 +520,23 @@ mod tests {
             .bd3([41.0, 2.0, 30.0])
             .bd3([41.0, 10.0, 30.0])
             .bd(0.0);
-        let mut data = read(&d, v, DwgDimensionKind::Aligned);
+        let (mut data, pass) = (read(&d, v, DwgDimensionKind::Aligned), Pass::default());
         let mut report = ImportReport::new(v);
-        assert!(dimension(&data, &mut report).is_ok());
+        assert!(dimension(&data, &pass, &mut report).is_ok());
         assert_eq!(
             report.degraded.get(&Degradation::ElevationFlattened),
             Some(&1)
         );
         data.extrusion = [0.0, 1.0, 0.0];
-        assert_eq!(dimension(&data, &mut report), Err(Skipped::NonPlanar));
+        assert_eq!(
+            dimension(&data, &pass, &mut report),
+            Err(Skipped::NonPlanar)
+        );
         data.extrusion = UP;
         data.p10[0] = f64::NAN;
-        assert_eq!(dimension(&data, &mut report), Err(Skipped::InvalidGeometry));
+        assert_eq!(
+            dimension(&data, &pass, &mut report),
+            Err(Skipped::InvalidGeometry)
+        );
     }
 }
