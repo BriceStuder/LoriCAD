@@ -1,6 +1,7 @@
 //! The CLASSES section of the R2000 writer: the classes the drawing's
 //! objects need beside the ones every file has.
 
+use super::version::Version;
 use super::Out;
 
 /// What the CLASSES section is written from.
@@ -11,15 +12,15 @@ pub(super) struct Counts {
     pub multileaders: usize,
     pub tables: usize,
     pub table_styles: usize,
+    /// Clipped references, each with a filter.
+    pub clips: usize,
 }
 
 /// The section. Files from 2004 on say how many objects each class has
-/// (group 91), which is written whenever the drawing has multileaders or
-/// tables (they make the file AutoCAD 2008's).
-pub(super) fn section(counts: &Counts) -> Out {
+/// (group 91): AutoCAD refuses one that does not.
+pub(super) fn section(version: Version, counts: &Counts) -> Out {
     let mut classes = Out::new();
     classes.section("CLASSES");
-    let counted = counts.multileaders > 0 || counts.tables > 0;
     // (record name, class, application, flags, objects, is an entity)
     let mut all = vec![
         (
@@ -83,13 +84,23 @@ pub(super) fn section(counts: &Counts) -> Out {
             0,
         ));
     }
+    if counts.clips > 0 {
+        all.push((
+            "SPATIAL_FILTER",
+            "AcDbSpatialFilter",
+            "ObjectDBX Classes",
+            0,
+            counts.clips,
+            0,
+        ));
+    }
     for (name, class, app, flags, count, entity) in all {
         classes.pair(0, "CLASS");
         classes.pair(1, name);
         classes.pair(2, class);
         classes.pair(3, app);
         classes.pair(90, flags);
-        if counted {
+        if version > Version::R2000 {
             classes.pair(91, count);
         }
         classes.pair(280, 0);
@@ -97,4 +108,30 @@ pub(super) fn section(counts: &Counts) -> Out {
     }
     classes.end_section();
     classes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_class_is_counted_from_2004_on_and_none_before() {
+        let counts = Counts {
+            layouts: 2,
+            mleader_styles: 0,
+            multileaders: 0,
+            tables: 0,
+            table_styles: 0,
+            clips: 0,
+        };
+        for (version, expected) in [
+            (Version::R2000, 0),
+            (Version::R2007, 3),
+            (Version::R2010, 3),
+        ] {
+            let text = section(version, &counts).text;
+            assert_eq!(text.matches("  0\r\nCLASS\r\n").count(), 3);
+            assert_eq!(text.matches("\r\n 91\r\n").count(), expected);
+        }
+    }
 }
