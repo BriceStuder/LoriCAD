@@ -66,6 +66,7 @@ impl Builder<'_> {
                 scale_y: scale,
                 bars: Vec::new(),
                 unit: false,
+                tall: 0.0,
                 weight: 0,
                 slant: 0.0,
             };

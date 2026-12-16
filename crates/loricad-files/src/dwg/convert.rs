@@ -12,6 +12,7 @@ use loricad_core::{
 use loricad_dwg::{Drawing, DwgColor, DwgEntity, DwgHandle, DwgLinetype, DwgLineweight, Shape};
 
 use super::attribute;
+use super::dimstyle::DimStyles;
 use super::text::{self, Styles};
 use super::warnings::Notes;
 use crate::block_import::{self, ImportedBlocks, Item, PendingBlock, PendingInsert};
@@ -62,6 +63,8 @@ pub(super) enum Refused {
     /// Text whose values make none (a box or height the text model refuses).
     Text,
     Hatch,
+    /// A dimension whose points measure nothing.
+    Dimension,
     /// A circle, arc or ellipse in a plane seen edge-on from above, which has
     /// no shape there.
     EdgeOn,
@@ -79,12 +82,13 @@ fn plan(view: extrusion::Plan) -> Result<Entity, Refused> {
 /// The drawing's object for a shape, or why there is none.
 #[cfg(test)]
 fn item(shape: &Shape, styles: &Styles) -> Result<Item<DwgHandle>, Refused> {
-    item_with(shape, styles, &HashSet::new())
+    item_with(shape, styles, &DimStyles::default(), &HashSet::new())
 }
 
 fn item_with(
     shape: &Shape,
     styles: &Styles,
+    dim_styles: &DimStyles,
     xrefs: &HashSet<DwgHandle>,
 ) -> Result<Item<DwgHandle>, Refused> {
     Ok(Item::Entity(match shape {
@@ -94,6 +98,9 @@ fn item_with(
         },
         Shape::Hatch(h) => Entity::Hatch(Box::new(
             super::hatch::entity(h).map_err(|_| Refused::Hatch)?,
+        )),
+        Shape::Dimension(d) => Entity::Dimension(Box::new(
+            super::dimension::dimension(d, dim_styles, styles).ok_or(Refused::Dimension)?,
         )),
         Shape::Face { corners, hidden } => {
             loricad_core::face::plan_outline(*corners, *hidden).ok_or(Refused::EdgeOn)?
@@ -330,7 +337,7 @@ pub(super) fn to_document(
     }
 
     let styles = text::import_styles(&mut document, &drawing.text_styles);
-    super::dimstyle::import_styles(&mut document, &drawing.dim_styles, &styles);
+    let dim_styles = super::dimstyle::import_styles(&mut document, &drawing.dim_styles, &styles);
     let xref_handles = xrefs::handles(drawing);
     let mut pending = Vec::with_capacity(drawing.blocks.len() + drawing.xrefs.len());
     let names = block_import::importable_names(drawing.blocks.iter().map(|b| b.name.as_str()));
@@ -339,7 +346,7 @@ pub(super) fn to_document(
         for e in &b.entities {
             let attrs = attributes(e, &ids, &mut document, &mut notes.linetypes)?;
             notes.bad_text += attribute::dropped(&e.shape, &styles);
-            match item_with(&e.shape, &styles, &xref_handles) {
+            match item_with(&e.shape, &styles, &dim_styles, &xref_handles) {
                 Ok(made) => items.push((attribute::numbered(made, &mut document), attrs)),
                 Err(why) => notes.refused(why),
             }
@@ -363,6 +370,7 @@ pub(super) fn to_document(
     let mut placer = layouts::Placer {
         layers: &ids,
         styles: &styles,
+        dim_styles: &dim_styles,
         xrefs: &xref_handles,
         blocks,
         members: super::groups::MemberMap::new(&drawing.groups),

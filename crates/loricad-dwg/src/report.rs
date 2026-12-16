@@ -35,6 +35,9 @@ pub enum Degradation {
     /// file before R2007); it was read as Windows-1252, so letters outside
     /// ASCII may be wrong. Counted once per drawing.
     TextCodePageGuessed,
+    /// The data that holds what a dimension changes in its style did not
+    /// read; the dimension has its style's own values.
+    DimensionOverridesLost,
 }
 
 /// Content that did not come across.

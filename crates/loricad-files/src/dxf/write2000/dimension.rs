@@ -39,6 +39,16 @@ pub(super) fn style_pairs(
     pairs
 }
 
+/// The handle of the text style `style` is written in (`DIMTXSTY`).
+pub(super) fn text_style(
+    ids: &Ids,
+    document: &Document,
+    style: &loricad_core::DimStyle,
+) -> Option<u32> {
+    let mut all = document.text_styles().iter().zip(&ids.text_styles);
+    all.find(|(t, _)| t.id == style.text_style).map(|(_, h)| *h)
+}
+
 /// The block a real dimension names: its picture, owned by `record`.
 pub(super) fn block_pieces(object: &Object) -> Vec<Object> {
     object
@@ -216,19 +226,22 @@ pub(super) fn entity(
         }
         DimKind::ArcLength { .. } => return Err(super::super::write::unexploded()),
     }
-    overrides(out, document, d);
+    overrides(out, ids, document, d);
     Ok(())
 }
 
 /// The variables the dimension has changed from the style it names, as
 /// `ACAD` / `DSTYLE` extended data.
-fn overrides(out: &mut Out, document: &Document, d: &Dimension) {
+fn overrides(out: &mut Out, ids: &Ids, document: &Document, d: &Dimension) {
     let base = document
         .dim_style_named(&d.style.name)
         .cloned()
         .unwrap_or_default();
     let changed = differences(&d.style, &base);
-    if changed.is_empty() {
+    let text_style = (d.style.text_style != base.text_style)
+        .then(|| text_style(ids, document, &d.style))
+        .flatten();
+    if changed.is_empty() && text_style.is_none() {
         return;
     }
     out.pair(1001, "ACAD");
@@ -237,6 +250,10 @@ fn overrides(out: &mut Out, document: &Document, d: &Dimension) {
     for (code, value) in changed {
         out.pair(1070, code);
         out.pair(xdata_code(&value), text_of(&value));
+    }
+    if let Some(handle) = text_style {
+        out.pair(1070, 340);
+        out.pair(1005, hex(handle));
     }
     out.pair(1002, "}");
 }
@@ -425,6 +442,36 @@ mod tests {
         assert_eq!(got.style.arrow, loricad_core::Arrow::Tick);
         assert_eq!(got.style.precision, 0, "the override came back");
         assert_eq!(got.label(), "10");
+    }
+
+    #[test]
+    fn the_text_style_of_a_style_and_of_one_dimension_survive() {
+        let mut document = Document::default();
+        let arial = document.allocate_text_style_id();
+        document.push_text_style(loricad_core::TextStyle::new(arial, "Arial"));
+        let standard = loricad_core::TextStyleId::STANDARD;
+        let mut plans = DimStyle {
+            name: "Plans".to_owned(),
+            text_style: arial,
+            ..DimStyle::default()
+        };
+        document.set_dim_style(plans.clone());
+        for text_style in [arial, standard] {
+            plans.text_style = text_style;
+            let d = Dimension::aligned(p(0.0, 0.0), p(10.0, 0.0), p(0.0, 5.0), &plans);
+            document.add(Entity::Dimension(Box::new(d)));
+        }
+        let back = read_back(&document);
+        let names: Vec<_> = back
+            .objects()
+            .iter()
+            .filter_map(|o| match &o.entity {
+                Entity::Dimension(d) => back.text_style(d.style.text_style),
+                _ => None,
+            })
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(names, ["Arial", "Standard"]);
     }
 
     #[test]

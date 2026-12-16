@@ -8,14 +8,16 @@
 //! (a layout's origin is its printable area) and stores the layouts.
 //! Older files have one unnamed paper space: it becomes "Layout1".
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use loricad_core::{Document, Entity, EntityId, Layout, LayoutId, Point, Viewport};
 
 use super::{decode, Importer, Record};
 use crate::layout_import::{self, sheet_size, DEFAULT_SHEET};
 
+mod inactive;
 mod plot_settings;
+mod plot_window;
 
 /// Where an entity belongs.
 pub(super) enum Space {
@@ -47,6 +49,8 @@ pub(super) struct Spaces {
     /// Frozen layer names to resolve once every layer is known, by viewport
     /// (`None`: the sheet-wide viewport, so the layout's paper space).
     frozen: Vec<(LayoutId, Option<EntityId>, Vec<String>)>,
+    /// Layouts whose first `VIEWPORT` was read.
+    started: HashSet<LayoutId>,
     unsupported_views: usize,
     /// The outline object's handle of each clipped viewport, by layout and
     /// viewport, resolved once every entity is read.
@@ -221,7 +225,7 @@ impl Spaces {
     }
 
     /// Add a `VIEWPORT` entity to its layout's sheet, with its layer, colour
-    /// and linetype. The sheet-wide viewport (id 1) is not a window: only its
+    /// and linetype. The sheet-wide viewport is not a window: only its
     /// frozen layers are kept, as the paper space's. Views that are not plan
     /// views cannot be shown.
     pub(super) fn viewport(&mut self, record: &Record, layout: LayoutId, importer: &mut Importer) {
@@ -231,7 +235,8 @@ impl Spaces {
             .filter(|g| g.code == 331)
             .filter_map(|g| self.layer_names.get(&g.value.to_uppercase()).cloned())
             .collect();
-        if record.int(69) == Some(1) {
+        let first = self.started.insert(layout);
+        if inactive::is_sheet_wide(record, first) {
             if !frozen.is_empty() {
                 self.frozen.push((layout, None, frozen));
             }
@@ -269,7 +274,7 @@ impl Spaces {
             },
             scale: height / view_height,
             locked: flags & 0x4000 != 0,
-            on: record.int(68).unwrap_or(1) != 0,
+            on: inactive::is_on(record),
             frozen: Vec::new(),
             // The viewport's own coordinate system (AutoCAD's per-viewport UCS).
             ccs: match super::ucs::axes(record, 110) {

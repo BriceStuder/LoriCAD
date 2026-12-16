@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use super::alignment::{align_line, Aligned, Gap};
+use super::decorate::{decorate, reach, stack_lift, Reach};
 use super::items::{CharState, Elem};
 use super::spacing::{gap_above, spacing_of, Spacing};
 use super::{
@@ -200,6 +201,8 @@ pub(super) fn place(
     let mut baseline = 0.0;
     let mut lowest = 0.0_f64;
     let mut last_height = p.height;
+    let mut last_reach = Reach::default();
+    let font_descent = cx.metrics.descent / cx.metrics.cap_height;
     let mut line_start_byte = 0;
     let mut aligned: Vec<Aligned> = Vec::new();
 
@@ -216,16 +219,23 @@ pub(super) fn place(
             .checked_sub(1)
             .map(|j| (spans[j].ends_paragraph, spans[j].spacing));
         let gap = gap_above(above, span.starts_paragraph, span.spacing);
+        let stacks = reach(line, states, font_descent);
         baseline -= gap
             + if k == 0 {
-                height
+                height.max(stacks.up)
             } else {
                 match p.spacing_style {
-                    LineSpacingStyle::AtLeast => factor * LINE_PITCH * height,
+                    // Stacks that reach further than text push the lines apart.
+                    LineSpacingStyle::AtLeast => {
+                        factor * LINE_PITCH * height
+                            + (stacks.up - height).max(0.0)
+                            + (last_reach.descent - font_descent * last_height).max(0.0)
+                    }
                     LineSpacingStyle::Exact => factor * LINE_PITCH * p.height,
                 }
             };
         last_height = height;
+        last_reach = stacks;
 
         let first_glyph = out.glyphs.len();
         let first_caret = out.carets.len();
@@ -253,13 +263,18 @@ pub(super) fn place(
                     let scale_x = scale_y * p.width_factor * s.width;
                     let slant = (p.oblique.to_degrees() + s.oblique + c.slant)
                         .clamp(-MAX_SLANT_DEGREES, MAX_SLANT_DEGREES);
+                    let lift = if c.unit {
+                        stack_lift(line, states, c.tall, c.state)
+                    } else {
+                        0.0
+                    };
                     if !c.space {
                         for g in &c.glyphs {
                             out.glyphs.push(PositionedGlyph {
                                 id: g.id,
                                 face: c.face,
                                 x: x + g.dx,
-                                y: baseline + g.dy,
+                                y: baseline + lift + g.dy,
                                 scale_x: scale_x * g.size,
                                 scale_y: scale_y * g.size,
                                 shear: slant.to_radians().tan(),
@@ -275,14 +290,10 @@ pub(super) fn place(
                             kind: DecorationKind::FractionBar,
                             x0: x + bar.x0,
                             x1: x + bar.x1,
-                            y: baseline + bar.y,
+                            y: baseline + lift + bar.y,
                             thickness: bar.thickness,
                             color: s.color,
                         });
-                    }
-                    if c.unit {
-                        // A stack hangs below the line further than its text.
-                        lowest = lowest.min(baseline - 0.75 * s.height);
                     }
                     if !c.space && first_visible.is_none() {
                         first_visible = Some(x);
@@ -340,12 +351,15 @@ pub(super) fn place(
         out.lines.push(LaidOutLine {
             baseline,
             height,
+            stack_up: stacks.up,
+            stack_down: stacks.down,
             carets: first_caret..out.carets.len(),
             width: visible,
             glyphs: first_glyph..out.glyphs.len(),
             source: line_start_byte..end_byte,
         });
         line_start_byte = end_byte;
+        lowest = lowest.min(baseline - stacks.descent);
         out.actual_width = out.actual_width.max(visible);
         let align = match span.align {
             ParagraphAlignment::Default => default_align,
@@ -386,10 +400,9 @@ pub(super) fn place(
         .map(|line| line.width)
         .fold(start, f64::max);
     out.text_span = (start, end);
-    let descent = cx.metrics.descent / cx.metrics.cap_height * last_height;
     let bottom =
         if down == 0.0 || out.glyphs.is_empty() || out.glyphs.iter().any(|g| g.face.is_stroke()) {
-            baseline - descent
+            (baseline - font_descent * last_height).min(lowest)
         } else {
             // A middle or bottom attachment uses the descenders that are drawn,
             // rather than reserving room for descenders in every font.
@@ -402,39 +415,5 @@ pub(super) fn place(
                 })
                 .fold(baseline, f64::min)
         };
-    out.actual_height = -bottom.min(lowest);
-}
-
-/// Add a line under, over or through `x0..x1`, joining it to one just before.
-fn decorate(out: &mut TextLayout, s: &CharState, x0: f64, x1: f64, baseline: f64) {
-    let h = s.height;
-    let wanted = [
-        (s.underline, DecorationKind::Underline, baseline - 0.15 * h),
-        (s.overline, DecorationKind::Overline, baseline + 1.2 * h),
-        (s.strike, DecorationKind::Strike, baseline + 0.4 * h),
-    ];
-    for (on, kind, y) in wanted {
-        if !on || x1 <= x0 {
-            continue;
-        }
-        let thickness = 0.06 * h;
-        let joined = out.decorations.iter_mut().rev().take(3).find(|d| {
-            d.kind == kind
-                && (d.y - y).abs() < EPS
-                && (d.thickness - thickness).abs() < EPS
-                && d.color == s.color
-                && (d.x1 - x0).abs() < EPS
-        });
-        match joined {
-            Some(d) => d.x1 = x1,
-            None => out.decorations.push(Decoration {
-                kind,
-                x0,
-                x1,
-                y,
-                thickness,
-                color: s.color,
-            }),
-        }
-    }
+    out.actual_height = -bottom;
 }

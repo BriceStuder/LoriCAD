@@ -130,6 +130,9 @@ fn decode(
         return Ok(());
     };
     let s = &mut *v.streams;
+    if crate::dimension::store(s, v.handle, kind, (common, refs), limits, pass) {
+        return Ok(());
+    }
     let stored = match kind {
         FixedType::Layer => {
             let layer = tables::read_layer(s, v.handle, limits)?;
@@ -147,10 +150,11 @@ fn decode(
             return Ok(());
         }
         FixedType::Dimstyle => {
-            // A style that does not read is left out; its dimensions use Standard.
-            if let Ok(style) = crate::dimstyle::read_dimstyle(s, v.handle, limits) {
-                pass.dim_styles.insert(v.handle, style);
-            }
+            crate::dimstyle::store(s, v.handle, limits, pass);
+            return Ok(());
+        }
+        FixedType::Appid => {
+            crate::dim_override::store_app(s, v.handle, limits, pass);
             return Ok(());
         }
         FixedType::Style => {
@@ -269,6 +273,7 @@ fn shape_of(record: &Record, pass: &Pass, report: &mut ImportReport) -> Result<S
         Stored::Attrib(_) => Err(Skipped::Unsupported("ATTRIB".into())),
         Stored::Attdef(d) => attrib::definition(d, report),
         Stored::MText(d) => text::mtext(d, report),
+        Stored::Dimension(d) => crate::dimension::dimension(d, pass, report),
         Stored::Insert(d) => match d.block.and_then(|h| Some((h, pass.blocks.get(&h)?))) {
             Some((h, b)) if anonymous::is_importable(b) => {
                 let mut shape = shapes::insert(d, h, report)?;
@@ -421,6 +426,7 @@ impl Drawing {
         let linetypes = pass.linetypes.values().cloned().collect();
         let text_styles = pass.styles.values().cloned().collect();
         let dim_styles = crate::dimstyle::finish(&pass.dim_styles, &pass.blocks);
+        crate::dimstyle::count_unread(&pass, &mut report);
         let groups = crate::groups::finish(pass);
         Ok(Drawing {
             version: db.version,

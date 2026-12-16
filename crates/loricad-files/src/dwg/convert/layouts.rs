@@ -7,6 +7,7 @@ use loricad_core::{Document, LayerId, Layout, PlotSettings};
 use loricad_dwg::{DwgEntity, DwgHandle, DwgLayout, DwgPlotSettings};
 
 use super::super::attribute;
+use super::super::dimstyle::DimStyles;
 use super::super::groups::MemberMap;
 use super::super::text::Styles;
 use super::super::warnings::Notes;
@@ -19,6 +20,7 @@ use crate::FileError;
 pub(super) struct Placer<'a> {
     pub layers: &'a HashMap<DwgHandle, LayerId>,
     pub styles: &'a Styles,
+    pub dim_styles: &'a DimStyles,
     pub xrefs: &'a HashSet<DwgHandle>,
     pub blocks: ImportedBlocks<DwgHandle>,
     pub members: MemberMap,
@@ -38,7 +40,7 @@ impl Placer<'_> {
             }
             let attrs = attributes(e, self.layers, document, &mut notes.linetypes)?;
             notes.bad_text += attribute::dropped(&e.shape, self.styles);
-            let entity = match item_with(&e.shape, self.styles, self.xrefs)
+            let entity = match item_with(&e.shape, self.styles, self.dim_styles, self.xrefs)
                 .map(|made| attribute::numbered(made, document))
             {
                 Ok(Item::Entity(entity)) => Some(entity),

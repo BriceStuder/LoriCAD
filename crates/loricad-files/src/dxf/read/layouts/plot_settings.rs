@@ -24,8 +24,8 @@ pub(super) fn parse(record: &Record) -> Parsed {
             46 => parsed.origin[0] = number(),
             47 => parsed.origin[1] = number(),
             48 => parsed.window[0] = number(),
-            140 => parsed.window[1] = number(),
-            49 => parsed.window[2] = number(),
+            49 => parsed.window[1] = number(),
+            140 => parsed.window[2] = number(),
             141 => parsed.window[3] = number(),
             142 => parsed.custom_scale[0] = number(),
             143 => parsed.custom_scale[1] = number(),
@@ -45,5 +45,6 @@ pub(super) fn parse(record: &Record) -> Parsed {
             _ => {}
         }
     }
+    parsed.window = super::plot_window::corners(parsed.window);
     parsed
 }

@@ -27,6 +27,9 @@ pub(crate) struct CharState {
     /// height; `None` is the style's.
     pub weight: Option<u16>,
     pub color: TextColor,
+    /// Where a stack sits on its line (`\A`): 0 its lower part on the
+    /// baseline, 1 centred on the text beside it, 2 level with its top.
+    pub align: u8,
 }
 
 fn apply(value: Scalar, current: f64) -> f64 {
@@ -72,11 +75,12 @@ impl CharState {
             stroke: false,
             weight: None,
             color: TextColor::Entity,
+            align: 0,
         }
     }
 
     /// The state after `format`, or `None` if it changes nothing that is
-    /// laid out (a font, an alignment).
+    /// laid out.
     pub fn after(&self, format: Format) -> Option<CharState> {
         let mut s = *self;
         match format {
@@ -98,7 +102,7 @@ impl CharState {
                 (s.bold, s.italic) = (flags.bold, flags.italic);
                 s.weight = flags.weight;
             }
-            Format::Align(_) => return None,
+            Format::Align(n) => s.align = n,
         }
         Some(s)
     }
