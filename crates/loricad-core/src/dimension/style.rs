@@ -276,6 +276,21 @@ impl DimStyle {
         }
     }
 
+    /// The arrowheads at the first and at the second end of the line.
+    pub(crate) fn arrows(&self) -> [Arrow; 2] {
+        [self.arrow, self.arrow2.unwrap_or(self.arrow)]
+    }
+
+    /// The length the arrowheads take along the line: nothing only when
+    /// neither end has one.
+    pub(crate) fn arrow_room(&self) -> f64 {
+        if self.arrows() == [Arrow::None; 2] {
+            0.0
+        } else {
+            self.arrow_size
+        }
+    }
+
     /// The drawing units used to write a measured length.
     pub(crate) fn units(&self) -> Units {
         Units {
