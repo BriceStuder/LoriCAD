@@ -5,7 +5,7 @@ use std::f64::consts::FRAC_PI_2;
 use super::centre::centre_segments;
 use super::font;
 use super::sketch::{
-    along, direction, dist, outside_box, readable, sub, unit, words_width, Sketch,
+    along, direction, dist, dot, outside_box, readable, sub, unit, words_width, Sketch,
 };
 use super::{Arrow, Built, DimKind, DimStyle, Dimension};
 use crate::Point;
@@ -71,6 +71,9 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     } else {
         s.outside_horizontal
     };
+    // Long enough for an arrowhead outside the circle to lie on it: AutoCAD
+    // writes a length of 0 for a line it places itself.
+    let leader = leader_length.max(size);
     let line_angle = u.1.atan2(u.0);
     let sx = |dx: f64| if dx < 0.0 { -1.0 } else { 1.0 };
 
@@ -105,7 +108,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
             (along(on_line, up, lift), angle)
         }
         (None, false) => {
-            let reach = r + leader_length.max(0.0);
+            let reach = r + leader;
             let end = along(c, u, reach);
             if horizontal {
                 let dx = sx(u.0);
@@ -123,9 +126,28 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
 
     let text_angle = dim.text_angle.unwrap_or(text_angle);
     let mut out = Sketch::default();
-    // Arrows touch the circle from inside.
-    out.arrow(at_point, pt, (-u.0, -u.1), size);
-    out.arrow(at_far, far, u, size);
+    let back = (-u.0, -u.1);
+    // A style that moves the text out first (DIMATFIT 2) leaves them inside,
+    // with the line between them, in a circle with room for them.
+    let left_in = !text_in && s.fit == 2 && r >= size;
+    // Text across the circle from the point: the line to it runs back
+    // through the circle, from an arrowhead inside.
+    let across = dot(u, sub(centre, pt)) <= 0.0;
+    if text_in || left_in || across {
+        // Arrows touch the circle from inside.
+        out.arrow(at_point, pt, back, size);
+        out.arrow(at_far, far, u, size);
+    } else {
+        out.arrow(at_point, pt, u, size);
+        // The far end has one only when a line goes there (DIMTOFL), with a
+        // piece of line behind it.
+        if *diameter && s.force_line {
+            out.arrow(at_far, far, back, size);
+            if at_far != Arrow::Tick {
+                out.line(far, along(far, back, 2.0 * size));
+            }
+        }
+    }
     // Centre mark.
     // Text centred on a diameter would sit on top of the mark.
     if !(*diameter && text_in && has_text && dim.text_pos.is_none()) {
@@ -146,7 +168,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
         }
     };
     let inner_start = if *diameter { far } else { c };
-    if text_in || s.force_line {
+    if text_in || left_in || s.force_line {
         draw(&mut out, inner_start, pt);
     }
     // Text left free (DIMTMOVE 2) has no line to it.
@@ -176,7 +198,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
                 if dim.text_pos.is_some() {
                     stop(centre)
                 } else {
-                    along(c, u, r + leader_length.max(0.0))
+                    along(c, u, r + leader)
                 },
             );
         }
@@ -320,6 +342,96 @@ mod tests {
         let radius = |arrow, arrow2| tips_of(Dimension::radius, arrow, arrow2).len();
         assert_eq!(radius(Arrow::Closed, Some(Arrow::None)), 0);
         assert_eq!(radius(Arrow::None, Some(Arrow::Closed)), 1);
+    }
+
+    /// The base and the tip of each filled arrowhead.
+    fn arrowheads_of(d: &Dimension) -> Vec<(Point, Point)> {
+        let ends = |e: Entity| match e {
+            Entity::Polyline { points, widths, .. } if !widths.is_empty() => {
+                Some((points[0], points[1]))
+            }
+            _ => None,
+        };
+        d.picture().into_iter().filter_map(ends).collect()
+    }
+
+    /// AutoCAD's own pictures of a circle of radius 10 about (195, 5) and of
+    /// a radius to (314, 9), with arrowheads 4 long.
+    #[test]
+    fn text_outside_takes_one_arrowhead_outside_with_it() {
+        let near = |a: Point, b: Point| dist(a, b) < 1e-3;
+        let style = DimStyle {
+            arrow_size: 4.0,
+            ..DimStyle::default()
+        };
+        let mut d = Dimension::diameter(p(195.0, 5.0), p(205.0, 5.0), &style);
+        let heads = arrowheads_of(&d);
+        assert_eq!(heads.len(), 1, "none at the far end");
+        assert!(near(heads[0].0, p(209.0, 5.0)) && near(heads[0].1, p(205.0, 5.0)));
+
+        // With DIMTOFL both, outside, and a piece of line past the far one.
+        d.style.force_line = true;
+        let heads = arrowheads_of(&d);
+        assert_eq!(heads.len(), 2);
+        assert!(near(heads[1].0, p(181.0, 5.0)) && near(heads[1].1, p(185.0, 5.0)));
+        assert!(has_line(&d, |a, b| near(a, p(185.0, 5.0)) && near(b, p(177.0, 5.0))));
+        assert!(has_line(&d, |a, b| near(a, p(185.0, 5.0)) && near(b, p(205.0, 5.0))));
+
+        let mut d = Dimension::radius(p(300.0, 5.0), p(314.0, 9.0), &style);
+        let heads = arrowheads_of(&d);
+        assert_eq!(heads.len(), 1);
+        assert!(near(heads[0].0, p(317.846, 10.099)) && near(heads[0].1, p(314.0, 9.0)));
+        // AutoCAD writes no length for the line: the arrowhead stays on it.
+        if let DimKind::Radial { leader_length, .. } = &mut d.kind {
+            *leader_length = 0.0;
+        }
+        assert!(near(leader(&d)[1], p(317.846, 10.099)));
+    }
+
+    /// AutoCAD's own pictures with DIMATFIT 2: circles of radius 10 and 3,
+    /// arrowheads 4 long.
+    #[test]
+    fn moving_the_text_out_first_leaves_the_arrowheads_where_they_fit() {
+        let style = DimStyle {
+            arrow_size: 4.0,
+            fit: 2,
+            ..DimStyle::default()
+        };
+        let across = |a: Point, b: Point| (b.x - a.x).abs() > 19.0;
+        let wide = Dimension::diameter(p(0.0, 0.0), p(10.0, 0.0), &style);
+        let bases: Vec<f64> = arrowheads_of(&wide).iter().map(|h| h.0.x).collect();
+        assert_eq!(bases, [6.0, -6.0]);
+        assert!(has_line(&wide, across), "the line between them");
+        let small = Dimension::diameter(p(0.0, 0.0), p(3.0, 0.0), &style);
+        let bases: Vec<f64> = arrowheads_of(&small).iter().map(|h| h.0.x).collect();
+        assert_eq!(bases, [7.0]);
+        let radius = Dimension::radius(p(0.0, 0.0), p(10.0, 0.0), &style);
+        assert_eq!(arrowheads_of(&radius)[0].0.x, 6.0);
+    }
+
+    #[test]
+    fn ticks_have_no_line_behind_the_far_one() {
+        let style = DimStyle {
+            arrow: Arrow::Tick,
+            force_line: true,
+            ..DimStyle::default()
+        };
+        let d = Dimension::diameter(p(0.0, 0.0), p(3.0, 0.0), &style);
+        assert!(d.text_centre().unwrap().x > 3.0);
+        assert!(!has_line(&d, |a, b| a.y == 0.0 && b.y == 0.0 && b.x < -3.1));
+    }
+
+    /// The text across the circle: the line runs back through it, from an
+    /// arrowhead inside.
+    #[test]
+    fn text_across_the_circle_leaves_the_arrowhead_inside() {
+        let style = DimStyle::default();
+        let mut d = Dimension::radius(p(0.0, 0.0), p(-12.0, 0.0), &style);
+        d.text_pos = Some(p(30.0, 0.0));
+        let heads = arrowheads_of(&d);
+        assert!(heads.len() == 1 && heads[0].0.x > -12.0, "{heads:?}");
+        d.text_pos = Some(p(-30.0, 0.0));
+        assert!(arrowheads_of(&d)[0].0.x < -12.0);
     }
 
     #[test]
