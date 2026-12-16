@@ -61,6 +61,7 @@ pub(crate) struct Pass {
     pub(crate) layers: BTreeMap<DwgHandle, LayerData>,
     pub(crate) linetypes: BTreeMap<DwgHandle, DwgLinetypeDef>,
     pub(crate) blocks: BTreeMap<DwgHandle, BlockData>,
+    pub(crate) layouts: BTreeMap<DwgHandle, crate::DwgLayout>,
     pub(crate) styles: BTreeMap<DwgHandle, DwgTextStyle>,
     pub(crate) dim_styles: BTreeMap<DwgHandle, crate::dimstyle::DimStyleData>,
     pub(crate) records: BTreeMap<DwgHandle, Record>,

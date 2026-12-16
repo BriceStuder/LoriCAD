@@ -235,6 +235,15 @@ Rules that follow:
   1 GiB limit are refused before they are read. Its limits (`DwgLimits`) bound
   what a read allocates; one object may be as large as a section (512 MiB),
   since it is read in place and its size allocates nothing.
+- **DWG layouts.** Each `*Paper_Space` block names its LAYOUT object
+  (`loricad-dwg/src/layout.rs`: name, tab order, plot settings, limits), and
+  `Drawing::layouts` gives the Model tab and then the layouts in tab order, with
+  what is on each sheet. The first VIEWPORT of a sheet stands for the sheet and
+  is not counted; the others are reported as skipped. AC1014 has no LAYOUT
+  objects: a paper space with something on it becomes "Layout1", on A4. Both
+  readers turn the stored codes into a page setup in
+  `loricad-files/src/layout_import.rs`, so a drawing saved as DWG and as DXF has
+  the same sheets.
 - **DWG versions.** AC1018 (AutoCAD 2004 to 2006) has the same container as
   AC1024 (pages, compression, masked header), so only the decoding differs, and
   each difference is a version test in the decoder concerned (`Format` in

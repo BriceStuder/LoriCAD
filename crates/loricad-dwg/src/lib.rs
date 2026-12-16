@@ -26,8 +26,8 @@
 //!   settings, and an [`ImportReport`] of everything else. Text (TEXT and
 //!   MTEXT, with the style table) and the dimension style table are read,
 //!   and so are the anonymous blocks a reference places (as ordinary
-//!   blocks); paper space and the rest are
-//!   counted, not read.
+//!   blocks); the layouts come with what is on their sheets, except
+//!   viewports, which are counted with the rest, not read.
 
 mod anonymous;
 mod attrib;
@@ -59,6 +59,7 @@ mod header;
 pub use groups::{DwgGroup, GROUP_TREE_KEY, GROUP_TREE_TAG};
 mod insert;
 mod inventory;
+mod layout;
 mod limits;
 mod lineweight;
 mod mask;
@@ -102,6 +103,7 @@ pub use hatch::{
 };
 pub use header::DwgHeader;
 pub use inventory::{Inventory, ObjectSummary};
+pub use layout::{DwgLayout, DwgPlotSettings};
 pub use limits::DwgLimits;
 pub use lineweight::DwgLineweight;
 pub use report::{Degradation, ImportReport, Normalization, Skipped};

@@ -10,9 +10,10 @@
 
 use std::collections::HashMap;
 
-use loricad_core::{Document, Entity, EntityId, Layout, LayoutId, Point, Viewport, MIN_SHEET};
+use loricad_core::{Document, Entity, EntityId, Layout, LayoutId, Point, Viewport};
 
 use super::{decode, Importer, Record};
+use crate::layout_import::{self, sheet_size, DEFAULT_SHEET};
 
 mod plot_settings;
 
@@ -32,9 +33,6 @@ impl Space {
         }
     }
 }
-
-/// A4 landscape, for a layout whose size the file does not give.
-const DEFAULT_SHEET: (f64, f64) = (297.0, 210.0);
 
 #[derive(Default)]
 pub(super) struct Spaces {
@@ -66,7 +64,7 @@ struct Raw {
     tab: i64,
     record: String,
     size: Option<(f64, f64)>,
-    plot: plot_settings::Parsed,
+    plot: layout_import::Parsed,
 }
 
 fn raw_layout(record: &Record) -> Raw {
@@ -95,15 +93,7 @@ fn raw_layout(record: &Record) -> Raw {
             _ => {}
         }
     }
-    // The paper size in millimetres, else the size of the layout's limits.
-    let fits = |w: f64, h: f64| w >= MIN_SHEET && h >= MIN_SHEET;
-    raw.size = match (paper, limits) {
-        ([Some(w), Some(h)], _) if fits(w, h) => Some((w, h)),
-        (_, [Some(x0), Some(y0), Some(x1), Some(y1)]) if fits(x1 - x0, y1 - y0) => {
-            Some((x1 - x0, y1 - y0))
-        }
-        _ => None,
-    };
+    raw.size = sheet_size(paper, limits);
     raw
 }
 
@@ -172,14 +162,9 @@ impl Spaces {
         }
         for raw in raws {
             let id = document.allocate_layout_id();
-            let mut name = if raw.name.trim().is_empty() {
-                format!("Layout{}", spaces.layouts.len() + 1)
-            } else {
-                raw.name.clone()
-            };
-            while spaces.by_name.contains_key(&name.to_lowercase()) {
-                name.push_str(" (2)");
-            }
+            let name = layout_import::name(&raw.name, spaces.layouts.len(), |name| {
+                spaces.by_name.contains_key(&name.to_lowercase())
+            });
             let (width, height) = raw.size.unwrap_or(DEFAULT_SHEET);
             let (plot, unsupported) = raw.plot.finish(width, height);
             spaces.unsupported_plot_settings += usize::from(unsupported);
@@ -364,17 +349,9 @@ impl Spaces {
                 loricad_core::plural(self.clipped, "viewport")
             ));
         }
-        if self.unsupported_plot_settings > 0 {
-            warnings.push(format!(
-                "{} layout{} had unsupported or damaged plot settings; safe defaults were used.",
-                self.unsupported_plot_settings,
-                if self.unsupported_plot_settings == 1 {
-                    ""
-                } else {
-                    "s"
-                }
-            ));
-        }
+        warnings.extend(layout_import::plot_settings_warning(
+            self.unsupported_plot_settings,
+        ));
         warnings
     }
 }

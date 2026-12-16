@@ -46,8 +46,6 @@ pub enum Skipped {
     NonPlanar,
     /// An entity marked invisible.
     Invisible,
-    /// An entity in paper space (layouts are not imported yet).
-    PaperSpace,
     /// Geometry that cannot exist: a non-finite or huge coordinate, a zero radius.
     InvalidGeometry,
     /// A polyline with fewer than two usable vertices.
