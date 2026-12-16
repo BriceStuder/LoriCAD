@@ -66,21 +66,14 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let line_angle = u.1.atan2(u.0);
     let sx = |dx: f64| if dx < 0.0 { -1.0 } else { 1.0 };
 
+    let angle = if horizontal {
+        0.0
+    } else {
+        readable(line_angle)
+    };
     let (centre, text_angle) = match (dim.text_pos, text_in) {
-        (Some(pos), _) => {
-            let angle = if horizontal {
-                0.0
-            } else {
-                readable(line_angle)
-            };
-            (pos, angle)
-        }
+        (Some(pos), _) => (pos, angle),
         (None, true) => {
-            let angle = if horizontal {
-                0.0
-            } else {
-                readable(line_angle)
-            };
             let on_line = if *diameter {
                 c
             } else {
@@ -104,10 +97,9 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
                 let landing = Point::new(end.x + dx * size, end.y);
                 (
                     Point::new(landing.x + dx * (g + width / 2.0), landing.y),
-                    0.0,
+                    angle,
                 )
             } else {
-                let angle = readable(line_angle);
                 (along(end, u, g + width / 2.0), angle)
             }
         }
