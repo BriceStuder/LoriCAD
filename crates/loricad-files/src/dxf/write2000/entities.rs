@@ -71,7 +71,7 @@ fn write_viewport(
         .unwrap_or(0);
     let id = i32::try_from(place + 2).unwrap_or(2);
     let status = if v.on { id } else { 0 };
-    let flags = if v.locked { 0x4000 } else { 0 };
+    let flags = if v.locked { 0x4000 } else { 0 } | if v.on { 0 } else { 0x2_0000 };
     // A clipped viewport's rectangle is its outline's box, as in AutoCAD.
     match ids.outlines.viewports.get(&object.id) {
         Some(&(_, outline)) => {
