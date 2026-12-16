@@ -165,11 +165,7 @@ pub(super) fn write_tables(
     for (style, handle) in document.dim_styles().iter().zip(&ids.dim_styles) {
         record(out, "DIMSTYLE", owner, "AcDbDimStyleTableRecord", *handle);
         out.pair(2, dxf_name(&style.name));
-        let text_style = document
-            .text_styles()
-            .iter()
-            .position(|t| t.id == style.text_style)
-            .and_then(|i| ids.text_styles.get(i).copied());
+        let text_style = super::dimension::text_style(ids, document, style);
         for (code, value) in super::dimension::style_pairs(style, text_style) {
             out.pair(code, value);
         }

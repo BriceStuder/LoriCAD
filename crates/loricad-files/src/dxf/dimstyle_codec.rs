@@ -2,7 +2,8 @@
 //! DIMSTYLE table record carries them, and a dimension carries the ones it
 //! overrides as `ACAD`/`DSTYLE` extended data. Only the variables
 //! `DimStyle` keeps are here; the rest of a record is AutoCAD's defaults on
-//! the way out and ignored on the way in.
+//! the way out and ignored on the way in. The arrowheads and the text style,
+//! which are handles, are the readers' (`dimstyle_import`).
 
 use loricad_core::{AngleFormat, Arrow, DimStyle, Document, LengthFormat};
 
@@ -58,21 +59,6 @@ macro_rules! entries {
 entries! {
     3 => |d| Value::Text(d.post.clone()), |s, v| if let Value::Text(t) = v { s.post = t.clone() };
     4 => |d| Value::Text(d.alt_post.clone()), |s, v| if let Value::Text(t) = v { s.alt_post = t.clone() };
-    5 => |d| Value::Text(
-        match d.arrow {
-            Arrow::Open => "_OPEN",
-            Arrow::None => "_NONE",
-            _ => "",
-        }
-        .to_owned()
-    ), |s, v| if let Value::Text(t) = v {
-        match t.to_uppercase().as_str() {
-            "_OPEN" => s.arrow = Arrow::Open,
-            "_NONE" => s.arrow = Arrow::None,
-            "_ARCHTICK" | "_OBLIQUE" => s.arrow = Arrow::Tick,
-            _ => {}
-        }
-    };
     40 => |d| Value::Real(d.scale), |s, v| if let Some(r) = real(v) { s.scale = r };
     41 => |d| Value::Real(d.arrow_size), |s, v| if let Some(r) = real(v) { s.arrow_size = r };
     42 => |d| Value::Real(d.ext_offset), |s, v| if let Some(r) = real(v) { s.ext_offset = r };
@@ -134,20 +120,9 @@ entries! {
     289 => |d| Value::Int(i64::from(d.fit)), |s, v| if let Some(i) = int(v) { s.fit = i.clamp(0, 3) as u8 };
 }
 
-/// The arrowhead name (code 5) is only read: in a file after R12 AutoCAD
-/// keeps arrowheads as block handles, and a name under code 5 would be
-/// taken for a handle.
-fn written(entry: &&Entry) -> bool {
-    entry.code != 5
-}
-
 /// Every variable of `style` as (group code, value).
 pub(super) fn codes(style: &DimStyle) -> Vec<(i32, Value)> {
-    ENTRIES
-        .iter()
-        .filter(written)
-        .map(|e| (e.code, (e.get)(style)))
-        .collect()
+    ENTRIES.iter().map(|e| (e.code, (e.get)(style))).collect()
 }
 
 /// The variables in which `style` differs from `base`: what a dimension
@@ -155,7 +130,6 @@ pub(super) fn codes(style: &DimStyle) -> Vec<(i32, Value)> {
 pub(super) fn differences(style: &DimStyle, base: &DimStyle) -> Vec<(i32, Value)> {
     ENTRIES
         .iter()
-        .filter(written)
         .filter_map(|e| {
             let (mine, theirs) = ((e.get)(style), (e.get)(base));
             (mine != theirs).then_some((e.code, mine))
@@ -305,10 +279,8 @@ mod tests {
     }
 
     #[test]
-    fn open_arrows_and_unknown_codes() {
+    fn unknown_codes_and_wrong_kinds_change_nothing() {
         let mut s = DimStyle::default();
-        assert!(apply(&mut s, 5, &Value::Text("_OPEN".to_owned())));
-        assert_eq!(s.arrow, Arrow::Open);
         assert!(!apply(&mut s, 9999, &Value::Int(1)));
         // A wrong kind of value changes nothing.
         let before = s.clone();

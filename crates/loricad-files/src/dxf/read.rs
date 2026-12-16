@@ -16,6 +16,7 @@ mod block_header;
 mod blocks;
 mod clips;
 mod dimension;
+mod dimstyle;
 pub(super) mod dynamic;
 mod ellipse;
 mod face;
@@ -197,7 +198,7 @@ struct Importer {
     mtext_round_trip: HashMap<String, String>,
     leaders: leader::Leaders,
     tables: table::Tables,
-    dim_styles: dimension::Styles,
+    dim_styles: dimstyle::Styles,
     /// Coordinate systems left out as 3D or mirrored.
     tilted_ccs: usize,
     /// `SPATIAL_FILTER` objects (XCLIP boundaries) that could not be kept.
