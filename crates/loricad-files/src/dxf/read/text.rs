@@ -51,13 +51,16 @@ fn font_of(record: &Record) -> FontDescriptor {
 
 /// The value of a group as stored: trimmed, except in the words of text,
 /// where a space at either end is part of them (a long text is cut into
-/// chunks, and the cut can fall after a space).
+/// chunks, and the cut can fall after a space), and in what a dimension puts
+/// round its value, in its style (3, 4) or on its own (1000).
 pub(super) fn value_of(record: &str, code: i32, raw: &str) -> String {
     let kept = match (record, code) {
         // A dimension's one space means "no text".
-        ("MTEXT", 1 | 3) | ("MULTILEADER", 304) | ("DIMENSION" | "TEXT" | "XRECORD", 1) => {
-            raw.trim_end_matches(['\r', '\n'])
-        }
+        ("MTEXT", 1 | 3)
+        | ("MULTILEADER", 304)
+        | ("DIMENSION" | "TEXT" | "XRECORD", 1)
+        | ("DIMSTYLE", 3 | 4)
+        | ("DIMENSION", 1000) => raw.trim_end_matches(['\r', '\n']),
         _ => raw.trim(),
     };
     // `^J` (a line feed in an MTEXT) and the rest of caret notation.

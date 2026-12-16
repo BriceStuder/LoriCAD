@@ -1,21 +1,16 @@
-//! The DWG dimension style table, put in the drawing through the same table
-//! of variables the DXF reader uses (`dxf::dimstyle_codec`). What DXF reads
-//! from names, DWG reads from handles: the arrowhead blocks and the text
-//! style.
+//! The DWG dimension style table, read as the DXF reader reads its own
+//! (`dimstyle_import`), the text styles and the styles of the dimensions
+//! found by handle.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use loricad_core::{Arrow, DimStyle, Document};
+use loricad_core::{DimStyle, Document};
 use loricad_dwg::{DimValue, DwgDimOverrides, DwgDimStyle, DwgHandle};
 
 use super::text::Styles;
-use crate::dxf::dimstyle_codec::{apply, finish, install, Value};
-
-/// `DIMSAH`: the two arrowheads are `DIMBLK1` and `DIMBLK2`, not `DIMBLK`.
-const SEPARATE_ARROWS: i32 = 173;
-/// `DIMTSZ`: above zero, ticks are drawn instead of arrowheads.
-const TICK_SIZE: i32 = 142;
+use crate::dimstyle_import::{Changes, StyleRecord, StyleTable};
+use crate::dxf::dimstyle_codec::Value;
 
 fn value(v: &DimValue) -> Value {
     match v {
@@ -25,120 +20,34 @@ fn value(v: &DimValue) -> Value {
     }
 }
 
-/// The arrowhead an arrowhead block stands for. No block is the closed filled
-/// one; an arrowhead not drawn here (dot, box, a user's block...) falls back
-/// to it.
-fn arrow(block: Option<&str>) -> Arrow {
-    // Before R2000 the record stores the name without its underscore.
-    let name = block.map(|b| b.trim_start_matches('_').to_ascii_uppercase());
-    match name.as_deref() {
-        Some("OPEN") => Arrow::Open,
-        Some("NONE") => Arrow::None,
-        Some("ARCHTICK" | "OBLIQUE") => Arrow::Tick,
-        _ => Arrow::Closed,
-    }
-}
-
-/// One record as a style.
-fn style_of(record: &DwgDimStyle, styles: &Styles) -> DimStyle {
-    let mut style = DimStyle {
-        name: record.name.trim().to_owned(),
-        text_style: styles.id(record.text_style),
-        ..DimStyle::default()
-    };
-    let is_on = |code| {
-        record
-            .vars
-            .iter()
-            .any(|(c, v)| *c == code && matches!(v, DimValue::Int(i) if *i != 0))
-    };
-    let [single, first, second] = record.arrows.each_ref().map(|a| arrow(a.as_deref()));
-    if is_on(SEPARATE_ARROWS) {
-        style.arrow = first;
-        style.arrow2 = (second != first).then_some(second);
-    } else {
-        style.arrow = single;
-    }
-    for (code, v) in &record.vars {
-        apply(&mut style, *code, &value(v));
-    }
-    let ticks = record
-        .vars
-        .iter()
-        .any(|(c, v)| *c == TICK_SIZE && matches!(v, DimValue::Real(r) if *r > 0.0));
-    if ticks {
-        style.arrow2 = None;
-    }
-    finish(&mut style);
-    style.sanitized()
-}
-
-/// A style of the drawing and the record it was made from, without which what
-/// a dimension changes cannot be told from what the style settled.
-struct Known {
-    style: DimStyle,
-    record: DwgDimStyle,
+fn values(vars: &[(i32, DimValue)]) -> Vec<(i32, Value)> {
+    vars.iter().map(|(code, v)| (*code, value(v))).collect()
 }
 
 /// The drawing's dimension styles by the handle of their record.
 #[derive(Default)]
 pub(super) struct DimStyles {
-    table: Vec<Known>,
+    table: StyleTable,
     by_handle: HashMap<DwgHandle, usize>,
-    /// `Standard`, for a dimension whose style is not there.
-    standard: DimStyle,
 }
 
 impl DimStyles {
     /// The style of a dimension that names `handle` and changes `overrides`
-    /// in it. The changes are put in the style's record, which is then read
-    /// as any other: variables that only mean something together (the plus and
-    /// minus of a tolerance, the tick size and the arrowheads) are weighed
-    /// together, wherever each comes from.
+    /// in it; `Standard` for a dimension whose style is not there.
     pub(super) fn changed(
         &self,
         handle: Option<DwgHandle>,
         overrides: &DwgDimOverrides,
         text_styles: &Styles,
     ) -> Cow<'_, DimStyle> {
-        let known = handle
-            .and_then(|h| self.by_handle.get(&h))
-            .and_then(|&i| self.table.get(i));
-        if overrides.is_empty() {
-            return Cow::Borrowed(known.map_or(&self.standard, |k| &k.style));
-        }
-        let standard = || {
-            let mut named = self.table.iter().map(|k| &k.record);
-            named.find(|r| r.name.trim().eq_ignore_ascii_case("Standard"))
+        let named = handle.and_then(|h| self.by_handle.get(&h).copied());
+        let changes = Changes {
+            vars: values(&overrides.vars),
+            text_style: overrides.text_style.map(|h| text_styles.id(Some(h))),
+            arrows: overrides.arrows.clone(),
         };
-        let mut record = known.map(|k| &k.record).or_else(standard).map_or_else(
-            || DwgDimStyle {
-                handle: DwgHandle(0),
-                name: self.standard.name.clone(),
-                vars: Vec::new(),
-                text_style: None,
-                arrows: [None, None, None],
-            },
-            Clone::clone,
-        );
-        let own = record.vars.len();
-        for (code, value) in &overrides.vars {
-            match record.vars.iter_mut().find(|(c, _)| c == code) {
-                Some((_, v)) => v.clone_from(value),
-                None => record.vars.push((*code, value.clone())),
-            }
-        }
-        // Those the record lacks in the order a record has them.
-        if let Some(added) = record.vars.get_mut(own..) {
-            added.sort_by_key(|(code, _)| *code);
-        }
-        record.text_style = overrides.text_style.or(record.text_style);
-        for (arrow, changed) in record.arrows.iter_mut().zip(&overrides.arrows) {
-            if let Some(name) = changed {
-                *arrow = Some(name.clone()).filter(|n| !n.is_empty());
-            }
-        }
-        Cow::Owned(style_of(&record, text_styles))
+        self.table
+            .changed(named.or_else(|| self.table.find("Standard")), &changes)
     }
 }
 
@@ -150,34 +59,26 @@ pub(super) fn import_styles(
     records: &[DwgDimStyle],
     styles: &Styles,
 ) -> DimStyles {
-    let mut table: Vec<Known> = Vec::with_capacity(records.len());
-    let mut by_name: HashMap<String, usize> = HashMap::new();
-    let mut by_handle = HashMap::new();
+    let mut out = DimStyles::default();
     for record in records {
-        let style = style_of(record, styles);
-        if style.name.is_empty() {
-            continue;
-        }
-        let at = *by_name.entry(style.name.to_lowercase()).or_insert_with(|| {
-            table.push(Known {
-                style,
-                record: record.clone(),
-            });
-            table.len() - 1
+        let at = out.table.push(StyleRecord {
+            name: record.name.clone(),
+            vars: values(&record.vars),
+            text_style: Some(styles.id(record.text_style)),
+            arrows: record.arrows.clone(),
         });
-        by_handle.insert(record.handle, at);
+        if let Some(at) = at {
+            out.by_handle.insert(record.handle, at);
+        }
     }
-    install(document, table.iter().map(|k| k.style.clone()).collect());
-    DimStyles {
-        table,
-        by_handle,
-        standard: document.dim_style().clone(),
-    }
+    out.table.install(document);
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use loricad_core::Arrow;
 
     fn record(name: &str, vars: Vec<(i32, DimValue)>, arrows: [Option<&str>; 3]) -> DwgDimStyle {
         DwgDimStyle {
@@ -229,44 +130,6 @@ mod tests {
         assert_eq!(document.dim_style().name, "Standard");
     }
 
-    #[test]
-    fn arrowheads_are_read_from_their_blocks() {
-        let open = imported(&[record("A", vec![], [Some("_Open"), None, None])]);
-        assert_eq!(open.dim_style_named("A").unwrap().arrow, Arrow::Open);
-        let r14 = imported(&[record("A", vec![], [Some("OBLIQUE"), None, None])]);
-        assert_eq!(r14.dim_style_named("A").unwrap().arrow, Arrow::Tick);
-        let separate = vec![(173, DimValue::Int(1))];
-        let two = imported(&[record(
-            "B",
-            separate,
-            [None, Some("_ArchTick"), Some("_None")],
-        )]);
-        let style = two.dim_style_named("B").unwrap();
-        assert_eq!(
-            (style.arrow, style.arrow2),
-            (Arrow::Tick, Some(Arrow::None))
-        );
-    }
-
-    #[test]
-    fn a_tick_size_draws_ticks_at_both_ends() {
-        let vars = vec![(173, DimValue::Int(1)), (142, DimValue::Real(1.5))];
-        let document = imported(&[record("T", vars, [None, Some("_Open"), Some("_Dot")])]);
-        let style = document.dim_style_named("T").unwrap();
-        assert_eq!((style.arrow, style.arrow2), (Arrow::Tick, None));
-        assert_eq!(style.arrow_size, 1.5);
-    }
-
-    #[test]
-    fn a_repeated_or_empty_name_is_left_out() {
-        let document = imported(&[
-            record("Plans", vec![], [None; 3]),
-            record("PLANS", vec![], [None; 3]),
-            record(" ", vec![], [None; 3]),
-        ]);
-        assert_eq!(document.dim_styles().len(), 2);
-    }
-
     /// A dimension's style, of `records`, with `overrides` changed on it.
     fn changed(records: &[DwgDimStyle], overrides: DwgDimOverrides) -> DimStyle {
         let mut document = Document::default();
@@ -295,40 +158,6 @@ mod tests {
         // With no style to change, Standard's.
         let style = changed(&[], vars(vec![(271, DimValue::Int(0))]));
         assert_eq!((style.name.as_str(), style.precision), ("Standard", 0));
-    }
-
-    #[test]
-    fn an_override_is_weighed_with_the_styles_other_variables() {
-        // A symmetrical tolerance whose plus changes is one no more.
-        let tolerance = vec![
-            (47, DimValue::Real(0.1)),
-            (48, DimValue::Real(0.1)),
-            (71, DimValue::Int(1)),
-        ];
-        let plans = [record("Plans", tolerance, [None; 3])];
-        assert_eq!(changed(&plans, DwgDimOverrides::default()).tol_mode, 1);
-        let style = changed(&plans, vars(vec![(47, DimValue::Real(0.2))]));
-        assert_eq!(
-            (style.tol_mode, style.tol_plus, style.tol_minus),
-            (2, 0.2, 0.1)
-        );
-        // Fixed extension lines switched on: the length is the style's.
-        let fixed = vec![(49, DimValue::Real(1.5)), (290, DimValue::Int(0))];
-        let plans = [record("Plans", fixed, [None; 3])];
-        let style = changed(&plans, vars(vec![(290, DimValue::Int(1))]));
-        assert_eq!(style.ext_fixed, Some(1.5));
-        // Without its ticks the style's own arrowheads are back.
-        let ticks = vec![(41, DimValue::Real(3.0)), (142, DimValue::Real(1.0))];
-        let plans = [record("Plans", ticks, [Some("_Open"), None, None])];
-        let style = changed(&plans, vars(vec![(142, DimValue::Real(0.0))]));
-        assert_eq!((style.arrow, style.arrow_size), (Arrow::Open, 3.0));
-    }
-
-    #[test]
-    fn variables_the_record_lacks_are_put_in_its_order() {
-        let plans = [record("Plans", vec![], [None; 3])];
-        let own = vec![(290, DimValue::Int(0)), (49, DimValue::Real(1.5))];
-        assert_eq!(changed(&plans, vars(own)).ext_fixed, None);
     }
 
     #[test]
