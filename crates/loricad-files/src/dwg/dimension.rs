@@ -5,10 +5,16 @@ use loricad_core::{Dimension, Point};
 use loricad_dwg::DwgDimension;
 
 use super::dimstyle::DimStyles;
+use super::text::Styles;
 use crate::dimension_import::Parts;
 
-/// The dimension in its style, or `None` when its points measure nothing.
-pub(super) fn dimension(d: &DwgDimension, styles: &DimStyles) -> Option<Dimension> {
+/// The dimension in its style, with what it changes there, or `None` when its
+/// points measure nothing.
+pub(super) fn dimension(
+    d: &DwgDimension,
+    styles: &DimStyles,
+    text_styles: &Styles,
+) -> Option<Dimension> {
     let point = |p: [f64; 2]| Point::new(p[0], p[1]);
     Parts {
         kind: d.kind as i64,
@@ -27,7 +33,7 @@ pub(super) fn dimension(d: &DwgDimension, styles: &DimStyles) -> Option<Dimensio
         text_position: d.text_position.map(point),
         text_angle: d.text_angle,
     }
-    .build(styles.get(d.style))
+    .build(&styles.changed(d.style, &d.overrides, text_styles))
     .filter(|made| made.measurement().is_some())
 }
 
@@ -35,9 +41,8 @@ pub(super) fn dimension(d: &DwgDimension, styles: &DimStyles) -> Option<Dimensio
 mod tests {
     use super::*;
     use crate::dwg::dimstyle::import_styles;
-    use crate::dwg::text::Styles;
     use loricad_core::{DimText, Document};
-    use loricad_dwg::{DimValue, DwgDimStyle, DwgDimensionKind, DwgHandle};
+    use loricad_dwg::{DimValue, DwgDimOverrides, DwgDimStyle, DwgDimensionKind, DwgHandle};
 
     fn linear(style: u64) -> DwgDimension {
         DwgDimension {
@@ -56,6 +61,7 @@ mod tests {
             text_position: None,
             text_angle: None,
             style: Some(DwgHandle(style)),
+            overrides: DwgDimOverrides::default(),
         }
     }
 
@@ -78,7 +84,7 @@ mod tests {
             record(0x22, "PLANS", 9.0),
         ];
         let styles = import_styles(&mut document, &records, &Styles::default());
-        let made = |handle| dimension(&linear(handle), &styles).unwrap();
+        let made = |handle| dimension(&linear(handle), &styles, &Styles::default()).unwrap();
         assert_eq!(Some(&made(0x20).style), document.dim_style_named("Plans"));
         // A repeated name is the style before it; a missing one, Standard.
         assert_eq!(made(0x22).style.text_height, 3.5);
@@ -92,7 +98,7 @@ mod tests {
         let mut d = linear(0);
         d.text = "1200 environ".to_owned();
         d.text_position = Some([55.0, 12.0]);
-        let made = dimension(&d, &styles).unwrap();
+        let made = dimension(&d, &styles, &Styles::default()).unwrap();
         assert_eq!(made.measurement(), Some(40.0));
         assert_eq!(made.text, DimText::Custom("1200 environ".to_owned()));
         // The file's point is on the line, and the text stands over it.
@@ -101,6 +107,6 @@ mod tests {
         assert!(made.text_centre().unwrap().y > 13.0);
         d.kind = DwgDimensionKind::Radius;
         d.p15 = Some(d.p10);
-        assert!(dimension(&d, &styles).is_none());
+        assert!(dimension(&d, &styles, &Styles::default()).is_none());
     }
 }

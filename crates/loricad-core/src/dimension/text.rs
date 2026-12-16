@@ -2,7 +2,7 @@
 //! units, with prefix, suffix and any text the user typed over it.
 
 use super::style::DimStyle;
-use crate::units::{format_angle, format_length, LengthFormat, Units};
+use crate::units::{format_angle, format_length, AngleFormat, LengthFormat, Units};
 
 /// What a dimension shows.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -73,7 +73,8 @@ pub fn measurement_text(style: &DimStyle, value: f64, prefix: &str) -> String {
 }
 
 /// An angle of `radians` as an angular dimension writes it (`DIMAUNIT`,
-/// `DIMADEC`).
+/// `DIMADEC`): with the degree sign, which the plain angle formats leave out
+/// or write as `d`.
 pub fn angle_text(style: &DimStyle, radians: f64) -> String {
     let units = Units {
         angle: style.angle_format,
@@ -81,6 +82,13 @@ pub fn angle_text(style: &DimStyle, radians: f64) -> String {
         ..Units::default()
     };
     let mut shown = format_angle(&units, radians);
+    match style.angle_format {
+        AngleFormat::DecimalDegrees => shown.push('°'),
+        AngleFormat::DegreesMinutesSeconds | AngleFormat::Surveyor => {
+            shown = shown.replace('d', "°");
+        }
+        AngleFormat::Gradians | AngleFormat::Radians => {}
+    }
     if style.length_format == LengthFormat::Decimal && style.decimal_separator != '.' {
         shown = shown.replace('.', &style.decimal_separator.to_string());
     }

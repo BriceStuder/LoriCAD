@@ -16,9 +16,11 @@ mod block_header;
 mod blocks;
 mod clips;
 mod dimension;
+mod dimstyle;
 pub(super) mod dynamic;
 mod ellipse;
 mod face;
+mod gradient;
 mod groups;
 mod hatch;
 mod hatch_sources;
@@ -31,6 +33,7 @@ mod leader;
 mod ltype;
 mod mesh;
 mod mleader;
+mod mtext_background;
 mod polyline;
 mod spline;
 mod table;
@@ -195,9 +198,11 @@ struct Importer {
     text_styles: text::Styles,
     /// Round-trip MTEXT contents by the entity's extension dictionary handle.
     mtext_round_trip: HashMap<String, String>,
+    /// R2000 gradients by the hatch's extension dictionary handle.
+    gradients: HashMap<String, loricad_core::hatch::HatchGradient>,
     leaders: leader::Leaders,
     tables: table::Tables,
-    dim_styles: dimension::Styles,
+    dim_styles: dimstyle::Styles,
     /// Coordinate systems left out as 3D or mirrored.
     tilted_ccs: usize,
     /// `SPATIAL_FILTER` objects (XCLIP boundaries) that could not be kept.
@@ -361,6 +366,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
     let mut importer = Importer::new();
     importer.clips = clips::scan(&records);
     importer.scan_mtext_round_trip(&records);
+    importer.scan_gradients(&records);
     let mut spaces = layouts::Spaces::scan(&records, &mut importer.document);
     importer.scan_styles(&records);
     importer.scan_dynamic(&records);

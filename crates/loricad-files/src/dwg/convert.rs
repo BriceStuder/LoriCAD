@@ -99,7 +99,7 @@ fn item_with(
             super::hatch::entity(h).map_err(|_| Refused::Hatch)?,
         )),
         Shape::Dimension(d) => Entity::Dimension(Box::new(
-            super::dimension::dimension(d, dim_styles).ok_or(Refused::Dimension)?,
+            super::dimension::dimension(d, dim_styles, styles).ok_or(Refused::Dimension)?,
         )),
         Shape::Face { corners, hidden } => {
             loricad_core::face::plan_outline(*corners, *hidden).ok_or(Refused::EdgeOn)?

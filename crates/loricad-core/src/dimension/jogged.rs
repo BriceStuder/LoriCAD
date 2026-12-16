@@ -17,7 +17,9 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let s = dim.style.resolved();
     let label = dim.label();
     let (h, g) = (s.text_height, s.text_gap);
-    let size = if s.arrow == Arrow::None {
+    // The arrowhead on the circle is the second one, as on any radius.
+    let [_, arrow] = s.arrows();
+    let size = if arrow == Arrow::None {
         0.0
     } else {
         s.arrow_size
@@ -42,7 +44,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let end = along(pt, dir, reach.max(t_jog + jog_half));
 
     let mut out = Sketch::default();
-    out.arrow(s.arrow, pt, dir, size);
+    out.arrow(arrow, pt, dir, size);
     let sx = if dir.0 < 0.0 { -1.0 } else { 1.0 };
     let (centre, angle, stop) = match dim.text_pos {
         Some(pos) => {

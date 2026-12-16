@@ -98,11 +98,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let s = dim.style.resolved();
     let label = dim.label();
     let (h, g) = (s.text_height, s.text_gap);
-    let size = if s.arrow == super::Arrow::None {
-        0.0
-    } else {
-        s.arrow_size
-    };
+    let size = s.arrow_room();
     let span = dist(q1, q2);
     // Words after AutoCAD's `\X` go below the line, the rest above it.
     let (contents, below) = dim.contents_parts();
@@ -227,8 +223,9 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     } else {
         (flip(dir), dir)
     };
-    out.arrow(s.arrow, q1, back1, size);
-    out.arrow(s.arrow2.unwrap_or(s.arrow), q2, back2, size);
+    let [first, second] = s.arrows();
+    out.arrow(first, q1, back1, size);
+    out.arrow(second, q2, back2, size);
 
     // Dimension line, in pieces to draw.
     let mut lines: Vec<(Point, Point)> = Vec::new();
@@ -478,6 +475,18 @@ mod tests {
         let d = Dimension::aligned(p(0.0, 0.0), p(10.0, 0.0), p(0.0, 5.0), &mixed);
         let plain = Dimension::aligned(p(0.0, 0.0), p(10.0, 0.0), p(0.0, 5.0), &style());
         assert!(d.picture().len() < plain.picture().len());
+        // The other way round, the second one keeps its size.
+        let second = DimStyle {
+            arrow: crate::dimension::Arrow::None,
+            arrow2: Some(crate::dimension::Arrow::Closed),
+            ..style()
+        };
+        let d = Dimension::aligned(p(0.0, 0.0), p(40.0, 0.0), p(0.0, 5.0), &second);
+        let length = d.picture().into_iter().find_map(|e| match e {
+            Entity::Polyline { points, .. } => Some(dist(points[0], points[1])),
+            _ => None,
+        });
+        assert!((length.unwrap() - second.arrow_size).abs() < 1e-9);
     }
 
     #[test]

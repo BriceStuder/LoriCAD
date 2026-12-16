@@ -201,7 +201,7 @@ mod tests {
         submit(&mut state, "7,7");
         let d = the_dimension(&state);
         assert!((d.measurement().unwrap() - FRAC_PI_2).abs() < 1e-9);
-        assert_eq!(d.label(), "90");
+        assert_eq!(d.label(), "90°");
     }
 
     #[test]
@@ -219,7 +219,7 @@ mod tests {
         click(&mut state, 1, p(5.0, 5.0));
         submit(&mut state, "-5,5");
         let d = the_dimension(&state);
-        assert_eq!(d.label(), "135");
+        assert_eq!(d.label(), "135°");
     }
 
     #[test]
@@ -233,7 +233,7 @@ mod tests {
         let mut state = started(&[arc]);
         click(&mut state, 0, p(7.0, 7.0));
         submit(&mut state, "-20,-20");
-        assert_eq!(the_dimension(&state).label(), "90");
+        assert_eq!(the_dimension(&state).label(), "90°");
     }
 
     #[test]
@@ -246,7 +246,7 @@ mod tests {
         click(&mut state, 0, p(10.0, 0.0));
         submit(&mut state, "0,10");
         submit(&mut state, "14,14");
-        assert_eq!(the_dimension(&state).label(), "90");
+        assert_eq!(the_dimension(&state).label(), "90°");
     }
 
     #[test]

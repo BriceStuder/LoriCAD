@@ -72,6 +72,7 @@ coded!(TextJustifyDto {
 coded!(FitDto { Both = 0, Arrows = 1, Text = 2, BestFit = 3 });
 coded!(TextMoveDto { MoveLine = 0, Leader = 1, Free = 2 });
 coded!(ArcSymbolDto { Before = 0, Above = 1, None = 2 });
+coded!(ToleranceJustifyDto { Bottom = 0, Middle = 1, Top = 2 });
 coded!(ToleranceDto { None = 0, Symmetrical = 1, Deviation = 2, Limits = 3 });
 
 mirror!(ArrowDto <-> Arrow { Closed, Open, Tick, None });

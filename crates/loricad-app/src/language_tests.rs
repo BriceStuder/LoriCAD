@@ -220,7 +220,11 @@ fn add_ribbon(ribbon: &Ribbon, texts: &mut BTreeSet<&'static str>) {
         texts.insert(tab.title);
         for panel in &tab.panels {
             texts.insert(panel.title);
-            panel.extra.iter().for_each(|i| item(i, texts));
+            panel
+                .extra
+                .iter()
+                .chain(&panel.launcher)
+                .for_each(|i| item(i, texts));
             for column in &panel.columns {
                 match column {
                     Column::Large(i) => item(i, texts),
@@ -231,11 +235,11 @@ fn add_ribbon(ribbon: &Ribbon, texts: &mut BTreeSet<&'static str>) {
                             match cell {
                                 Cell::Button(i) | Cell::Icon(i) => item(i, texts),
                                 Cell::Split(s) | Cell::IconSplit(s) => split(s, texts),
-                                Cell::Slot { .. } => {}
+                                Cell::Slot { .. } | Cell::Separator => {}
                             }
                         }
                     }
-                    Column::Slot { .. } | Column::Stretch { .. } => {}
+                    Column::Slot { .. } | Column::Stretch { .. } | Column::Separator => {}
                 }
             }
         }
