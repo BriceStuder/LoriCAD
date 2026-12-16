@@ -728,6 +728,31 @@ mod tests {
     }
 
     #[test]
+    fn a_dxf_with_a_filled_arrowhead_is_saved_back_to_its_own_file() {
+        let dir = Scratch::new("dimarrow");
+        // As AutoCAD writes it: the arrowhead is a SOLID in the dimension's
+        // own picture, which is rebuilt and so nothing to lose.
+        let text = "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n8\n0\n2\n*D1\n70\n1\n10\n0\n20\n0\n\
+                    0\nSOLID\n8\n0\n10\n0\n20\n5\n11\n2\n21\n5\n12\n2\n22\n6\n\
+                    0\nENDBLK\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n\
+                    0\nDIMENSION\n8\n0\n2\n*D1\n10\n0\n20\n5\n70\n32\n\
+                    13\n0\n23\n0\n14\n10\n24\n0\n50\n0\n0\nENDSEC\n0\nEOF\n";
+        std::fs::write(dir.path("plan.dxf"), text).unwrap();
+        let (mut state, script) = state();
+        state.open_path(&dir.path("plan.dxf"));
+        assert_eq!(state.message, "Opened plan");
+        assert_eq!(state.docs[0].path, Some(dir.path("plan.dxf")));
+        draw(&mut state);
+        assert!(state.save_active());
+        assert!(script.suggested().is_empty());
+        let saved = loricad_files::load(&dir.path("plan.dxf")).unwrap();
+        let objects = saved.document.objects();
+        assert!(matches!(objects[0].entity, Entity::Dimension(_)));
+        assert!(matches!(objects[1].entity, Entity::Line { .. }));
+        assert!(saved.warnings.is_empty(), "{:?}", saved.warnings);
+    }
+
+    #[test]
     fn exporting_over_the_source_of_a_flattened_drawing_asks_first() {
         let dir = Scratch::new("exportover");
         write_raised_line(&dir.path("survey.dxf"), "3");

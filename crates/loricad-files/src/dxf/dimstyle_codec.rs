@@ -2,7 +2,8 @@
 //! DIMSTYLE table record carries them, and a dimension carries the ones it
 //! overrides as `ACAD`/`DSTYLE` extended data. Only the variables
 //! `DimStyle` keeps are here; the rest of a record is AutoCAD's defaults on
-//! the way out and ignored on the way in.
+//! the way out and ignored on the way in. The arrowheads and the text style,
+//! which are handles, are the readers' (`dimstyle_import`).
 
 use loricad_core::aci::{aci_rgb, nearest_aci};
 use loricad_core::{AngleFormat, Arrow, Color, DimStyle, Document, LengthFormat};
@@ -59,21 +60,6 @@ macro_rules! entries {
 entries! {
     3 => |d| Value::Text(d.post.clone()), |s, v| if let Value::Text(t) = v { s.post = t.clone() };
     4 => |d| Value::Text(d.alt_post.clone()), |s, v| if let Value::Text(t) = v { s.alt_post = t.clone() };
-    5 => |d| Value::Text(
-        match d.arrow {
-            Arrow::Open => "_OPEN",
-            Arrow::None => "_NONE",
-            _ => "",
-        }
-        .to_owned()
-    ), |s, v| if let Value::Text(t) = v {
-        match t.to_uppercase().as_str() {
-            "_OPEN" => s.arrow = Arrow::Open,
-            "_NONE" => s.arrow = Arrow::None,
-            "_ARCHTICK" | "_OBLIQUE" => s.arrow = Arrow::Tick,
-            _ => {}
-        }
-    };
     40 => |d| Value::Real(d.scale), |s, v| if let Some(r) = real(v) { s.scale = r };
     41 => |d| Value::Real(d.arrow_size), |s, v| if let Some(r) = real(v) { s.arrow_size = r };
     42 => |d| Value::Real(d.ext_offset), |s, v| if let Some(r) = real(v) { s.ext_offset = r };
@@ -142,6 +128,7 @@ entries! {
     280 => |d| Value::Int(i64::from(d.text_just)), |s, v| if let Some(i) = int(v) { s.text_just = i.clamp(0, 4) as u8 };
     281 => |d| flag(d.suppress_line[0]), |s, v| if let Some(i) = int(v) { s.suppress_line[0] = i != 0 };
     282 => |d| flag(d.suppress_line[1]), |s, v| if let Some(i) = int(v) { s.suppress_line[1] = i != 0 };
+    283 => |d| Value::Int(i64::from(d.tol_just)), |s, v| if let Some(i) = int(v) { s.tol_just = i.clamp(0, 2) as u8 };
     289 => |d| Value::Int(i64::from(d.fit)), |s, v| if let Some(i) = int(v) { s.fit = i.clamp(0, 3) as u8 };
 }
 
@@ -164,13 +151,10 @@ fn index_color(index: i64) -> Color {
     }
 }
 
-/// The arrowhead name (code 5) is only read: in a file after R12 AutoCAD
-/// keeps arrowheads as block handles, and a name under code 5 would be
-/// taken for a handle. A fill colour (70) is written only when there is one,
-/// as the table record's flags have the same code.
+/// A fill colour (70) is written only when there is one, as the table
+/// record's flags have the same code.
 fn written(entry: &&Entry, style: &DimStyle) -> bool {
     match entry.code {
-        5 => false,
         70 => style.text_fill_color.is_some(),
         _ => true,
     }
@@ -290,6 +274,7 @@ mod tests {
             tol_minus: 0.05,
             tol_scale: 0.7,
             tol_precision: 3,
+            tol_just: 2,
             alt_on: true,
             alt_factor: 2.0,
             alt_precision: 1,
@@ -355,10 +340,8 @@ mod tests {
     }
 
     #[test]
-    fn open_arrows_and_unknown_codes() {
+    fn unknown_codes_and_wrong_kinds_change_nothing() {
         let mut s = DimStyle::default();
-        assert!(apply(&mut s, 5, &Value::Text("_OPEN".to_owned())));
-        assert_eq!(s.arrow, Arrow::Open);
         assert!(!apply(&mut s, 9999, &Value::Int(1)));
         // A wrong kind of value changes nothing.
         let before = s.clone();

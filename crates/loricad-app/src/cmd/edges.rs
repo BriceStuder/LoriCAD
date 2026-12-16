@@ -25,10 +25,7 @@ pub fn trim_plan(
     cutters: &[Entity],
     at: Point,
 ) -> Result<Vec<Entity>, &'static str> {
-    let crossings: Vec<Point> = cutters
-        .iter()
-        .flat_map(|cutter| target.intersections(cutter))
-        .collect();
+    let crossings = loricad_core::trim_crossings::crossings(target, cutters);
     if crossings.is_empty() {
         return Err(NO_EDGE);
     }
@@ -98,10 +95,7 @@ fn undivided(target: &Entity, others: &[Entity]) -> bool {
     if matches!(target, Entity::Spline(_)) {
         return false;
     }
-    let crossings: Vec<Point> = others
-        .iter()
-        .flat_map(|other| target.intersections(other))
-        .collect();
+    let crossings = loricad_core::trim_crossings::crossings(target, others);
     !crossings.is_empty() && target.split_at(&crossings).len() < 2
 }
 
@@ -583,6 +577,47 @@ mod tests {
         assert_eq!(
             trim_plan(&circle, &[tangent], p(2.0, 0.0)),
             Err("Object cannot be trimmed there.")
+        );
+    }
+
+    #[test]
+    fn a_circle_trims_back_to_two_tangent_lines() {
+        // The teardrop: two lines from empty space ending at the tangent points.
+        let mut bad = Vec::new();
+        for i in 0..400 {
+            let k = f64::from(i);
+            let (center, radius) = (p(3.7 + k * 0.173, 1.3 - k * 0.091), 0.5 + (k * 0.37) % 40.0);
+            for (a, b) in [(-8.1, 0.37), (-30.3, 22.9), (15.2, -9.9), (100.5, 100.1)] {
+                let from = p(a + k * 0.11, b - k * 0.07);
+                let circle = Entity::Circle { center, radius };
+                let curve = loricad_core::Curve::Circle { center, radius };
+                let touches = curve.tangent_points(from);
+                if touches.len() != 2 {
+                    continue;
+                }
+                let nudge = |t: &Point| Point::new(t.x + 3e-7, t.y - 2e-7);
+                let lines: Vec<Entity> = touches.iter().map(|t| line(from, nudge(t))).collect();
+                for (one, two) in [(0, 1), (1, 0)] {
+                    let cutters = [lines[one].clone(), lines[two].clone()];
+                    for click in [
+                        p(center.x + radius, center.y),
+                        p(center.x - radius, center.y),
+                    ] {
+                        match trim_plan(&circle, &cutters, click) {
+                            Ok(plan) if plan.len() == 1 => {}
+                            other => {
+                                bad.push(format!("{center:?} r{radius} from {from:?}: {other:?}"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "{} failed, first: {:?}",
+            bad.len(),
+            &bad[..bad.len().min(3)]
         );
     }
 

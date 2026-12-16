@@ -23,6 +23,11 @@ pub fn commands() -> Vec<Command<AppState>> {
         editor!("annotate.text_line", "-TEXT", "-TEXT", draw_text_line),
         editor!("annotate.textedit", "Edit Text", "TEXTEDIT", edit_text),
         spell_command(),
+        Command::new("annotate.find", "Find and Replace", |s: &mut AppState| {
+            s.open_find()
+        })
+        .key("Ctrl+F")
+        .when(AppState::has_drawings),
     ]
 }
 

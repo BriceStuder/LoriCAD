@@ -1,12 +1,14 @@
 //! Multiline text and text styles as R2000 `MTEXT` and `STYLE` records.
 
 use loricad_core::block::{TextHorizontal, TextVertical};
-use loricad_core::mtext::{BackgroundFill, LineSpacingStyle, MTextFlow};
+use loricad_core::mtext::{BackgroundFill, LineSpacingStyle, MTextBackground, MTextFlow};
 use loricad_core::{
-    Document, FontDescriptor, MText, SingleLineText, TextAlignmentMode, TextStyle, TextStyleId,
+    Color, Document, FontDescriptor, MText, SingleLineText, TextAlignmentMode, TextStyle,
+    TextStyleId,
 };
 
-use super::{Handles, Ids};
+use super::version::Version;
+use super::{true_color, Handles, Ids};
 use crate::dxf::write::{aci_for, dxf_name, finite, Out};
 use crate::FileError;
 
@@ -42,7 +44,12 @@ fn style_name(document: &Document, style: TextStyleId) -> String {
 }
 
 /// The `AcDbMText` part of an entity whose common part is written.
-pub(super) fn mtext(out: &mut Out, document: &Document, text: &MText) -> Result<(), FileError> {
+pub(super) fn mtext(
+    out: &mut Out,
+    version: Version,
+    document: &Document,
+    text: &MText,
+) -> Result<(), FileError> {
     out.pair(100, "AcDbMText");
     out.point3(
         10,
@@ -86,15 +93,62 @@ pub(super) fn mtext(out: &mut Out, document: &Document, text: &MText) -> Result<
     out.pair(44, finite(text.line_spacing.factor)?);
     if let Some(back) = &text.background {
         let extra = text.preserved.background_extra_bits;
-        match back.fill {
-            BackgroundFill::Window => out.pair(90, 2 | extra),
-            BackgroundFill::Color(color) => {
-                out.pair(90, 1 | extra);
-                out.pair(63, aci_for(color).0);
+        if version > Version::R2000 {
+            background(out, back, extra)?;
+        } else {
+            extended_background(out, back, extra)?;
+        }
+    }
+    Ok(())
+}
+
+/// The background in the groups that came with R2004. The drawing's colour is
+/// 3 with the layer's colour beside it, as AutoCAD writes it.
+fn background(out: &mut Out, back: &MTextBackground, extra: i32) -> Result<(), FileError> {
+    match back.fill {
+        BackgroundFill::Window => {
+            out.pair(90, 3 | extra);
+            out.pair(63, 256);
+        }
+        BackgroundFill::Color(color) => {
+            out.pair(90, 1 | extra);
+            out.pair(63, aci_for(color).0);
+            if let Some(rgb) = true_color(color) {
+                out.pair(421, rgb);
             }
         }
-        out.pair(45, finite(back.scale)?);
     }
+    out.pair(45, finite(back.scale)?);
+    out.pair(441, 0);
+    Ok(())
+}
+
+/// The background as AutoCAD writes it in an R2000 file, whose `MTEXT` has no
+/// groups for it (it refuses the file if they are there): extended data, each
+/// value after the number of the group it would have in R2004.
+fn extended_background(out: &mut Out, back: &MTextBackground, extra: i32) -> Result<(), FileError> {
+    // A colour packed in 32 bits: its kind (by layer, index or RGB), then it.
+    let (flags, color): (i32, [u8; 4]) = match back.fill {
+        BackgroundFill::Window => (3, [0xC0, 0, 0, 0]),
+        BackgroundFill::Color(Color::Foreground) => (1, [0xC3, 0, 0, 7]),
+        BackgroundFill::Color(Color::Rgb(r, g, b)) => (1, [0xC2, r, g, b]),
+    };
+    out.pair(1001, "ACAD");
+    out.pair(1000, "ACAD_MTEXT_BBRT");
+    out.pair(1070, 91);
+    out.pair(1071, flags | extra);
+    out.pair(1070, 46);
+    out.pair(1040, finite(back.scale)?);
+    out.pair(1070, 64);
+    out.pair(1071, i32::from_be_bytes(color));
+    // The colour's book and name, then its transparency.
+    for code in [65, 66] {
+        out.pair(1070, code);
+        out.pair(1000, "");
+    }
+    out.pair(1070, 442);
+    out.pair(1071, 0);
+    out.pair(1000, "ACAD_MTEXT_BERT");
     Ok(())
 }
 

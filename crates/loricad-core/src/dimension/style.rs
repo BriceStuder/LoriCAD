@@ -114,6 +114,10 @@ pub struct DimStyle {
     pub tol_precision: u8,
     /// `DIMTFAC`: the tolerance text's height as a fraction of the text's.
     pub tol_scale: f64,
+    /// `DIMTOLJ`: where a stacked tolerance sits against the text: 0 its lower
+    /// value on the text's baseline, 1 centred, 2 its upper value level with
+    /// the text's top.
+    pub tol_just: u8,
     /// `DIMALT`: the measurement again in alternate units, in brackets.
     pub alt_on: bool,
     /// `DIMALTF`: the multiplier to alternate units.
@@ -181,6 +185,7 @@ impl Default for DimStyle {
             tol_minus: 0.0,
             tol_precision: 2,
             tol_scale: 1.0,
+            tol_just: 1,
             alt_on: false,
             alt_factor: 25.4,
             alt_precision: 2,
@@ -228,6 +233,7 @@ impl DimStyle {
         };
         self.baseline_spacing = size(self.baseline_spacing, d.baseline_spacing);
         self.tol_mode = self.tol_mode.min(3);
+        self.tol_just = self.tol_just.min(2);
         self.tol_plus = if self.tol_plus.is_finite() {
             self.tol_plus
         } else {
@@ -280,6 +286,21 @@ impl DimStyle {
             text_gap: self.text_gap * s,
             centre_mark: self.centre_mark * s,
             ..self.clone()
+        }
+    }
+
+    /// The arrowheads at the first and at the second end of the line.
+    pub(crate) fn arrows(&self) -> [Arrow; 2] {
+        [self.arrow, self.arrow2.unwrap_or(self.arrow)]
+    }
+
+    /// The length the arrowheads take along the line: nothing only when
+    /// neither end has one.
+    pub(crate) fn arrow_room(&self) -> f64 {
+        if self.arrows() == [Arrow::None; 2] {
+            0.0
+        } else {
+            self.arrow_size
         }
     }
 

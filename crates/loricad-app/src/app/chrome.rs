@@ -51,17 +51,25 @@ impl LoriCADApp {
         let hatching = self.state.hatching();
         let shown = &self.ribbon;
         let plugin_buttons = self.plugin_ribbon_buttons();
-        if context != RibbonContext::shown(shown)
+        let overlay_changed = self.ribbon_overlay.take_changed();
+        if overlay_changed
+            || context != RibbonContext::shown(shown)
             || hatching != has_hatch_tab(shown)
             || plugin_buttons != self.ribbon_plugins
         {
+            let declared = ribbon_for(context);
+            let declared = if hatching {
+                with_hatch_tab(declared)
+            } else {
+                declared
+            };
             let next = crate::plugins::ribbon::contribute(
-                ribbon_for(context),
+                self.ribbon_overlay.apply(declared),
                 &plugin_buttons,
                 &self.state.automation.plugin_hub,
-            );
+            )
+            .fitted();
             self.ribbon_plugins = plugin_buttons;
-            let next = if hatching { with_hatch_tab(next) } else { next };
             let active = self.ribbon_state.active_tab;
             let otherwise = tab_after_change(active, &self.ribbon, &next, context);
             let before = &mut self.tab_before_hatch;

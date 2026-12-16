@@ -563,6 +563,20 @@ mod tests {
     }
 
     #[test]
+    fn the_place_of_a_tolerance_is_saved_when_it_is_not_the_usual_one() {
+        for just in [0, 1, 2] {
+            let mut document = Document::default();
+            document.set_dim_style(DimStyle {
+                tol_just: just,
+                ..custom()
+            });
+            let text = String::from_utf8(NativeFormat.write(&document).unwrap().bytes).unwrap();
+            assert_eq!(text.contains("tol_just"), just != 1);
+            assert_eq!(round_trip(&document).dim_style().tol_just, just);
+        }
+    }
+
+    #[test]
     fn damaged_dimensions_are_refused() {
         for (key, bad) in [
             ("arrow", serde_json::json!(9)),

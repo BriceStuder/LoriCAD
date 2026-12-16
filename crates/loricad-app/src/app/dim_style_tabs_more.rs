@@ -141,6 +141,15 @@ pub(in crate::app) fn tolerances(ui: &mut egui::Ui, theme: &Theme, draft: &mut D
                     s.tol_scale = 1.0;
                 }
             });
+            // A symmetrical tolerance is not stacked.
+            ui.add_enabled_ui(s.tol_mode != 1, |ui| {
+                const PLACES: [&str; 3] = [key!("Bottom"), key!("Middle"), key!("Top")];
+                let mut place = usize::from(s.tol_just);
+                row(ui, theme, key!("Vertical position:"), |ui| {
+                    choice(ui, theme, "dim_tol_just", &PLACES, &mut place)
+                });
+                s.tol_just = place.min(2) as u8;
+            });
         });
         if s.tol_mode == 1 {
             s.tol_minus = s.tol_plus;

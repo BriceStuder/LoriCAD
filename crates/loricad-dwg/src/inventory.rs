@@ -75,7 +75,7 @@ impl Inventory {
                 summary.owner = refs.owner;
                 summary.layer = refs.layer;
                 summary.reactors = refs.reactors.clone();
-                summary.extended_data_blocks = common.eed_apps.len() as u32;
+                summary.extended_data_blocks = common.eed.len() as u32;
                 summary.invisible = common.entity.is_some_and(|e| e.invisible & 1 != 0);
                 let all = [refs.owner, refs.layer, refs.xdictionary]
                     .into_iter()

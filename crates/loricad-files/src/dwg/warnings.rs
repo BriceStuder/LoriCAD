@@ -98,6 +98,10 @@ fn degraded(how: Degradation, count: u64) -> String {
         Degradation::TextCodePageGuessed => "The drawing's text is in a code page that is not read yet: \
             letters other than plain ASCII (accents, other alphabets) may be wrong."
             .to_owned(),
+        Degradation::DimensionOverridesLost => format!(
+            "The settings changed on {} alone could not be read; only those of the dimension style were kept.",
+            plural(count, "dimension")
+        ),
     }
 }
 

@@ -227,6 +227,55 @@ fn a_spline_edge_reads_with_or_without_a_fit_count_before_the_sources() {
 }
 
 #[test]
+fn a_spline_edge_is_written_as_r2000_has_it_and_keeps_its_shape() {
+    use loricad_core::hatch::HatchSpline;
+    use loricad_core::{Document, Point};
+
+    let p = Point::new;
+    // A hump from (0,0) to (4,0), then the chord back.
+    let spline = HatchSpline {
+        degree: 2,
+        periodic: false,
+        knots: vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+        control_points: vec![p(0.0, 0.0), p(2.0, 3.0), p(4.0, 0.0)],
+        weights: Vec::new(),
+        fit_points: vec![p(0.0, 0.0), p(2.0, 1.5), p(4.0, 0.0)],
+        start_tangent: Some(p(2.0, 3.0)),
+        end_tangent: Some(p(2.0, -3.0)),
+    };
+    let (mut found, _) = read_all(&hatch(HEAD, SQUARE, "1", TAIL));
+    let mut entity = found.remove(0);
+    entity.loops[0].boundary = HatchBoundary::Edges(vec![
+        HatchEdge::Spline(spline),
+        HatchEdge::Line {
+            start: p(4.0, 0.0),
+            end: p(0.0, 0.0),
+        },
+    ]);
+    let before = area(&entity);
+    assert!((before - 4.0).abs() < 1e-2, "{before}");
+    let mut document = Document::default();
+    document.add(Entity::Hatch(Box::new(entity)));
+    let bytes = crate::dxf::write2000::write(&document).unwrap().bytes;
+
+    // The line edge comes right after the last control point: a count of
+    // fit points there (97) is R2010's, and AutoCAD refuses the file.
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains(" 10\r\n4\r\n 20\r\n0\r\n 72\r\n1\r\n"));
+    let loaded = super::read(&bytes).unwrap();
+    assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
+    let back = loaded
+        .document
+        .objects()
+        .iter()
+        .find_map(|o| match &o.entity {
+            Entity::Hatch(h) => Some(area(h)),
+            _ => None,
+        });
+    assert!((back.unwrap() - before).abs() < 1e-9);
+}
+
+#[test]
 fn sources_are_kept_as_unresolved_handles() {
     let mut loops = SQUARE.to_vec();
     loops.pop();

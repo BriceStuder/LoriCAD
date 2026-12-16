@@ -16,13 +16,15 @@ mod hatch;
 mod home;
 mod layout;
 mod raster;
+mod reference;
 mod view;
 
 pub use block_editor::{BLOCK_NAME, BLOCK_UNIT};
-pub use hatch::{commands as hatch_commands, tab_after_hatch, with_hatch_tab};
+use hatch::HATCH_CREATION_TAB;
 pub use hatch::{
     has_hatch_tab, OPTIONS as HATCH_OPTIONS, PATTERN_GALLERY, PROPERTIES as HATCH_PROPERTIES,
 };
+pub use hatch::{tab_after_hatch, with_hatch_tab};
 pub use layout::LAYOUT_TAB;
 
 /// The title of the contextual tab shown while the Block Editor is open.
@@ -77,6 +79,62 @@ pub fn default_ribbon() -> Ribbon {
 
 /// The usual tabs and, last, the contextual tab of `context`, if it has one.
 pub fn ribbon_for(context: RibbonContext) -> Ribbon {
+    // The one gate: nothing declared can make a panel taller. A test holds
+    // the declarations to it, so a surplus item is fixed, not hidden.
+    declared(context).fitted()
+}
+
+/// The commands of the ribbon itself: those of the Hatch Creation tab and
+/// the one that edits the ribbon.
+pub fn own_commands() -> Vec<loricad_commands::Command<AppState>> {
+    let mut all = hatch::commands();
+    all.extend(crate::app::ribbon_editor::commands());
+    all
+}
+
+/// The usual tabs as declared, before `fitted`.
+pub(crate) fn declared_normal() -> Ribbon {
+    declared(RibbonContext::Normal)
+}
+
+/// What a user's ribbon file may name: the buttons and controls of every
+/// ribbon.
+pub(crate) fn catalogue() -> crate::ribbon_overlay::Catalogue {
+    use RibbonContext::*;
+    let all: Vec<Ribbon> = [Normal, Layout, BlockEditor, ReferenceEditor]
+        .into_iter()
+        .map(declared)
+        .collect();
+    let mut all = all;
+    all.push(Ribbon {
+        tabs: vec![hatch::creation()],
+    });
+    crate::ribbon_overlay::Catalogue::union(&all)
+}
+
+/// The usual tabs and every contextual tab, for the editor of the ribbon.
+pub(crate) fn declared_all() -> Ribbon {
+    let mut ribbon = declared_normal();
+    ribbon.tabs.push(layout::layout());
+    ribbon.tabs.push(block_editor::block_editor());
+    ribbon.tabs.push(reference::reference_editor());
+    ribbon.tabs.push(hatch::creation());
+    ribbon
+}
+
+/// Whether `title` is that of a contextual tab, which is only there in its context.
+pub(crate) fn is_contextual_title(title: &str) -> bool {
+    [
+        LAYOUT_TAB,
+        BLOCK_EDITOR_TAB,
+        REFERENCE_EDITOR_TAB,
+        HATCH_CREATION_TAB,
+    ]
+    .contains(&title)
+}
+
+/// The ribbon as declared, before `fitted`.
+fn declared(context: RibbonContext) -> Ribbon {
     let mut tabs = vec![
         home::home(),
         insert(),
@@ -89,20 +147,7 @@ pub fn ribbon_for(context: RibbonContext) -> Ribbon {
         RibbonContext::Normal => {}
         RibbonContext::Layout => tabs.push(layout::layout()),
         RibbonContext::BlockEditor => tabs.push(block_editor::block_editor()),
-        RibbonContext::ReferenceEditor => tabs.push(Tab {
-            title: REFERENCE_EDITOR_TAB,
-            panels: vec![Panel {
-                title: "Close",
-                columns: vec![Column::Large(Item::new(
-                    "block.refclose",
-                    "Close Reference Edit",
-                    icons::BLOCK_CLOSE,
-                ))],
-                ..Default::default()
-            }],
-            contextual: true,
-            collapse_first: vec![],
-        }),
+        RibbonContext::ReferenceEditor => tabs.push(reference::reference_editor()),
     }
     Ribbon { tabs }
 }
@@ -208,6 +253,11 @@ fn annotate() -> Tab {
         panels: vec![
             Panel {
                 title: "Annotation",
+                launcher: Some(Item::new(
+                    "annotate.textstyle",
+                    "Text Style",
+                    icons::ANNOTATE_TEXTSTYLE,
+                )),
                 columns: vec![
                     Column::Large(Item::new(
                         "annotate.mtext",
@@ -221,7 +271,10 @@ fn annotate() -> Tab {
                             "Text Style",
                             icons::ANNOTATE_TEXTSTYLE,
                         ),
+                    ]),
+                    Column::Stack(vec![
                         Item::new("annotate.spell", "Check Spelling", icons::ANNOTATE_SPELL),
+                        Item::new("annotate.find", "Find and Replace", icons::CONTEXT_FIND),
                     ]),
                     Column::Large(Item::new(
                         "annotate.mleader",
@@ -241,6 +294,7 @@ fn annotate() -> Tab {
             },
             Panel {
                 title: "Dimensions",
+                launcher: Some(Item::new("dim.style", "Dimension Style", icons::DIM_STYLE)),
                 columns: vec![
                     Column::Large(Item::new("dim.linear", "Linear", icons::DIM_LINEAR)),
                     Column::Stack(vec![
@@ -315,6 +369,11 @@ fn manage() -> Tab {
                         "Aliases",
                         icons::MANAGE_ALIASES,
                     )),
+                    Column::Large(Item::new(
+                        "manage.ribbon_edit",
+                        "Customize Ribbon",
+                        icons::MANAGE_RIBBON_EDIT,
+                    )),
                 ],
                 ..Default::default()
             },
@@ -324,34 +383,11 @@ fn manage() -> Tab {
     }
 }
 
-/// Every command id on `tab`, in its panels and their flyouts.
+/// Every command id on `tab`, in its panels, their flyouts and launchers.
 #[cfg(test)]
 fn commands(tab: &Tab) -> Vec<&'static str> {
-    use loricad_ui::ribbon::Cell;
-    let mut ids = Vec::new();
-    for panel in &tab.panels {
-        for column in &panel.columns {
-            match column {
-                Column::Large(item) => ids.push(item.command),
-                Column::LargeSplit(split) => ids.extend(split.items.iter().map(|i| i.command)),
-                Column::Stack(items) => ids.extend(items.iter().map(|i| i.command)),
-                Column::Rows(rows) => {
-                    for cell in rows.iter().flatten() {
-                        match cell {
-                            Cell::Button(item) | Cell::Icon(item) => ids.push(item.command),
-                            Cell::Split(split) | Cell::IconSplit(split) => {
-                                ids.extend(split.items.iter().map(|i| i.command))
-                            }
-                            Cell::Slot { .. } => {}
-                        }
-                    }
-                }
-                Column::Slot { .. } | Column::Stretch { .. } => {}
-            }
-        }
-        ids.extend(panel.extra.iter().map(|i| i.command));
-    }
-    ids
+    let on = |p: &Panel| p.items().into_iter().chain(p.launcher).collect::<Vec<_>>();
+    tab.panels.iter().flat_map(on).map(|i| i.command).collect()
 }
 
 #[cfg(test)]
@@ -390,6 +426,14 @@ mod tests {
                 .collect();
             assert_eq!(marked, Vec::from_iter(extra));
             assert_eq!(RibbonContext::shown(&ribbon), context);
+        }
+    }
+
+    #[test]
+    fn no_declared_panel_is_taller_than_the_ribbon() {
+        for context in [Normal, Layout, BlockEditor, RibbonContext::ReferenceEditor] {
+            let problems = declared(context).problems();
+            assert!(problems.is_empty(), "{context:?}: {problems:#?}");
         }
     }
 

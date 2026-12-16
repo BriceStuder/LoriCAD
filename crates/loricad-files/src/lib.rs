@@ -6,6 +6,7 @@
 
 mod block_import;
 mod dimension_import;
+mod dimstyle_import;
 mod svg_vectors;
 mod vector_clipboard;
 pub use vector_clipboard::{clipboard_vectors, read_svg_vectors, ClipboardVectors};

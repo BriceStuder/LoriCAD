@@ -24,10 +24,10 @@
 //!   references) in
 //!   drawing order, the named blocks with their shapes, the header's unit
 //!   settings, and an [`ImportReport`] of everything else. Text (TEXT and
-//!   MTEXT, with the style table) and dimensions (with theirs) are read,
+//!   MTEXT, with the style table) and dimensions (with theirs, and what one
+//!   dimension changes in its style) are read,
 //!   and so are the anonymous blocks a reference places (as ordinary
-//!   blocks); paper space and the rest are
-//!   counted, not read.
+//!   blocks); paper space and the rest are counted, not read.
 
 mod anonymous;
 mod attrib;
@@ -44,9 +44,11 @@ mod container;
 mod container21;
 mod cursor;
 mod database;
+mod dim_override;
 mod dimension;
 mod dimstyle;
 mod drawing;
+mod eed;
 mod entities;
 mod error;
 mod face;
@@ -93,6 +95,7 @@ mod version;
 
 pub use classes::{ClassRecord, ClassRegistry};
 pub use container::{section_names, Container};
+pub use dim_override::DwgDimOverrides;
 pub use dimension::{DwgDimension, DwgDimensionKind};
 pub use dimstyle::{DimValue, DwgDimStyle};
 pub use drawing::{Drawing, DwgBlock, DwgColor, DwgEntity, DwgLayer, DwgLinetype};

@@ -93,6 +93,7 @@ pub fn set_variable(style: &mut DimStyle, name: &str, value: &str) -> Result<(),
         "DIMTP" => style.tol_plus = number()?,
         "DIMTM" => style.tol_minus = number()?,
         "DIMTDEC" => style.tol_precision = choice(8)?,
+        "DIMTOLJ" => style.tol_just = choice(2)?,
         "DIMTFAC" => {
             style.tol_scale = size().and_then(|n| {
                 if n > 0.0 {
