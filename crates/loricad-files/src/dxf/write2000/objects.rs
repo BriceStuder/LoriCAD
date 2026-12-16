@@ -191,17 +191,21 @@ fn layout_object(
     out.pair(45, plot.paper_height_mm);
     out.pair(46, plot.origin_mm.x);
     out.pair(47, plot.origin_mm.y);
-    let (first, second) = match plot.area {
-        PlotArea::Window { first, second } => (first, second),
+    // Lower left then upper right, whichever way the window was picked.
+    let (low, high) = match plot.area {
+        PlotArea::Window { first, second } => {
+            let window = loricad_core::Bounds::from_points(first, second);
+            (window.min, window.max)
+        }
         _ => (
             loricad_core::Point::new(0.0, 0.0),
             loricad_core::Point::new(0.0, 0.0),
         ),
     };
-    out.pair(48, first.x);
-    out.pair(49, second.x);
-    out.pair(140, first.y);
-    out.pair(141, second.y);
+    out.pair(48, low.x);
+    out.pair(49, low.y);
+    out.pair(140, high.x);
+    out.pair(141, high.y);
     let (numerator, denominator, standard, standard_value) = match plot.scale {
         PlotScale::Standard { kind, value } => (
             value,
