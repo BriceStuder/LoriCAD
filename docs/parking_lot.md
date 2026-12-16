@@ -67,6 +67,8 @@ Built: the pure core, the Hunspell engine with en-US and en-GB, `SPELL` with its
 
 ## Dimensions
 
+Tolerances and stacked text: the proportions were measured on deviations at the bottom and in the middle (`DIMTOLJ` 0 and 1) and on a fraction with a bar that AutoCAD drew. Not compared with AutoCAD: the top position, slanted fractions (`#`), limits, and how far a stack pushes lines apart. A symmetrical tolerance smaller than the text stays on its baseline whatever `DIMTOLJ` says, and `\A` moves stacks only, not smaller plain text.
+
 In the order to take them (worked out 23-10-2026):
 
 1. DWG dimension import (the reader knows the object types but skips them; the DIMSTYLE table is read since 13-12-2026, with the arrowheads from their blocks and the text style; the overrides of one dimension, `ACAD`/`DSTYLE` extended data, need the reader to decode extended data, which it skips today). Fold in a DXF writer fix: write code 42 (the measurement) and bit 32 of 70, as AutoCAD does.

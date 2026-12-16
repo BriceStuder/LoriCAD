@@ -52,9 +52,26 @@ pub fn split_stack(payload: &str) -> StackParts {
     }
 }
 
+/// What a new stack gets before it, in a group of its own: the size AutoCAD
+/// gives one, and centred on the text beside it.
+const NEW_STACK: &str = "{\\H0.7x;\\A1;";
+
+/// The braces and controls round the stack at `range` that were put there for
+/// it alone, by us or by AutoCAD: how many bytes before it. 0 for none.
+fn own_group(contents: &str, range: &Range<usize>) -> usize {
+    if !contents[range.end..].starts_with('}') {
+        return 0;
+    }
+    let before = &contents[..range.start];
+    [NEW_STACK, "{\\H0.7x;", "{\\H.7x;"]
+        .into_iter()
+        .find(|group| before.ends_with(group))
+        .map_or(0, str::len)
+}
+
 /// Stack or unstack the text in `range`. Selected plain text with a divider
 /// in it (`1/2`) becomes a stack; a selection that is exactly one stack
-/// becomes plain text again.
+/// becomes plain text again, without the group made for it.
 pub fn toggle_stack(contents: &str, range: Range<usize>) -> Result<Formatted, EditRefusal> {
     let limits = TextLimits::default();
     let parsed = parse_with(contents, limits).map_err(|_| EditRefusal::TooLarge)?;
@@ -71,11 +88,18 @@ pub fn toggle_stack(contents: &str, range: Range<usize>) -> Result<Formatted, Ed
         .iter()
         .filter(|n| n.source.start < range.end && n.source.end > range.start)
         .collect();
+    // What goes with the range, and what goes round the replacement.
+    let mut cut = range.clone();
+    let mut group = ("", "");
     let replacement = match inside.as_slice() {
         [one] if one.kind == NodeKind::Stack && one.source == range => {
             let text = &contents[range.clone()];
             let parts = split_stack(text.get(2..text.len().saturating_sub(1)).unwrap_or(""));
             let divider = parts.divider.unwrap_or('/');
+            let before = own_group(contents, &range);
+            if before > 0 {
+                cut = range.start - before..range.end + 1;
+            }
             escape_for_contents(&format!(
                 "{}{divider}{}",
                 parts.numerator, parts.denominator
@@ -89,21 +113,25 @@ pub fn toggle_stack(contents: &str, range: Range<usize>) -> Result<Formatted, Ed
             if !text.contains(['/', '^', '#']) {
                 return Err(EditRefusal::NoDivider);
             }
+            group = (NEW_STACK, "}");
             format!("\\S{text};")
         }
         _ => return Err(EditRefusal::CannotStack),
     };
-    let mut out = String::with_capacity(contents.len() + replacement.len());
-    out.push_str(&contents[..range.start]);
+    let mut out = String::with_capacity(contents.len() + replacement.len() + 16);
+    out.push_str(&contents[..cut.start]);
+    out.push_str(group.0);
+    let start = out.len();
     out.push_str(&replacement);
-    out.push_str(&contents[range.end..]);
+    out.push_str(group.1);
+    out.push_str(&contents[cut.end..]);
     if out.len() > limits.max_content_bytes {
         return Err(EditRefusal::TooLarge);
     }
     parse_with(&out, limits).map_err(|_| EditRefusal::TooLarge)?;
     Ok(Formatted {
         contents: out,
-        range: range.start..range.start + replacement.len(),
+        range: start..start + replacement.len(),
     })
 }
 
@@ -139,11 +167,20 @@ mod tests {
     #[test]
     fn selected_text_with_a_divider_becomes_a_stack() {
         let done = toggle_stack("x 1/2 y", 2..5).unwrap();
-        assert_eq!(done.contents, "x \\S1/2; y");
+        assert_eq!(done.contents, "x {\\H0.7x;\\A1;\\S1/2;} y");
         assert_eq!(&done.contents[done.range], "\\S1/2;");
-        assert_eq!(toggle_stack("1^2", 0..3).unwrap().contents, "\\S1^2;");
-        assert_eq!(toggle_stack("a#b", 0..3).unwrap().contents, "\\Sa#b;");
-        assert_eq!(toggle_stack("/2", 0..2).unwrap().contents, "\\S/2;");
+        assert_eq!(
+            toggle_stack("1^2", 0..3).unwrap().contents,
+            "{\\H0.7x;\\A1;\\S1^2;}"
+        );
+        assert_eq!(
+            toggle_stack("a#b", 0..3).unwrap().contents,
+            "{\\H0.7x;\\A1;\\Sa#b;}"
+        );
+        assert_eq!(
+            toggle_stack("/2", 0..2).unwrap().contents,
+            "{\\H0.7x;\\A1;\\S/2;}"
+        );
     }
 
     #[test]
@@ -155,6 +192,12 @@ mod tests {
         // The text of a stack with an escaped divider comes back escaped.
         let odd = toggle_stack("\\S1\\/2^3;", 0..9).unwrap();
         assert_eq!(odd.contents, "1/2^3");
+        // AutoCAD's group goes too; one that holds more stays.
+        let acad = toggle_stack("x{\\H0.7x;\\S1/2;}", 9..15).unwrap();
+        assert_eq!(acad.contents, "x1/2");
+        assert_eq!(&acad.contents[acad.range], "1/2");
+        let more = toggle_stack("{\\H0.7x;\\S1/2;m}", 8..14).unwrap();
+        assert_eq!(more.contents, "{\\H0.7x;1/2m}");
     }
 
     #[test]

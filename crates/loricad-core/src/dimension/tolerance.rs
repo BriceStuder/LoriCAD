@@ -35,12 +35,21 @@ fn signed(style: &DimStyle, value: f64, plus: bool) -> String {
     format!("{}{shown}", if positive { '+' } else { '-' })
 }
 
-/// The tolerance text size as a markup prefix, empty at full size.
+/// `text` at the tolerance's size and vertical position, as a group of its
+/// own unless both are what the text has already.
 fn scaled(style: &DimStyle, text: &str) -> String {
-    if (style.tol_scale - 1.0).abs() < 1e-9 {
+    let mut before = String::new();
+    if (style.tol_scale - 1.0).abs() >= 1e-9 {
+        before = format!("\\H{}x;", style.tol_scale);
+    }
+    // The position is that of a stack; `±0.1` stays on the baseline.
+    if style.tol_just != 0 && text.starts_with("\\S") {
+        before.push_str(&format!("\\A{};", style.tol_just));
+    }
+    if before.is_empty() {
         text.to_owned()
     } else {
-        format!("{{\\H{}x;{text}}}", style.tol_scale)
+        format!("{{{before}{text}}}")
     }
 }
 
@@ -224,7 +233,38 @@ mod tests {
             tol_scale: 0.7,
             ..DimStyle::default()
         });
-        assert_eq!(d.contents(), "10.00{\\H0.7x;\\S+0.10^-0.05;}");
+        assert_eq!(d.contents(), "10.00{\\H0.7x;\\A1;\\S+0.10^-0.05;}");
+    }
+
+    #[test]
+    fn a_tolerance_at_the_bottom_is_written_as_autocad_writes_it() {
+        let d = with(DimStyle {
+            tol_mode: 2,
+            tol_plus: 0.02,
+            tol_minus: 0.01,
+            tol_scale: 0.7,
+            tol_just: 0,
+            ..DimStyle::default()
+        });
+        assert_eq!(d.contents(), "10.00{\\H0.7x;\\S+0.02^-0.01;}");
+    }
+
+    #[test]
+    fn a_dimension_clears_its_line_by_the_tolerance_too() {
+        use crate::dimension::font::contents_height;
+        let height = |just| {
+            let d = with(DimStyle {
+                tol_mode: 2,
+                tol_plus: 0.1,
+                tol_scale: 0.7,
+                tol_just: just,
+                ..DimStyle::default()
+            });
+            contents_height(&d.contents(), 2.5)
+        };
+        assert!((height(0) - 4.375).abs() < 1e-9, "two values of 1.75");
+        assert!((height(1) - 4.375).abs() < 1e-9);
+        assert_eq!(contents_height("10.00", 2.5), 2.5);
     }
 
     #[test]
@@ -235,7 +275,7 @@ mod tests {
             tol_minus: 0.2,
             ..DimStyle::default()
         });
-        assert_eq!(d.contents(), "\\S10.10^9.80;");
+        assert_eq!(d.contents(), "{\\A1;\\S10.10^9.80;}");
     }
 
     #[test]
