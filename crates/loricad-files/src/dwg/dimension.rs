@@ -101,7 +101,10 @@ mod tests {
         let made = dimension(&d, &styles, &Styles::default()).unwrap();
         assert_eq!(made.measurement(), Some(40.0));
         assert_eq!(made.text, DimText::Custom("1200 environ".to_owned()));
-        assert_eq!(made.text_pos, Some(Point::new(55.0, 12.0)));
+        // The file's point is on the line, and the text stands over it.
+        let on_line = made.text_anchor().unwrap();
+        assert!((on_line.x - 55.0).abs() < 1e-9 && (on_line.y - 12.0).abs() < 1e-9);
+        assert!(made.text_centre().unwrap().y > 13.0);
         d.kind = DwgDimensionKind::Radius;
         d.p15 = Some(d.p10);
         assert!(dimension(&d, &styles, &Styles::default()).is_none());

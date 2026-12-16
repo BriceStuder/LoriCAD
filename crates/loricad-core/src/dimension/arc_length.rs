@@ -198,6 +198,16 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     };
     let centre = dim.text_pos.unwrap_or(default_centre);
 
+    // Text the user moved stands over the arc where it was put.
+    let text_lift = if s.text_above == 0 || below.is_some() {
+        (0.0, 0.0)
+    } else {
+        let rise = g + font::contents_height(&contents, h) / 2.0;
+        let rise = if s.text_above == 4 { -rise } else { rise };
+        let up = direction(text_angle + FRAC_PI_2);
+        (up.0 * rise, up.1 * rise)
+    };
+
     let mut out = Sketch::default();
     // Extension lines run along the radius through each end.
     for (i, (r, angle)) in [(ends[0], a1), (ends[1], a2)].into_iter().enumerate() {
@@ -289,6 +299,7 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     Some(Built {
         pieces: out.pieces,
         text_centre: centre,
+        text_lift,
     })
 }
 
