@@ -64,6 +64,8 @@ pub(crate) struct Pass {
     pub(crate) blocks: BTreeMap<DwgHandle, BlockData>,
     pub(crate) styles: BTreeMap<DwgHandle, DwgTextStyle>,
     pub(crate) dim_styles: BTreeMap<DwgHandle, crate::dimstyle::DimStyleData>,
+    /// The names of the APPID table.
+    pub(crate) apps: BTreeMap<DwgHandle, String>,
     /// How many dimension styles did not read.
     pub(crate) unread_dim_styles: u64,
     pub(crate) records: BTreeMap<DwgHandle, Record>,
