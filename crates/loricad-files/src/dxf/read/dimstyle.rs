@@ -332,7 +332,7 @@ mod tests {
         let style = of_dimension(&document);
         assert_eq!(
             (style.arrow, style.arrow2),
-            (Arrow::Closed, Some(Arrow::None))
+            (Arrow::Tick, Some(Arrow::None))
         );
         assert_eq!(text_style_name(&document, &style), "Arial");
         assert_eq!((style.post.as_str(), style.text_height), (" suffixe", 2.5));

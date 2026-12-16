@@ -165,8 +165,7 @@ pub(super) fn write_tables(
     for (style, handle) in document.dim_styles().iter().zip(&ids.dim_styles) {
         record(out, "DIMSTYLE", owner, "AcDbDimStyleTableRecord", *handle);
         out.pair(2, dxf_name(&style.name));
-        let text_style = super::dimension::text_style(ids, document, style);
-        for (code, value) in super::dimension::style_pairs(style, text_style) {
+        for (code, value) in super::dimension::style_pairs(ids, document, style) {
             out.pair(code, value);
         }
     }
@@ -180,7 +179,8 @@ pub(super) fn write_tables(
             + 1
             + ids.dim_blocks.len()
             + ids.table_blocks.len()
-            + ids.blocks.len(),
+            + ids.blocks.len()
+            + ids.arrows.added().count(),
     );
     let block_record = |out: &mut Out, name: &str, handle: u32, layout: u32, units: i64| {
         record(out, "BLOCK_RECORD", owner, "AcDbBlockTableRecord", handle);
@@ -206,6 +206,9 @@ pub(super) fn write_tables(
         if let Some(handle) = ids.blocks.get(&def.id) {
             block_record(out, &def.name, *handle, 0, def.unit.code());
         }
+    }
+    for (name, handle) in ids.arrows.added() {
+        block_record(out, name, handle, 0, 0);
     }
     out.pair(0, "ENDTAB");
     out.end_section();

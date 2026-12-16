@@ -73,12 +73,14 @@ impl StyleRecord {
             text_style: self.text_style.unwrap_or(TextStyleId::STANDARD),
             ..DimStyle::default()
         };
-        let [single, first, second] = self.arrows.each_ref().map(|a| arrow(a.as_deref()));
+        let [both, first, second] = self.arrows.each_ref().map(Option::as_deref);
         if self.is_on(SEPARATE_ARROWS) {
+            // AutoCAD draws `DIMBLK` for one that has no block.
+            let [first, second] = [first, second].map(|name| arrow(name.or(both)));
             style.arrow = first;
             style.arrow2 = (second != first).then_some(second);
         } else {
-            style.arrow = single;
+            style.arrow = arrow(both);
         }
         for (code, value) in &self.vars {
             apply(&mut style, *code, value);
@@ -300,6 +302,17 @@ mod tests {
             arrows: [None, name("_Oblique"), name("")],
         };
         let style = changed_by(plans.clone(), &two);
+        assert_eq!(
+            (style.arrow, style.arrow2),
+            (Arrow::Tick, Some(Arrow::Open)),
+            "one with no block is the style's"
+        );
+        // As AutoCAD makes the second one closed filled.
+        let closed = Changes {
+            arrows: [name(""), name("_Oblique"), name("")],
+            ..two
+        };
+        let style = changed_by(plans.clone(), &closed);
         assert_eq!(
             (style.arrow, style.arrow2),
             (Arrow::Tick, Some(Arrow::Closed))
