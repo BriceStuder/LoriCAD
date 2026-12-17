@@ -23,6 +23,7 @@ use loricad_commands::Wording;
 /// Other objects are left alone. One undo step.
 pub fn explode_objects(ed: &mut Editor) -> Result<(), Cancelled> {
     let chosen = ed.pickset_or_select(key!("Select objects to explode"))?;
+    let in_arrays = chosen.clone();
     let (found, filled, refused) = ed.read(move |doc| {
         let refused = chosen
             .iter()
@@ -31,6 +32,8 @@ pub fn explode_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         let found = chosen
             .iter()
             .filter(|id| doc.xref_for_object(**id).is_none())
+            // An array explodes into its objects, which are left whole.
+            .filter(|id| doc.array_holding(**id).is_none())
             .filter_map(|id| doc.object(*id).map(|o| (*id, parts_of(doc, o))))
             .collect::<Vec<_>>();
         let filled = chosen
@@ -39,6 +42,16 @@ pub fn explode_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             .filter(|o| matches!(&o.entity, Entity::Hatch(h) if !is_pattern(h)))
             .count();
         (found, filled, refused)
+    })?;
+    // An array explodes into its objects: the record goes, they stay.
+    let freed = ed.read(move |doc| {
+        let mut ids: Vec<u64> = in_arrays
+            .iter()
+            .filter_map(|id| doc.array_holding(*id).map(|a| a.id))
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
     })?;
     let mut gone = Vec::new();
     let mut parts: Vec<(Entity, Attributes)> = Vec::new();
@@ -55,7 +68,21 @@ pub fn explode_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             "An external reference cannot be exploded; detach it or edit the source drawing."
         ));
     }
-    if gone.is_empty() && (filled > 0 || refused > 0) {
+    let freed_any = !freed.is_empty();
+    if freed_any {
+        let count = freed.len();
+        ed.transaction("Explode", move |tx| {
+            let left = (tx.document().arrays().iter())
+                .filter(|a| !freed.contains(&a.id))
+                .cloned()
+                .collect();
+            tx.perform(loricad_commands::SetArrays::new(left));
+            Ok(())
+        })?;
+        let said = Wording::new(key!("Exploded %{arrays}."), &[]);
+        ed.say(said.part("arrays", crate::text::arrays(count)));
+    }
+    if gone.is_empty() && (filled > 0 || refused > 0 || freed_any) {
         return Ok(());
     }
     if gone.is_empty() {

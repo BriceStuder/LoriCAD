@@ -144,7 +144,7 @@ fn select_by_points(ed: &mut Editor, kind: Kind) -> Result<(), Cancelled> {
                     .get::<GroupSelection>()
                     .is_some_and(|setting| setting.on());
                 let ids = ed.read(move |doc| {
-                    let ids = loricad_canvas::select_in(doc, &region);
+                    let ids = doc.expand_array_selection(loricad_canvas::select_in(doc, &region));
                     if groups {
                         doc.expand_group_selection(ids)
                     } else {
@@ -211,8 +211,10 @@ impl crate::state::AppState {
         &self,
         ids: Vec<loricad_core::EntityId>,
     ) -> Vec<loricad_core::EntityId> {
+        let doc = self.session().document();
+        let ids = doc.expand_array_selection(ids);
         if self.settings.select_groups && !self.group_selection.is_single() {
-            return self.session().document().expand_group_selection(ids);
+            return doc.expand_group_selection(ids);
         }
         ids
     }

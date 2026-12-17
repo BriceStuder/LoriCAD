@@ -1,5 +1,7 @@
 //! The associative arrays of the drawing (see [`crate::array_record`]).
 
+use std::collections::HashSet;
+
 use super::Document;
 use crate::{ArrayRecord, EntityId};
 
@@ -12,6 +14,57 @@ impl Document {
     /// The array a source or an item belongs to.
     pub fn array_holding(&self, id: EntityId) -> Option<&ArrayRecord> {
         self.arrays.iter().find(|a| a.holds(id))
+    }
+
+    /// `ids` with every object of the arrays they belong to: an array is
+    /// picked as one object. Objects that are gone or cannot be selected are
+    /// left out of what is added.
+    pub fn expand_array_selection(&self, ids: Vec<EntityId>) -> Vec<EntityId> {
+        if self.arrays.is_empty() || ids.is_empty() {
+            return ids;
+        }
+        // Looked up by hash: an array can have thousands of objects, and
+        // so can a selection.
+        let mut seen: HashSet<EntityId> = ids.iter().copied().collect();
+        let picked = seen.clone();
+        let mut all = ids;
+        for record in &self.arrays {
+            let members = || record.sources.iter().chain(&record.items);
+            if !members().any(|id| picked.contains(id)) {
+                continue;
+            }
+            for id in members() {
+                let selectable = self
+                    .object(*id)
+                    .is_some_and(|o| o.layout == self.active_layout() && self.is_selectable(o));
+                if selectable && seen.insert(*id) {
+                    all.push(*id);
+                }
+            }
+        }
+        all
+    }
+
+    /// Take `erased` objects out of the records: an array left with no source
+    /// is dropped. The old records, for an undo, when anything changed.
+    pub fn prune_arrays(&mut self, erased: &[EntityId]) -> Option<Vec<ArrayRecord>> {
+        let gone: HashSet<EntityId> = erased.iter().copied().collect();
+        let touched =
+            |a: &ArrayRecord| a.sources.iter().chain(&a.items).any(|id| gone.contains(id));
+        if !self.arrays.iter().any(touched) {
+            return None;
+        }
+        let kept = self
+            .arrays
+            .iter()
+            .filter_map(|a| {
+                let mut a = a.clone();
+                a.sources.retain(|id| !gone.contains(id));
+                a.items.retain(|id| !gone.contains(id));
+                (!a.sources.is_empty()).then_some(a)
+            })
+            .collect();
+        Some(self.set_arrays(kept))
     }
 
     /// An id for a new array record: higher than every one there.
@@ -40,6 +93,35 @@ mod tests {
             base: None,
             overrides: Vec::new(),
         }
+    }
+
+    #[test]
+    fn picking_one_object_of_an_array_picks_them_all_and_erasing_them_drops_the_record() {
+        use crate::{Attributes, Entity, LayerId, Object};
+        let mut doc = Document::default();
+        for i in 1..=5 {
+            doc.push(Object::new(
+                EntityId(i),
+                Entity::Point {
+                    at: Point::new(i as f64, 0.0),
+                },
+                Attributes::on_layer(LayerId::DEFAULT),
+                None,
+            ));
+        }
+        doc.set_arrays(vec![record(1, &[1], &[2, 3])]);
+        let picked = doc.expand_array_selection(vec![EntityId(3), EntityId(5)]);
+        let mut sorted = picked.clone();
+        sorted.sort();
+        assert_eq!(sorted, [1, 2, 3, 5].map(EntityId), "5 is not in the array");
+        assert_eq!(doc.expand_array_selection(vec![EntityId(5)]), [EntityId(5)]);
+        // One item erased: the record stays without it. All of it: it goes.
+        let old = doc.prune_arrays(&[EntityId(2)]).unwrap();
+        assert_eq!(old[0].items.len(), 2);
+        assert_eq!(doc.arrays()[0].items, [EntityId(3)]);
+        assert!(doc.prune_arrays(&[EntityId(5)]).is_none());
+        doc.prune_arrays(&[EntityId(1), EntityId(3)]).unwrap();
+        assert!(doc.arrays().is_empty());
     }
 
     #[test]

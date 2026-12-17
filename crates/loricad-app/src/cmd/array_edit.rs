@@ -177,7 +177,36 @@ mod tests {
     }
 
     #[test]
-    fn an_object_outside_any_array_is_refused_and_so_is_one_whose_sources_are_gone() {
+    fn picking_one_object_selects_the_whole_array_and_erasing_it_takes_the_record_too() {
+        let registry = crate::commands::build_registry();
+        let mut state = arrayed();
+        let item = state.session().document().arrays()[0].items[1];
+        state.click_select(Some(item), false);
+        assert_eq!(state.selection().len(), 6, "all of the array");
+        registry.execute("modify.erase", &mut state).unwrap();
+        state.settle_command();
+        assert!(state.session().document().is_empty());
+        assert!(state.session().document().arrays().is_empty());
+        state.undo();
+        assert_eq!(ids(&state).len(), 6);
+        assert_eq!(state.session().document().arrays().len(), 1);
+    }
+
+    #[test]
+    fn exploding_an_array_leaves_its_objects_as_they_are() {
+        let mut state = arrayed();
+        state.select_all();
+        state.start_command("EXPLODE", crate::explode::explode_objects);
+        state.settle_command();
+        assert!(state.session().document().arrays().is_empty());
+        // The rectangles stay: exploding the array is not exploding them.
+        assert_eq!(ids(&state).len(), 6);
+        state.undo();
+        assert_eq!(state.session().document().arrays().len(), 1);
+    }
+
+    #[test]
+    fn an_object_outside_any_array_is_refused_and_so_is_one_whose_sources_were_erased() {
         let mut state = AppState::new();
         state.add_entity(square());
         state.start_command("ARRAYEDIT", array_edit);
@@ -202,7 +231,8 @@ mod tests {
             .cmdline
             .log
             .iter()
-            .any(|l| l.contains("source objects of the array are gone")));
+            .any(|l| l.contains("not part of an associative array")));
+        assert!(state.session().document().arrays().is_empty());
     }
 
     #[test]
