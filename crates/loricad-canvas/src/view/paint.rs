@@ -16,7 +16,7 @@ pub(super) struct GripMarks<'a> {
 /// Half the length of the cross that marks a hovered circle or arc's centre.
 const CENTRE_HINT_ARM: f32 = 5.0;
 
-const WARM_GRIP: egui::Color32 = egui::Color32::from_rgb(230, 80, 80);
+pub(super) const WARM_GRIP: egui::Color32 = egui::Color32::from_rgb(230, 80, 80);
 
 /// The colour an object drawn now would have: the colour chosen for new
 /// objects, or the current layer's when that is ByLayer.
@@ -300,6 +300,7 @@ impl View {
         marks: GripMarks<'_>,
     ) {
         let half = self.sizes.grip as f32 / 2.0;
+        self.paint_array_grips(painter, rect, style, document, selection, &marks);
         for object in gripped(document, selection) {
             for (index, grip) in object
                 .entity

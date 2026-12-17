@@ -42,6 +42,13 @@ impl AppState {
         if hits.is_empty() {
             return;
         }
+        // The grip of an array selected whole edits the array.
+        if let Some(hit) = hits.first().copied().filter(|h| h.array_grip().is_some()) {
+            self.start_command("Array", move |ed| {
+                crate::array_grip::array_grip_edit(ed, hit)
+            });
+            return;
+        }
         let units_per_pixel = 1.0 / self.docs[self.active].view.camera.zoom;
         self.start_command("Stretch", move |ed| edit_grips(ed, &hits, units_per_pixel));
     }

@@ -182,6 +182,21 @@ impl ArrayRecord {
         self.sources.contains(&id) || self.items.contains(&id)
     }
 
+    /// The record of the array moved by (`dx`, `dy`) with its objects: the
+    /// point it is arrayed from and a polar array's centre go with them. A
+    /// path array's path is an object of its own and stays where it is.
+    pub fn moved(&self, dx: f64, dy: f64) -> ArrayRecord {
+        let mut shape = self.shape;
+        if let ArrayShape::Polar { center, .. } = &mut shape {
+            *center = center.translated(dx, dy);
+        }
+        ArrayRecord {
+            shape,
+            base: self.base.map(|b| b.translated(dx, dy)),
+            ..self.clone()
+        }
+    }
+
     /// The kind of array, as the command that makes it is called.
     pub fn kind(&self) -> &'static str {
         match self.shape {
@@ -189,5 +204,36 @@ impl ArrayRecord {
             ArrayShape::Polar { .. } => "Polar",
             ArrayShape::Path { .. } => "Path",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_moved_record_takes_its_base_and_a_polar_centre_along() {
+        let record = |shape| ArrayRecord {
+            id: 1,
+            sources: vec![EntityId(1)],
+            items: Vec::new(),
+            shape,
+            base: Some(Point::new(1.0, 1.0)),
+            overrides: Vec::new(),
+        };
+        let polar = record(ArrayShape::polar(Point::new(5.0, 0.0), 6, 6.0, true));
+        let moved = polar.moved(2.0, 3.0);
+        assert_eq!(moved.base, Some(Point::new(3.0, 4.0)));
+        assert!(matches!(
+            moved.shape,
+            ArrayShape::Polar { center, .. } if center == Point::new(7.0, 3.0)
+        ));
+        // Nothing else changes, and a record with no base keeps none.
+        assert_eq!(moved.sources, polar.sources);
+        let none = ArrayRecord {
+            base: None,
+            ..polar
+        };
+        assert_eq!(none.moved(1.0, 1.0).base, None);
     }
 }

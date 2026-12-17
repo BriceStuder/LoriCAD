@@ -1,0 +1,291 @@
+//! Editing an associative array by one of its grips (see
+//! `loricad_core::array_grip`): a press on the grip of an array selected whole
+//! starts this. The base grip moves the array; the others change its shape,
+//! with the new layout previewed, and lay it out again. One undo step.
+
+use std::sync::Arc;
+
+use loricad_canvas::GripHit;
+use loricad_commands::{Answer, Cancelled, Editor, PointOptions, SetArrays};
+use loricad_core::array::Placement;
+use loricad_core::array_grip::{self, ArrayGripKind};
+use loricad_core::array_layout::layout;
+use loricad_core::{ArrayRecord, Entity, Point};
+use loricad_ui::key;
+
+use crate::array_make::{fits, make, read_source, PREVIEW_LIMIT};
+
+/// The copies of an array laid out as `items` says, for the preview.
+fn copies(objects: &[Entity], items: &[Placement]) -> Vec<Entity> {
+    items
+        .iter()
+        .skip(1)
+        .flat_map(|item| objects.iter().map(|e| item.apply(e)))
+        .take(PREVIEW_LIMIT)
+        .collect()
+}
+
+/// The command a press on an array grip starts.
+pub(crate) fn array_grip_edit(ed: &mut Editor, hit: GripHit) -> Result<(), Cancelled> {
+    let Some(n) = hit.array_grip() else {
+        return Ok(());
+    };
+    let id = hit.id;
+    let found = ed.read(move |doc| {
+        let record = doc.array_holding(id)?.clone();
+        let anchor = doc.array_anchor(&record)?;
+        Some((record, anchor))
+    })?;
+    let Some((record, anchor)) = found else {
+        return Ok(());
+    };
+    let Some(grip) = array_grip::grips(&record.shape, anchor).get(n).copied() else {
+        return Ok(());
+    };
+    let Some(source) = read_source(ed, record.sources.clone())? else {
+        return Ok(());
+    };
+    let objects: Arc<Vec<Entity>> =
+        Arc::new(source.objects.iter().map(|(e, _)| e.clone()).collect());
+    if grip.kind == ArrayGripKind::Base {
+        return move_array(ed, record, anchor);
+    }
+    let (shape, kind) = (record.shape, grip.kind);
+    let shown = Arc::clone(&objects);
+    let ghost = move |to: Point| {
+        array_grip::dragged(&shape, anchor, kind, to)
+            .and_then(|s| layout(&s, anchor, None))
+            .map(|items| copies(&shown, &items))
+            .unwrap_or_default()
+    };
+    let options = PointOptions::new(key!("Specify the new position of the grip"))
+        .base(grip.at)
+        .ghost_existing(ghost);
+    let Answer::Value(to) = ed.ask_point(options)? else {
+        return Ok(());
+    };
+    let Some(made) = array_grip::dragged(&shape, anchor, kind, to) else {
+        ed.say(key!("The array cannot be laid out there."));
+        return Ok(());
+    };
+    let Some(items) = layout(&made, anchor, None) else {
+        ed.say(key!("The array cannot be laid out there."));
+        return Ok(());
+    };
+    if !fits(ed, &source, items.len()) {
+        return Ok(());
+    }
+    make(ed, source, items, made, Some(record))
+}
+
+/// Move every object of the array and its record by the distance the base
+/// grip is dragged.
+fn move_array(ed: &mut Editor, record: ArrayRecord, anchor: Point) -> Result<(), Cancelled> {
+    let members: Vec<_> = record
+        .sources
+        .iter()
+        .chain(&record.items)
+        .copied()
+        .collect();
+    let ids = members.clone();
+    let shown: Arc<Vec<Entity>> = Arc::new(ed.read(move |doc| {
+        let found = ids.iter().filter_map(|id| doc.object(*id));
+        found
+            .map(|o| o.entity.clone())
+            .take(PREVIEW_LIMIT)
+            .collect()
+    })?);
+    let ghost = move |to: Point| {
+        let (dx, dy) = (to.x - anchor.x, to.y - anchor.y);
+        shown.iter().map(|e| e.translated(dx, dy)).collect()
+    };
+    let options = PointOptions::new(key!("Specify the new base point"))
+        .base(anchor)
+        .ghost_existing(ghost);
+    let Answer::Value(to) = ed.ask_point(options)? else {
+        return Ok(());
+    };
+    let (dx, dy) = (to.x - anchor.x, to.y - anchor.y);
+    if !(dx.is_finite() && dy.is_finite()) || (dx == 0.0 && dy == 0.0) {
+        return Ok(());
+    }
+    ed.transaction("Move array", move |tx| {
+        for id in &members {
+            tx.modify(*id, |e| e.translated(dx, dy));
+        }
+        let records = tx
+            .document()
+            .arrays()
+            .iter()
+            .map(|a| {
+                if a.id == record.id {
+                    a.moved(dx, dy)
+                } else {
+                    a.clone()
+                }
+            })
+            .collect();
+        tx.perform(SetArrays::new(records));
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use loricad_commands::Reply;
+    use loricad_core::{ArrayShape, EntityId};
+
+    use super::*;
+    use crate::array_cmd::array_rect;
+    use crate::state::AppState;
+
+    fn p(x: f64, y: f64) -> Point {
+        Point::new(x, y)
+    }
+
+    /// A square (2 by 2, from the origin) arrayed 3 across and 2 up, 5 apart.
+    fn arrayed() -> AppState {
+        let mut state = AppState::new();
+        state.add_entity(Entity::Rectangle {
+            min: p(0.0, 0.0),
+            max: p(2.0, 2.0),
+        });
+        state.select_all();
+        state.start_command("ARRAYRECT", array_rect);
+        state.settle_command();
+        for r in [
+            Reply::Keyword("COUnt".into()),
+            Reply::Number(3.0),
+            Reply::Number(2.0),
+            Reply::Keyword("Spacing".into()),
+            Reply::Number(5.0),
+            Reply::Number(5.0),
+            Reply::Enter,
+        ] {
+            state.reply(r);
+            state.settle_command();
+        }
+        state
+    }
+
+    /// Press grip `n` of the array, and drag it to `to`.
+    fn drag(state: &mut AppState, n: usize, to: Point) {
+        state.select_all();
+        let id: EntityId = *state.selection().iter().next().unwrap();
+        state.start_grip_edit(vec![GripHit::array(id, n)]);
+        state.settle_command();
+        state.answer_point(to);
+        state.settle_command();
+    }
+
+    fn shape(state: &AppState) -> ArrayShape {
+        state.session().document().arrays()[0].shape
+    }
+
+    fn count(state: &AppState) -> usize {
+        state.session().document().objects().len()
+    }
+
+    #[test]
+    fn dragging_the_column_grip_sets_the_number_of_columns_in_one_undo_step() {
+        let mut state = arrayed();
+        assert_eq!(count(&state), 6);
+        // The anchor is the middle of the square, (1, 1); grip 1 is the last
+        // column, at (11, 1). Dragging it to the fifth column's place.
+        drag(&mut state, 1, p(21.0, 1.0));
+        assert!(matches!(
+            shape(&state),
+            ArrayShape::Rectangular {
+                columns: 5,
+                rows: 2,
+                ..
+            }
+        ));
+        assert_eq!(count(&state), 10);
+        state.undo();
+        assert_eq!(count(&state), 6);
+        assert!(matches!(
+            shape(&state),
+            ArrayShape::Rectangular { columns: 3, .. }
+        ));
+    }
+
+    #[test]
+    fn dragging_the_corner_grip_sets_both_counts() {
+        let mut state = arrayed();
+        // Grip 3 is the far corner, at (11, 6).
+        drag(&mut state, 3, p(6.0, 11.0));
+        assert!(matches!(
+            shape(&state),
+            ArrayShape::Rectangular {
+                columns: 2,
+                rows: 3,
+                ..
+            }
+        ));
+        assert_eq!(count(&state), 6);
+    }
+
+    #[test]
+    fn dragging_the_spacing_grip_moves_the_columns_and_keeps_the_count() {
+        let mut state = arrayed();
+        // Grip 4 is the second column, at (6, 1): spacing 5 becomes 8.
+        drag(&mut state, 4, p(9.0, 1.0));
+        let ArrayShape::Rectangular {
+            columns,
+            column_spacing,
+            ..
+        } = shape(&state)
+        else {
+            panic!("rectangular");
+        };
+        assert_eq!((columns, column_spacing), (3, 8.0));
+        let record = &state.session().document().arrays()[0];
+        let last = state.session().document().object(record.items[1]).unwrap();
+        assert_eq!(last.bounds().min.x, 16.0, "the third column");
+    }
+
+    #[test]
+    fn dragging_the_base_grip_moves_the_whole_array_and_its_record() {
+        let mut state = arrayed();
+        let before: Vec<_> = state
+            .session()
+            .document()
+            .objects()
+            .iter()
+            .map(|o| o.bounds().min)
+            .collect();
+        drag(&mut state, 0, p(4.0, 1.0));
+        let after: Vec<_> = state
+            .session()
+            .document()
+            .objects()
+            .iter()
+            .map(|o| o.bounds().min)
+            .collect();
+        for (b, a) in before.iter().zip(&after) {
+            assert_eq!((a.x - b.x, a.y - b.y), (3.0, 0.0));
+        }
+        assert_eq!(state.session().document().arrays().len(), 1);
+        state.undo();
+        assert_eq!(
+            state.session().document().objects()[0].bounds().min,
+            before[0]
+        );
+    }
+
+    #[test]
+    fn a_drag_that_cannot_be_laid_out_leaves_the_array_alone() {
+        let mut state = arrayed();
+        // The spacing grip at the anchor itself would be no distance at all.
+        drag(&mut state, 4, p(1.0, 1.0));
+        assert_eq!(count(&state), 6);
+        assert!(matches!(
+            shape(&state),
+            ArrayShape::Rectangular {
+                column_spacing,
+                ..
+            } if column_spacing == 5.0
+        ));
+    }
+}

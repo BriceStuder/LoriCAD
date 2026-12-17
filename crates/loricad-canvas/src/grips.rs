@@ -2,23 +2,59 @@
 
 use std::collections::BTreeSet;
 
+use loricad_core::array_grip::{self, ArrayGrip};
 use loricad_core::{Document, EntityId, GripKind, Point};
 
 /// A grip of a selected object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GripHit {
     pub id: EntityId,
-    /// The grip's index in `Entity::grips`.
+    /// The grip's index in `Entity::grips`, or for a grip of an array,
+    /// [`ARRAY_GRIPS`] and the index among the array's grips.
     pub index: usize,
 }
 
-/// The selected objects that show grips.
+/// Where the indexes of an array's grips start: no object has so many.
+const ARRAY_GRIPS: usize = 1 << 40;
+
+impl GripHit {
+    /// Grip `n` of the array that `id` belongs to.
+    pub fn array(id: EntityId, n: usize) -> GripHit {
+        GripHit {
+            id,
+            index: ARRAY_GRIPS + n,
+        }
+    }
+
+    /// The index among an array's grips, when this is one of them.
+    pub fn array_grip(&self) -> Option<usize> {
+        self.index.checked_sub(ARRAY_GRIPS)
+    }
+}
+
+/// The grips of the array that `selection` is, whole, and the object whose
+/// grips they are named after (any of its objects: the first selected).
+pub fn array_grips(
+    document: &Document,
+    selection: &BTreeSet<EntityId>,
+) -> Option<(EntityId, Vec<ArrayGrip>)> {
+    let record = document.selected_array(selection)?;
+    let anchor = document.array_anchor(record)?;
+    let grips = array_grip::grips(&record.shape, anchor);
+    let id = *selection.iter().next()?;
+    (!grips.is_empty()).then_some((id, grips))
+}
+
+/// The selected objects that show grips: not those of an array selected
+/// whole, which shows the grips of the array instead ([`array_grips`]).
 pub fn gripped<'a>(
     document: &'a Document,
     selection: &'a BTreeSet<EntityId>,
 ) -> impl Iterator<Item = &'a loricad_core::Object> {
+    let whole = array_grips(document, selection).is_some();
     selection
         .iter()
+        .filter(move |_| !whole)
         .filter_map(|id| document.object(*id))
         .filter(|o| document.is_selectable(o))
 }
@@ -34,6 +70,14 @@ pub fn grip_at(
     units_per_pixel: f64,
 ) -> Option<GripHit> {
     let mut best: Option<(f64, GripHit)> = None;
+    if let Some((id, grips)) = array_grips(document, selection) {
+        for (n, grip) in grips.iter().enumerate() {
+            let d = (grip.at.x - at.x).hypot(grip.at.y - at.y);
+            if d <= tolerance && best.is_none_or(|(b, _)| d <= b) {
+                best = Some((d, GripHit::array(id, n)));
+            }
+        }
+    }
     for object in gripped(document, selection) {
         for (index, grip) in object.entity.grips_at(units_per_pixel).iter().enumerate() {
             let d = (grip.at.x - at.x).hypot(grip.at.y - at.y);
@@ -165,6 +209,56 @@ mod tests {
                 Some(GripHit { id, index })
             );
         }
+    }
+
+    /// A square arrayed 3 across, 5 apart: the source, then two items.
+    fn arrayed() -> (Document, Vec<EntityId>) {
+        let mut doc = Document::default();
+        let square = |x: f64| Entity::Rectangle {
+            min: p(x, 0.0),
+            max: p(x + 2.0, 2.0),
+        };
+        let ids: Vec<EntityId> = [0.0, 5.0, 10.0].map(|x| doc.add(square(x))).to_vec();
+        doc.set_arrays(vec![loricad_core::ArrayRecord {
+            id: 1,
+            sources: vec![ids[0]],
+            items: ids[1..].to_vec(),
+            shape: loricad_core::ArrayShape::Rectangular {
+                columns: 3,
+                rows: 1,
+                column_spacing: 5.0,
+                row_spacing: 5.0,
+                ccs: loricad_core::Ccs::default(),
+            },
+            base: None,
+            overrides: Vec::new(),
+        }]);
+        (doc, ids)
+    }
+
+    #[test]
+    fn an_array_selected_whole_shows_its_own_grips_and_not_its_objects() {
+        let (doc, ids) = arrayed();
+        let whole: BTreeSet<_> = ids.iter().copied().collect();
+        assert_eq!(gripped(&doc, &whole).count(), 0);
+        // The base grip is at the middle of the source; the last column's
+        // grip is two spacings along.
+        let base = grip_at(&doc, &whole, p(1.0, 1.0), 0.5, 1.0).unwrap();
+        assert_eq!(base.array_grip(), Some(0));
+        let columns = grip_at(&doc, &whole, p(11.0, 1.0), 0.5, 1.0).unwrap();
+        assert_eq!(columns.array_grip(), Some(1));
+        assert!(whole.contains(&columns.id));
+        // The corner of an object is no grip now.
+        assert_eq!(grip_at(&doc, &whole, p(0.0, 0.0), 0.5, 1.0), None);
+    }
+
+    #[test]
+    fn part_of_an_array_shows_the_grips_of_its_objects() {
+        let (doc, ids) = arrayed();
+        let part: BTreeSet<_> = ids[..2].iter().copied().collect();
+        assert_eq!(gripped(&doc, &part).count(), 2);
+        let hit = grip_at(&doc, &part, p(0.0, 0.0), 0.5, 1.0).unwrap();
+        assert_eq!(hit.array_grip(), None);
     }
 
     #[test]

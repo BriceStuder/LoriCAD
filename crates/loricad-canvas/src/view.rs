@@ -18,6 +18,7 @@ use crosshair::CursorShape;
 
 mod accessors;
 mod acquire;
+mod array_grip_paint;
 mod backdrop;
 mod constants;
 mod crosshair;
