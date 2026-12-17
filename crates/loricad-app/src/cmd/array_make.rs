@@ -16,7 +16,7 @@ use loricad_commands::Wording;
 /// The most objects one array may add.
 const MAX_COPIES: usize = 200_000;
 /// The most objects the preview draws.
-const PREVIEW_LIMIT: usize = 2_000;
+pub(crate) const PREVIEW_LIMIT: usize = 2_000;
 
 /// The objects an array copies.
 pub(crate) struct Source {

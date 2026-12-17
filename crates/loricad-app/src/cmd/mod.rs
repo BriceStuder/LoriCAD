@@ -5,6 +5,7 @@
 pub(crate) mod arc_cmd;
 pub(crate) mod array_cmd;
 pub(crate) mod array_edit;
+pub(crate) mod array_grip;
 pub(crate) mod array_make;
 pub(crate) mod array_path;
 pub(crate) mod attdef_cmd;

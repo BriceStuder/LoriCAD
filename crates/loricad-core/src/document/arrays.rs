@@ -1,9 +1,9 @@
 //! The associative arrays of the drawing (see [`crate::array_record`]).
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use super::Document;
-use crate::{ArrayRecord, EntityId};
+use crate::{ArrayRecord, Bounds, EntityId, Point};
 
 impl Document {
     /// Every array record, in the order they were made.
@@ -43,6 +43,41 @@ impl Document {
             }
         }
         all
+    }
+
+    /// The array that `selection` is, whole: every object of one array that
+    /// is still there, and nothing else. An array so selected shows the
+    /// grips of the array, not those of its objects.
+    pub fn selected_array(&self, selection: &BTreeSet<EntityId>) -> Option<&ArrayRecord> {
+        let first = selection.iter().next()?;
+        let record = self.array_holding(*first)?;
+        let live = |id: &&EntityId| self.object(**id).is_some();
+        let members = record.sources.iter().chain(&record.items).filter(live);
+        let mut count = 0;
+        for id in members {
+            if !selection.contains(id) {
+                return None;
+            }
+            count += 1;
+        }
+        (count == selection.len()).then_some(record)
+    }
+
+    /// The point `record` is arrayed from: the one it keeps, or the middle of
+    /// its sources. `None` when no source is left to have a middle.
+    pub fn array_anchor(&self, record: &ArrayRecord) -> Option<Point> {
+        if let Some(base) = record.base {
+            return Some(base);
+        }
+        let bounds = (record.sources.iter())
+            .filter_map(|id| self.object(*id))
+            .map(|o| o.bounds())
+            .filter(Bounds::is_finite)
+            .reduce(Bounds::union)?;
+        Some(Point::new(
+            (bounds.min.x + bounds.max.x) / 2.0,
+            (bounds.min.y + bounds.max.y) / 2.0,
+        ))
     }
 
     /// Take `erased` objects out of the records: an array left with no source

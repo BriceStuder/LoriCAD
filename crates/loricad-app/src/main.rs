@@ -54,9 +54,9 @@ mod colour_ui;
 mod command_language;
 mod command_record;
 use cmd::{
-    arc_cmd, array_cmd, array_edit, array_make, array_path, attdef_cmd, attribute_dialog_cmd,
-    attribute_edit, attribute_prompt, attribute_sync_cmd, block_cmd, block_dialog_cmd,
-    boundary_cmd, break_cmd, circle, corner_memory, corners, dim_override_cmd,
+    arc_cmd, array_cmd, array_edit, array_grip, array_make, array_path, attdef_cmd,
+    attribute_dialog_cmd, attribute_edit, attribute_prompt, attribute_sync_cmd, block_cmd,
+    block_dialog_cmd, boundary_cmd, break_cmd, circle, corner_memory, corners, dim_override_cmd,
     dimension_angular_cmd, dimension_centre_cmd, dimension_chain_cmd, dimension_cmd,
     dimension_edit_cmd, dimension_jogged_cmd, dimension_ordinate_cmd, dimension_space_cmd,
     divide_cmd, donut_cmd, draw, dynamic_block_cmd, dynamic_block_prompts, dynamic_lookup_cmd,

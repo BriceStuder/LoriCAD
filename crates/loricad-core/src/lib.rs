@@ -16,6 +16,7 @@ mod align;
 pub mod arc;
 pub mod arc_make;
 pub mod array;
+pub mod array_grip;
 pub mod array_layout;
 mod array_record;
 pub mod block;
