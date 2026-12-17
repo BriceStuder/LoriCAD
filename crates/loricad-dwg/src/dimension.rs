@@ -1,6 +1,7 @@
 //! DIMENSION entities of the seven fixed types (Open Design Specification
-//! §20.4.22 to §20.4.28): the definition points, the style, the text and
-//! where the user put it. The picture AutoCAD keeps in an anonymous block
+//! §20.4.22 to §20.4.28), and the arc length and jogged radius dimensions,
+//! which are classes of the file: the definition points, the style, the text
+//! and where the user put it. The picture AutoCAD keeps in an anonymous block
 //! (`*D`) is not followed: a dimension is drawn from its points.
 //!
 //! The field order was checked against two other readers, LibreDWG's
@@ -20,10 +21,11 @@ use crate::pass::{Pass, Record, Stored};
 use crate::report::{Degradation, ImportReport, Skipped};
 use crate::shapes::{all_sane, orientation, Shape};
 use crate::tables::next_handle;
-use crate::types::FixedType;
+use crate::types::{FixedType, ObjectKind};
 use crate::version::DwgVersion;
 
-/// What a dimension measures. The discriminants are DXF's type (group 70).
+/// What a dimension measures. The discriminants are DXF's type (group 70),
+/// but for an arc length: files give it 5 too, under its own entity name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DwgDimensionKind {
     /// Horizontal, vertical or at a rotation.
@@ -36,6 +38,12 @@ pub enum DwgDimensionKind {
     /// The angle at a vertex between two points.
     AngularPoints = 5,
     Ordinate = 6,
+    /// `ARC_DIMENSION`: the length of an arc about `p15` between `p13` and
+    /// `p14`, the dimension arc through `p10`.
+    ArcLength = 8,
+    /// `LARGE_RADIAL_DIMENSION`: a radius from `p10` to `p15`, its line drawn
+    /// to a centre shown at `p13`, with a jog at `p14`.
+    JoggedRadius = 9,
 }
 
 /// A dimension in the drawing plane. The points are named after their DXF
@@ -65,6 +73,11 @@ pub struct DwgDimension {
     pub leader_length: Option<f64>,
     /// An ordinate measured along X rather than Y.
     pub x_datum: bool,
+    /// An arc length with a leader from its text to the arc.
+    pub arc_leader: bool,
+    /// What AutoCAD measured, which R14 does not store. It tells which of the
+    /// two arcs between its ends an arc length is of.
+    pub measurement: Option<f64>,
     /// The text as typed; empty for the measurement.
     pub text: String,
     /// The middle of a text the user moved.
@@ -96,9 +109,20 @@ pub(crate) struct DimensionData {
     pub flat: DwgDimension,
 }
 
-/// The kind a fixed type stands for, or `None` for another entity.
-fn kind_of(kind: FixedType) -> Option<DwgDimensionKind> {
-    Some(match kind {
+/// The kind an object type stands for, or `None` for another object.
+fn kind_of(kind: &ObjectKind) -> Option<DwgDimensionKind> {
+    let fixed = match kind {
+        ObjectKind::Fixed(fixed) => *fixed,
+        ObjectKind::Class { dxf_name, .. } => {
+            return match dxf_name.as_str() {
+                "ARC_DIMENSION" => Some(DwgDimensionKind::ArcLength),
+                "LARGE_RADIAL_DIMENSION" => Some(DwgDimensionKind::JoggedRadius),
+                _ => None,
+            }
+        }
+        ObjectKind::Unknown(_) => return None,
+    };
+    Some(match fixed {
         FixedType::DimensionOrdinate => DwgDimensionKind::Ordinate,
         FixedType::DimensionLinear => DwgDimensionKind::Linear,
         FixedType::DimensionAligned => DwgDimensionKind::Aligned,
@@ -136,11 +160,12 @@ pub(crate) fn read_dimension(
     let horizontal = d.bd()?;
     d.bd3()?; // the scale of the picture's block
     d.bd()?; // and its rotation
+    let mut measurement = None;
     if version >= DwgVersion::R2000 {
         d.bs()?; // attachment point
         d.bs()?; // line spacing style
         d.bd()?; // line spacing factor
-        d.bd()?; // the measurement, which the points give
+        measurement = Some(d.bd()?);
     }
     if version.has_string_stream() {
         d.bit()?; // unknown
@@ -171,6 +196,8 @@ pub(crate) fn read_dimension(
             horizontal,
             leader_length: None,
             x_datum: false,
+            arc_leader: false,
+            measurement,
             text,
             text_position: None,
             text_angle,
@@ -217,6 +244,25 @@ pub(crate) fn read_dimension(
             out.p14 = Some(d.bd3()?);
             out.flat.x_datum = d.rc()? & 1 != 0;
         }
+        DwgDimensionKind::ArcLength => {
+            out.p10 = d.bd3()?;
+            out.p13 = Some(d.bd3()?);
+            out.p14 = Some(d.bd3()?);
+            out.p15 = Some(d.bd3()?);
+            d.bit()?; // of a part of the arc, which the points give
+            d.bd()?; // the angles of the ends, which mirroring
+            d.bd()?; // leaves as they were
+            out.flat.arc_leader = d.bit()?;
+            d.bd3()?; // the ends of the leader, which AutoCAD
+            d.bd3()?; // works out again
+        }
+        DwgDimensionKind::JoggedRadius => {
+            out.p10 = d.bd3()?;
+            out.p15 = Some(d.bd3()?);
+            d.bd()?; // leader length, always 0
+            out.p13 = Some(d.bd3()?);
+            out.p14 = Some(d.bd3()?);
+        }
     }
     out.flat.style = next_handle(s, base, limits)?;
     Ok(out)
@@ -227,7 +273,7 @@ pub(crate) fn read_dimension(
 pub(crate) fn store(
     s: &mut ObjectStreams<'_>,
     handle: DwgHandle,
-    kind: FixedType,
+    kind: &ObjectKind,
     (common, refs): (&CommonData, &CommonHandles),
     limits: &DwgLimits,
     pass: &mut Pass,
@@ -454,6 +500,21 @@ mod tests {
         let made = flat(&read(&d, v, DwgDimensionKind::Ordinate));
         assert_eq!((Some(made.p10), made.p13), (plan(a), plan(b)));
         assert_eq!((made.p14, made.x_datum), (plan(c), true));
+
+        let mut d = common(v, UP, 3, "");
+        d.bd3(a).bd3(b).bd3(c).bd3(e);
+        d.bit(false).bd(0.5).bd(1.5).bit(true).bd3(b).bd3(c);
+        let made = flat(&read(&d, v, DwgDimensionKind::ArcLength));
+        assert_eq!((Some(made.p10), made.p13), (plan(a), plan(b)));
+        assert_eq!((made.p14, made.p15), (plan(c), plan(e)));
+        assert_eq!((made.arc_leader, made.measurement), (true, Some(40.0)));
+        assert_eq!(made.style, Some(DwgHandle(0x21)));
+
+        let mut d = common(v, UP, 3, "");
+        d.bd3(a).bd3(b).bd(0.0).bd3(c).bd3(e);
+        let made = flat(&read(&d, v, DwgDimensionKind::JoggedRadius));
+        assert_eq!((Some(made.p10), made.p15), (plan(a), plan(b)));
+        assert_eq!((made.p13, made.p14), (plan(c), plan(e)));
     }
 
     #[test]
