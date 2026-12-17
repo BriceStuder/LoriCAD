@@ -10,7 +10,7 @@ use loricad_core::{Document, EntityId, GripKind, Point};
 pub struct GripHit {
     pub id: EntityId,
     /// The grip's index in `Entity::grips`, or for a grip of an array,
-    /// [`ARRAY_GRIPS`] and the index among the array's grips.
+    /// a high offset (`ARRAY_GRIPS`) and the index among the array's grips.
     pub index: usize,
 }
 
