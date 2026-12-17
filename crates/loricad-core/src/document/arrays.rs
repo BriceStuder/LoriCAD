@@ -23,14 +23,17 @@ impl Document {
         if self.arrays.is_empty() || ids.is_empty() {
             return ids;
         }
+        // Looked up by hash: an array can have thousands of objects, and
+        // so can a selection.
         let mut seen: HashSet<EntityId> = ids.iter().copied().collect();
-        let mut hit = vec![false; self.arrays.len()];
-        for (i, record) in self.arrays.iter().enumerate() {
-            hit[i] = ids.iter().any(|id| record.holds(*id));
-        }
+        let picked = seen.clone();
         let mut all = ids;
-        for (record, _) in self.arrays.iter().zip(&hit).filter(|(_, hit)| **hit) {
-            for id in record.sources.iter().chain(&record.items) {
+        for record in &self.arrays {
+            let members = || record.sources.iter().chain(&record.items);
+            if !members().any(|id| picked.contains(id)) {
+                continue;
+            }
+            for id in members() {
                 let selectable = self
                     .object(*id)
                     .is_some_and(|o| o.layout == self.active_layout() && self.is_selectable(o));
@@ -45,14 +48,12 @@ impl Document {
     /// Take `erased` objects out of the records: an array left with no source
     /// is dropped. The old records, for an undo, when anything changed.
     pub fn prune_arrays(&mut self, erased: &[EntityId]) -> Option<Vec<ArrayRecord>> {
-        if !self
-            .arrays
-            .iter()
-            .any(|a| erased.iter().any(|id| a.holds(*id)))
-        {
+        let gone: HashSet<EntityId> = erased.iter().copied().collect();
+        let touched =
+            |a: &ArrayRecord| a.sources.iter().chain(&a.items).any(|id| gone.contains(id));
+        if !self.arrays.iter().any(touched) {
             return None;
         }
-        let gone: HashSet<EntityId> = erased.iter().copied().collect();
         let kept = self
             .arrays
             .iter()
