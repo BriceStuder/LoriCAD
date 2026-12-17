@@ -71,6 +71,9 @@ use cmd::{
     table_cmd, table_edit_cmd, table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames,
     vpclip_cmd, xbind_cmd, xclip_cmd, xline_cmd, xref_apply,
 };
+mod array_grip_menu;
+mod array_tab;
+mod array_tab_ui;
 mod commands;
 mod content_library;
 mod content_manager;

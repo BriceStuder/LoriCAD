@@ -6,14 +6,17 @@
 use std::sync::Arc;
 
 use loricad_canvas::GripHit;
-use loricad_commands::{Answer, Cancelled, Editor, PointOptions, SetArrays};
+use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions, SetArrays};
+use loricad_core::array::Path;
 use loricad_core::array::Placement;
 use loricad_core::array_grip::{self, ArrayGripKind};
 use loricad_core::array_layout::layout;
-use loricad_core::{ArrayRecord, Entity, Point};
+use loricad_core::array_props::{self, ArrayProp, PropValue};
+use loricad_core::{ArrayRecord, ArrayShape, Entity, EntityId, Point};
 use loricad_ui::key;
 
-use crate::array_make::{fits, make, read_source, PREVIEW_LIMIT};
+use crate::array_cmd::ask_count;
+use crate::array_make::{fits, make, read_source, Source, PREVIEW_LIMIT};
 
 /// The copies of an array laid out as `items` says, for the preview.
 fn copies(objects: &[Entity], items: &[Placement]) -> Vec<Entity> {
@@ -73,14 +76,101 @@ pub(crate) fn array_grip_edit(ed: &mut Editor, hit: GripHit) -> Result<(), Cance
         ed.say(key!("The array cannot be laid out there."));
         return Ok(());
     };
-    let Some(items) = layout(&made, anchor, curve.as_ref()) else {
+    apply(ed, source, record, made, anchor, curve.as_ref())
+}
+
+/// Lay the array out again as `made` says, in one undo step; `anchor` and
+/// `curve` are those of `record`.
+fn apply(
+    ed: &mut Editor,
+    source: Source,
+    record: ArrayRecord,
+    made: ArrayShape,
+    anchor: Point,
+    curve: Option<&Path>,
+) -> Result<(), Cancelled> {
+    let Some(items) = layout(&made, anchor, curve) else {
         ed.say(key!("The array cannot be laid out there."));
         return Ok(());
     };
     if !fits(ed, &source, items.len()) {
         return Ok(());
     }
-    make(ed, source, items, made, Some(record))
+    let id = record.id;
+    make(ed, source, items, made, Some(record))?;
+    // The array stays selected, whole, with its new items.
+    let items = ed.read(move |doc| {
+        let found = doc.arrays().iter().find(|a| a.id == id);
+        found.map(|a| a.items.clone())
+    })?;
+    if let Some(items) = items {
+        ed.select(items);
+    }
+    Ok(())
+}
+
+/// Give the array holding `id` the shape `made`, as the Array tab does.
+pub(crate) fn array_set(ed: &mut Editor, id: EntityId, made: ArrayShape) -> Result<(), Cancelled> {
+    let found = ed.read(move |doc| {
+        let record = doc.array_holding(id)?.clone();
+        let anchor = doc.array_anchor(&record)?;
+        let curve = doc.array_curve(&record);
+        Some((record, anchor, curve))
+    })?;
+    let Some((record, anchor, curve)) = found else {
+        return Ok(());
+    };
+    let Some(source) = read_source(ed, record.sources.clone())? else {
+        return Ok(());
+    };
+    apply(ed, source, record, made, anchor, curve.as_ref())
+}
+
+/// Ask for the value of `prop` of the array holding `id` and lay it out with
+/// that, as a grip's menu does.
+pub(crate) fn array_specify(
+    ed: &mut Editor,
+    id: EntityId,
+    prop: ArrayProp,
+) -> Result<(), Cancelled> {
+    let found = ed.read(move |doc| {
+        let record = doc.array_holding(id)?.clone();
+        let curve = doc.array_curve(&record);
+        Some((record, curve))
+    })?;
+    let Some((record, curve)) = found else {
+        return Ok(());
+    };
+    let Some(current) = array_props::value(&record.shape, prop, curve.as_ref()) else {
+        return Ok(());
+    };
+    let to = match (current, prop) {
+        (PropValue::Count(n), ArrayProp::Columns) => {
+            PropValue::Count(ask_count(ed, key!("Enter number of columns"), n)?)
+        }
+        (PropValue::Count(n), ArrayProp::Rows) => {
+            PropValue::Count(ask_count(ed, key!("Enter number of rows"), n)?)
+        }
+        (PropValue::Count(n), _) => {
+            PropValue::Count(ask_count(ed, key!("Enter number of items"), n)?)
+        }
+        (PropValue::Distance(d), _) => PropValue::Distance(
+            ed.get_distance(NumberOptions::new(key!("Specify the distance")).default(d))?,
+        ),
+        (PropValue::Angle(a), _) => PropValue::Angle(
+            ed.get_angle(
+                NumberOptions::new(key!("Specify the angle between items"))
+                    .default(a)
+                    .turn(),
+            )?,
+        ),
+        (PropValue::Flag(_), _) => return Ok(()),
+    };
+    let Some(shape) = array_props::with(&record.shape, prop, to, curve.as_ref()) else {
+        ed.say(key!("The array cannot be laid out like that."));
+        return Ok(());
+    };
+    array_set(ed, id, shape)
 }
 
 /// Move every object of the array and its record by the distance the base

@@ -44,7 +44,13 @@ fn the_contextual_tabs_come_last_and_a_new_draft_is_the_built_in_ribbon() {
     let names: Vec<&str> = draft.tabs.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(
         &names[6..],
-        ["Layout", "Block Editor", "Edit Reference", "Hatch Creation"]
+        [
+            "Layout",
+            "Block Editor",
+            "Edit Reference",
+            "Array",
+            "Hatch Creation"
+        ]
     );
     assert!(draft.is_default());
     assert!(!draft.is_changed());

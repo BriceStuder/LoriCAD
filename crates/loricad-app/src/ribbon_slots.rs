@@ -33,6 +33,7 @@ pub enum SlotEdit {
     Layer(LayerEdit),
     /// A change to the selected objects.
     Attr(AttrEdit),
+    Array(crate::array_tab::ArrayTabEdit),
     /// A change made in the Hatch Creation tab.
     Hatch(crate::hatch_tab::HatchTabEdit),
     /// The Block Editor's Block panel: the block's name or unit.
@@ -49,6 +50,7 @@ impl AppState {
                 self.set_new_object_style(&edit)
             }
             SlotEdit::Attr(edit) => self.set_attrs(&edit, None),
+            SlotEdit::Array(edit) => self.array_tab(edit),
             SlotEdit::Hatch(edit) => self.hatch_tab(edit),
             SlotEdit::Block(edit) => self.apply_block_panel_edit(edit),
             SlotEdit::Command(_) => {}
@@ -100,7 +102,7 @@ pub fn show(
                 crate::block_editor_ribbon::slot(&mut child, theme, id, slot, state)
                     .map(SlotEdit::Block)
             }
-            _ => crate::hatch_tab_ui::show(&mut child, theme, id, slot, state).map(SlotEdit::Hatch),
+            _ => crate::array_tab_ui::tab_slot(&mut child, theme, id, slot, state),
         };
         edit = made.or(edit);
     }

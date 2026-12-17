@@ -18,6 +18,7 @@ pub mod arc_make;
 pub mod array;
 pub mod array_grip;
 pub mod array_layout;
+pub mod array_props;
 mod array_record;
 pub mod block;
 mod breaking;

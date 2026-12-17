@@ -11,6 +11,7 @@ use loricad_ui::ribbon::{Column, Item, Panel, Ribbon, Tab};
 
 use crate::state::AppState;
 
+pub(crate) mod array;
 mod block_editor;
 mod hatch;
 mod home;
@@ -19,6 +20,7 @@ mod raster;
 mod reference;
 mod view;
 
+pub use array::{array_tab_kind, with_array_tab};
 pub use block_editor::{BLOCK_NAME, BLOCK_UNIT};
 use hatch::HATCH_CREATION_TAB;
 pub use hatch::{
@@ -107,7 +109,7 @@ pub(crate) fn catalogue() -> crate::ribbon_overlay::Catalogue {
         .collect();
     let mut all = all;
     all.push(Ribbon {
-        tabs: vec![hatch::creation()],
+        tabs: [vec![hatch::creation()], array::all()].concat(),
     });
     crate::ribbon_overlay::Catalogue::union(&all)
 }
@@ -118,6 +120,7 @@ pub(crate) fn declared_all() -> Ribbon {
     ribbon.tabs.push(layout::layout());
     ribbon.tabs.push(block_editor::block_editor());
     ribbon.tabs.push(reference::reference_editor());
+    ribbon.tabs.push(array::standing_for_all());
     ribbon.tabs.push(hatch::creation());
     ribbon
 }
@@ -129,6 +132,7 @@ pub(crate) fn is_contextual_title(title: &str) -> bool {
         BLOCK_EDITOR_TAB,
         REFERENCE_EDITOR_TAB,
         HATCH_CREATION_TAB,
+        array::ARRAY_TAB,
     ]
     .contains(&title)
 }

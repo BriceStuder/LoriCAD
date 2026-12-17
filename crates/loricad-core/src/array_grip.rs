@@ -18,6 +18,7 @@
 //! The polar array's grips are in `polar`.
 
 use crate::array::Path;
+use crate::array_props::ArrayProp;
 use crate::{ArrayShape, Ccs, Point};
 
 mod curve;
@@ -106,6 +107,37 @@ pub fn grips(shape: &ArrayShape, anchor: Point, path: Option<&Path>) -> Vec<Arra
         all.push(grip(offset(anchor, ccs, 0.0, row_spacing), RowSpacing));
     }
     all
+}
+
+/// What a grip's menu offers, as AutoCAD's multifunctional grips do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GripAction {
+    /// Drag the grip, as pressing it does.
+    Stretch,
+    /// Type the value of a property instead.
+    Specify(ArrayProp),
+}
+
+/// The entries of the menu of a grip of `kind`; the first is what pressing
+/// the grip does. A grip with only that one has no menu.
+pub fn menu(kind: ArrayGripKind) -> Vec<GripAction> {
+    use ArrayGripKind as K;
+    use GripAction::{Specify, Stretch};
+    let by = |props: &[ArrayProp]| {
+        let mut all = vec![Stretch];
+        all.extend(props.iter().map(|p| Specify(*p)));
+        all
+    };
+    match kind {
+        K::Base | K::Center => by(&[]),
+        K::Columns => by(&[ArrayProp::Columns]),
+        K::Rows => by(&[ArrayProp::Rows]),
+        K::Corner => by(&[ArrayProp::Columns, ArrayProp::Rows]),
+        K::ColumnSpacing => by(&[ArrayProp::ColumnSpacing]),
+        K::RowSpacing => by(&[ArrayProp::RowSpacing]),
+        K::Items => by(&[ArrayProp::Items]),
+        K::Angle | K::Spacing => by(&[ArrayProp::Between]),
+    }
 }
 
 /// How many items a pointer `distance` along an axis stands at, for items
@@ -298,6 +330,23 @@ mod tests {
             dragged(&path, p(0.0, 0.0), ArrayGripKind::Columns, p(1.0, 1.0)),
             None
         );
+    }
+
+    #[test]
+    fn a_grip_menu_starts_with_the_drag_and_offers_the_values_it_sets() {
+        use super::{
+            menu,
+            GripAction::{Specify, Stretch},
+        };
+        use crate::array_props::ArrayProp as P;
+        assert_eq!(menu(ArrayGripKind::Base), [Stretch]);
+        assert_eq!(menu(ArrayGripKind::Columns), [Stretch, Specify(P::Columns)]);
+        assert_eq!(
+            menu(ArrayGripKind::Corner),
+            [Stretch, Specify(P::Columns), Specify(P::Rows)]
+        );
+        assert_eq!(menu(ArrayGripKind::Angle), [Stretch, Specify(P::Between)]);
+        assert_eq!(menu(ArrayGripKind::Spacing), [Stretch, Specify(P::Between)]);
     }
 
     #[test]

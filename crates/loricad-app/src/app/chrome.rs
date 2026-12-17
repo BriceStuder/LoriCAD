@@ -45,19 +45,30 @@ impl LoriCADApp {
     pub(super) fn ribbon(&mut self, root: &mut egui::Ui) {
         let ctx = &root.ctx().clone();
         // The Block Editor, layouts and HATCH bring a tab of their own.
+        use crate::ribbon_def::{array_tab_kind, tab_after_hatch, with_array_tab, with_hatch_tab};
         use crate::ribbon_def::{has_hatch_tab, ribbon_for, tab_after_change, RibbonContext};
-        use crate::ribbon_def::{tab_after_hatch, with_hatch_tab};
         let context = RibbonContext::of(&self.state);
         let hatching = self.state.hatching();
+        // An edit of the array swaps its items and selects the new ones a
+        // moment later: the tab stays through it, not dropped for a frame.
+        let array_kind = match self.state.command_running() {
+            true => array_tab_kind(&self.ribbon),
+            false => self.state.array_tab_kind(),
+        };
         let shown = &self.ribbon;
         let plugin_buttons = self.plugin_ribbon_buttons();
         let overlay_changed = self.ribbon_overlay.take_changed();
         if overlay_changed
             || context != RibbonContext::shown(shown)
             || hatching != has_hatch_tab(shown)
+            || array_kind != array_tab_kind(shown)
             || plugin_buttons != self.ribbon_plugins
         {
             let declared = ribbon_for(context);
+            let declared = match array_kind {
+                Some(kind) => with_array_tab(declared, kind),
+                None => declared,
+            };
             let declared = if hatching {
                 with_hatch_tab(declared)
             } else {

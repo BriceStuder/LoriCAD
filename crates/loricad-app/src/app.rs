@@ -3,6 +3,7 @@
 //! registry (see `commands.rs`); this file only draws UI and dispatches.
 
 pub(crate) mod alias_editor;
+mod array_grip_menu;
 mod attribute_definition_dialog;
 mod attribute_editor_dialog;
 mod attribute_editor_table;
