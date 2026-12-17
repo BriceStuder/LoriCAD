@@ -15,8 +15,11 @@
 //!   arrays: with two, the last item is that one.
 //!
 //! The counts keep the spacing and follow the pointer to the nearest item.
+//! The polar array's grips are in `polar`.
 
 use crate::{ArrayShape, Ccs, Point};
+
+mod polar;
 
 /// What dragging an array grip changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +36,12 @@ pub enum ArrayGripKind {
     ColumnSpacing,
     /// The distance between rows.
     RowSpacing,
+    /// The centre of a polar array.
+    Center,
+    /// The number of items of a polar array.
+    Items,
+    /// The angle between the items of a polar array.
+    Angle,
 }
 
 /// One grip of an array.
@@ -54,8 +63,12 @@ fn offset(anchor: Point, ccs: Ccs, x: f64, y: f64) -> Point {
 
 /// The grips of an array of this shape arrayed from `anchor`, in a fixed
 /// order for its counts: base, columns, rows, corner, then the spacings that
-/// are shown. Only a rectangular array has any so far.
+/// are shown; for a polar array, base, centre, items, angle, rows and the row
+/// spacing. A path array has none yet.
 pub fn grips(shape: &ArrayShape, anchor: Point) -> Vec<ArrayGrip> {
+    if matches!(shape, ArrayShape::Polar { .. }) {
+        return polar::grips(shape, anchor);
+    }
     let ArrayShape::Rectangular {
         columns,
         rows,
@@ -106,6 +119,9 @@ pub fn dragged(
     kind: ArrayGripKind,
     to: Point,
 ) -> Option<ArrayShape> {
+    if matches!(shape, ArrayShape::Polar { .. }) {
+        return polar::dragged(shape, anchor, kind, to);
+    }
     let ArrayShape::Rectangular {
         columns,
         rows,
@@ -129,6 +145,7 @@ pub fn dragged(
         }
         ArrayGripKind::ColumnSpacing => cs = spacing(v.x)?,
         ArrayGripKind::RowSpacing => rs = spacing(v.y)?,
+        ArrayGripKind::Center | ArrayGripKind::Items | ArrayGripKind::Angle => return None,
     }
     Some(ArrayShape::Rectangular {
         columns: c,
@@ -248,10 +265,10 @@ mod tests {
             dragged(&shape, p(0.0, 0.0), ArrayGripKind::Base, p(1.0, 1.0)),
             None
         );
-        let polar = ArrayShape::polar(p(0.0, 0.0), 6, std::f64::consts::TAU, true);
-        assert!(grips(&polar, p(0.0, 0.0)).is_empty());
+        let path = ArrayShape::path(crate::EntityId(1), false, 4, 2.0, true, false);
+        assert!(grips(&path, p(0.0, 0.0)).is_empty());
         assert_eq!(
-            dragged(&polar, p(0.0, 0.0), ArrayGripKind::Columns, p(1.0, 1.0)),
+            dragged(&path, p(0.0, 0.0), ArrayGripKind::Columns, p(1.0, 1.0)),
             None
         );
     }

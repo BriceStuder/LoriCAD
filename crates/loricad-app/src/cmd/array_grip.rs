@@ -288,4 +288,48 @@ mod tests {
             } if column_spacing == 5.0
         ));
     }
+
+    /// The square arrayed round (10, 0), six items over a whole turn.
+    fn ringed() -> AppState {
+        let mut state = AppState::new();
+        state.add_entity(Entity::Rectangle {
+            min: p(0.0, 0.0),
+            max: p(2.0, 2.0),
+        });
+        state.select_all();
+        state.start_command("ARRAYPOLAR", crate::array_cmd::array_polar);
+        state.settle_command();
+        state.answer_point(p(10.0, 0.0));
+        state.settle_command();
+        state.reply(Reply::Enter);
+        state.settle_command();
+        state
+    }
+
+    #[test]
+    fn dragging_the_items_grip_of_a_polar_array_sets_the_count() {
+        let mut state = ringed();
+        assert_eq!(count(&state), 6);
+        // Grips: base, centre, items (the sixth), angle. Three items are 60
+        // degrees apart over 120: drag to the third item's place.
+        let to = p(1.0, 1.0).rotated(p(10.0, 0.0), 2.0 * std::f64::consts::FRAC_PI_3);
+        drag(&mut state, 2, to);
+        let ArrayShape::Polar { items, .. } = shape(&state) else {
+            panic!("polar");
+        };
+        assert_eq!((items, count(&state)), (3, 3));
+        state.undo();
+        assert_eq!(count(&state), 6);
+    }
+
+    #[test]
+    fn dragging_the_centre_grip_turns_the_ring_about_the_new_centre() {
+        let mut state = ringed();
+        drag(&mut state, 1, p(1.0, 11.0));
+        let ArrayShape::Polar { center, items, .. } = shape(&state) else {
+            panic!("polar");
+        };
+        assert_eq!((center, items), (p(1.0, 11.0), 6));
+        assert_eq!(count(&state), 6);
+    }
 }
