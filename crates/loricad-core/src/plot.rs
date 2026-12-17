@@ -51,6 +51,9 @@ pub struct PlotFill {
     /// How many paths are painted before this fill; the fills of a sheet are
     /// in nondecreasing order of it.
     pub after: usize,
+    /// The paper itself, hiding what is under it (a text's mask in the
+    /// window's colour): white here, the background in a preview.
+    pub paper: bool,
 }
 
 /// One painted thing of a sheet, in paint order.
@@ -105,15 +108,6 @@ impl PlotSheet {
             fills: Vec::new(),
             notes: Vec::new(),
         }
-    }
-
-    pub(crate) fn push_fill(&mut self, contours: Vec<Vec<Point>>, rgb: [u8; 3]) {
-        let after = self.paths.len();
-        self.fills.push(PlotFill {
-            contours,
-            rgb,
-            after,
-        });
     }
 }
 
@@ -305,7 +299,7 @@ pub(crate) fn add_viewed(
     for fill in object_fills(document, object, tolerance, rgb) {
         let contours = clipped(&fill.contours);
         if !contours.is_empty() {
-            sheet.push_fill(contours, fill.rgb);
+            sheet.push_text_fill(contours, fill.rgb, fill.paper);
         }
     }
     Ok(())

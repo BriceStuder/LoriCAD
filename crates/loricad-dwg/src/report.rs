@@ -35,6 +35,9 @@ pub enum Degradation {
     /// file before R2007); it was read as Windows-1252, so letters outside
     /// ASCII may be wrong. Counted once per drawing.
     TextCodePageGuessed,
+    /// The data that holds what a dimension changes in its style did not
+    /// read; the dimension has its style's own values.
+    DimensionOverridesLost,
 }
 
 /// Content that did not come across.
@@ -46,8 +49,6 @@ pub enum Skipped {
     NonPlanar,
     /// An entity marked invisible.
     Invisible,
-    /// An entity in paper space (layouts are not imported yet).
-    PaperSpace,
     /// Geometry that cannot exist: a non-finite or huge coordinate, a zero radius.
     InvalidGeometry,
     /// A polyline with fewer than two usable vertices.

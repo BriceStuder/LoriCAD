@@ -305,6 +305,55 @@ impl Dimension {
         })
     }
 
+    /// Where a file keeps the text (DXF group 11): its middle, or for text the
+    /// user moved, the point of the dimension line it stands over.
+    pub fn text_anchor(&self) -> Option<Point> {
+        let built = self.build()?;
+        let (x, y) = match self.text_pos {
+            Some(_) => built.text_lift,
+            None => (0.0, 0.0),
+        };
+        Some(built.text_centre.translated(-x, -y))
+    }
+
+    /// With the user's text standing over `anchor`, as a file keeps it (see
+    /// [`Dimension::text_anchor`]). The text's angle must be set before. In a
+    /// narrow band along a circle no place agrees with its own lift; the text
+    /// then takes the nearest to hand, and keeps it from then on.
+    pub fn with_text_anchor(mut self, anchor: Point) -> Dimension {
+        // Text by the circle of a radius can have no place near the line's
+        // end that agrees with its own lift, but has one further out.
+        let further = match &self.kind {
+            DimKind::Radial { center: c, .. } => {
+                anchor.translated(2.0 * (anchor.x - c.x), 2.0 * (anchor.y - c.y))
+            }
+            _ => anchor,
+        };
+        if !self.settle_text(anchor, anchor) {
+            self.settle_text(anchor, further);
+        }
+        self
+    }
+
+    /// Lifts the text off `anchor`, the lift first taken for text at `start`.
+    /// It depends on where the text is (inside a circle or outside it, left
+    /// or right of the line's end), so it is worked out again where it puts
+    /// the text, until the two agree; `false` when they never do.
+    fn settle_text(&mut self, anchor: Point, start: Point) -> bool {
+        self.text_pos = Some(start);
+        for _ in 0..8 {
+            let Some((x, y)) = self.build().map(|b| b.text_lift) else {
+                self.text_pos = Some(anchor);
+                return true;
+            };
+            let at = anchor.translated(x, y);
+            if self.text_pos.replace(at) == Some(at) {
+                return true;
+            }
+        }
+        false
+    }
+
     /// With the text turned to `angle` radians (`None` for the style's own
     /// angle).
     pub fn with_text_angle(&self, angle: Option<f64>) -> Dimension {

@@ -49,6 +49,7 @@ mod snap_choice;
 mod snap_marker;
 mod sweep;
 mod table_paint;
+mod text_mask;
 mod text_paint;
 #[cfg(test)]
 mod text_paint_tests;
@@ -66,6 +67,7 @@ mod twist;
 mod wheel;
 mod xref_paint;
 mod zoom_ahead;
+pub use text_mask::paint_mask;
 pub use text_paint::paint_text;
 mod reference_context;
 mod types;

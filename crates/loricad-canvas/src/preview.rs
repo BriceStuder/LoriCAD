@@ -250,7 +250,12 @@ pub fn render_sheet_in(sheet: &PlotSheet, palette: Palette) -> Preview {
                     .iter()
                     .map(|c| c.iter().map(to_px).collect())
                     .collect();
-                canvas.fill(&contours, palette.show(fill.rgb));
+                let rgb = if fill.paper {
+                    palette.background()
+                } else {
+                    palette.show(fill.rgb)
+                };
+                canvas.fill(&contours, rgb);
             }
         }
     }

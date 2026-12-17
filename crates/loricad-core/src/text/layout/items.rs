@@ -11,17 +11,17 @@ use crate::text::font::{self, FontFace};
 use crate::text::fontctl::font_parts;
 use crate::text::paragraph::ParagraphStyle;
 use crate::text::parse::{Format, NodeKind, ParsedMText};
-use crate::text::stack::split_stack;
 use crate::text_style::{BUNDLED_FAMILY, LC_ROMAN_FAMILY};
 
 pub(super) use crate::text::charstate::CharState;
 
 mod outline;
+mod stack;
 mod stroke;
 
 pub(super) struct ShapedGlyph {
     pub id: u16,
-    /// A multiple of the run's size: 1, or the smaller size of a stack.
+    /// A multiple of the run's size: 1, or the larger slash of a stack.
     pub size: f64,
     /// Offsets from the pen, in drawing units.
     pub dx: f64,
@@ -46,8 +46,12 @@ pub(super) struct Cluster {
     pub scale_y: f64,
     /// Lines drawn with it (a fraction bar), relative to its origin.
     pub bars: Vec<Bar>,
-    /// Stacked text: one unit that is never broken or split.
+    /// Stacked text: one unit that is never broken or split. Its glyphs and
+    /// bars are placed from the baseline of its lower part.
     pub unit: bool,
+    /// How tall a stack stands, from that baseline to the top of its upper
+    /// part's capitals; 0 for other text.
+    pub tall: f64,
     /// For a stroke face, the pen width in thousandths of the cap height
     /// and the slant italic adds in degrees; 0 for an outline face.
     pub weight: u16,
@@ -61,9 +65,6 @@ pub(super) struct Bar {
     pub y: f64,
     pub thickness: f64,
 }
-
-/// The size of stacked text, as a multiple of the text height.
-const STACK_SIZE: f64 = 0.7;
 
 pub(super) enum Elem {
     Cluster(Cluster),
@@ -254,83 +255,6 @@ impl Builder<'_> {
             }
         }
         Some((rustybuzz::shape(hb, features, buffer), scale, tracking))
-    }
-
-    /// A stack: the numerator over the denominator at a smaller size, with
-    /// a bar for `/`, none for `^`, and slanted for `#`. It is one cluster,
-    /// so it wraps, is selected and is deleted as a unit.
-    fn stack(&mut self, text: &str, range: Range<usize>, state: usize) {
-        let payload = text.get(2..text.len().saturating_sub(1)).unwrap_or("");
-        let parts = split_stack(payload);
-        let Some(divider) = parts.divider else {
-            self.segment(&parts.numerator, range, false, state);
-            return;
-        };
-        let s = self.states[state];
-        let look = stroke::look(self.cx, &s);
-        let face = look
-            .as_ref()
-            .map_or_else(|| s.outline_face(), |_| FontFace::LcRoman);
-        let cap_height = match &look {
-            Some(l) => l.font.metrics.cap_height,
-            None => match font::metrics_of(face) {
-                Some(m) => m.cap_height,
-                None => return,
-            },
-        };
-        let h = s.height;
-        let (num, nw) = self.shape_flat(&parts.numerator, state, STACK_SIZE);
-        let (den, dw) = self.shape_flat(&parts.denominator, state, STACK_SIZE);
-        let (mut glyphs, mut bars) = (Vec::new(), Vec::new());
-        let mut place = |run: Vec<ShapedGlyph>, dx: f64, dy: f64| {
-            glyphs.extend(run.into_iter().map(|g| ShapedGlyph {
-                dx: g.dx + dx,
-                dy: g.dy + dy,
-                ..g
-            }));
-        };
-        let width = if divider == '#' {
-            let (slash, sw) = self.shape_flat("/", state, 1.0);
-            place(num, 0.0, 0.35 * h);
-            place(slash, nw, 0.0);
-            place(den, nw + sw, -0.25 * h);
-            nw + sw + dw
-        } else {
-            let width = nw.max(dw) + 0.16 * h;
-            let (up, down) = if divider == '/' {
-                (0.40 * h, -0.45 * h)
-            } else {
-                (0.45 * h, -0.35 * h)
-            };
-            place(num, (width - nw) / 2.0, up);
-            place(den, (width - dw) / 2.0, down);
-            if divider == '/' {
-                bars.push(Bar {
-                    x0: 0.0,
-                    x1: width,
-                    y: 0.32 * h,
-                    thickness: 0.05 * h,
-                });
-            }
-            width
-        };
-        self.elems.push(Elem::Cluster(Cluster {
-            glyphs,
-            advance: width,
-            space: false,
-            first: parts.numerator.chars().next().unwrap_or(' '),
-            last: parts.denominator.chars().next_back().unwrap_or(' '),
-            break_after: false,
-            state,
-            source: range,
-            at_start: true,
-            face,
-            scale_y: h / cap_height,
-            bars,
-            unit: true,
-            weight: look.as_ref().map_or(0, |l| l.weight),
-            slant: look.as_ref().map_or(0.0, |l| l.slant),
-        }));
     }
 
     /// Where a line may end: after white space and hyphens, and around

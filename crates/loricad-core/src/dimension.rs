@@ -138,6 +138,10 @@ pub struct Dimension {
 pub(crate) struct Built {
     pub pieces: Vec<Entity>,
     pub text_centre: Point,
+    /// From the point AutoCAD keeps for text the user moved, which is on the
+    /// dimension line, to the middle of that text: nothing for text on the
+    /// line, the lift for text above or below it (`DIMTAD`).
+    pub text_lift: (f64, f64),
 }
 
 impl Dimension {

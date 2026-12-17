@@ -82,11 +82,39 @@ impl View {
                 Entity::MText(text) => {
                     self.paint_mtext(painter, rect, style, document, text, line, false, false);
                 }
+                Entity::Dimension(_) => {
+                    let stroke = Stroke::new(self.line_px(document, piece), line);
+                    let grounds = Some((style.background, style.entity));
+                    self.stroke_object(painter, rect, document, piece, stroke, grounds);
+                }
                 entity => {
                     let stroke = Stroke::new(self.line_px(document, piece), line);
                     self.stroke_entity(painter, rect, entity, stroke);
                 }
             }
+        }
+    }
+
+    /// Stroke one piece of a selected or hovered block reference in the
+    /// highlight's colour, its words over their mask when `grounds` (the
+    /// window's colour and the foreground) are given.
+    pub(super) fn stroke_piece(
+        &self,
+        painter: &egui::Painter,
+        rect: Rect,
+        document: &Document,
+        piece: &loricad_core::Object,
+        stroke: Stroke,
+        grounds: Option<(egui::Color32, egui::Color32)>,
+    ) {
+        match &piece.entity {
+            Entity::Dimension(_) => {
+                self.stroke_object(painter, rect, document, piece, stroke, grounds);
+            }
+            Entity::MText(text) => {
+                self.stroke_words(painter, rect, document, text, stroke, grounds);
+            }
+            entity => self.stroke_entity(painter, rect, entity, stroke),
         }
     }
 

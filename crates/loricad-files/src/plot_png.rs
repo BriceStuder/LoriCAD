@@ -336,6 +336,7 @@ mod tests {
         ];
         let fill = PlotFill {
             after: usize::MAX,
+            paper: false,
             contours: vec![square, hole],
             rgb: [0, 0, 255],
         };

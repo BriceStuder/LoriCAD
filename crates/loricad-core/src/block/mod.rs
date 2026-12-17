@@ -301,6 +301,8 @@ pub fn inherited(
 #[cfg(test)]
 mod attribute_tests;
 #[cfg(test)]
+mod dimension_tests;
+#[cfg(test)]
 mod dynamic_bench;
 #[cfg(test)]
 mod dynamic_edit_tests;

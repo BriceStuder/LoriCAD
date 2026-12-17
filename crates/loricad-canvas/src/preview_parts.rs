@@ -37,7 +37,7 @@ pub fn render_marked(
         p
     }));
     sheet.fills.extend(over.fills.into_iter().map(|f| PlotFill {
-        rgb: mark,
+        rgb: if f.paper { f.rgb } else { mark },
         after: f.after + before,
         ..f
     }));

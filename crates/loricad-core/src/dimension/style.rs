@@ -4,6 +4,7 @@
 
 use crate::text_style::TextStyleId;
 use crate::units::{AngleFormat, LengthFormat, Units};
+use crate::Color;
 
 /// What the ends of a dimension line look like.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -113,6 +114,10 @@ pub struct DimStyle {
     pub tol_precision: u8,
     /// `DIMTFAC`: the tolerance text's height as a fraction of the text's.
     pub tol_scale: f64,
+    /// `DIMTOLJ`: where a stacked tolerance sits against the text: 0 its lower
+    /// value on the text's baseline, 1 centred, 2 its upper value level with
+    /// the text's top.
+    pub tol_just: u8,
     /// `DIMALT`: the measurement again in alternate units, in brackets.
     pub alt_on: bool,
     /// `DIMALTF`: the multiplier to alternate units.
@@ -123,8 +128,12 @@ pub struct DimStyle {
     pub alt_post: String,
     /// A box round the text (AutoCAD: `DIMGAP` below zero).
     pub text_frame: bool,
-    /// A mask behind the text in the colour of the window (`DIMTFILL`).
+    /// A mask behind the text (`DIMTFILL`), in the colour of the window or
+    /// in one of its own.
     pub text_fill: bool,
+    /// The mask's own colour (`DIMTFILLCLR`, with `DIMTFILL` 2); `None` for
+    /// the window's, and while there is no mask.
+    pub text_fill_color: Option<Color>,
     /// The second arrowhead when it differs from the first (`DIMSAH`,
     /// `DIMBLK2`).
     pub arrow2: Option<Arrow>,
@@ -176,12 +185,14 @@ impl Default for DimStyle {
             tol_minus: 0.0,
             tol_precision: 2,
             tol_scale: 1.0,
+            tol_just: 1,
             alt_on: false,
             alt_factor: 25.4,
             alt_precision: 2,
             alt_post: String::new(),
             text_frame: false,
             text_fill: false,
+            text_fill_color: None,
             arrow2: None,
             ext_fixed: None,
             text_style: TextStyleId::STANDARD,
@@ -222,6 +233,7 @@ impl DimStyle {
         };
         self.baseline_spacing = size(self.baseline_spacing, d.baseline_spacing);
         self.tol_mode = self.tol_mode.min(3);
+        self.tol_just = self.tol_just.min(2);
         self.tol_plus = if self.tol_plus.is_finite() {
             self.tol_plus
         } else {
@@ -255,6 +267,7 @@ impl DimStyle {
         self.text_just = self.text_just.min(4);
         self.fit = self.fit.min(3);
         self.text_move = self.text_move.min(2);
+        self.text_fill_color = self.text_fill_color.filter(|_| self.text_fill);
         self.precision = self.precision.min(crate::units::MAX_PRECISION);
         self.arc_symbol = self.arc_symbol.min(2);
         self.angle_precision = self.angle_precision.min(crate::units::MAX_PRECISION);
@@ -273,6 +286,21 @@ impl DimStyle {
             text_gap: self.text_gap * s,
             centre_mark: self.centre_mark * s,
             ..self.clone()
+        }
+    }
+
+    /// The arrowheads at the first and at the second end of the line.
+    pub(crate) fn arrows(&self) -> [Arrow; 2] {
+        [self.arrow, self.arrow2.unwrap_or(self.arrow)]
+    }
+
+    /// The length the arrowheads take along the line: nothing only when
+    /// neither end has one.
+    pub(crate) fn arrow_room(&self) -> f64 {
+        if self.arrows() == [Arrow::None; 2] {
+            0.0
+        } else {
+            self.arrow_size
         }
     }
 

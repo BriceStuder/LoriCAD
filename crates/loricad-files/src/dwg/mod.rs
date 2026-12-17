@@ -4,6 +4,8 @@
 
 mod attribute;
 mod convert;
+mod dimension;
+mod dimstyle;
 mod groups;
 mod hatch;
 mod text;

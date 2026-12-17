@@ -1,7 +1,7 @@
 //! From the flat drawing `loricad-dwg` reads to an `loricad_core::Document`.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 
 use loricad_core::aci::aci_rgb;
 use loricad_core::extrusion;
@@ -12,12 +12,14 @@ use loricad_core::{
 use loricad_dwg::{Drawing, DwgColor, DwgEntity, DwgHandle, DwgLinetype, DwgLineweight, Shape};
 
 use super::attribute;
+use super::dimstyle::DimStyles;
 use super::text::{self, Styles};
 use super::warnings::Notes;
 use crate::block_import::{self, ImportedBlocks, Item, PendingBlock, PendingInsert};
 use crate::FileError;
 
 mod header;
+mod layouts;
 mod splines;
 mod xrefs;
 
@@ -61,6 +63,8 @@ pub(super) enum Refused {
     /// Text whose values make none (a box or height the text model refuses).
     Text,
     Hatch,
+    /// A dimension whose points measure nothing.
+    Dimension,
     /// A circle, arc or ellipse in a plane seen edge-on from above, which has
     /// no shape there.
     EdgeOn,
@@ -78,12 +82,13 @@ fn plan(view: extrusion::Plan) -> Result<Entity, Refused> {
 /// The drawing's object for a shape, or why there is none.
 #[cfg(test)]
 fn item(shape: &Shape, styles: &Styles) -> Result<Item<DwgHandle>, Refused> {
-    item_with(shape, styles, &HashSet::new())
+    item_with(shape, styles, &DimStyles::default(), &HashSet::new())
 }
 
 fn item_with(
     shape: &Shape,
     styles: &Styles,
+    dim_styles: &DimStyles,
     xrefs: &HashSet<DwgHandle>,
 ) -> Result<Item<DwgHandle>, Refused> {
     Ok(Item::Entity(match shape {
@@ -93,6 +98,9 @@ fn item_with(
         },
         Shape::Hatch(h) => Entity::Hatch(Box::new(
             super::hatch::entity(h).map_err(|_| Refused::Hatch)?,
+        )),
+        Shape::Dimension(d) => Entity::Dimension(Box::new(
+            super::dimension::dimension(d, dim_styles, styles).ok_or(Refused::Dimension)?,
         )),
         Shape::Face { corners, hidden } => {
             loricad_core::face::plan_outline(*corners, *hidden).ok_or(Refused::EdgeOn)?
@@ -245,7 +253,7 @@ fn attributes(
 
 /// Builds the document. The layer called "0" becomes the document's own layer
 /// 0; the others get new ids, never derived from DWG handles. Blocks are
-/// built before the model-space objects that insert them.
+/// built before the objects of the model and the sheets that insert them.
 pub(super) fn to_document(
     drawing: &Drawing,
     cancelled: &AtomicBool,
@@ -329,6 +337,7 @@ pub(super) fn to_document(
     }
 
     let styles = text::import_styles(&mut document, &drawing.text_styles);
+    let dim_styles = super::dimstyle::import_styles(&mut document, &drawing.dim_styles, &styles);
     let xref_handles = xrefs::handles(drawing);
     let mut pending = Vec::with_capacity(drawing.blocks.len() + drawing.xrefs.len());
     let names = block_import::importable_names(drawing.blocks.iter().map(|b| b.name.as_str()));
@@ -337,7 +346,7 @@ pub(super) fn to_document(
         for e in &b.entities {
             let attrs = attributes(e, &ids, &mut document, &mut notes.linetypes)?;
             notes.bad_text += attribute::dropped(&e.shape, &styles);
-            match item_with(&e.shape, &styles, &xref_handles) {
+            match item_with(&e.shape, &styles, &dim_styles, &xref_handles) {
                 Ok(made) => items.push((attribute::numbered(made, &mut document), attrs)),
                 Err(why) => notes.refused(why),
             }
@@ -353,36 +362,25 @@ pub(super) fn to_document(
         });
     }
     pending.extend(xrefs::pending(drawing));
-    let mut blocks = ImportedBlocks::build(&mut document, pending);
+    let blocks = ImportedBlocks::build(&mut document, pending);
 
     let records = xrefs::records(drawing, &document, &blocks);
     document.set_xrefs(records);
 
-    let mut group_members = super::groups::MemberMap::new(&drawing.groups);
-    for (n, e) in drawing.entities.iter().enumerate() {
-        if n % 1024 == 0 && cancelled.load(Ordering::Relaxed) {
-            return Err(FileError::Cancelled);
-        }
-        let attrs = attributes(e, &ids, &mut document, &mut notes.linetypes)?;
-        notes.bad_text += attribute::dropped(&e.shape, &styles);
-        let entity = match item_with(&e.shape, &styles, &xref_handles)
-            .map(|made| attribute::numbered(made, &mut document))
-        {
-            Ok(Item::Entity(entity)) => Some(entity),
-            Ok(Item::Insert(insert)) => blocks.insert(insert),
-            Err(why) => {
-                notes.refused(why);
-                None
-            }
-        };
-        if let Some(entity) = entity {
-            let id = document.add_with(entity, attrs);
-            group_members.insert(e.handle, id);
-        }
-    }
-    super::groups::install(&mut document, &drawing.groups, &group_members);
+    let mut placer = layouts::Placer {
+        layers: &ids,
+        styles: &styles,
+        dim_styles: &dim_styles,
+        xrefs: &xref_handles,
+        blocks,
+        members: super::groups::MemberMap::new(&drawing.groups),
+        cancelled,
+    };
+    placer.add(&drawing.entities, &mut document, &mut notes)?;
+    placer.add_layouts(&drawing.layouts, &mut document, &mut notes)?;
+    super::groups::install(&mut document, &drawing.groups, &placer.members);
     notes.linetypes.finish(&mut document);
-    notes.blocks = blocks.warnings();
+    notes.blocks = placer.blocks.warnings();
     document
         .validate()
         .map_err(|e| FileError::Invalid(e.to_string()))?;

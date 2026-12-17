@@ -4,8 +4,9 @@
 //!
 //! Only the kinds that map one to one onto a DIMENSION are written (linear,
 //! aligned, radius, diameter, angular and ordinate); the others are written
-//! as their pictures (see `dimensions::is_real`). **Nothing written here has
-//! been opened in AutoCAD**; ezdxf reads it and its audit passes.
+//! as their pictures (see `dimensions::is_real`). AutoCAD has opened, and drawn
+//! again, horizontal, radius, diameter and three-point angular ones; the
+//! others have only been through ezdxf, whose audit passes.
 
 use std::f64::consts::TAU;
 
@@ -19,24 +20,31 @@ use crate::FileError;
 /// The text of the style's DIMSTYLE record: AutoCAD's defaults with the
 /// variables `style` keeps written over them.
 pub(super) fn style_pairs(
+    ids: &Ids,
+    document: &Document,
     style: &loricad_core::DimStyle,
-    text_style: Option<u32>,
 ) -> Vec<(i32, String)> {
     let mut pairs: Vec<(i32, String)> = super::tables::DIMSTYLE
         .iter()
         .map(|(code, value)| (*code, (*value).to_owned()))
         .collect();
-    for (code, value) in codes(style) {
-        let text = text_of(&value);
+    let kept = codes(style).into_iter().map(|(c, v)| (c, text_of(&v)));
+    for (code, text) in kept.chain(ids.arrows.of_style(style)) {
         match pairs.iter_mut().find(|(c, _)| *c == code) {
             Some(slot) => slot.1 = text,
             None => pairs.push((code, text)),
         }
     }
-    if let Some(handle) = text_style {
+    if let Some(handle) = text_style(ids, document, style) {
         pairs.push((340, hex(handle)));
     }
     pairs
+}
+
+/// The handle of the text style `style` is written in (`DIMTXSTY`).
+fn text_style(ids: &Ids, document: &Document, style: &loricad_core::DimStyle) -> Option<u32> {
+    let mut all = document.text_styles().iter().zip(&ids.text_styles);
+    all.find(|(t, _)| t.id == style.text_style).map(|(_, h)| *h)
 }
 
 /// The block a real dimension names: its picture, owned by `record`.
@@ -78,7 +86,7 @@ pub(super) fn entity(
     let Some((block, _)) = ids.dim_blocks.get(&object.id) else {
         return Err(FileError::Invalid("a dimension has no block".into()));
     };
-    let Some(centre) = d.text_centre() else {
+    let Some(text) = d.text_anchor() else {
         return Err(FileError::Invalid("a dimension draws nothing".into()));
     };
     let (kind_flag, definition) = match &d.kind {
@@ -123,7 +131,7 @@ pub(super) fn entity(
     out.pair(100, "AcDbDimension");
     out.pair(2, block);
     point(out, 10, definition)?;
-    point(out, 11, centre)?;
+    point(out, 11, text)?;
     out.pair(70, flags);
     out.pair(71, 5);
     match &d.text {
@@ -216,19 +224,23 @@ pub(super) fn entity(
         }
         DimKind::ArcLength { .. } => return Err(super::super::write::unexploded()),
     }
-    overrides(out, document, d);
+    overrides(out, ids, document, d);
     Ok(())
 }
 
 /// The variables the dimension has changed from the style it names, as
 /// `ACAD` / `DSTYLE` extended data.
-fn overrides(out: &mut Out, document: &Document, d: &Dimension) {
+fn overrides(out: &mut Out, ids: &Ids, document: &Document, d: &Dimension) {
     let base = document
         .dim_style_named(&d.style.name)
         .cloned()
         .unwrap_or_default();
     let changed = differences(&d.style, &base);
-    if changed.is_empty() {
+    let text_style = (d.style.text_style != base.text_style)
+        .then(|| text_style(ids, document, &d.style))
+        .flatten();
+    let arrows = ids.arrows.changes(&d.style, &base);
+    if changed.is_empty() && arrows.is_empty() && text_style.is_none() {
         return;
     }
     out.pair(1001, "ACAD");
@@ -237,6 +249,14 @@ fn overrides(out: &mut Out, document: &Document, d: &Dimension) {
     for (code, value) in changed {
         out.pair(1070, code);
         out.pair(xdata_code(&value), text_of(&value));
+    }
+    for (code, kind, value) in arrows {
+        out.pair(1070, code);
+        out.pair(kind, value);
+    }
+    if let Some(handle) = text_style {
+        out.pair(1070, 340);
+        out.pair(1005, hex(handle));
     }
     out.pair(1002, "}");
 }
@@ -388,6 +408,8 @@ mod tests {
             );
             assert_eq!(got.text, want.text);
             assert_eq!(got.text_pos.is_some(), want.text_pos.is_some());
+            let moved = got.text_pos.zip(want.text_pos);
+            assert!(moved.is_none_or(|(a, b)| near(a, b)), "{want:?}");
             assert_eq!(got.text_angle.is_some(), want.text_angle.is_some());
             assert!((got.measurement().unwrap() - want.measurement().unwrap()).abs() < 1e-9);
             // They were made in the default style, which the file's table
@@ -425,6 +447,36 @@ mod tests {
         assert_eq!(got.style.arrow, loricad_core::Arrow::Tick);
         assert_eq!(got.style.precision, 0, "the override came back");
         assert_eq!(got.label(), "10");
+    }
+
+    #[test]
+    fn the_text_style_of_a_style_and_of_one_dimension_survive() {
+        let mut document = Document::default();
+        let arial = document.allocate_text_style_id();
+        document.push_text_style(loricad_core::TextStyle::new(arial, "Arial"));
+        let standard = loricad_core::TextStyleId::STANDARD;
+        let mut plans = DimStyle {
+            name: "Plans".to_owned(),
+            text_style: arial,
+            ..DimStyle::default()
+        };
+        document.set_dim_style(plans.clone());
+        for text_style in [arial, standard] {
+            plans.text_style = text_style;
+            let d = Dimension::aligned(p(0.0, 0.0), p(10.0, 0.0), p(0.0, 5.0), &plans);
+            document.add(Entity::Dimension(Box::new(d)));
+        }
+        let back = read_back(&document);
+        let names: Vec<_> = back
+            .objects()
+            .iter()
+            .filter_map(|o| match &o.entity {
+                Entity::Dimension(d) => back.text_style(d.style.text_style),
+                _ => None,
+            })
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(names, ["Arial", "Standard"]);
     }
 
     #[test]
