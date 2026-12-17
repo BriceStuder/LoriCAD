@@ -17,8 +17,10 @@
 //! The counts keep the spacing and follow the pointer to the nearest item.
 //! The polar array's grips are in `polar`.
 
+use crate::array::Path;
 use crate::{ArrayShape, Ccs, Point};
 
+mod curve;
 mod polar;
 
 /// What dragging an array grip changes.
@@ -42,6 +44,8 @@ pub enum ArrayGripKind {
     Items,
     /// The angle between the items of a polar array.
     Angle,
+    /// The distance between the items of a path array.
+    Spacing,
 }
 
 /// One grip of an array.
@@ -64,8 +68,11 @@ fn offset(anchor: Point, ccs: Ccs, x: f64, y: f64) -> Point {
 /// The grips of an array of this shape arrayed from `anchor`, in a fixed
 /// order for its counts: base, columns, rows, corner, then the spacings that
 /// are shown; for a polar array, base, centre, items, angle, rows and the row
-/// spacing. A path array has none yet.
-pub fn grips(shape: &ArrayShape, anchor: Point) -> Vec<ArrayGrip> {
+/// spacing; for a path array, items, spacing, rows and the row spacing (no base grip: its place is its path's).
+pub fn grips(shape: &ArrayShape, anchor: Point, path: Option<&Path>) -> Vec<ArrayGrip> {
+    if matches!(shape, ArrayShape::Path { .. }) {
+        return path.map_or_else(Vec::new, |p| curve::grips(shape, anchor, p));
+    }
     if matches!(shape, ArrayShape::Polar { .. }) {
         return polar::grips(shape, anchor);
     }
@@ -118,7 +125,11 @@ pub fn dragged(
     anchor: Point,
     kind: ArrayGripKind,
     to: Point,
+    path: Option<&Path>,
 ) -> Option<ArrayShape> {
+    if matches!(shape, ArrayShape::Path { .. }) {
+        return curve::dragged(shape, anchor, kind, to, path?);
+    }
     if matches!(shape, ArrayShape::Polar { .. }) {
         return polar::dragged(shape, anchor, kind, to);
     }
@@ -145,7 +156,10 @@ pub fn dragged(
         }
         ArrayGripKind::ColumnSpacing => cs = spacing(v.x)?,
         ArrayGripKind::RowSpacing => rs = spacing(v.y)?,
-        ArrayGripKind::Center | ArrayGripKind::Items | ArrayGripKind::Angle => return None,
+        ArrayGripKind::Center
+        | ArrayGripKind::Items
+        | ArrayGripKind::Angle
+        | ArrayGripKind::Spacing => return None,
     }
     Some(ArrayShape::Rectangular {
         columns: c,
@@ -158,7 +172,20 @@ pub fn dragged(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ArrayGrip, ArrayGripKind, ArrayShape, Ccs, Point};
+
+    fn grips(shape: &ArrayShape, anchor: Point) -> Vec<ArrayGrip> {
+        super::grips(shape, anchor, None)
+    }
+
+    fn dragged(
+        shape: &ArrayShape,
+        anchor: Point,
+        kind: ArrayGripKind,
+        to: Point,
+    ) -> Option<ArrayShape> {
+        super::dragged(shape, anchor, kind, to, None)
+    }
 
     fn p(x: f64, y: f64) -> Point {
         Point::new(x, y)

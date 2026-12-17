@@ -3,7 +3,8 @@
 use std::collections::{BTreeSet, HashSet};
 
 use super::Document;
-use crate::{ArrayRecord, Bounds, EntityId, Point};
+use crate::array::Path;
+use crate::{ArrayRecord, ArrayShape, Bounds, EntityId, Point};
 
 impl Document {
     /// Every array record, in the order they were made.
@@ -78,6 +79,16 @@ impl Document {
             (bounds.min.x + bounds.max.x) / 2.0,
             (bounds.min.y + bounds.max.y) / 2.0,
         ))
+    }
+
+    /// The curve a path array follows, run the way the array runs. `None` for
+    /// another kind of array, or when the curve is gone or is no path.
+    pub fn array_curve(&self, record: &ArrayRecord) -> Option<Path> {
+        let ArrayShape::Path { path, reversed, .. } = record.shape else {
+            return None;
+        };
+        let found = Path::of(self.get(path)?)?;
+        Some(if reversed { found.reversed() } else { found })
     }
 
     /// Take `erased` objects out of the records: an array left with no source

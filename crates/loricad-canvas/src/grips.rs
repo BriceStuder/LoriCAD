@@ -40,7 +40,7 @@ pub fn array_grips(
 ) -> Option<(EntityId, Vec<ArrayGrip>)> {
     let record = document.selected_array(selection)?;
     let anchor = document.array_anchor(record)?;
-    let grips = array_grip::grips(&record.shape, anchor);
+    let grips = array_grip::grips(&record.shape, anchor, document.array_curve(record).as_ref());
     let id = *selection.iter().next()?;
     (!grips.is_empty()).then_some((id, grips))
 }

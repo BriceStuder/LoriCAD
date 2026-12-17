@@ -34,12 +34,16 @@ pub(crate) fn array_grip_edit(ed: &mut Editor, hit: GripHit) -> Result<(), Cance
     let found = ed.read(move |doc| {
         let record = doc.array_holding(id)?.clone();
         let anchor = doc.array_anchor(&record)?;
-        Some((record, anchor))
+        let curve = doc.array_curve(&record);
+        Some((record, anchor, curve))
     })?;
-    let Some((record, anchor)) = found else {
+    let Some((record, anchor, curve)) = found else {
         return Ok(());
     };
-    let Some(grip) = array_grip::grips(&record.shape, anchor).get(n).copied() else {
+    let Some(grip) = array_grip::grips(&record.shape, anchor, curve.as_ref())
+        .get(n)
+        .copied()
+    else {
         return Ok(());
     };
     let Some(source) = read_source(ed, record.sources.clone())? else {
@@ -52,9 +56,10 @@ pub(crate) fn array_grip_edit(ed: &mut Editor, hit: GripHit) -> Result<(), Cance
     }
     let (shape, kind) = (record.shape, grip.kind);
     let shown = Arc::clone(&objects);
+    let shown_curve = curve.clone();
     let ghost = move |to: Point| {
-        array_grip::dragged(&shape, anchor, kind, to)
-            .and_then(|s| layout(&s, anchor, None))
+        array_grip::dragged(&shape, anchor, kind, to, shown_curve.as_ref())
+            .and_then(|s| layout(&s, anchor, shown_curve.as_ref()))
             .map(|items| copies(&shown, &items))
             .unwrap_or_default()
     };
@@ -64,11 +69,11 @@ pub(crate) fn array_grip_edit(ed: &mut Editor, hit: GripHit) -> Result<(), Cance
     let Answer::Value(to) = ed.ask_point(options)? else {
         return Ok(());
     };
-    let Some(made) = array_grip::dragged(&shape, anchor, kind, to) else {
+    let Some(made) = array_grip::dragged(&shape, anchor, kind, to, curve.as_ref()) else {
         ed.say(key!("The array cannot be laid out there."));
         return Ok(());
     };
-    let Some(items) = layout(&made, anchor, None) else {
+    let Some(items) = layout(&made, anchor, curve.as_ref()) else {
         ed.say(key!("The array cannot be laid out there."));
         return Ok(());
     };
@@ -330,6 +335,55 @@ mod tests {
             panic!("polar");
         };
         assert_eq!((center, items), (p(1.0, 11.0), 6));
+        assert_eq!(count(&state), 6);
+    }
+
+    /// The unit square arrayed five times along a line 20 long, 5 apart.
+    fn along() -> AppState {
+        let mut state = AppState::new();
+        state.add_entity(Entity::Rectangle {
+            min: p(0.0, 0.0),
+            max: p(1.0, 1.0),
+        });
+        state.add_entity(Entity::Line {
+            start: p(0.0, 10.0),
+            end: p(20.0, 10.0),
+        });
+        let objects = state.session().document().objects();
+        let (square, line) = (objects[0].id, objects[1].id);
+        state.click_select(Some(square), false);
+        state.start_command("ARRAYPATH", crate::array_path::array_path);
+        state.settle_command();
+        state.answer_object(p(1.0, 10.0), Some(line), false);
+        state.settle_command();
+        for r in [
+            Reply::Keyword("Items".into()),
+            Reply::Number(5.0),
+            Reply::Enter,
+            Reply::Enter,
+        ] {
+            state.reply(r);
+            state.settle_command();
+        }
+        state
+    }
+
+    #[test]
+    fn dragging_the_items_grip_of_a_path_array_sets_the_count() {
+        let mut state = along();
+        assert_eq!(count(&state), 6, "five squares and the line");
+        // Grips: items (at the last square, (20.5, 0.5)), spacing at (5.5, 0.5).
+        let square = state.session().document().arrays()[0].sources[0];
+        state.click_select(Some(square), false);
+        state.start_grip_edit(vec![GripHit::array(square, 0)]);
+        state.settle_command();
+        state.answer_point(p(10.5, 0.5));
+        state.settle_command();
+        let ArrayShape::Path { items, .. } = shape(&state) else {
+            panic!("path");
+        };
+        assert_eq!((items, count(&state)), (3, 4));
+        state.undo();
         assert_eq!(count(&state), 6);
     }
 }

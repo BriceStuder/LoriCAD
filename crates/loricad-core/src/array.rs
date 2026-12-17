@@ -262,6 +262,27 @@ impl Path {
         (at, (b.y - a.y).atan2(b.x - a.x))
     }
 
+    /// How far along the path the point nearest `p` is.
+    pub fn along_to(&self, p: Point) -> f64 {
+        let mut best = (f64::INFINITY, 0.0);
+        for i in 1..self.points.len() {
+            let (a, b) = (self.points[i - 1], self.points[i]);
+            let (vx, vy) = (b.x - a.x, b.y - a.y);
+            let len2 = vx * vx + vy * vy;
+            let t = if len2 > 0.0 {
+                (((p.x - a.x) * vx + (p.y - a.y) * vy) / len2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let d = (p.x - a.x - vx * t).hypot(p.y - a.y - vy * t);
+            if d < best.0 {
+                let piece = self.lengths[i] - self.lengths[i - 1];
+                best = (d, self.lengths[i - 1] + t * piece);
+            }
+        }
+        best.1
+    }
+
     /// How many items fit `spacing` apart from the start (Measure), one
     /// fewer on a closed path, whose end is its start.
     pub fn items_fitting(&self, spacing: f64) -> usize {
