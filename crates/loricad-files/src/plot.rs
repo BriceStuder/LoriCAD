@@ -424,6 +424,7 @@ mod tests {
             ],
             fills: vec![PlotFill {
                 after: usize::MAX,
+                paper: false,
                 contours: vec![vec![
                     Point::new(0.0, 0.0),
                     Point::new(4.0, 0.0),

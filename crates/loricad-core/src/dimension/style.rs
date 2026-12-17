@@ -4,6 +4,7 @@
 
 use crate::text_style::TextStyleId;
 use crate::units::{AngleFormat, LengthFormat, Units};
+use crate::Color;
 
 /// What the ends of a dimension line look like.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -127,8 +128,12 @@ pub struct DimStyle {
     pub alt_post: String,
     /// A box round the text (AutoCAD: `DIMGAP` below zero).
     pub text_frame: bool,
-    /// A mask behind the text in the colour of the window (`DIMTFILL`).
+    /// A mask behind the text (`DIMTFILL`), in the colour of the window or
+    /// in one of its own.
     pub text_fill: bool,
+    /// The mask's own colour (`DIMTFILLCLR`, with `DIMTFILL` 2); `None` for
+    /// the window's, and while there is no mask.
+    pub text_fill_color: Option<Color>,
     /// The second arrowhead when it differs from the first (`DIMSAH`,
     /// `DIMBLK2`).
     pub arrow2: Option<Arrow>,
@@ -187,6 +192,7 @@ impl Default for DimStyle {
             alt_post: String::new(),
             text_frame: false,
             text_fill: false,
+            text_fill_color: None,
             arrow2: None,
             ext_fixed: None,
             text_style: TextStyleId::STANDARD,
@@ -261,6 +267,7 @@ impl DimStyle {
         self.text_just = self.text_just.min(4);
         self.fit = self.fit.min(3);
         self.text_move = self.text_move.min(2);
+        self.text_fill_color = self.text_fill_color.filter(|_| self.text_fill);
         self.precision = self.precision.min(crate::units::MAX_PRECISION);
         self.arc_symbol = self.arc_symbol.min(2);
         self.angle_precision = self.angle_precision.min(crate::units::MAX_PRECISION);

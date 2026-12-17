@@ -100,8 +100,14 @@ impl Vars<'_, '_> {
     fn colors(&mut self, codes: &[i32]) -> Result<(), DwgError> {
         for &code in codes {
             let c = read_table_color(self.s, self.limits)?;
-            self.out
-                .push((code, DimValue::Int(i64::from(c.index as i16))));
+            // From R2004 the index is in the packed colour.
+            let index = match c.packed >> 24 {
+                0xC0 => 256,
+                0xC1 => 0,
+                0xC3 => i64::from(c.packed as u8),
+                _ => i64::from(c.index),
+            };
+            self.out.push((code, DimValue::Int(index)));
         }
         Ok(())
     }
@@ -333,7 +339,7 @@ mod tests {
             data.bd(v);
         }
         if since_2007 {
-            data.bd(0.0).bd(0.785).bs(1).bs(0).bl(0).rc(0);
+            data.bd(0.0).bd(0.785).bs(2).bs(0).bl(0xC300_0002).rc(0);
         }
         for b in [true, false, false, false, false, true] {
             data.bit(b);
@@ -430,6 +436,7 @@ mod tests {
         let b = Buffers::new(&data, &strings, &handles(true));
         let d = read_dimstyle(&mut b.streams(), BASE, &DwgLimits::default()).unwrap();
         check(&d);
+        assert_eq!(var(&d.style, 70), &DimValue::Int(2));
         assert_eq!(var(&d.style, 90), &DimValue::Int(0));
         assert_eq!(var(&d.style, 290), &DimValue::Int(1));
     }

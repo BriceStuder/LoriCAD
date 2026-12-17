@@ -437,6 +437,8 @@ mod tests {
         let metric = DimStyle {
             name: "Metric".to_owned(),
             text_height: 3.5,
+            text_fill: true,
+            text_fill_color: Some(loricad_core::Color::Rgb(255, 255, 0)),
             ..DimStyle::default()
         };
         let mut table = document.dim_styles().to_vec();
