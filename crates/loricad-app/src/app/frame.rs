@@ -38,6 +38,7 @@ impl eframe::App for LoriCADApp {
         self.status_bar(root);
         self.panels(root);
         self.snap_menu(ctx);
+        self.array_grip_menu(ctx);
         self.context_menu(ctx);
         self.tool_windows(ctx);
         if self.alias_editor_window(ctx) {

@@ -120,6 +120,19 @@ impl View {
         !self.warm.is_empty()
     }
 
+    /// The grip of an array selected whole that `at` is on, for the menu a
+    /// hovered grip opens.
+    pub fn array_grip_at(
+        &self,
+        document: &loricad_core::Document,
+        selection: &std::collections::BTreeSet<EntityId>,
+        at: Point,
+    ) -> Option<crate::GripHit> {
+        let zoom = self.camera.zoom;
+        crate::grip_at(document, selection, at, self.sizes.grip / zoom, 1.0 / zoom)
+            .filter(|hit| hit.array_grip().is_some())
+    }
+
     /// Forget the picked grips (Esc).
     pub fn clear_warm_grips(&mut self) {
         self.warm.clear();

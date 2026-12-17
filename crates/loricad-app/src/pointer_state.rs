@@ -19,4 +19,6 @@ pub struct PointerState {
     pub snap_menu: Option<(f32, f32)>,
     /// Where the right-click context menu is open (screen position), if it is.
     pub context_menu: Option<(f32, f32)>,
+    /// The menu of a hovered array grip.
+    pub(crate) array_menu: crate::array_grip_menu::ArrayMenu,
 }

@@ -21,9 +21,9 @@ use crate::hatch_tab::HatchTabEdit;
 use crate::ribbon_def::{HATCH_OPTIONS, HATCH_PROPERTIES, PATTERN_GALLERY};
 use crate::state::AppState;
 
-const ROW_H: f32 = 22.0;
-const LABEL_W: f32 = 52.0;
-const FIELD_W: f32 = 58.0;
+pub(crate) const ROW_H: f32 = 22.0;
+pub(crate) const LABEL_W: f32 = 52.0;
+pub(crate) const FIELD_W: f32 = 58.0;
 /// Side of an angle button.
 const TURN_W: f32 = 20.0;
 /// The angles of the buttons beside the angle field, in degrees.
@@ -56,12 +56,12 @@ pub fn show(
 
 /// The rectangle of row `row` (from 0) of the slot, `left` in from its edge
 /// and `width` wide.
-fn row_rect(area: Rect, row: usize, left: f32, width: f32) -> Rect {
+pub(crate) fn row_rect(area: Rect, row: usize, left: f32, width: f32) -> Rect {
     let top = area.top() + 2.0 + row as f32 * (ROW_H + 1.0);
     Rect::from_min_size(pos2(area.left() + left, top), vec2(width, ROW_H))
 }
 
-fn label(ui: &Ui, theme: &Theme, row: usize, text: &str) {
+pub(crate) fn label(ui: &Ui, theme: &Theme, row: usize, text: &str) {
     let rect = row_rect(ui.max_rect(), row, 0.0, LABEL_W);
     let color = if ui.is_enabled() {
         theme.colors.text_weak
@@ -79,7 +79,7 @@ fn label(ui: &Ui, theme: &Theme, row: usize, text: &str) {
 
 /// A number typed, or stepped by `step` with the wheel. `show` writes it and
 /// `read` reads it; a value `read` refuses changes nothing.
-fn number(
+pub(crate) fn number(
     ui: &mut Ui,
     rect: Rect,
     id: Id,
@@ -145,7 +145,7 @@ fn positive(text: &str) -> Option<f64> {
 }
 
 /// As short as it can be written: `1`, `0.5`, `2.25`.
-fn plain(value: f64) -> String {
+pub(crate) fn plain(value: f64) -> String {
     let text = format!("{:.6}", value);
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
@@ -266,7 +266,7 @@ fn turn_button(
 }
 
 /// A check box at the left of `place`; returns whether it was changed.
-fn check(ui: &mut Ui, place: Rect, on: &mut bool, text: &str) -> bool {
+pub(crate) fn check(ui: &mut Ui, place: Rect, on: &mut bool, text: &str) -> bool {
     let left = egui::Layout::left_to_right(egui::Align::Center);
     let mut row = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(left));
     row.checkbox(on, text).changed()
