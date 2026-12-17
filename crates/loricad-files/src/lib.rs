@@ -14,6 +14,7 @@ mod dwg;
 mod dxf;
 mod error;
 mod hatch_import;
+mod layout_import;
 mod linetype_import;
 mod native;
 mod plot;

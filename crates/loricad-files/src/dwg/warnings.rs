@@ -18,10 +18,6 @@ fn skipped(why: &Skipped, count: u64) -> Option<String> {
             plural(count, "object")
         ),
         Skipped::Invisible => format!("Skipped {} marked invisible.", plural(count, "object")),
-        Skipped::PaperSpace => format!(
-            "Skipped {} in paper space (layouts are not imported yet).",
-            plural(count, "object")
-        ),
         Skipped::InvalidGeometry => {
             format!("Skipped {} with damaged geometry.", plural(count, "object"))
         }
@@ -56,6 +52,8 @@ pub(super) struct Notes {
     pub bad_dimensions: usize,
     /// Circles, arcs and ellipses whose plane is seen edge-on from above.
     pub edge_on: usize,
+    /// Tabs whose plot settings were not all usable.
+    pub bad_plot_settings: usize,
 }
 
 impl Notes {
@@ -159,6 +157,9 @@ pub(super) fn conversion_words(notes: &Notes) -> Vec<String> {
     }
     out.extend(notes.linetypes.warnings());
     out.extend(notes.blocks.iter().cloned());
+    out.extend(crate::layout_import::plot_settings_warning(
+        notes.bad_plot_settings,
+    ));
     if notes.bad_ellipses > 0 {
         out.push(format!(
             "Skipped {} whose values make no ellipse.",
@@ -213,7 +214,6 @@ mod tests {
         let mut r = ImportReport::new(DwgVersion::R2013);
         r.skipped.insert(Skipped::Unsupported("TEXT".into()), 3);
         r.skipped.insert(Skipped::Unsupported("INSERT".into()), 1);
-        r.skipped.insert(Skipped::PaperSpace, 2);
         r.skipped.insert(Skipped::NonPlanar, 1);
         r.degraded.insert(Degradation::ElevationFlattened, 4);
         r
@@ -227,7 +227,6 @@ mod tests {
             [
                 "Skipped 4 objects that this version cannot import yet: 1 INSERT, 3 TEXT.",
                 "Skipped 1 object lying in a tilted plane or at more than one height.",
-                "Skipped 2 objects in paper space (layouts are not imported yet).",
                 "Flattened 4 objects that sat above, below or tilted off the drawing plane.",
             ]
         );

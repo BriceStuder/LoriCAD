@@ -1,7 +1,7 @@
 //! From the flat drawing `loricad-dwg` reads to an `loricad_core::Document`.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 
 use loricad_core::aci::aci_rgb;
 use loricad_core::extrusion;
@@ -19,6 +19,7 @@ use crate::block_import::{self, ImportedBlocks, Item, PendingBlock, PendingInser
 use crate::FileError;
 
 mod header;
+mod layouts;
 mod splines;
 mod xrefs;
 
@@ -252,7 +253,7 @@ fn attributes(
 
 /// Builds the document. The layer called "0" becomes the document's own layer
 /// 0; the others get new ids, never derived from DWG handles. Blocks are
-/// built before the model-space objects that insert them.
+/// built before the objects of the model and the sheets that insert them.
 pub(super) fn to_document(
     drawing: &Drawing,
     cancelled: &AtomicBool,
@@ -361,36 +362,25 @@ pub(super) fn to_document(
         });
     }
     pending.extend(xrefs::pending(drawing));
-    let mut blocks = ImportedBlocks::build(&mut document, pending);
+    let blocks = ImportedBlocks::build(&mut document, pending);
 
     let records = xrefs::records(drawing, &document, &blocks);
     document.set_xrefs(records);
 
-    let mut group_members = super::groups::MemberMap::new(&drawing.groups);
-    for (n, e) in drawing.entities.iter().enumerate() {
-        if n % 1024 == 0 && cancelled.load(Ordering::Relaxed) {
-            return Err(FileError::Cancelled);
-        }
-        let attrs = attributes(e, &ids, &mut document, &mut notes.linetypes)?;
-        notes.bad_text += attribute::dropped(&e.shape, &styles);
-        let entity = match item_with(&e.shape, &styles, &dim_styles, &xref_handles)
-            .map(|made| attribute::numbered(made, &mut document))
-        {
-            Ok(Item::Entity(entity)) => Some(entity),
-            Ok(Item::Insert(insert)) => blocks.insert(insert),
-            Err(why) => {
-                notes.refused(why);
-                None
-            }
-        };
-        if let Some(entity) = entity {
-            let id = document.add_with(entity, attrs);
-            group_members.insert(e.handle, id);
-        }
-    }
-    super::groups::install(&mut document, &drawing.groups, &group_members);
+    let mut placer = layouts::Placer {
+        layers: &ids,
+        styles: &styles,
+        dim_styles: &dim_styles,
+        xrefs: &xref_handles,
+        blocks,
+        members: super::groups::MemberMap::new(&drawing.groups),
+        cancelled,
+    };
+    placer.add(&drawing.entities, &mut document, &mut notes)?;
+    placer.add_layouts(&drawing.layouts, &mut document, &mut notes)?;
+    super::groups::install(&mut document, &drawing.groups, &placer.members);
     notes.linetypes.finish(&mut document);
-    notes.blocks = blocks.warnings();
+    notes.blocks = placer.blocks.warnings();
     document
         .validate()
         .map_err(|e| FileError::Invalid(e.to_string()))?;

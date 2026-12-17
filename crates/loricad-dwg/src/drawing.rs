@@ -72,6 +72,8 @@ mod attributes;
 mod defs;
 /// The layer table as the importer wants it.
 mod layers;
+/// The tabs, each with its sheet.
+mod layouts;
 use attributes::attributes;
 pub(crate) use attributes::table_color;
 pub use defs::{DwgBlock, DwgXref};
@@ -86,6 +88,8 @@ pub struct Drawing {
     pub linetypes: Vec<DwgLinetypeDef>,
     /// The entities of model space, in drawing order.
     pub entities: Vec<DwgEntity>,
+    /// The Model tab, then the layouts in the order of their tabs.
+    pub layouts: Vec<crate::DwgLayout>,
     /// The named blocks, in the order they were made.
     pub blocks: Vec<DwgBlock>,
     /// The external references, in block-table order.
@@ -104,7 +108,10 @@ fn decode(
     pass: &mut Pass,
     header: &DwgHeader,
 ) -> Result<(), DwgError> {
-    if v.common.is_some() && v.refs.is_some() && crate::groups::visit(v, limits, header, pass) {
+    let whole = v.common.is_some() && v.refs.is_some();
+    if whole
+        && (crate::groups::visit(v, limits, header, pass) || crate::layout::store(v, limits, pass))
+    {
         return Ok(());
     }
     let (Some(common), Some(refs)) = (&v.common, &v.refs) else {
@@ -356,7 +363,7 @@ fn entities_of(
 
 impl Drawing {
     /// Reads the drawing in `bytes`: the layers and the supported entities of
-    /// model space. Everything else is counted in the report.
+    /// model space and of the layouts. Everything else is counted in the report.
     pub fn read(
         bytes: &[u8],
         limits: &DwgLimits,
@@ -382,27 +389,17 @@ impl Drawing {
             .ok_or_else(|| DwgError::new(DwgErrorKind::InvalidObject, DwgStage::Header))?;
 
         let entities = entities_of(&model.entities, &pass, &mut report)?;
+        let layouts = layouts::collect(&pass, model, &mut report)?;
         let mut blocks = Vec::new();
         let xrefs = defs::collect(&pass, &mut report);
         let roots = std::iter::once(&model.entities).chain(
             pass.blocks
                 .values()
-                .filter(|b| anonymous::is_importable(b) && !anonymous::is_anonymous(b))
+                .filter(|b| !anonymous::is_anonymous(b))
                 .map(|b| &b.entities),
         );
         let placed = anonymous::placed(&pass, roots);
         for (&block_handle, block) in &pass.blocks {
-            if Some(block_handle) == db.header.model_space {
-                continue;
-            }
-            if block.name.to_ascii_lowercase().starts_with("*paper_space") {
-                for handle in &block.entities {
-                    if pass.records.contains_key(handle) || pass.others.contains_key(handle) {
-                        report.skip(Skipped::PaperSpace);
-                    }
-                }
-                continue;
-            }
             if !anonymous::is_importable(block)
                 || (anonymous::is_anonymous(block) && !placed.contains(&block_handle))
             {
@@ -437,6 +434,7 @@ impl Drawing {
             layers,
             linetypes,
             entities,
+            layouts,
             blocks,
             xrefs,
             text_styles,
