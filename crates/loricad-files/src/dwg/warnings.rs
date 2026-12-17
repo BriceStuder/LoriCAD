@@ -52,6 +52,12 @@ pub(super) struct Notes {
     pub bad_dimensions: usize,
     /// Circles, arcs and ellipses whose plane is seen edge-on from above.
     pub edge_on: usize,
+    /// Viewports that do not look straight down on the model.
+    pub bad_views: usize,
+    /// Viewports whose outline could not be used.
+    pub unclipped: usize,
+    /// Viewports whose own coordinate system was 3D or mirrored.
+    pub tilted_ccs: usize,
     /// Tabs whose plot settings were not all usable.
     pub bad_plot_settings: usize,
 }
@@ -65,6 +71,7 @@ impl Notes {
             Refused::Text => self.bad_text += 1,
             Refused::Hatch => self.bad_hatches += 1,
             Refused::Dimension => self.bad_dimensions += 1,
+            Refused::View => self.bad_views += 1,
             Refused::EdgeOn => self.edge_on += 1,
         }
     }
@@ -157,6 +164,11 @@ pub(super) fn conversion_words(notes: &Notes) -> Vec<String> {
     }
     out.extend(notes.linetypes.warnings());
     out.extend(notes.blocks.iter().cloned());
+    out.extend(crate::dxf::ccs::warning(notes.tilted_ccs));
+    out.extend(crate::layout_import::viewport_warnings(
+        notes.bad_views,
+        notes.unclipped,
+    ));
     out.extend(crate::layout_import::plot_settings_warning(
         notes.bad_plot_settings,
     ));

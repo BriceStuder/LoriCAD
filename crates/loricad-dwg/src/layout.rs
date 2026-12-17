@@ -5,6 +5,7 @@
 use crate::database::Visit;
 use crate::drawing::DwgEntity;
 use crate::error::DwgError;
+use crate::handles::DwgHandle;
 use crate::limits::DwgLimits;
 use crate::object::ObjectStreams;
 use crate::pass::Pass;
@@ -54,6 +55,8 @@ pub struct DwgLayout {
     pub plot: Option<DwgPlotSettings>,
     /// The lower-left and upper-right corners of the sheet's limits.
     pub limits: [[f64; 2]; 2],
+    /// The layers hidden on the sheet, though not in its viewports.
+    pub frozen: Vec<DwgHandle>,
     /// What is on the sheet, in drawing order.
     pub entities: Vec<DwgEntity>,
 }

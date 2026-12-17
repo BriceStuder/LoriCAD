@@ -36,6 +36,35 @@ pub(crate) fn name(stored: &str, count: usize, taken: impl Fn(&str) -> bool) -> 
     name
 }
 
+/// Where in the model a view is centred. Files give it from the `target`,
+/// along the view's own axes, which the `twist` turns.
+pub(crate) fn view_center(target: Point, center: Point, twist: f64) -> Point {
+    let (s, c) = (-twist).sin_cos();
+    Point::new(
+        target.x + center.x * c - center.y * s,
+        target.y + center.x * s + center.y * c,
+    )
+}
+
+/// The warnings for viewports whose view is not a plan one, and for those
+/// whose outline could not be used.
+pub(crate) fn viewport_warnings(unsupported: usize, clipped: usize) -> Vec<String> {
+    let mut warnings = Vec::new();
+    if unsupported > 0 {
+        warnings.push(format!(
+            "Skipped {} that show a perspective or 3D view.",
+            crate::plural(unsupported as u64, "viewport")
+        ));
+    }
+    if clipped > 0 {
+        warnings.push(format!(
+            "{} with a non-rectangular outline came in as rectangles.",
+            crate::plural(clipped as u64, "viewport")
+        ));
+    }
+    warnings
+}
+
 /// The warning for `count` layouts whose plot settings were not all usable.
 pub(crate) fn plot_settings_warning(count: usize) -> Option<String> {
     (count > 0).then(|| {

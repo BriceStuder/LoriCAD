@@ -30,7 +30,9 @@ pub(crate) enum EedItem {
     Handle(DwgHandle),
     Real(f64),
     Int(i32),
-    /// A layer, binary data or a point: stepped over.
+    Layer(DwgHandle),
+    Point([f64; 3]),
+    /// Binary data: stepped over.
     Other,
 }
 
@@ -76,14 +78,8 @@ impl EedBlock {
                 }
                 // High byte first, unlike everything else.
                 5 => EedItem::Handle(DwgHandle(d.bits(64)?)),
-                3 => {
-                    d.skip(64)?;
-                    EedItem::Other
-                }
-                10..=15 => {
-                    d.rd3()?;
-                    EedItem::Other
-                }
+                3 => EedItem::Layer(DwgHandle(d.bits(64)?)),
+                10..=15 => EedItem::Point(d.rd3()?),
                 40..=42 => EedItem::Real(d.rd()?),
                 70 => EedItem::Int(i32::from(d.rs()? as i16)),
                 71 => EedItem::Int(d.rl()? as i32),
@@ -144,10 +140,10 @@ mod tests {
                 [
                     EedItem::Text("é⌀".to_owned()),
                     EedItem::Open,
-                    EedItem::Other,
+                    EedItem::Layer(DwgHandle(0x10)),
                     EedItem::Other,
                     EedItem::Handle(DwgHandle(0x6DA)),
-                    EedItem::Other,
+                    EedItem::Point([1.0, 2.0, 3.0]),
                     EedItem::Real(2.5),
                     EedItem::Int(-42),
                     EedItem::Int(70_000),
