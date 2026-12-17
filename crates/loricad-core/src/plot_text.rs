@@ -1,13 +1,33 @@
 //! Multiline text as filled outlines for plotting.
 
 use crate::aci::aci_rgb;
+use crate::mtext::BackgroundFill;
+use crate::plot::{PlotFill, PlotSheet};
 use crate::text::{glyph_outline, TextColor};
-use crate::{Bounds, Document, MText, Point, TextStyle};
+use crate::{Bounds, Color, Document, MText, Point, TextStyle};
 
 /// Outlines filled together with the non-zero rule, in one colour.
 pub(crate) struct Fill {
     pub contours: Vec<Vec<Point>>,
     pub rgb: [u8; 3],
+    /// A mask in the window's colour (see `PlotFill::paper`).
+    pub paper: bool,
+}
+
+impl PlotSheet {
+    pub(crate) fn push_fill(&mut self, contours: Vec<Vec<Point>>, rgb: [u8; 3]) {
+        self.push_text_fill(contours, rgb, false);
+    }
+
+    pub(crate) fn push_text_fill(&mut self, contours: Vec<Vec<Point>>, rgb: [u8; 3], paper: bool) {
+        let after = self.paths.len();
+        self.fills.push(PlotFill {
+            contours,
+            rgb,
+            after,
+            paper,
+        });
+    }
 }
 
 fn rgb_of(color: TextColor, object: [u8; 3]) -> [u8; 3] {
@@ -40,13 +60,32 @@ pub(crate) fn fills(
     };
     let layout = text.layout(style);
     let mut out: Vec<Fill> = Vec::new();
+    // The window's colour is the paper's here.
+    if let Some((corners, fill)) = text.mask(&layout) {
+        out.push(Fill {
+            contours: vec![corners.to_vec()],
+            rgb: match fill {
+                BackgroundFill::Window => [255; 3],
+                BackgroundFill::Color(Color::Foreground) => object_rgb,
+                BackgroundFill::Color(Color::Rgb(r, g, b)) => [r, g, b],
+            },
+            paper: fill == BackgroundFill::Window,
+        });
+    }
+    // Words in the mask's colour stay out of its fill: wound the other way,
+    // they would be holes in it.
+    let words = out.len();
     let mut add = |contours: Vec<Vec<Point>>, rgb: [u8; 3]| {
         if contours.is_empty() {
             return;
         }
-        match out.last_mut() {
+        match out[words..].last_mut() {
             Some(last) if last.rgb == rgb => last.contours.extend(contours),
-            _ => out.push(Fill { contours, rgb }),
+            _ => out.push(Fill {
+                contours,
+                rgb,
+                paper: false,
+            }),
         }
     };
     for glyph in &layout.glyphs {
@@ -254,5 +293,27 @@ mod tests {
         let (fine, heavy) = (stem_width(0.05), stem_width(0.30));
         assert!((fine - 0.15).abs() < 0.02, "{fine}");
         assert!((heavy - 0.90).abs() < 0.02, "{heavy}");
+    }
+
+    /// A mask is filled before the words; one in the window's colour is paper.
+    #[test]
+    fn a_mask_goes_under_the_words() {
+        let document = Document::default();
+        let style = crate::TextStyleId::STANDARD;
+        let mut text = MText::new(Point::new(0.0, 0.0), 3.0, "135", style);
+        let yellow = BackgroundFill::Color(Color::Rgb(255, 255, 0));
+        for (fill, rgb, paper) in [
+            (BackgroundFill::Window, [255; 3], true),
+            (yellow, [255, 255, 0], false),
+            // The words' own colour: still two fills, or they would be holes.
+            (BackgroundFill::Color(Color::Foreground), [0, 0, 0], false),
+        ] {
+            text.background = Some(crate::mtext::MTextBackground { fill, scale: 1.1 });
+            let fills = fills(&document, &text, 0.01, [0, 0, 0]);
+            assert_eq!(fills.len(), 2);
+            assert_eq!(fills[0].contours.len(), 1, "the mask alone");
+            assert_eq!((fills[0].rgb, fills[0].paper), (rgb, paper));
+            assert_eq!((fills[1].rgb, fills[1].paper), ([0, 0, 0], false));
+        }
     }
 }

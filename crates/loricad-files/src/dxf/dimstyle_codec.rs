@@ -3,9 +3,11 @@
 //! overrides as `ACAD`/`DSTYLE` extended data. Only the variables
 //! `DimStyle` keeps are here; the rest of a record is AutoCAD's defaults on
 //! the way out and ignored on the way in. The arrowheads and the text style,
-//! which are handles, are the readers' (`dimstyle_import`).
+//! which are handles, are the readers' (`dimstyle_import`) and the writer's
+//! (`write2000/arrows.rs`, `write2000/dimension.rs`).
 
-use loricad_core::{AngleFormat, Arrow, DimStyle, Document, LengthFormat};
+use loricad_core::aci::{aci_rgb, nearest_aci};
+use loricad_core::{AngleFormat, Arrow, Color, DimStyle, Document, LengthFormat};
 
 /// A variable's value as it is written.
 #[derive(Clone, Debug, PartialEq)]
@@ -74,7 +76,9 @@ entries! {
     90 => |d| Value::Int(i64::from(d.arc_symbol)), |s, v| if let Some(i) = int(v) { s.arc_symbol = i.clamp(0, 2) as u8 };
     140 => |d| Value::Real(d.text_height), |s, v| if let Some(r) = real(v) { s.text_height = r };
     141 => |d| Value::Real(d.centre_mark), |s, v| if let Some(r) = real(v) { s.centre_mark = r };
-    142 => |d| Value::Real(if d.arrow == Arrow::Tick { d.arrow_size } else { 0.0 }),
+    // Read only. Ticks are written as their block, as AutoCAD does: it does
+    // not draw a size of them on an angular dimension.
+    142 => |_d| Value::Real(0.0),
         |s, v| if let Some(r) = real(v) { if r > 0.0 { s.arrow = Arrow::Tick; s.arrow_size = r } };
     144 => |d| Value::Real(d.linear_factor), |s, v| if let Some(r) = real(v) { s.linear_factor = r };
     // A gap below zero is how AutoCAD says "box the text".
@@ -87,7 +91,17 @@ entries! {
         |s, v| if let Some(r) = real(v) { s.tol_minus = r };
     49 => |d| Value::Real(d.ext_fixed.unwrap_or(0.0)),
         |s, v| if let Some(r) = real(v) { if r > 0.0 { s.ext_fixed = Some(r) } };
-    69 => |d| flag(d.text_fill), |s, v| if let Some(i) = int(v) { s.text_fill = i != 0 };
+    69 => |d| Value::Int(match (d.text_fill, d.text_fill_color) { (false, _) => 0, (_, None) => 1, _ => 2 }),
+        |s, v| if let Some(i) = int(v) {
+            s.text_fill = i != 0;
+            s.text_fill_color = (i == 2).then(|| s.text_fill_color.unwrap_or(Color::Foreground));
+        };
+    // `DIMTFILLCLR`, after 69. A table record's flags are under 70 too, before
+    // it, when there is no colour to change.
+    70 => |d| Value::Int(d.text_fill_color.map_or(0, color_index)),
+        |s, v| if let (Some(_), Some(i)) = (s.text_fill_color, int(v)) {
+            s.text_fill_color = Some(index_color(i));
+        };
     71 => |d| flag(matches!(d.tol_mode, 1 | 2)),
         |s, v| if let Some(i) = int(v) {
             if i != 0 { if s.tol_mode != 3 { s.tol_mode = 2 } }
@@ -121,9 +135,46 @@ entries! {
     289 => |d| Value::Int(i64::from(d.fit)), |s, v| if let Some(i) = int(v) { s.fit = i.clamp(0, 3) as u8 };
 }
 
+fn color_index(color: Color) -> i64 {
+    match color {
+        Color::Foreground => 7,
+        Color::Rgb(r, g, b) => i64::from(nearest_aci((r, g, b))),
+    }
+}
+
+/// ByLayer and ByBlock, which a mask cannot be here, come in as the
+/// foreground.
+fn index_color(index: i64) -> Color {
+    match u8::try_from(index) {
+        Ok(0 | 7) | Err(_) => Color::Foreground,
+        Ok(i) => {
+            let (r, g, b) = aci_rgb(i);
+            Color::Rgb(r, g, b)
+        }
+    }
+}
+
+/// A fill colour (70) is written only when there is one, as the table
+/// record's flags have the same code.
+fn written(entry: &&Entry, style: &DimStyle) -> bool {
+    match entry.code {
+        70 => style.text_fill_color.is_some(),
+        _ => true,
+    }
+}
+
+/// Whether the two arrowheads differ (`DIMSAH`).
+pub(super) fn separate_arrows(style: &DimStyle) -> bool {
+    style.arrow2.is_some_and(|second| second != style.arrow)
+}
+
 /// Every variable of `style` as (group code, value).
 pub(super) fn codes(style: &DimStyle) -> Vec<(i32, Value)> {
-    ENTRIES.iter().map(|e| (e.code, (e.get)(style))).collect()
+    ENTRIES
+        .iter()
+        .filter(|e| written(e, style))
+        .map(|e| (e.code, (e.get)(style)))
+        .collect()
 }
 
 /// The variables in which `style` differs from `base`: what a dimension
@@ -131,6 +182,7 @@ pub(super) fn codes(style: &DimStyle) -> Vec<(i32, Value)> {
 pub(super) fn differences(style: &DimStyle, base: &DimStyle) -> Vec<(i32, Value)> {
     ENTRIES
         .iter()
+        .filter(|e| written(e, style))
         .filter_map(|e| {
             let (mine, theirs) = ((e.get)(style), (e.get)(base));
             (mine != theirs).then_some((e.code, mine))
@@ -206,7 +258,6 @@ mod tests {
     fn custom() -> DimStyle {
         DimStyle {
             scale: 2.0,
-            arrow: Arrow::Tick,
             arrow_size: 1.5,
             text_height: 3.5,
             text_gap: 0.9,
@@ -237,6 +288,7 @@ mod tests {
             alt_post: "in".to_owned(),
             text_frame: true,
             text_fill: true,
+            text_fill_color: Some(Color::Rgb(255, 255, 0)),
             ext_fixed: Some(1.5),
             linear_factor: 25.4,
             round_to: 0.5,
@@ -272,12 +324,34 @@ mod tests {
     }
 
     #[test]
+    fn a_tick_size_is_read_and_never_written() {
+        let mut ticks = DimStyle::default();
+        apply(&mut ticks, 142, &Value::Real(1.5));
+        assert_eq!((ticks.arrow, ticks.arrow_size), (Arrow::Tick, 1.5));
+        assert!(codes(&ticks).contains(&(142, Value::Real(0.0))));
+    }
+
+    #[test]
     fn only_the_differences_are_listed() {
         let base = DimStyle::default();
         assert!(differences(&base, &base).is_empty());
         let mut tall = base.clone();
         tall.text_height = 5.0;
         assert_eq!(differences(&tall, &base), [(140, Value::Real(5.0))]);
+    }
+
+    #[test]
+    fn a_table_records_flags_are_not_a_fill_colour() {
+        let mut s = DimStyle::default();
+        for (code, value) in [(70, 64), (69, 1)] {
+            apply(&mut s, code, &Value::Int(value));
+        }
+        assert_eq!((s.text_fill, s.text_fill_color), (true, None));
+        assert!(codes(&s).iter().all(|(code, _)| *code != 70));
+        for (code, value) in [(70, 0), (69, 2), (70, 2)] {
+            apply(&mut s, code, &Value::Int(value));
+        }
+        assert_eq!(s.text_fill_color, Some(Color::Rgb(255, 255, 0)));
     }
 
     #[test]

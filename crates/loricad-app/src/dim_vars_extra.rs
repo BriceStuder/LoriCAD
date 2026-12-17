@@ -2,9 +2,10 @@
 //! and fixed extension lines, in the same way as `dim_vars`.
 
 use loricad_commands::{SysVar, Value};
-use loricad_core::DimStyle;
+use loricad_core::{Color, DimStyle};
 use loricad_ui::key;
 
+use crate::colour_ui::names;
 use crate::dim_vars::{change, flag, int, real, text};
 use crate::state::AppState;
 
@@ -28,6 +29,33 @@ pub fn set_limits(style: &mut DimStyle, on: bool) {
         (true, _) => style.tol_mode = 3,
         (false, 3) => style.tol_mode = 0,
         _ => {}
+    }
+}
+
+/// `DIMTFILL` as the variable gives it.
+pub fn fill_mode(style: &DimStyle) -> u8 {
+    match (style.text_fill, style.text_fill_color) {
+        (false, _) => 0,
+        (true, None) => 1,
+        (true, Some(_)) => 2,
+    }
+}
+
+pub fn set_fill_mode(style: &mut DimStyle, mode: u8) {
+    style.text_fill = mode != 0;
+    style.text_fill_color = (mode == 2).then(|| style.text_fill_color.unwrap_or(Color::Foreground));
+}
+
+/// `DIMTFILLCLR`: giving the fill a colour switches it on.
+pub fn set_fill_color(style: &mut DimStyle, index: u8) {
+    style.text_fill = true;
+    style.text_fill_color = Some(names::from_index(index));
+}
+
+fn color_index(color: Color) -> i64 {
+    match color {
+        Color::Foreground => 7,
+        Color::Rgb(r, g, b) => i64::from(loricad_core::aci::nearest_aci((r, g, b))),
     }
 }
 
@@ -147,10 +175,17 @@ pub fn variables() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "DIMTFILL",
-            key!("Background of the dimension text: 0 none, 1 the window's"),
-            (0, 1),
-            |s| flag(s.dim_style().text_fill),
-            |s, v| change(s, |d| d.text_fill = int(v) == 1),
+            key!("Background of the dimension text: 0 none, 1 the window's, 2 the colour of DIMTFILLCLR"),
+            (0, 2),
+            |s| Value::Int(i64::from(fill_mode(&s.dim_style()))),
+            |s, v| change(s, |d| set_fill_mode(d, int(v) as u8)),
+        ),
+        SysVar::int(
+            "DIMTFILLCLR",
+            key!("Colour of the dimension text background, as an index (sets DIMTFILL to 2)"),
+            (1, 255),
+            |s| Value::Int(s.dim_style().text_fill_color.map_or(7, color_index)),
+            |s, v| change(s, |d| set_fill_color(d, int(v) as u8)),
         ),
     ]
 }
@@ -182,5 +217,18 @@ mod tests {
         assert_eq!(style.ext_fixed, Some(3.0));
         table.set("DIMFXLON", "0", &mut state).unwrap();
         assert_eq!(state.dim_style().ext_fixed, None);
+    }
+
+    #[test]
+    fn the_text_background_takes_the_windows_colour_or_its_own() {
+        let (table, mut state) = (table(), AppState::new());
+        table.set("DIMTFILL", "1", &mut state).unwrap();
+        assert_eq!(fill_mode(&state.dim_style()), 1);
+        table.set("DIMTFILLCLR", "2", &mut state).unwrap();
+        let style = state.dim_style();
+        assert_eq!(fill_mode(&style), 2);
+        assert_eq!(style.text_fill_color, Some(Color::Rgb(255, 255, 0)));
+        table.set("DIMTFILL", "0", &mut state).unwrap();
+        assert_eq!(state.dim_style().text_fill_color, None);
     }
 }

@@ -159,6 +159,7 @@ fn a_fill_covers_its_shape_not_its_hole_and_has_soft_edges() {
         paths: Vec::new(),
         fills: vec![PlotFill {
             after: usize::MAX,
+            paper: false,
             contours: vec![outer, hole],
             rgb: [200, 0, 0],
         }],
@@ -173,6 +174,7 @@ fn a_fill_covers_its_shape_not_its_hole_and_has_soft_edges() {
     let sheet_half = PlotSheet {
         fills: vec![PlotFill {
             after: usize::MAX,
+            paper: false,
             contours: vec![vec![
                 pt(0.0, 0.0),
                 pt(0.125, 0.0),

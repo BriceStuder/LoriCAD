@@ -5,7 +5,7 @@ use std::f64::consts::FRAC_PI_2;
 use super::centre::centre_segments;
 use super::font;
 use super::sketch::{
-    along, direction, dist, dot, outside_box, readable, sub, unit, words_width, Sketch,
+    along, cross, direction, dist, dot, outside_box, readable, sub, unit, words_width, Sketch,
 };
 use super::{Arrow, Built, DimKind, DimStyle, Dimension};
 use crate::Point;
@@ -77,21 +77,14 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let line_angle = u.1.atan2(u.0);
     let sx = |dx: f64| if dx < 0.0 { -1.0 } else { 1.0 };
 
+    let angle = if horizontal {
+        0.0
+    } else {
+        readable(line_angle)
+    };
     let (centre, text_angle) = match (dim.text_pos, text_in) {
-        (Some(pos), _) => {
-            let angle = if horizontal {
-                0.0
-            } else {
-                readable(line_angle)
-            };
-            (pos, angle)
-        }
+        (Some(pos), _) => (pos, angle),
         (None, true) => {
-            let angle = if horizontal {
-                0.0
-            } else {
-                readable(line_angle)
-            };
             let on_line = if *diameter {
                 c
             } else {
@@ -115,16 +108,29 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
                 let landing = Point::new(end.x + dx * size, end.y);
                 (
                     Point::new(landing.x + dx * (g + width / 2.0), landing.y),
-                    0.0,
+                    angle,
                 )
             } else {
-                let angle = readable(line_angle);
                 (along(end, u, g + width / 2.0), angle)
             }
         }
     };
 
     let text_angle = dim.text_angle.unwrap_or(text_angle);
+    // Moved text stands over the line; horizontal text outside the circle
+    // also starts a gap after the turn of the line.
+    let text_lift = if s.text_above == 0 || below.is_some() {
+        (0.0, 0.0)
+    } else {
+        let rise = if s.text_above == 4 { -1.0 } else { 1.0 } * (g + th / 2.0);
+        let up = direction(text_angle + FRAC_PI_2);
+        let after = if horizontal && !text_in {
+            sx(centre.x - pt.x) * (g + width / 2.0)
+        } else {
+            0.0
+        };
+        (up.0 * rise + after, up.1 * rise)
+    };
     let mut out = Sketch::default();
     let back = (-u.0, -u.1);
     // A style that moves the text out first (DIMATFIT 2) leaves them inside,
@@ -173,35 +179,31 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     }
     // Text left free (DIMTMOVE 2) has no line to it.
     let free = dim.text_pos.is_some() && s.text_move == 2;
-    if !text_in && !free {
-        // From the circle out to the text, with a landing for horizontal text.
-        let stop = |toward: Point| {
-            let dir = unit(sub(toward, pt)).unwrap_or(u);
-            along(centre, dir, -(width / 2.0 + g))
-        };
+    let anchor = centre.translated(-text_lift.0, -text_lift.1);
+    let lifted = dim.text_pos.is_some() && text_lift != (0.0, 0.0);
+    // On the line, past its end at the circle.
+    let out_to = sub(anchor, c);
+    let on_line = cross(u, out_to).abs() <= 1e-6 * r && u.0 * out_to.0 + u.1 * out_to.1 > r;
+    if !text_in && !free && lifted && on_line {
+        // The line runs on under the text, as in AutoCAD.
         if horizontal {
             let dx = sx(centre.x - pt.x);
-            let edge = Point::new(centre.x - dx * (width / 2.0 + g), centre.y);
-            if dim.text_pos.is_some() {
-                // The line goes on from the circle as the dimension line,
-                // then turns along the text, as in AutoCAD.
-                match knee(c, u, r, centre.y, edge.x, dx) {
-                    Some(k) => out.polyline(vec![pt, k, edge]),
-                    None => out.line(pt, edge),
-                }
-            } else {
-                out.polyline(vec![pt, Point::new(edge.x - dx * size, edge.y), edge]);
-            }
+            let end = Point::new(anchor.x + dx * (width + g), anchor.y);
+            out.polyline(vec![pt, anchor, end]);
         } else {
-            out.line(
-                pt,
-                if dim.text_pos.is_some() {
-                    stop(centre)
-                } else {
-                    along(c, u, r + leader)
-                },
-            );
+            let dir = unit(sub(anchor, pt)).unwrap_or(u);
+            out.line(pt, along(anchor, dir, width / 2.0 + g));
         }
+    } else if !text_in && !free {
+        let circle = (c, u, r, pt);
+        text_line(
+            &mut out,
+            dim,
+            circle,
+            centre,
+            width / 2.0 + g,
+            (horizontal, size, leader),
+        );
     }
     if has_text {
         out.words(&s, &contents, below.as_deref(), width, centre, text_angle);
@@ -209,7 +211,44 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     Some(Built {
         pieces: out.pieces,
         text_centre: centre,
+        text_lift,
     })
+}
+
+/// The line from the circle out to the text that stands outside it, with a
+/// landing for horizontal text. `circle` is its centre, the unit direction to
+/// the point dimensioned, its radius and that point; `half` is half the text's
+/// width and its gap; `tail` says whether the text is horizontal, the
+/// arrowhead's size and the length of the line outside.
+fn text_line(
+    out: &mut Sketch,
+    dim: &Dimension,
+    circle: (Point, (f64, f64), f64, Point),
+    centre: Point,
+    half: f64,
+    tail: (bool, f64, f64),
+) {
+    let (c, u, r, pt) = circle;
+    let (horizontal, size, leader) = tail;
+    if horizontal {
+        let dx = if centre.x < pt.x { -1.0 } else { 1.0 };
+        let edge = Point::new(centre.x - dx * half, centre.y);
+        if dim.text_pos.is_some() {
+            // The line goes on from the circle as the dimension line, then
+            // turns along the text, as in AutoCAD.
+            match knee(c, u, r, centre.y, edge.x, dx) {
+                Some(k) => out.polyline(vec![pt, k, edge]),
+                None => out.line(pt, edge),
+            }
+        } else {
+            out.polyline(vec![pt, Point::new(edge.x - dx * size, edge.y), edge]);
+        }
+    } else if dim.text_pos.is_some() {
+        let dir = unit(sub(centre, pt)).unwrap_or(u);
+        out.line(pt, along(centre, dir, -half));
+    } else {
+        out.line(pt, along(c, u, r + leader));
+    }
 }
 
 /// Where the line from the circle along `u` meets the row of the text at
@@ -277,6 +316,24 @@ pub(super) fn text_moved(dim: &Dimension, to: Point) -> Option<Dimension> {
     let mut out = dim.clone();
     out.text_pos = Some(to);
     if dim.style.resolved().text_move != 0 {
+        return Some(out);
+    }
+    // Text along its line, above or below it: the line points at where the
+    // text stands, or at the text itself when that is the centre. The turn
+    // changes the text's angle a little, so this settles in a few steps.
+    let lifted =
+        landing_reach(dim).is_none() && out.build().is_some_and(|b| b.text_lift != (0.0, 0.0));
+    if lifted {
+        for _ in 0..8 {
+            let toward = out.text_anchor()?;
+            let DimKind::Radial { chord_point, .. } = &mut out.kind else {
+                break;
+            };
+            let Some(u) = unit(sub(toward, c)).or_else(|| unit(sub(to, c))) else {
+                break;
+            };
+            *chord_point = along(c, u, r);
+        }
         return Some(out);
     }
     // Horizontal text outside the circle: the line points at the turn
@@ -481,6 +538,96 @@ mod tests {
             },
         );
         assert!(on.picture().len() > off.picture().len());
+    }
+
+    /// AutoCAD's own picture of a radius of 50 whose text was moved: the text
+    /// over the line, which runs on under it.
+    #[test]
+    fn text_moved_outside_stands_over_its_line() {
+        let style = DimStyle {
+            outside_horizontal: false,
+            ..DimStyle::default()
+        };
+        let mut d = Dimension::radius(p(0.0, 0.0), p(50.0, 0.0), &style);
+        d = d.with_text_anchor(p(80.0, 0.0));
+        let centre = d.text_centre().unwrap();
+        assert!((centre.x - 80.0).abs() < 1e-9);
+        assert!((centre.y - (style.text_gap + style.text_height / 2.0)).abs() < 1e-9);
+        let under = |d: &Dimension| {
+            has_line(d, |a, b| {
+                a.y.abs() < 1e-9 && b.y.abs() < 1e-9 && a.x == 50.0 && b.x > 80.0
+            })
+        };
+        assert!(under(&d));
+        // Dragged along by its grip, the text still stands over the line.
+        let moved = d.with_text_at(p(0.0, 90.0));
+        let DimKind::Radial { chord_point, .. } = moved.kind else {
+            panic!("a radius")
+        };
+        let on_line = moved.text_anchor().unwrap();
+        let turn = chord_point.x * on_line.y - chord_point.y * on_line.x;
+        assert!(turn.abs() < 1e-6, "{turn}");
+        assert!(dist(moved.text_centre().unwrap(), p(0.0, 90.0)) < 1e-9);
+    }
+
+    /// The lift is not the same inside the circle and outside it, so it has
+    /// to be the one of where the text ends up.
+    #[test]
+    fn text_near_the_circle_keeps_the_point_it_was_given() {
+        let (mut crossed, mut missed) = (0, 0);
+        for case in 0..96 {
+            let style = DimStyle {
+                inside_horizontal: case & 1 != 0,
+                outside_horizontal: case & 2 != 0,
+                ..DimStyle::default()
+            };
+            let u = direction(f64::from(case / 4) * std::f64::consts::TAU / 24.0);
+            let centre = p(0.0, 0.0);
+            let d = Dimension::radius(centre, along(centre, u, 50.0), &style);
+            for step in 0..80 {
+                let anchor = along(centre, u, 45.0 + f64::from(step) * 0.125);
+                let moved = d.clone().with_text_anchor(anchor);
+                let text = dist(centre, moved.text_centre().unwrap());
+                crossed += usize::from(dist(centre, anchor) < 50.0 && text > 50.0);
+                let back = moved.text_anchor().unwrap();
+                if dist(back, anchor) > 1e-9 {
+                    // Inside, the lift takes it out, and outside, back in:
+                    // no place agrees. It must not move at each opening.
+                    missed += 1;
+                    let again = d.clone().with_text_anchor(back);
+                    let moved_on = dist(again.text_anchor().unwrap(), back);
+                    assert!(moved_on < 1e-9, "{case} {step}: {back:?}");
+                }
+            }
+        }
+        assert!(crossed > 0, "the lift takes some of them out of the circle");
+        assert!(missed < 200, "{missed} of 7680");
+    }
+
+    #[test]
+    fn the_line_does_not_run_back_through_the_circle_to_its_text() {
+        let style = DimStyle {
+            outside_horizontal: false,
+            ..DimStyle::default()
+        };
+        let d = Dimension::radius(p(0.0, 0.0), p(50.0, 0.0), &style);
+        let far = d.with_text_anchor(p(-80.0, 0.0));
+        // To the text's near edge, not on under it to its far one.
+        assert!(has_line(&far, |a, b| a.x == 50.0 && dist(a, b) > 50.0));
+        assert!(!has_line(&far, |a, b| a.x == 50.0 && dist(a, b) > 130.0));
+    }
+
+    #[test]
+    fn text_dragged_to_stand_over_the_centre_still_moves() {
+        let style = DimStyle {
+            inside_horizontal: false,
+            outside_horizontal: false,
+            ..DimStyle::default()
+        };
+        let d = Dimension::radius(p(0.0, 0.0), p(50.0, 0.0), &style);
+        let over = d.clone().with_text_anchor(p(0.0, 0.0)).text_pos.unwrap();
+        let moved = d.with_text_at(over);
+        assert!(dist(moved.text_centre().unwrap(), over) < 1e-9);
     }
 
     #[test]

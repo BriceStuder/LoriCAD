@@ -4,8 +4,9 @@
 //!
 //! Only the kinds that map one to one onto a DIMENSION are written (linear,
 //! aligned, radius, diameter, angular and ordinate); the others are written
-//! as their pictures (see `dimensions::is_real`). **Nothing written here has
-//! been opened in AutoCAD**; ezdxf reads it and its audit passes.
+//! as their pictures (see `dimensions::is_real`). AutoCAD has opened, and drawn
+//! again, horizontal, radius, diameter and three-point angular ones; the
+//! others have only been through ezdxf, whose audit passes.
 
 use std::f64::consts::TAU;
 
@@ -19,32 +20,29 @@ use crate::FileError;
 /// The text of the style's DIMSTYLE record: AutoCAD's defaults with the
 /// variables `style` keeps written over them.
 pub(super) fn style_pairs(
+    ids: &Ids,
+    document: &Document,
     style: &loricad_core::DimStyle,
-    text_style: Option<u32>,
 ) -> Vec<(i32, String)> {
     let mut pairs: Vec<(i32, String)> = super::tables::DIMSTYLE
         .iter()
         .map(|(code, value)| (*code, (*value).to_owned()))
         .collect();
-    for (code, value) in codes(style) {
-        let text = text_of(&value);
+    let kept = codes(style).into_iter().map(|(c, v)| (c, text_of(&v)));
+    for (code, text) in kept.chain(ids.arrows.of_style(style)) {
         match pairs.iter_mut().find(|(c, _)| *c == code) {
             Some(slot) => slot.1 = text,
             None => pairs.push((code, text)),
         }
     }
-    if let Some(handle) = text_style {
+    if let Some(handle) = text_style(ids, document, style) {
         pairs.push((340, hex(handle)));
     }
     pairs
 }
 
 /// The handle of the text style `style` is written in (`DIMTXSTY`).
-pub(super) fn text_style(
-    ids: &Ids,
-    document: &Document,
-    style: &loricad_core::DimStyle,
-) -> Option<u32> {
+fn text_style(ids: &Ids, document: &Document, style: &loricad_core::DimStyle) -> Option<u32> {
     let mut all = document.text_styles().iter().zip(&ids.text_styles);
     all.find(|(t, _)| t.id == style.text_style).map(|(_, h)| *h)
 }
@@ -88,7 +86,7 @@ pub(super) fn entity(
     let Some((block, _)) = ids.dim_blocks.get(&object.id) else {
         return Err(FileError::Invalid("a dimension has no block".into()));
     };
-    let Some(centre) = d.text_centre() else {
+    let Some(text) = d.text_anchor() else {
         return Err(FileError::Invalid("a dimension draws nothing".into()));
     };
     let (kind_flag, definition) = match &d.kind {
@@ -133,7 +131,7 @@ pub(super) fn entity(
     out.pair(100, "AcDbDimension");
     out.pair(2, block);
     point(out, 10, definition)?;
-    point(out, 11, centre)?;
+    point(out, 11, text)?;
     out.pair(70, flags);
     out.pair(71, 5);
     match &d.text {
@@ -241,7 +239,8 @@ fn overrides(out: &mut Out, ids: &Ids, document: &Document, d: &Dimension) {
     let text_style = (d.style.text_style != base.text_style)
         .then(|| text_style(ids, document, &d.style))
         .flatten();
-    if changed.is_empty() && text_style.is_none() {
+    let arrows = ids.arrows.changes(&d.style, &base);
+    if changed.is_empty() && arrows.is_empty() && text_style.is_none() {
         return;
     }
     out.pair(1001, "ACAD");
@@ -250,6 +249,10 @@ fn overrides(out: &mut Out, ids: &Ids, document: &Document, d: &Dimension) {
     for (code, value) in changed {
         out.pair(1070, code);
         out.pair(xdata_code(&value), text_of(&value));
+    }
+    for (code, kind, value) in arrows {
+        out.pair(1070, code);
+        out.pair(kind, value);
     }
     if let Some(handle) = text_style {
         out.pair(1070, 340);
@@ -405,6 +408,8 @@ mod tests {
             );
             assert_eq!(got.text, want.text);
             assert_eq!(got.text_pos.is_some(), want.text_pos.is_some());
+            let moved = got.text_pos.zip(want.text_pos);
+            assert!(moved.is_none_or(|(a, b)| near(a, b)), "{want:?}");
             assert_eq!(got.text_angle.is_some(), want.text_angle.is_some());
             assert!((got.measurement().unwrap() - want.measurement().unwrap()).abs() < 1e-9);
             // They were made in the default style, which the file's table

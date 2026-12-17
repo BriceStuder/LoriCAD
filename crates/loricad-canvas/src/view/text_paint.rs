@@ -21,6 +21,7 @@ use lyon_tessellation::{
     BuffersBuilder, FillOptions, FillRule, FillTessellator, FillVertex, VertexBuffers,
 };
 
+use super::text_mask::paint_mask;
 use super::text_raster::{paint_picture, Tri, MAX_SIDE_PX};
 use super::View;
 use crate::camera::Camera;
@@ -359,6 +360,8 @@ impl View {
             }
             TextColor::Rgb(v) => Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8),
         };
+        let grounds = (style.background, style.entity);
+        paint_mask(painter, &self.camera, rect, text, &layout, grounds);
         self.fill_text(painter, rect, text, &layout, &resolve);
         if selected || hovered {
             let corners = [

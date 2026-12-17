@@ -187,26 +187,19 @@ impl View {
             self.stroke_under_editor(painter, rect, entity, stroke);
             return;
         }
-        if let Entity::MText(text) = entity {
+        let projected = match entity {
+            Entity::Text(text) => Some(text.projection()),
+            Entity::AttributeDefinition(d) => Some(d.tag_view()),
+            _ => None,
+        };
+        let words = match entity {
+            Entity::MText(text) => Some(&**text),
+            _ => projected.as_ref(),
+        };
+        if let Some(text) = words {
             let (selected, hovered) = (selection.contains(id), hover == Some(*id));
             self.paint_mtext(
                 painter, rect, style, document, text, line, selected, hovered,
-            );
-            return;
-        }
-        if let Entity::Text(text) = entity {
-            let (selected, hovered) = (selection.contains(id), hover == Some(*id));
-            let projected = text.projection();
-            self.paint_mtext(
-                painter, rect, style, document, &projected, line, selected, hovered,
-            );
-            return;
-        }
-        if let Entity::AttributeDefinition(d) = entity {
-            let (selected, hovered) = (selection.contains(id), hover == Some(*id));
-            let tag = d.tag_view();
-            self.paint_mtext(
-                painter, rect, style, document, &tag, line, selected, hovered,
             );
             return;
         }
@@ -255,41 +248,44 @@ impl View {
         let visible = self.visible_in(rect);
         // A linetype cuts the line into dashes; the glow follows them.
         // The pieces of a block reference each keep their own lineweight.
-        let draw = |stroke: Stroke, weighted: bool| match kept.as_ref().and_then(|k| k.as_ref()) {
-            Some(pieces) => {
-                for (index, piece) in pieces
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, p)| !frozen.contains(&p.attrs.layer))
-                {
-                    let key = super::insert_paint::piece_key(*id, index);
-                    if let Some(strength) = self.coverage_of(&piece.entity, &visible, key) {
-                        let width = match weighted {
-                            true => stroke.width.max(self.line_px(document, piece)),
-                            false => stroke.width,
-                        };
-                        let stroke = Stroke::new(width, stroke.color.gamma_multiply(strength));
-                        self.stroke_entity(painter, rect, &piece.entity, stroke);
-                    }
+        // The mask behind words goes under the glow.
+        let draw = |stroke: Stroke, weighted: bool, first: bool| {
+            let grounds = first.then_some((style.background, style.entity));
+            let Some(pieces) = kept.as_ref().and_then(|k| k.as_ref()) else {
+                self.stroke_object(painter, rect, document, object, stroke, grounds);
+                return;
+            };
+            for (index, piece) in pieces
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| !frozen.contains(&p.attrs.layer))
+            {
+                let key = super::insert_paint::piece_key(*id, index);
+                if let Some(strength) = self.coverage_of(&piece.entity, &visible, key) {
+                    let width = match weighted {
+                        true => stroke.width.max(self.line_px(document, piece)),
+                        false => stroke.width,
+                    };
+                    let stroke = Stroke::new(width, stroke.color.gamma_multiply(strength));
+                    self.stroke_piece(painter, rect, document, piece, stroke, grounds);
                 }
             }
-            None => self.stroke_object(painter, rect, document, object, stroke),
         };
         // Selected and hovered entities get a wide translucent overlay
         // under a thicker, brighter line; a heavy line widens the overlay.
         let own = self.line_px(document, object);
         let glow = HIGHLIGHT_WIDTH + (own - PLAIN_LINE_PX).max(0.0);
         if selection.contains(id) {
-            draw(Stroke::new(glow, style.selected_glow), false);
-            draw(Stroke::new(2.0_f32.max(own), style.selected), true);
+            draw(Stroke::new(glow, style.selected_glow), false, true);
+            draw(Stroke::new(2.0_f32.max(own), style.selected), true, false);
         } else if hover == Some(*id) {
-            draw(Stroke::new(glow, style.hover), false);
-            draw(Stroke::new(PLAIN_LINE_PX.max(own), line), true);
+            draw(Stroke::new(glow, style.hover), false, true);
+            draw(Stroke::new(PLAIN_LINE_PX.max(own), line), true, false);
             if let Entity::Circle { center, .. } | Entity::Arc { center, .. } = entity {
                 self.centre_hint(painter, rect, *center, line);
             }
         } else {
-            draw(Stroke::new(own, line), true);
+            draw(Stroke::new(own, line), true, true);
         }
     }
 }
