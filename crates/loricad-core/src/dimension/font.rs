@@ -4,7 +4,7 @@
 //! and places one with the middle of its capitals on a point.
 
 use crate::mtext::MText;
-use crate::text::escape_for_contents;
+use crate::text::{escape_for_contents, TextLayout};
 use crate::text_style::{TextStyle, TextStyleId};
 use crate::Point;
 
@@ -29,15 +29,22 @@ pub fn contents_width(contents: &str, height: f64) -> f64 {
         .frame_width
 }
 
+/// The top of the first line's capitals and the last line's baseline, or
+/// where its stacks reach further (a tolerance).
+fn block(layout: &TextLayout, height: f64) -> Option<(f64, f64)> {
+    let (first, last) = (layout.lines.first()?, layout.lines.last()?);
+    Some((
+        first.baseline + first.stack_up.max(height),
+        last.baseline - last.stack_down,
+    ))
+}
+
 /// How tall text written as multiline text `contents` stands at cap height
 /// `height`, from the top of the first line's capitals to the last line's
-/// baseline: `height` for one line.
+/// baseline: `height` for one line without a stack.
 pub fn contents_height(contents: &str, height: f64) -> f64 {
     let layout = label_at_origin(contents, height).layout(&TextStyle::standard());
-    match (layout.lines.first(), layout.lines.last()) {
-        (Some(first), Some(last)) => height + (first.baseline - last.baseline).abs(),
-        _ => height,
-    }
+    block(&layout, height).map_or(height, |(top, bottom)| top - bottom)
 }
 
 /// `text` as a text object whose capitals are centred on `centre`, running
@@ -67,12 +74,11 @@ pub fn place_contents(
     let mut label = label_at_origin(contents, height);
     label.style = style;
     let layout = label.layout(&TextStyle::standard());
-    // Several lines are centred as a whole: halfway between the middle of
-    // the first line's capitals and the middle of the last's.
-    let baseline = (layout.lines.first()?.baseline + layout.lines.last()?.baseline) / 2.0;
+    // Several lines, and a line with a tolerance, are centred as a whole.
+    let (top, bottom) = block(&layout, height)?;
     // Layout `x` runs along the text and `y` up from the top of the block;
     // the insertion point is the block's top left.
-    let (across, up) = (layout.frame_width / 2.0, baseline + height / 2.0);
+    let (across, up) = (layout.frame_width / 2.0, (top + bottom) / 2.0);
     let (c, s) = (angle.cos(), angle.sin());
     label.direction = Point::new(c, s);
     label.insertion = Point::new(

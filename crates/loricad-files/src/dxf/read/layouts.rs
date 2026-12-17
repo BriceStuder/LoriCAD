@@ -8,13 +8,16 @@
 //! (a layout's origin is its printable area) and stores the layouts.
 //! Older files have one unnamed paper space: it becomes "Layout1".
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use loricad_core::{Document, Entity, EntityId, Layout, LayoutId, Point, Viewport, MIN_SHEET};
+use loricad_core::{Document, Entity, EntityId, Layout, LayoutId, Point, Viewport};
 
 use super::{decode, Importer, Record};
+use crate::layout_import::{self, sheet_size, DEFAULT_SHEET};
 
+mod inactive;
 mod plot_settings;
+mod plot_window;
 
 /// Where an entity belongs.
 pub(super) enum Space {
@@ -33,9 +36,6 @@ impl Space {
     }
 }
 
-/// A4 landscape, for a layout whose size the file does not give.
-const DEFAULT_SHEET: (f64, f64) = (297.0, 210.0);
-
 #[derive(Default)]
 pub(super) struct Spaces {
     layouts: Vec<Layout>,
@@ -49,6 +49,8 @@ pub(super) struct Spaces {
     /// Frozen layer names to resolve once every layer is known, by viewport
     /// (`None`: the sheet-wide viewport, so the layout's paper space).
     frozen: Vec<(LayoutId, Option<EntityId>, Vec<String>)>,
+    /// Layouts whose first `VIEWPORT` was read.
+    started: HashSet<LayoutId>,
     unsupported_views: usize,
     /// The outline object's handle of each clipped viewport, by layout and
     /// viewport, resolved once every entity is read.
@@ -66,7 +68,7 @@ struct Raw {
     tab: i64,
     record: String,
     size: Option<(f64, f64)>,
-    plot: plot_settings::Parsed,
+    plot: layout_import::Parsed,
 }
 
 fn raw_layout(record: &Record) -> Raw {
@@ -95,15 +97,7 @@ fn raw_layout(record: &Record) -> Raw {
             _ => {}
         }
     }
-    // The paper size in millimetres, else the size of the layout's limits.
-    let fits = |w: f64, h: f64| w >= MIN_SHEET && h >= MIN_SHEET;
-    raw.size = match (paper, limits) {
-        ([Some(w), Some(h)], _) if fits(w, h) => Some((w, h)),
-        (_, [Some(x0), Some(y0), Some(x1), Some(y1)]) if fits(x1 - x0, y1 - y0) => {
-            Some((x1 - x0, y1 - y0))
-        }
-        _ => None,
-    };
+    raw.size = sheet_size(paper, limits);
     raw
 }
 
@@ -172,14 +166,9 @@ impl Spaces {
         }
         for raw in raws {
             let id = document.allocate_layout_id();
-            let mut name = if raw.name.trim().is_empty() {
-                format!("Layout{}", spaces.layouts.len() + 1)
-            } else {
-                raw.name.clone()
-            };
-            while spaces.by_name.contains_key(&name.to_lowercase()) {
-                name.push_str(" (2)");
-            }
+            let name = layout_import::name(&raw.name, spaces.layouts.len(), |name| {
+                spaces.by_name.contains_key(&name.to_lowercase())
+            });
             let (width, height) = raw.size.unwrap_or(DEFAULT_SHEET);
             let (plot, unsupported) = raw.plot.finish(width, height);
             spaces.unsupported_plot_settings += usize::from(unsupported);
@@ -236,7 +225,7 @@ impl Spaces {
     }
 
     /// Add a `VIEWPORT` entity to its layout's sheet, with its layer, colour
-    /// and linetype. The sheet-wide viewport (id 1) is not a window: only its
+    /// and linetype. The sheet-wide viewport is not a window: only its
     /// frozen layers are kept, as the paper space's. Views that are not plan
     /// views cannot be shown.
     pub(super) fn viewport(&mut self, record: &Record, layout: LayoutId, importer: &mut Importer) {
@@ -246,7 +235,8 @@ impl Spaces {
             .filter(|g| g.code == 331)
             .filter_map(|g| self.layer_names.get(&g.value.to_uppercase()).cloned())
             .collect();
-        if record.int(69) == Some(1) {
+        let first = self.started.insert(layout);
+        if inactive::is_sheet_wide(record, first) {
             if !frozen.is_empty() {
                 self.frozen.push((layout, None, frozen));
             }
@@ -272,19 +262,14 @@ impl Spaces {
             center: Point::new(number(10, 0.0), number(20, 0.0)),
             width,
             height,
-            // The view centre is relative to the target, in the view's own
-            // axes, which the twist turns.
-            view_center: {
-                let (s, c) = (-twist).sin_cos();
-                let (x, y) = (number(12, 0.0), number(22, 0.0));
-                Point::new(
-                    number(17, 0.0) + x * c - y * s,
-                    number(27, 0.0) + x * s + y * c,
-                )
-            },
+            view_center: layout_import::view_center(
+                Point::new(number(17, 0.0), number(27, 0.0)),
+                Point::new(number(12, 0.0), number(22, 0.0)),
+                twist,
+            ),
             scale: height / view_height,
             locked: flags & 0x4000 != 0,
-            on: record.int(68).unwrap_or(1) != 0,
+            on: inactive::is_on(record),
             frozen: Vec::new(),
             // The viewport's own coordinate system (AutoCAD's per-viewport UCS).
             ccs: match super::ucs::axes(record, 110) {
@@ -352,29 +337,13 @@ impl Spaces {
         let mut warnings: Vec<String> = crate::dxf::ccs::warning(self.tilted_ccs)
             .into_iter()
             .collect();
-        if self.unsupported_views > 0 {
-            warnings.push(format!(
-                "Skipped {} that show a perspective or 3D view.",
-                loricad_core::plural(self.unsupported_views, "viewport")
-            ));
-        }
-        if self.clipped > 0 {
-            warnings.push(format!(
-                "{} with a non-rectangular outline came in as rectangles.",
-                loricad_core::plural(self.clipped, "viewport")
-            ));
-        }
-        if self.unsupported_plot_settings > 0 {
-            warnings.push(format!(
-                "{} layout{} had unsupported or damaged plot settings; safe defaults were used.",
-                self.unsupported_plot_settings,
-                if self.unsupported_plot_settings == 1 {
-                    ""
-                } else {
-                    "s"
-                }
-            ));
-        }
+        warnings.extend(layout_import::viewport_warnings(
+            self.unsupported_views,
+            self.clipped,
+        ));
+        warnings.extend(layout_import::plot_settings_warning(
+            self.unsupported_plot_settings,
+        ));
         warnings
     }
 }

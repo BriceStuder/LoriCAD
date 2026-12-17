@@ -211,7 +211,9 @@ impl Sketch {
         };
         if style.text_fill {
             label.background = Some(MTextBackground {
-                fill: BackgroundFill::Window,
+                fill: style
+                    .text_fill_color
+                    .map_or(BackgroundFill::Window, BackgroundFill::Color),
                 scale: 1.1,
             });
         }

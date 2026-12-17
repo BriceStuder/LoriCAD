@@ -11,8 +11,9 @@ use serde::{Deserialize, Serialize};
 use super::entity::invalid;
 use super::names::{
     AngleFormatDto, ArcSymbolDto, ArrowDto, FitDto, LengthFormatDto, TextJustifyDto, TextMoveDto,
-    TextPlacementDto, ToleranceDto,
+    TextPlacementDto, ToleranceDto, ToleranceJustifyDto,
 };
+use super::ColorDto;
 use crate::FileError;
 
 #[derive(Serialize, Deserialize)]
@@ -50,12 +51,18 @@ struct DimStyleDto {
     tol_minus: f64,
     tol_precision: u8,
     tol_scale: f64,
+    /// Left out when centred, as in files from before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tol_just: Option<ToleranceJustifyDto>,
     alt_on: bool,
     alt_factor: f64,
     alt_precision: u8,
     alt_post: String,
     text_frame: bool,
     text_fill: bool,
+    /// The fill's own colour, when it is not the window's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    text_fill_color: Option<ColorDto>,
     /// The second arrowhead, when it differs from the first.
     #[serde(skip_serializing_if = "Option::is_none")]
     arrow2: Option<ArrowDto>,
@@ -117,12 +124,20 @@ impl TryFrom<&DimStyle> for DimStyleDto {
             tol_minus: s.tol_minus,
             tol_precision: s.tol_precision,
             tol_scale: s.tol_scale,
+            tol_just: match s.tol_just {
+                1 => None,
+                just => Some(
+                    ToleranceJustifyDto::from_code(just)
+                        .ok_or_else(|| bad(stringify!(tol_just), just))?,
+                ),
+            },
             alt_on: s.alt_on,
             alt_factor: s.alt_factor,
             alt_precision: s.alt_precision,
             alt_post: s.alt_post.clone(),
             text_frame: s.text_frame,
             text_fill: s.text_fill,
+            text_fill_color: s.text_fill_color.map(Into::into),
             arrow2: s.arrow2.map(Into::into),
             ext_fixed: s.ext_fixed,
             angle_format: s.angle_format.into(),
@@ -193,12 +208,14 @@ impl DimStyleDto {
             tol_minus: self.tol_minus,
             tol_precision: self.tol_precision,
             tol_scale: self.tol_scale,
+            tol_just: self.tol_just.map_or(1, ToleranceJustifyDto::code),
             alt_on: self.alt_on,
             alt_factor: self.alt_factor,
             alt_precision: self.alt_precision,
             alt_post: self.alt_post,
             text_frame: self.text_frame,
             text_fill: self.text_fill,
+            text_fill_color: self.text_fill_color.map(Into::into),
             arrow2: self.arrow2.map(Into::into),
             ext_fixed: self.ext_fixed.filter(|l| *l > 0.0),
             angle_format: self.angle_format.into(),

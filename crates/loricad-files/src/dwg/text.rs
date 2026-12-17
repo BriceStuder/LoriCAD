@@ -79,7 +79,7 @@ pub(super) fn import_styles(document: &mut Document, styles: &[DwgTextStyle]) ->
 }
 
 impl Styles {
-    fn id(&self, handle: Option<DwgHandle>) -> TextStyleId {
+    pub(super) fn id(&self, handle: Option<DwgHandle>) -> TextStyleId {
         handle
             .and_then(|h| self.by_handle.get(&h))
             .copied()

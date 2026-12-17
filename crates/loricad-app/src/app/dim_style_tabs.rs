@@ -245,7 +245,7 @@ pub(super) fn text(ui: &mut egui::Ui, theme: &Theme, draft: &mut Draft, document
     });
     ui.add_space(8.0);
     widgets::group_box(ui, theme, &t!("Text background"), |ui| {
-        ui.checkbox(&mut s.text_fill, t!("Fill with the window colour"));
+        more::text_fill(ui, theme, s);
         ui.checkbox(&mut s.text_frame, t!("Draw frame around text"));
     });
     ui.add_space(8.0);

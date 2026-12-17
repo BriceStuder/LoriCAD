@@ -98,11 +98,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let s = dim.style.resolved();
     let label = dim.label();
     let (h, g) = (s.text_height, s.text_gap);
-    let size = if s.arrow == super::Arrow::None {
-        0.0
-    } else {
-        s.arrow_size
-    };
+    let size = s.arrow_room();
     let span = dist(q1, q2);
     // Words after AutoCAD's `\X` go below the line, the rest above it.
     let (contents, below) = dim.contents_parts();
@@ -160,14 +156,14 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     } else {
         1.0
     };
-    let lift = g + th / 2.0;
+    let rise = g + th / 2.0;
     let offset = |above: u8| -> (f64, f64) {
         match above {
-            1 | 3 => (up.0 * lift, up.1 * lift),
-            4 => (-up.0 * lift, -up.1 * lift),
+            1 | 3 => (up.0 * rise, up.1 * rise),
+            4 => (-up.0 * rise, -up.1 * rise),
             2 => {
                 let n = left(dir);
-                (n.0 * outward * lift, n.1 * outward * lift)
+                (n.0 * outward * rise, n.1 * outward * rise)
             }
             _ => (0.0, 0.0),
         }
@@ -188,16 +184,16 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     } else {
         span + size + g + width / 2.0
     };
+    let lift = if below.is_some() || (centred && text_in) {
+        (0.0, 0.0)
+    } else {
+        offset(s.text_above)
+    };
     let default_centre = if over {
         along(over_foot.1, over_dir, s.ext_extend + g + width / 2.0)
     } else {
         let on_line = along(q1, dir, tc_along);
-        let (ox, oy) = if below.is_some() || (centred && text_in) {
-            (0.0, 0.0)
-        } else {
-            offset(s.text_above)
-        };
-        Point::new(on_line.x + ox, on_line.y + oy)
+        on_line.translated(lift.0, lift.1)
     };
     let centre = dim.text_pos.unwrap_or(default_centre);
     let tc = along_of(centre);
@@ -227,8 +223,9 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     } else {
         (flip(dir), dir)
     };
-    out.arrow(s.arrow, q1, back1, size);
-    out.arrow(s.arrow2.unwrap_or(s.arrow), q2, back2, size);
+    let [first, second] = s.arrows();
+    out.arrow(first, q1, back1, size);
+    out.arrow(second, q2, back2, size);
 
     // Dimension line, in pieces to draw.
     let mut lines: Vec<(Point, Point)> = Vec::new();
@@ -308,6 +305,7 @@ pub(super) fn build(dim: &Dimension) -> Option<Built> {
     Some(Built {
         pieces: out.pieces,
         text_centre: centre,
+        text_lift: lift,
     })
 }
 
@@ -413,6 +411,24 @@ mod tests {
         assert_eq!(d.text_centre(), Some(p(30.0, 20.0)));
     }
 
+    /// AutoCAD keeps moved text as a point of the dimension line and draws
+    /// the words above it.
+    #[test]
+    fn text_moved_along_the_line_stands_over_it() {
+        let d = Dimension::aligned(p(0.0, 0.0), p(100.0, 0.0), p(0.0, 10.0), &style());
+        let home = d.text_centre().unwrap();
+        assert_eq!(d.text_anchor(), Some(home), "text at home keeps its middle");
+        let moved = d.with_text_anchor(p(80.0, 10.0));
+        let centre = moved.text_centre().unwrap();
+        assert!((centre.x - 80.0).abs() < 1e-9 && (centre.y - home.y).abs() < 1e-9);
+        let back = moved.text_anchor().unwrap();
+        assert!((back.x - 80.0).abs() < 1e-9 && (back.y - 10.0).abs() < 1e-9);
+        let mut on_line = moved;
+        on_line.style.text_above = 0;
+        let on_line = on_line.with_text_anchor(p(80.0, 10.0));
+        assert_eq!(on_line.text_centre(), Some(p(80.0, 10.0)));
+    }
+
     #[test]
     fn coincident_points_make_no_aligned_dimension() {
         let d = Dimension::aligned(p(1.0, 1.0), p(1.0, 1.0), p(0.0, 5.0), &style());
@@ -459,6 +475,18 @@ mod tests {
         let d = Dimension::aligned(p(0.0, 0.0), p(10.0, 0.0), p(0.0, 5.0), &mixed);
         let plain = Dimension::aligned(p(0.0, 0.0), p(10.0, 0.0), p(0.0, 5.0), &style());
         assert!(d.picture().len() < plain.picture().len());
+        // The other way round, the second one keeps its size.
+        let second = DimStyle {
+            arrow: crate::dimension::Arrow::None,
+            arrow2: Some(crate::dimension::Arrow::Closed),
+            ..style()
+        };
+        let d = Dimension::aligned(p(0.0, 0.0), p(40.0, 0.0), p(0.0, 5.0), &second);
+        let length = d.picture().into_iter().find_map(|e| match e {
+            Entity::Polyline { points, .. } => Some(dist(points[0], points[1])),
+            _ => None,
+        });
+        assert!((length.unwrap() - second.arrow_size).abs() < 1e-9);
     }
 
     #[test]

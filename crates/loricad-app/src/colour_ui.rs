@@ -3,7 +3,7 @@
 //! ones used lately and "Select Colors..."), and the Select Color dialog with
 //! its Index Color and True Color tabs.
 
-mod names;
+pub(crate) mod names;
 mod select_color;
 
 use eframe::egui::{

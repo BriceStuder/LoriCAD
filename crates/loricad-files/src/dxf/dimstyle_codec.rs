@@ -2,13 +2,16 @@
 //! DIMSTYLE table record carries them, and a dimension carries the ones it
 //! overrides as `ACAD`/`DSTYLE` extended data. Only the variables
 //! `DimStyle` keeps are here; the rest of a record is AutoCAD's defaults on
-//! the way out and ignored on the way in.
+//! the way out and ignored on the way in. The arrowheads and the text style,
+//! which are handles, are the readers' (`dimstyle_import`) and the writer's
+//! (`write2000/arrows.rs`, `write2000/dimension.rs`).
 
-use loricad_core::{AngleFormat, Arrow, DimStyle, LengthFormat};
+use loricad_core::aci::{aci_rgb, nearest_aci};
+use loricad_core::{AngleFormat, Arrow, Color, DimStyle, Document, LengthFormat};
 
 /// A variable's value as it is written.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Value {
+pub(crate) enum Value {
     Real(f64),
     Int(i64),
     Text(String),
@@ -58,21 +61,6 @@ macro_rules! entries {
 entries! {
     3 => |d| Value::Text(d.post.clone()), |s, v| if let Value::Text(t) = v { s.post = t.clone() };
     4 => |d| Value::Text(d.alt_post.clone()), |s, v| if let Value::Text(t) = v { s.alt_post = t.clone() };
-    5 => |d| Value::Text(
-        match d.arrow {
-            Arrow::Open => "_OPEN",
-            Arrow::None => "_NONE",
-            _ => "",
-        }
-        .to_owned()
-    ), |s, v| if let Value::Text(t) = v {
-        match t.to_uppercase().as_str() {
-            "_OPEN" => s.arrow = Arrow::Open,
-            "_NONE" => s.arrow = Arrow::None,
-            "_ARCHTICK" | "_OBLIQUE" => s.arrow = Arrow::Tick,
-            _ => {}
-        }
-    };
     40 => |d| Value::Real(d.scale), |s, v| if let Some(r) = real(v) { s.scale = r };
     41 => |d| Value::Real(d.arrow_size), |s, v| if let Some(r) = real(v) { s.arrow_size = r };
     42 => |d| Value::Real(d.ext_offset), |s, v| if let Some(r) = real(v) { s.ext_offset = r };
@@ -88,7 +76,9 @@ entries! {
     90 => |d| Value::Int(i64::from(d.arc_symbol)), |s, v| if let Some(i) = int(v) { s.arc_symbol = i.clamp(0, 2) as u8 };
     140 => |d| Value::Real(d.text_height), |s, v| if let Some(r) = real(v) { s.text_height = r };
     141 => |d| Value::Real(d.centre_mark), |s, v| if let Some(r) = real(v) { s.centre_mark = r };
-    142 => |d| Value::Real(if d.arrow == Arrow::Tick { d.arrow_size } else { 0.0 }),
+    // Read only. Ticks are written as their block, as AutoCAD does: it does
+    // not draw a size of them on an angular dimension.
+    142 => |_d| Value::Real(0.0),
         |s, v| if let Some(r) = real(v) { if r > 0.0 { s.arrow = Arrow::Tick; s.arrow_size = r } };
     144 => |d| Value::Real(d.linear_factor), |s, v| if let Some(r) = real(v) { s.linear_factor = r };
     // A gap below zero is how AutoCAD says "box the text".
@@ -101,7 +91,17 @@ entries! {
         |s, v| if let Some(r) = real(v) { s.tol_minus = r };
     49 => |d| Value::Real(d.ext_fixed.unwrap_or(0.0)),
         |s, v| if let Some(r) = real(v) { if r > 0.0 { s.ext_fixed = Some(r) } };
-    69 => |d| flag(d.text_fill), |s, v| if let Some(i) = int(v) { s.text_fill = i != 0 };
+    69 => |d| Value::Int(match (d.text_fill, d.text_fill_color) { (false, _) => 0, (_, None) => 1, _ => 2 }),
+        |s, v| if let Some(i) = int(v) {
+            s.text_fill = i != 0;
+            s.text_fill_color = (i == 2).then(|| s.text_fill_color.unwrap_or(Color::Foreground));
+        };
+    // `DIMTFILLCLR`, after 69. A table record's flags are under 70 too, before
+    // it, when there is no colour to change.
+    70 => |d| Value::Int(d.text_fill_color.map_or(0, color_index)),
+        |s, v| if let (Some(_), Some(i)) = (s.text_fill_color, int(v)) {
+            s.text_fill_color = Some(index_color(i));
+        };
     71 => |d| flag(matches!(d.tol_mode, 1 | 2)),
         |s, v| if let Some(i) = int(v) {
             if i != 0 { if s.tol_mode != 3 { s.tol_mode = 2 } }
@@ -131,21 +131,48 @@ entries! {
     280 => |d| Value::Int(i64::from(d.text_just)), |s, v| if let Some(i) = int(v) { s.text_just = i.clamp(0, 4) as u8 };
     281 => |d| flag(d.suppress_line[0]), |s, v| if let Some(i) = int(v) { s.suppress_line[0] = i != 0 };
     282 => |d| flag(d.suppress_line[1]), |s, v| if let Some(i) = int(v) { s.suppress_line[1] = i != 0 };
+    283 => |d| Value::Int(i64::from(d.tol_just)), |s, v| if let Some(i) = int(v) { s.tol_just = i.clamp(0, 2) as u8 };
     289 => |d| Value::Int(i64::from(d.fit)), |s, v| if let Some(i) = int(v) { s.fit = i.clamp(0, 3) as u8 };
 }
 
-/// The arrowhead name (code 5) is only read: in a file after R12 AutoCAD
-/// keeps arrowheads as block handles, and a name under code 5 would be
-/// taken for a handle.
-fn written(entry: &&Entry) -> bool {
-    entry.code != 5
+fn color_index(color: Color) -> i64 {
+    match color {
+        Color::Foreground => 7,
+        Color::Rgb(r, g, b) => i64::from(nearest_aci((r, g, b))),
+    }
+}
+
+/// ByLayer and ByBlock, which a mask cannot be here, come in as the
+/// foreground.
+fn index_color(index: i64) -> Color {
+    match u8::try_from(index) {
+        Ok(0 | 7) | Err(_) => Color::Foreground,
+        Ok(i) => {
+            let (r, g, b) = aci_rgb(i);
+            Color::Rgb(r, g, b)
+        }
+    }
+}
+
+/// A fill colour (70) is written only when there is one, as the table
+/// record's flags have the same code.
+fn written(entry: &&Entry, style: &DimStyle) -> bool {
+    match entry.code {
+        70 => style.text_fill_color.is_some(),
+        _ => true,
+    }
+}
+
+/// Whether the two arrowheads differ (`DIMSAH`).
+pub(super) fn separate_arrows(style: &DimStyle) -> bool {
+    style.arrow2.is_some_and(|second| second != style.arrow)
 }
 
 /// Every variable of `style` as (group code, value).
 pub(super) fn codes(style: &DimStyle) -> Vec<(i32, Value)> {
     ENTRIES
         .iter()
-        .filter(written)
+        .filter(|e| written(e, style))
         .map(|e| (e.code, (e.get)(style)))
         .collect()
 }
@@ -155,7 +182,7 @@ pub(super) fn codes(style: &DimStyle) -> Vec<(i32, Value)> {
 pub(super) fn differences(style: &DimStyle, base: &DimStyle) -> Vec<(i32, Value)> {
     ENTRIES
         .iter()
-        .filter(written)
+        .filter(|e| written(e, style))
         .filter_map(|e| {
             let (mine, theirs) = ((e.get)(style), (e.get)(base));
             (mine != theirs).then_some((e.code, mine))
@@ -165,7 +192,7 @@ pub(super) fn differences(style: &DimStyle, base: &DimStyle) -> Vec<(i32, Value)
 
 /// Put a value read under `code` into `style`; false for a code that is not
 /// one of the variables kept.
-pub(super) fn apply(style: &mut DimStyle, code: i32, value: &Value) -> bool {
+pub(crate) fn apply(style: &mut DimStyle, code: i32, value: &Value) -> bool {
     match ENTRIES.iter().find(|e| e.code == code) {
         Some(entry) => {
             (entry.set)(style, value);
@@ -177,10 +204,32 @@ pub(super) fn apply(style: &mut DimStyle, code: i32, value: &Value) -> bool {
 
 /// Settle what depends on several variables after they are all set: a
 /// tolerance with equal plus and minus is a symmetrical one.
-pub(super) fn finish(style: &mut DimStyle) {
+pub(crate) fn finish(style: &mut DimStyle) {
     if style.tol_mode == 2 && (style.tol_plus - style.tol_minus).abs() < 1e-12 {
         style.tol_mode = 1;
     }
+}
+
+/// Put a file's dimension style table in the drawing, `Standard` first and
+/// current (one is added when the file has none). An empty table leaves the
+/// drawing's own.
+pub(crate) fn install(document: &mut Document, mut table: Vec<DimStyle>) {
+    if table.is_empty() {
+        return;
+    }
+    match table
+        .iter()
+        .position(|s| s.name.eq_ignore_ascii_case("Standard"))
+    {
+        Some(0) => {}
+        Some(i) => {
+            let standard = table.remove(i);
+            table.insert(0, standard);
+        }
+        None => table.insert(0, DimStyle::default()),
+    }
+    let current = table[0].clone();
+    document.set_dim_styles(table, current);
 }
 
 /// The text of a variable as a group value.
@@ -209,7 +258,6 @@ mod tests {
     fn custom() -> DimStyle {
         DimStyle {
             scale: 2.0,
-            arrow: Arrow::Tick,
             arrow_size: 1.5,
             text_height: 3.5,
             text_gap: 0.9,
@@ -233,12 +281,14 @@ mod tests {
             tol_minus: 0.05,
             tol_scale: 0.7,
             tol_precision: 3,
+            tol_just: 2,
             alt_on: true,
             alt_factor: 2.0,
             alt_precision: 1,
             alt_post: "in".to_owned(),
             text_frame: true,
             text_fill: true,
+            text_fill_color: Some(Color::Rgb(255, 255, 0)),
             ext_fixed: Some(1.5),
             linear_factor: 25.4,
             round_to: 0.5,
@@ -274,6 +324,14 @@ mod tests {
     }
 
     #[test]
+    fn a_tick_size_is_read_and_never_written() {
+        let mut ticks = DimStyle::default();
+        apply(&mut ticks, 142, &Value::Real(1.5));
+        assert_eq!((ticks.arrow, ticks.arrow_size), (Arrow::Tick, 1.5));
+        assert!(codes(&ticks).contains(&(142, Value::Real(0.0))));
+    }
+
+    #[test]
     fn only_the_differences_are_listed() {
         let base = DimStyle::default();
         assert!(differences(&base, &base).is_empty());
@@ -283,10 +341,22 @@ mod tests {
     }
 
     #[test]
-    fn open_arrows_and_unknown_codes() {
+    fn a_table_records_flags_are_not_a_fill_colour() {
         let mut s = DimStyle::default();
-        assert!(apply(&mut s, 5, &Value::Text("_OPEN".to_owned())));
-        assert_eq!(s.arrow, Arrow::Open);
+        for (code, value) in [(70, 64), (69, 1)] {
+            apply(&mut s, code, &Value::Int(value));
+        }
+        assert_eq!((s.text_fill, s.text_fill_color), (true, None));
+        assert!(codes(&s).iter().all(|(code, _)| *code != 70));
+        for (code, value) in [(70, 0), (69, 2), (70, 2)] {
+            apply(&mut s, code, &Value::Int(value));
+        }
+        assert_eq!(s.text_fill_color, Some(Color::Rgb(255, 255, 0)));
+    }
+
+    #[test]
+    fn unknown_codes_and_wrong_kinds_change_nothing() {
+        let mut s = DimStyle::default();
         assert!(!apply(&mut s, 9999, &Value::Int(1)));
         // A wrong kind of value changes nothing.
         let before = s.clone();

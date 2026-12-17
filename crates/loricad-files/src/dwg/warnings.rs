@@ -18,10 +18,6 @@ fn skipped(why: &Skipped, count: u64) -> Option<String> {
             plural(count, "object")
         ),
         Skipped::Invisible => format!("Skipped {} marked invisible.", plural(count, "object")),
-        Skipped::PaperSpace => format!(
-            "Skipped {} in paper space (layouts are not imported yet).",
-            plural(count, "object")
-        ),
         Skipped::InvalidGeometry => {
             format!("Skipped {} with damaged geometry.", plural(count, "object"))
         }
@@ -52,8 +48,18 @@ pub(super) struct Notes {
     /// Text whose values make none.
     pub bad_text: usize,
     pub bad_hatches: usize,
+    /// Dimensions whose points measure nothing.
+    pub bad_dimensions: usize,
     /// Circles, arcs and ellipses whose plane is seen edge-on from above.
     pub edge_on: usize,
+    /// Viewports that do not look straight down on the model.
+    pub bad_views: usize,
+    /// Viewports whose outline could not be used.
+    pub unclipped: usize,
+    /// Viewports whose own coordinate system was 3D or mirrored.
+    pub tilted_ccs: usize,
+    /// Tabs whose plot settings were not all usable.
+    pub bad_plot_settings: usize,
 }
 
 impl Notes {
@@ -64,6 +70,8 @@ impl Notes {
             Refused::FitSpline => self.fit_splines += 1,
             Refused::Text => self.bad_text += 1,
             Refused::Hatch => self.bad_hatches += 1,
+            Refused::Dimension => self.bad_dimensions += 1,
+            Refused::View => self.bad_views += 1,
             Refused::EdgeOn => self.edge_on += 1,
         }
     }
@@ -95,6 +103,10 @@ fn degraded(how: Degradation, count: u64) -> String {
         Degradation::TextCodePageGuessed => "The drawing's text is in a code page that is not read yet: \
             letters other than plain ASCII (accents, other alphabets) may be wrong."
             .to_owned(),
+        Degradation::DimensionOverridesLost => format!(
+            "The settings changed on {} alone could not be read; only those of the dimension style were kept.",
+            plural(count, "dimension")
+        ),
     }
 }
 
@@ -152,6 +164,14 @@ pub(super) fn conversion_words(notes: &Notes) -> Vec<String> {
     }
     out.extend(notes.linetypes.warnings());
     out.extend(notes.blocks.iter().cloned());
+    out.extend(crate::dxf::ccs::warning(notes.tilted_ccs));
+    out.extend(crate::layout_import::viewport_warnings(
+        notes.bad_views,
+        notes.unclipped,
+    ));
+    out.extend(crate::layout_import::plot_settings_warning(
+        notes.bad_plot_settings,
+    ));
     if notes.bad_ellipses > 0 {
         out.push(format!(
             "Skipped {} whose values make no ellipse.",
@@ -174,6 +194,12 @@ pub(super) fn conversion_words(notes: &Notes) -> Vec<String> {
         out.push(format!(
             "Skipped {} with invalid hatch geometry or pattern data.",
             plural(notes.bad_hatches as u64, "hatch object")
+        ));
+    }
+    if notes.bad_dimensions > 0 {
+        out.push(format!(
+            "Skipped {} whose points measure nothing.",
+            plural(notes.bad_dimensions as u64, "dimension")
         ));
     }
     if notes.bad_text > 0 {
@@ -200,7 +226,6 @@ mod tests {
         let mut r = ImportReport::new(DwgVersion::R2013);
         r.skipped.insert(Skipped::Unsupported("TEXT".into()), 3);
         r.skipped.insert(Skipped::Unsupported("INSERT".into()), 1);
-        r.skipped.insert(Skipped::PaperSpace, 2);
         r.skipped.insert(Skipped::NonPlanar, 1);
         r.degraded.insert(Degradation::ElevationFlattened, 4);
         r
@@ -214,7 +239,6 @@ mod tests {
             [
                 "Skipped 4 objects that this version cannot import yet: 1 INSERT, 3 TEXT.",
                 "Skipped 1 object lying in a tilted plane or at more than one height.",
-                "Skipped 2 objects in paper space (layouts are not imported yet).",
                 "Flattened 4 objects that sat above, below or tilted off the drawing plane.",
             ]
         );

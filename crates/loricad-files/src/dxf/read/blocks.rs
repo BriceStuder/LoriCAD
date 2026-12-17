@@ -4,8 +4,8 @@
 //! them) and built by `block_import`. Anonymous blocks (`*U`, the stored
 //! form of a modified dynamic block) become ordinary blocks, but only those an
 //! INSERT places: the pictures of dimensions and hatches are never inserted
-//! and stay out of the table. External references and the spaces' own blocks
-//! are not definitions here.
+//! and stay out of the table (`placed`). External references and the spaces'
+//! own blocks are not definitions here.
 
 use std::collections::{HashMap, HashSet};
 
@@ -14,6 +14,7 @@ use loricad_core::{Entity, Point};
 
 mod dimension_arrows;
 mod dynamic_import;
+mod placed;
 
 use self::dynamic_import::Plan;
 use super::layouts::Spaces;
@@ -99,15 +100,6 @@ impl BlockReading {
     }
 }
 
-/// The lower-cased names of the blocks any INSERT in the file places.
-fn inserted_names(records: &[Record]) -> HashSet<String> {
-    records
-        .iter()
-        .filter(|r| r.name == "INSERT")
-        .map(|r| decode(r.text(2).unwrap_or("")).to_lowercase())
-        .collect()
-}
-
 /// Whether a block is one of the spaces' own (`*Model_Space`, R12's
 /// `$MODEL_SPACE`, a layout's sheet).
 fn is_space(name: &str, spaces: &Spaces) -> bool {
@@ -124,6 +116,7 @@ impl Importer {
     /// its SECTION record, and builds them into the block table.
     pub(super) fn read_blocks(&mut self, records: &[Record], spaces: &Spaces) {
         let arrows = dimension_arrows::only_for_dimensions(records);
+        let inserted = placed::inserted_names(records);
         let mut pending: Vec<(PendingBlock<String>, bool)> = Vec::new();
         let mut current: Option<(PendingBlock<String>, bool)> = None;
         let mut open: Option<(&Record, Vec<Vertex>)> = None;
@@ -135,7 +128,10 @@ impl Importer {
                     let flags = record.int(70).unwrap_or(0);
                     let key = name.to_lowercase();
                     current = None;
-                    if is_space(&name, spaces) || arrows.contains(&key) {
+                    if is_space(&name, spaces)
+                        || arrows.contains(&key)
+                        || placed::is_unplaced_picture(&key, &inserted)
+                    {
                         continue;
                     } else if flags & (4 | 8) != 0 {
                         self.blocks.xrefs.push(PendingXref {
@@ -185,7 +181,7 @@ impl Importer {
             }
         }
         self.blocks.collecting = None;
-        let mut pending = self.keep_inserted(pending, records);
+        let mut pending = self.keep_inserted(pending, records, &inserted);
         let empty: Vec<PendingBlock<String>> = self
             .blocks
             .xrefs
@@ -304,8 +300,8 @@ impl Importer {
         &mut self,
         blocks: Vec<(PendingBlock<String>, bool)>,
         records: &[Record],
+        inserted: &HashSet<String>,
     ) -> Vec<PendingBlock<String>> {
-        let inserted = inserted_names(records);
         let mut taken: HashSet<String> = blocks
             .iter()
             .filter(|(_, anonymous)| !anonymous)

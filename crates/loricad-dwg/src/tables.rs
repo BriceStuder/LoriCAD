@@ -41,7 +41,7 @@ pub(crate) fn skip_record_flags(s: &mut ObjectStreams<'_>) -> Result<(), DwgErro
     Ok(())
 }
 
-fn next_handle(
+pub(crate) fn next_handle(
     s: &mut ObjectStreams<'_>,
     base: DwgHandle,
     limits: &DwgLimits,

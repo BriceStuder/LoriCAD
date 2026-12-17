@@ -6,7 +6,7 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 use super::fit::fit;
 use super::font;
 use super::sketch::{along, beside_line, direction, dist, readable, sub, Sketch};
-use super::{Arrow, Built, DimKind, Dimension};
+use super::{Built, DimKind, Dimension};
 use crate::Point;
 
 /// The arc-length symbol is not in the bundled font, so it is drawn: a
@@ -138,11 +138,7 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
         words: (contents, below),
     } = layout;
     let s = dim.style.resolved();
-    let size = if s.arrow == Arrow::None {
-        0.0
-    } else {
-        s.arrow_size
-    };
+    let size = s.arrow_room();
     let ra = if on_arc > 1e-12 {
         on_arc
     } else {
@@ -202,6 +198,16 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     };
     let centre = dim.text_pos.unwrap_or(default_centre);
 
+    // Text the user moved stands over the arc where it was put.
+    let text_lift = if s.text_above == 0 || below.is_some() {
+        (0.0, 0.0)
+    } else {
+        let rise = g + font::contents_height(&contents, h) / 2.0;
+        let rise = if s.text_above == 4 { -rise } else { rise };
+        let up = direction(text_angle + FRAC_PI_2);
+        (up.0 * rise, up.1 * rise)
+    };
+
     let mut out = Sketch::default();
     // Extension lines run along the radius through each end.
     for (i, (r, angle)) in [(ends[0], a1), (ends[1], a2)].into_iter().enumerate() {
@@ -223,14 +229,14 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     };
     let tangent_start = (-a1.sin(), a1.cos());
     let tangent_end = (-a2.sin(), a2.cos());
-    let second = s.arrow2.unwrap_or(s.arrow);
+    let [first, second] = s.arrows();
     let tip1 = along(c, direction(a1), ra);
     let tip2 = along(c, direction(a2), ra);
     if arrows_in {
-        out.arrow(s.arrow, tip1, tangent_start, size);
+        out.arrow(first, tip1, tangent_start, size);
         out.arrow(second, tip2, (-tangent_end.0, -tangent_end.1), size);
     } else {
-        out.arrow(s.arrow, tip1, (-tangent_start.0, -tangent_start.1), size);
+        out.arrow(first, tip1, (-tangent_start.0, -tangent_start.1), size);
         out.arrow(second, tip2, tangent_end, size);
         let stub = 2.0 * size / ra;
         out.arc(c, ra, a1 - stub, a1);
@@ -293,6 +299,7 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     Some(Built {
         pieces: out.pieces,
         text_centre: centre,
+        text_lift,
     })
 }
 

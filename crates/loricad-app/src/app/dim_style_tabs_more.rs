@@ -2,12 +2,16 @@
 
 use eframe::egui;
 use loricad_core::units::MAX_PRECISION;
-use loricad_core::Units;
+use loricad_core::{DimStyle, Units};
 use loricad_ui::{key, widgets, Theme};
 use rust_i18n::t;
 
 use super::{choice, radios, row, FIELD_WIDTH};
+use crate::colour_ui::{self, Pick};
 use crate::dim_style_draft::Draft;
+use crate::dim_vars_extra::{fill_mode, set_fill_mode};
+
+const FILLS: [&str; 3] = [key!("None"), key!("Window colour"), key!("Other colour")];
 
 /// `DIMATFIT` values in the order AutoCAD lists the choices.
 const FIT_ORDER: [u8; 4] = [3, 1, 2, 0];
@@ -137,9 +141,43 @@ pub(in crate::app) fn tolerances(ui: &mut egui::Ui, theme: &Theme, draft: &mut D
                     s.tol_scale = 1.0;
                 }
             });
+            // A symmetrical tolerance is not stacked.
+            ui.add_enabled_ui(s.tol_mode != 1, |ui| {
+                const PLACES: [&str; 3] = [key!("Bottom"), key!("Middle"), key!("Top")];
+                let mut place = usize::from(s.tol_just);
+                row(ui, theme, key!("Vertical position:"), |ui| {
+                    choice(ui, theme, "dim_tol_just", &PLACES, &mut place)
+                });
+                s.tol_just = place.min(2) as u8;
+            });
         });
         if s.tol_mode == 1 {
             s.tol_minus = s.tol_plus;
         }
     });
+}
+
+/// What is behind the text: nothing, the window's colour or one of its own.
+pub(super) fn text_fill(ui: &mut egui::Ui, theme: &Theme, s: &mut DimStyle) {
+    let before = usize::from(fill_mode(s));
+    let mut fill = before;
+    row(ui, theme, key!("Fill:"), |ui| {
+        choice(ui, theme, "dim_text_fill", &FILLS, &mut fill)
+    });
+    if fill != before {
+        set_fill_mode(s, fill as u8);
+    }
+    if let Some(color) = &mut s.text_fill_color {
+        row(ui, theme, key!("Fill colour:"), |ui| {
+            let (id, size) = (
+                ui.scope_id().with("dim_fill"),
+                egui::vec2(FIELD_WIDTH, 22.0),
+            );
+            let name = colour_ui::name(*color);
+            let picked = colour_ui::field(ui, theme, id, size, Some(*color), &name, false);
+            if let Some(Pick::Color(new)) = picked {
+                *color = new;
+            }
+        });
+    }
 }

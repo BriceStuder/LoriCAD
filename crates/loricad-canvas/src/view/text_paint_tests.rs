@@ -3,10 +3,13 @@
 use std::collections::HashSet;
 
 use egui::epaint::Primitive;
-use egui::{Color32, Context, LayerId, Pos2, RawInput, Rect, Vec2};
-use loricad_core::{MText, Point, TextStyle, TextStyleId};
+use egui::{Color32, Context, LayerId, Pos2, RawInput, Rect, Stroke, Vec2};
+use loricad_core::mtext::{BackgroundFill, MTextBackground};
+use loricad_core::{Color, Document, Entity, MText, Point, TextStyle, TextStyleId};
 
+use super::text_mask::paint_mask;
 use super::text_paint::paint_text;
+use super::View;
 use crate::camera::Camera;
 
 /// Vertices submitted for `text` through `camera` into `rect`, as the exact
@@ -103,4 +106,80 @@ fn what_reaches_the_screen_is_painted_exactly_as_without_the_shortcut() {
         })
         .count();
     assert_eq!(missing, 0);
+}
+
+/// A block reference under the pointer keeps the masks of what it holds.
+#[test]
+fn a_highlighted_piece_keeps_its_mask() {
+    let style = loricad_core::DimStyle {
+        text_fill: true,
+        ..loricad_core::DimStyle::default()
+    };
+    let (a, b) = (Point::new(-40.0, 0.0), Point::new(40.0, 0.0));
+    let dimension = loricad_core::Dimension::aligned(a, b, Point::new(0.0, 20.0), &style);
+    let mut text = MText::new(Point::new(0.0, 0.0), 10.0, "135", TextStyleId::STANDARD);
+    text.background = Some(MTextBackground {
+        fill: BackgroundFill::Window,
+        scale: 1.5,
+    });
+    let mut document = Document::default();
+    document.add(Entity::Dimension(Box::new(dimension)));
+    document.add(Entity::MText(Box::new(text)));
+    let view = View::default();
+    let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 400.0));
+    let stroke = Stroke::new(1.0, Color32::RED);
+    for piece in document.objects() {
+        for (grounds, masks) in [(Some((Color32::BLUE, Color32::WHITE)), 1), (None, 0)] {
+            let ctx = Context::default();
+            let mut out = ctx.run_pass(RawInput::default(), |ctx| {
+                let painter = ctx.layer_painter(LayerId::background());
+                view.stroke_piece(&painter, rect, &document, piece, stroke, grounds);
+            });
+            out.textures_delta.clear();
+            let painted = out
+                .shapes
+                .iter()
+                .filter(|s| matches!(&s.shape, egui::Shape::Path(p) if p.fill == Color32::BLUE));
+            assert_eq!(painted.count(), masks);
+        }
+    }
+}
+
+/// The mask behind a text reaches past it and is in its own colour.
+#[test]
+fn a_mask_is_painted_behind_the_text_in_its_colour() {
+    let mut text = MText::new(Point::new(0.0, 0.0), 10.0, "135", TextStyleId::STANDARD);
+    let layout = text.layout(&TextStyle::standard());
+    assert_eq!(text.mask(&layout), None);
+    let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 400.0));
+    let camera = Camera {
+        center: Point::new(0.0, 0.0),
+        zoom: 2.0,
+        twist: 0.0,
+    };
+    let yellow = Color::Rgb(255, 255, 0);
+    for (fill, wanted) in [
+        (BackgroundFill::Window, Color32::BLUE),
+        (
+            BackgroundFill::Color(yellow),
+            Color32::from_rgb(255, 255, 0),
+        ),
+    ] {
+        text.background = Some(MTextBackground { fill, scale: 1.5 });
+        let (corners, _) = text.mask(&layout).unwrap();
+        assert!((corners[0].x + 5.0).abs() < 1e-9 && (corners[0].y - 5.0).abs() < 1e-9);
+        assert!((corners[1].x - layout.frame_width - 5.0).abs() < 1e-9);
+        let ctx = Context::default();
+        let mut out = ctx.run_pass(RawInput::default(), |ctx| {
+            let painter = ctx.layer_painter(LayerId::background());
+            let grounds = (Color32::BLUE, Color32::WHITE);
+            paint_mask(&painter, &camera, rect, &text, &layout, grounds);
+        });
+        out.textures_delta.clear();
+        let painted = out.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Path(p) => Some(p.fill),
+            _ => None,
+        });
+        assert_eq!(painted, Some(wanted));
+    }
 }

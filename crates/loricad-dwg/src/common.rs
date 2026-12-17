@@ -9,6 +9,7 @@
 //! match the one the object map gave it.
 
 use crate::bit::BitReader;
+use crate::eed::EedBlock;
 use crate::error::{DwgError, DwgErrorKind};
 use crate::handles::DwgHandle;
 use crate::limits::DwgLimits;
@@ -58,8 +59,8 @@ pub(crate) struct EntityData {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct CommonData {
     pub handle: DwgHandle,
-    /// The application handle of each block of extended entity data.
-    pub eed_apps: Vec<DwgHandle>,
+    /// Where each application's extended entity data is.
+    pub eed: Vec<EedBlock>,
     pub graphic_bytes: u64,
     /// Before R2000, where the handle stream begins, in bits from the start
     /// of the body; it is stored among these fields.
@@ -249,14 +250,16 @@ pub(crate) fn read_common_data(
     limits: &DwgLimits,
 ) -> Result<CommonData, DwgError> {
     let handle = DwgHandle(data.handle(limits.max_handle_bytes)?.value);
-    let mut eed_apps = Vec::new();
+    let mut eed = Vec::new();
     loop {
         let size = u64::from(data.bs()?);
         if size == 0 {
             break;
         }
-        eed_apps.push(DwgHandle(data.handle(limits.max_handle_bytes)?.value));
-        data.skip(size * 8)?;
+        let app = DwgHandle(data.handle(limits.max_handle_bytes)?.value);
+        let (start, bits) = (data.position(), size * 8);
+        data.skip(bits)?;
+        eed.push(EedBlock { app, start, bits });
     }
     let mut graphic_bytes = 0;
     if is_entity && data.bit()? {
@@ -286,7 +289,7 @@ pub(crate) fn read_common_data(
     };
     Ok(CommonData {
         handle,
-        eed_apps,
+        eed,
         graphic_bytes,
         handles_start,
         reactor_count,
@@ -406,7 +409,7 @@ mod tests {
     fn a_named_plot_style_handle_comes_before_the_objects_own() {
         let common = CommonData {
             handle: DwgHandle(0x40),
-            eed_apps: Vec::new(),
+            eed: Vec::new(),
             graphic_bytes: 0,
             handles_start: None,
             reactor_count: 0,

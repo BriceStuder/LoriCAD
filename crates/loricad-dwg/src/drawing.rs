@@ -70,6 +70,10 @@ pub struct DwgEntity {
 mod attributes;
 /// Block-table records (named blocks and external references).
 mod defs;
+/// The layer table as the importer wants it.
+mod layers;
+/// The tabs, each with its sheet.
+mod layouts;
 use attributes::attributes;
 pub(crate) use attributes::table_color;
 pub use defs::{DwgBlock, DwgXref};
@@ -84,12 +88,16 @@ pub struct Drawing {
     pub linetypes: Vec<DwgLinetypeDef>,
     /// The entities of model space, in drawing order.
     pub entities: Vec<DwgEntity>,
+    /// The Model tab, then the layouts in the order of their tabs.
+    pub layouts: Vec<crate::DwgLayout>,
     /// The named blocks, in the order they were made.
     pub blocks: Vec<DwgBlock>,
     /// The external references, in block-table order.
     pub xrefs: Vec<DwgXref>,
     /// The text styles, in handle order (the order they were made).
     pub text_styles: Vec<DwgTextStyle>,
+    /// The dimension styles, in handle order (the order they were made).
+    pub dim_styles: Vec<crate::DwgDimStyle>,
     pub groups: Vec<crate::DwgGroup>,
     pub report: ImportReport,
 }
@@ -100,7 +108,10 @@ fn decode(
     pass: &mut Pass,
     header: &DwgHeader,
 ) -> Result<(), DwgError> {
-    if v.common.is_some() && v.refs.is_some() && crate::groups::visit(v, limits, header, pass) {
+    let whole = v.common.is_some() && v.refs.is_some();
+    if whole
+        && (crate::groups::visit(v, limits, header, pass) || crate::layout::store(v, limits, pass))
+    {
         return Ok(());
     }
     let (Some(common), Some(refs)) = (&v.common, &v.refs) else {
@@ -119,6 +130,11 @@ fn decode(
         return Ok(());
     };
     let s = &mut *v.streams;
+    if crate::dimension::store(s, v.handle, kind, (common, refs), limits, pass)
+        || crate::viewport::store(s, kind, (common, refs), limits, pass)
+    {
+        return Ok(());
+    }
     let stored = match kind {
         FixedType::Layer => {
             let layer = tables::read_layer(s, v.handle, limits)?;
@@ -133,6 +149,14 @@ fn decode(
         FixedType::BlockHeader => {
             pass.blocks
                 .insert(v.handle, tables::read_block_header(s, v.handle, limits)?);
+            return Ok(());
+        }
+        FixedType::Dimstyle => {
+            crate::dimstyle::store(s, v.handle, limits, pass);
+            return Ok(());
+        }
+        FixedType::Appid => {
+            crate::dim_override::store_app(s, v.handle, limits, pass);
             return Ok(());
         }
         FixedType::Style => {
@@ -251,6 +275,8 @@ fn shape_of(record: &Record, pass: &Pass, report: &mut ImportReport) -> Result<S
         Stored::Attrib(_) => Err(Skipped::Unsupported("ATTRIB".into())),
         Stored::Attdef(d) => attrib::definition(d, report),
         Stored::MText(d) => text::mtext(d, report),
+        Stored::Dimension(d) => crate::dimension::dimension(d, pass, report),
+        Stored::Viewport(d) => crate::viewport::viewport(d, pass),
         Stored::Insert(d) => match d.block.and_then(|h| Some((h, pass.blocks.get(&h)?))) {
             Some((h, b)) if anonymous::is_importable(b) => {
                 let mut shape = shapes::insert(d, h, report)?;
@@ -340,7 +366,7 @@ fn entities_of(
 
 impl Drawing {
     /// Reads the drawing in `bytes`: the layers and the supported entities of
-    /// model space. Everything else is counted in the report.
+    /// model space and of the layouts. Everything else is counted in the report.
     pub fn read(
         bytes: &[u8],
         limits: &DwgLimits,
@@ -366,27 +392,17 @@ impl Drawing {
             .ok_or_else(|| DwgError::new(DwgErrorKind::InvalidObject, DwgStage::Header))?;
 
         let entities = entities_of(&model.entities, &pass, &mut report)?;
+        let layouts = layouts::collect(&pass, model, db.header.paper_limits, &mut report)?;
         let mut blocks = Vec::new();
         let xrefs = defs::collect(&pass, &mut report);
         let roots = std::iter::once(&model.entities).chain(
             pass.blocks
                 .values()
-                .filter(|b| anonymous::is_importable(b) && !anonymous::is_anonymous(b))
+                .filter(|b| !anonymous::is_anonymous(b))
                 .map(|b| &b.entities),
         );
         let placed = anonymous::placed(&pass, roots);
         for (&block_handle, block) in &pass.blocks {
-            if Some(block_handle) == db.header.model_space {
-                continue;
-            }
-            if block.name.to_ascii_lowercase().starts_with("*paper_space") {
-                for handle in &block.entities {
-                    if pass.records.contains_key(handle) || pass.others.contains_key(handle) {
-                        report.skip(Skipped::PaperSpace);
-                    }
-                }
-                continue;
-            }
             if !anonymous::is_importable(block)
                 || (anonymous::is_anonymous(block) && !placed.contains(&block_handle))
             {
@@ -409,29 +425,11 @@ impl Drawing {
             });
         }
 
-        let layers = pass
-            .layers
-            .iter()
-            .map(|(&handle, l)| DwgLayer {
-                handle,
-                name: l.name.clone(),
-                frozen: l.frozen,
-                locked: l.locked,
-                on: l.on,
-                plot: l.plot,
-                color: table_color(&l.color),
-                linetype: l
-                    .linetype
-                    .and_then(|h| pass.linetypes.get(&h))
-                    .map(|l| l.name.clone()),
-                lineweight: match lineweight(l.lineweight) {
-                    DwgLineweight::ByLayer => DwgLineweight::Default,
-                    other => other,
-                },
-            })
-            .collect();
+        let layers = layers::layers(&pass);
         let linetypes = pass.linetypes.values().cloned().collect();
         let text_styles = pass.styles.values().cloned().collect();
+        let dim_styles = crate::dimstyle::finish(&pass.dim_styles, &pass.blocks);
+        crate::dimstyle::count_unread(&pass, &mut report);
         let groups = crate::groups::finish(pass);
         Ok(Drawing {
             version: db.version,
@@ -439,9 +437,11 @@ impl Drawing {
             layers,
             linetypes,
             entities,
+            layouts,
             blocks,
             xrefs,
             text_styles,
+            dim_styles,
             groups,
             report,
         })
@@ -467,7 +467,7 @@ mod tests {
         }
     }
 
-    fn pass() -> Pass {
+    pub(super) fn pass() -> Pass {
         let mut pass = Pass::default();
         let color = TableColor {
             index: 0,
@@ -491,7 +491,7 @@ mod tests {
         pass
     }
 
-    fn look() -> Look {
+    pub(super) fn look() -> Look {
         Look {
             layer: Some(LAYER),
             color_index: 256,
