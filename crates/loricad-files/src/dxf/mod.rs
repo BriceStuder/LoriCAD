@@ -7,7 +7,7 @@ mod attribute_numbering;
 pub(crate) mod block_file;
 mod blocks;
 mod caret;
-mod ccs;
+pub(crate) mod ccs;
 mod dimensions;
 pub(crate) mod dimstyle_codec;
 mod gradient_record;

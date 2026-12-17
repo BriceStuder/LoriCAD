@@ -262,16 +262,11 @@ impl Spaces {
             center: Point::new(number(10, 0.0), number(20, 0.0)),
             width,
             height,
-            // The view centre is relative to the target, in the view's own
-            // axes, which the twist turns.
-            view_center: {
-                let (s, c) = (-twist).sin_cos();
-                let (x, y) = (number(12, 0.0), number(22, 0.0));
-                Point::new(
-                    number(17, 0.0) + x * c - y * s,
-                    number(27, 0.0) + x * s + y * c,
-                )
-            },
+            view_center: layout_import::view_center(
+                Point::new(number(17, 0.0), number(27, 0.0)),
+                Point::new(number(12, 0.0), number(22, 0.0)),
+                twist,
+            ),
             scale: height / view_height,
             locked: flags & 0x4000 != 0,
             on: inactive::is_on(record),
@@ -342,18 +337,10 @@ impl Spaces {
         let mut warnings: Vec<String> = crate::dxf::ccs::warning(self.tilted_ccs)
             .into_iter()
             .collect();
-        if self.unsupported_views > 0 {
-            warnings.push(format!(
-                "Skipped {} that show a perspective or 3D view.",
-                loricad_core::plural(self.unsupported_views, "viewport")
-            ));
-        }
-        if self.clipped > 0 {
-            warnings.push(format!(
-                "{} with a non-rectangular outline came in as rectangles.",
-                loricad_core::plural(self.clipped, "viewport")
-            ));
-        }
+        warnings.extend(layout_import::viewport_warnings(
+            self.unsupported_views,
+            self.clipped,
+        ));
         warnings.extend(layout_import::plot_settings_warning(
             self.unsupported_plot_settings,
         ));

@@ -124,7 +124,7 @@ pub(super) fn apply_header<'a>(
 }
 
 /// What a reader says when it left tilted or mirrored systems out.
-pub(super) fn warning(count: usize) -> Option<String> {
+pub(crate) fn warning(count: usize) -> Option<String> {
     match count {
         0 => None,
         1 => Some("1 coordinate system (UCS) was 3D or mirrored and was read as World.".into()),

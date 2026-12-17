@@ -4,13 +4,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use loricad_core::{Document, LayerId, Layout, PlotSettings};
-use loricad_dwg::{DwgEntity, DwgHandle, DwgLayout, DwgPlotSettings};
+use loricad_dwg::{DwgEntity, DwgHandle, DwgLayout, DwgPlotSettings, Shape};
 
 use super::super::attribute;
 use super::super::dimstyle::DimStyles;
 use super::super::groups::MemberMap;
 use super::super::text::Styles;
 use super::super::warnings::Notes;
+use super::viewports::{self, Outlines};
 use super::{attributes, item_with};
 use crate::block_import::{ImportedBlocks, Item};
 use crate::layout_import::{self, sheet_size, Parsed, DEFAULT_SHEET};
@@ -34,15 +35,20 @@ impl Placer<'_> {
         document: &mut Document,
         notes: &mut Notes,
     ) -> Result<(), FileError> {
+        let mut outlines = Outlines::of(entities);
         for (n, e) in entities.iter().enumerate() {
             if n % 1024 == 0 && self.cancelled.load(Ordering::Relaxed) {
                 return Err(FileError::Cancelled);
             }
             let attrs = attributes(e, self.layers, document, &mut notes.linetypes)?;
             notes.bad_text += attribute::dropped(&e.shape, self.styles);
-            let entity = match item_with(&e.shape, self.styles, self.dim_styles, self.xrefs)
-                .map(|made| attribute::numbered(made, document))
-            {
+            let made = match &e.shape {
+                Shape::Viewport(v) if document.active_layout().is_some() => {
+                    viewports::entity(v, self.layers, notes).map(Item::Entity)
+                }
+                shape => item_with(shape, self.styles, self.dim_styles, self.xrefs),
+            };
+            let entity = match made.map(|made| attribute::numbered(made, document)) {
                 Ok(Item::Entity(entity)) => Some(entity),
                 Ok(Item::Insert(insert)) => self.blocks.insert(insert),
                 Err(why) => {
@@ -53,8 +59,10 @@ impl Placer<'_> {
             if let Some(entity) = entity {
                 let id = document.add_with(entity, attrs);
                 self.members.insert(e.handle, id);
+                outlines.insert(e.handle, id);
             }
         }
+        outlines.clip(document, notes);
         Ok(())
     }
 
@@ -85,7 +93,7 @@ impl Placer<'_> {
                 width,
                 height,
                 plot,
-                paper_frozen: Vec::new(),
+                paper_frozen: viewports::frozen(&tab.frozen, self.layers),
             });
             document.set_active_layout(Some(id));
             self.add(&tab.entities, document, notes)?;

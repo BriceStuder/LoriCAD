@@ -37,6 +37,7 @@ pub(crate) enum Stored {
     Attdef(AttribData),
     MText(MTextData),
     Dimension(Box<crate::dimension::DimensionData>),
+    Viewport(Box<crate::viewport::ViewportData>),
 }
 
 /// What an entity says about its look, before handles are resolved.
@@ -69,6 +70,8 @@ pub(crate) struct Pass {
     pub(crate) apps: BTreeMap<DwgHandle, String>,
     /// How many dimension styles did not read.
     pub(crate) unread_dim_styles: u64,
+    /// Before R2004, whether the viewport of each VP_ENT_HDR is on.
+    pub(crate) viewports_on: BTreeMap<DwgHandle, bool>,
     pub(crate) records: BTreeMap<DwgHandle, Record>,
     pub(crate) groups: BTreeMap<DwgHandle, crate::DwgGroup>,
     pub(crate) group_names: BTreeMap<DwgHandle, String>,
