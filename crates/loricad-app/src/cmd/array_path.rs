@@ -4,6 +4,7 @@
 
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, Picked};
 use loricad_core::array::{Path, Placement};
+use loricad_core::array_layout::layout;
 use loricad_core::{ArrayRecord, ArrayShape, EntityId, Point};
 use loricad_ui::key;
 
@@ -48,6 +49,7 @@ pub(crate) fn path_with(
             spacing: step,
             align: aligned,
             divide,
+            ..
         }) => {
             let found = ed.read(move |doc| doc.get(id).and_then(Path::of))?;
             let Some(found) = found else {
@@ -74,18 +76,20 @@ pub(crate) fn path_with(
     }
     let keywords = [("Method", "M"), ("Items", "I"), ("Align items", "A")];
     loop {
-        let placed = path
-            .array(items, spacing, align)
-            .unwrap_or_else(|| vec![Placement::STAY]);
+        let made = ArrayShape::path(
+            path_id,
+            reversed,
+            items,
+            spacing,
+            align,
+            method == Method::Divide,
+        );
+        let shape = editing
+            .as_ref()
+            .map_or(made, |old| made.keeping_extras_of(&old.shape));
+        let placed =
+            layout(&shape, source.center(), Some(&path)).unwrap_or_else(|| vec![Placement::STAY]);
         let Some(option) = edit_prompt(ed, &keywords, ghost(&source, &placed))? else {
-            let shape = ArrayShape::Path {
-                path: path_id,
-                reversed,
-                items,
-                spacing,
-                align,
-                divide: method == Method::Divide,
-            };
             return make(ed, source, placed, shape, editing);
         };
         match option.as_str() {

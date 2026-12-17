@@ -8,6 +8,7 @@
 //! item or a source does not end the record: an item that is gone is simply not
 //! there to replace.
 
+use crate::array::Placement;
 use crate::{Ccs, EntityId, Point};
 
 /// How the items of an array are laid out.
@@ -21,15 +22,21 @@ pub enum ArrayShape {
         row_spacing: f64,
         ccs: Ccs,
     },
-    /// Round a centre, `fill` radians in all (negative is clockwise).
+    /// Round a centre, `fill` radians in all (negative is clockwise). With
+    /// `rows` above 1 there are rings, each `row_spacing` further out.
     Polar {
         center: Point,
         items: usize,
         fill: f64,
         rotate: bool,
+        rows: usize,
+        row_spacing: f64,
     },
     /// Along a path curve (the object `path`, run from its end when
     /// `reversed`), spaced `spacing` apart, or spread over it when `divide`.
+    /// With `fill_path` (and not `divide`) the count follows the path's
+    /// length. With `rows` above 1 there are lines of items beside the first,
+    /// each `row_spacing` further to its left.
     Path {
         path: EntityId,
         reversed: bool,
@@ -37,7 +44,119 @@ pub enum ArrayShape {
         spacing: f64,
         align: bool,
         divide: bool,
+        fill_path: bool,
+        rows: usize,
+        row_spacing: f64,
     },
+}
+
+impl ArrayShape {
+    /// A polar array of one ring.
+    pub fn polar(center: Point, items: usize, fill: f64, rotate: bool) -> ArrayShape {
+        ArrayShape::Polar {
+            center,
+            items,
+            fill,
+            rotate,
+            rows: 1,
+            row_spacing: 0.0,
+        }
+    }
+
+    /// A path array of one line of items, its count as given.
+    pub fn path(
+        path: EntityId,
+        reversed: bool,
+        items: usize,
+        spacing: f64,
+        align: bool,
+        divide: bool,
+    ) -> ArrayShape {
+        ArrayShape::Path {
+            path,
+            reversed,
+            items,
+            spacing,
+            align,
+            divide,
+            fill_path: false,
+            rows: 1,
+            row_spacing: 0.0,
+        }
+    }
+
+    /// This shape with what a command does not ask about (rows, and whether
+    /// a path array fills its path) taken from `old`, when it is of the same
+    /// kind.
+    pub fn keeping_extras_of(self, old: &ArrayShape) -> ArrayShape {
+        match (self, old) {
+            (
+                ArrayShape::Polar {
+                    center,
+                    items,
+                    fill,
+                    rotate,
+                    ..
+                },
+                ArrayShape::Polar {
+                    rows, row_spacing, ..
+                },
+            ) => ArrayShape::Polar {
+                center,
+                items,
+                fill,
+                rotate,
+                rows: *rows,
+                row_spacing: *row_spacing,
+            },
+            (
+                ArrayShape::Path {
+                    path,
+                    reversed,
+                    items,
+                    spacing,
+                    align,
+                    divide,
+                    ..
+                },
+                ArrayShape::Path {
+                    fill_path,
+                    rows,
+                    row_spacing,
+                    ..
+                },
+            ) => ArrayShape::Path {
+                path,
+                reversed,
+                items,
+                spacing,
+                align,
+                divide,
+                fill_path: *fill_path,
+                rows: *rows,
+                row_spacing: *row_spacing,
+            },
+            (shape, _) => shape,
+        }
+    }
+}
+
+/// What was done to one item of an array by hand, kept so that laying the
+/// array out again leaves it as it was left.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ItemChange {
+    /// The item was erased.
+    Erased,
+    /// The item sits here instead of where the layout puts it.
+    Placed(Placement),
+}
+
+/// An [`ItemChange`] and the item it is to: its place in the layout, counting
+/// the objects themselves as 0 (which overrides leave alone).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ItemOverride {
+    pub index: usize,
+    pub change: ItemChange,
 }
 
 /// One array of the drawing.
@@ -50,6 +169,11 @@ pub struct ArrayRecord {
     /// The copies made, in the order they were laid out.
     pub items: Vec<EntityId>,
     pub shape: ArrayShape,
+    /// The point the objects are arrayed from (the centre of a polar array's
+    /// first item): `None` is the middle of the sources.
+    pub base: Option<Point>,
+    /// What was done to single items, by index, lowest first.
+    pub overrides: Vec<ItemOverride>,
 }
 
 impl ArrayRecord {

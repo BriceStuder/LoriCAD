@@ -16,6 +16,7 @@ mod align;
 pub mod arc;
 pub mod arc_make;
 pub mod array;
+pub mod array_layout;
 mod array_record;
 pub mod block;
 mod breaking;
@@ -128,7 +129,7 @@ mod xref_bind;
 mod xref_clip;
 
 pub use align::{alignment, Alignment};
-pub use array_record::{ArrayRecord, ArrayShape};
+pub use array_record::{ArrayRecord, ArrayShape, ItemChange, ItemOverride};
 pub use block::{
     Affine, AttributeDefinition, AttributeDefinitionId, AttributeReference, BlockDef, BlockEntity,
     BlockId, BlockObjectId, Insert,

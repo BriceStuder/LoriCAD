@@ -9,7 +9,8 @@ use loricad_ui::key;
 use std::f64::consts::TAU;
 
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, PointOptions};
-use loricad_core::array::{polar, polar_step, rectangular, Placement, MAX_ITEMS};
+use loricad_core::array::{polar_step, Placement, MAX_ITEMS};
+use loricad_core::array_layout::layout;
 use loricad_core::{ArrayRecord, ArrayShape, Entity, EntityId, Point};
 
 pub(crate) use crate::array_make::{fits, ghost, make, read_source, say_type};
@@ -134,28 +135,15 @@ pub(crate) fn rect_with(
         ("Rows", "R"),
     ];
     loop {
-        let items = rectangular(
-            grid.columns,
-            grid.rows,
-            grid.column_spacing,
-            grid.row_spacing,
-        )
-        .map(|items| {
-            let along = |p: Placement| Placement {
-                offset: ccs.vector_to_world(p.offset),
-                ..p
-            };
-            items.into_iter().map(along).collect()
-        })
-        .unwrap_or_else(|| vec![Placement::STAY]);
+        let shape = ArrayShape::Rectangular {
+            columns: grid.columns,
+            rows: grid.rows,
+            column_spacing: grid.column_spacing,
+            row_spacing: grid.row_spacing,
+            ccs,
+        };
+        let items = layout(&shape, source.center(), None).unwrap_or_else(|| vec![Placement::STAY]);
         let Some(option) = edit_prompt(ed, &keywords, ghost(&source, &items))? else {
-            let shape = ArrayShape::Rectangular {
-                columns: grid.columns,
-                rows: grid.rows,
-                column_spacing: grid.column_spacing,
-                row_spacing: grid.row_spacing,
-                ccs,
-            };
             return make(ed, source, items, shape, editing);
         };
         let next = change_grid(ed, grid, &option)?;
@@ -258,6 +246,7 @@ pub(crate) fn polar_with(
             items,
             fill,
             rotate,
+            ..
         }) => (center, items, fill, rotate),
         _ => (
             ed.get_point(key!("Specify center point of array"))?,
@@ -266,7 +255,10 @@ pub(crate) fn polar_with(
             true,
         ),
     };
-    let base = source.center();
+    let base = editing
+        .as_ref()
+        .and_then(|r| r.base)
+        .unwrap_or_else(|| source.center());
     let keywords = [
         ("Items", "I"),
         ("Angle between", "A"),
@@ -274,15 +266,12 @@ pub(crate) fn polar_with(
         ("ROTate items", "ROT"),
     ];
     loop {
-        let placed =
-            polar(center, base, items, fill, rotate).unwrap_or_else(|| vec![Placement::STAY]);
+        let shape = editing.as_ref().map_or_else(
+            || ArrayShape::polar(center, items, fill, rotate),
+            |old| ArrayShape::polar(center, items, fill, rotate).keeping_extras_of(&old.shape),
+        );
+        let placed = layout(&shape, base, None).unwrap_or_else(|| vec![Placement::STAY]);
         let Some(option) = edit_prompt(ed, &keywords, ghost(&source, &placed))? else {
-            let shape = ArrayShape::Polar {
-                center,
-                items,
-                fill,
-                rotate,
-            };
             return make(ed, source, placed, shape, editing);
         };
         match option.as_str() {
