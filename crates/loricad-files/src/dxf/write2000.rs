@@ -209,6 +209,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
         .iter()
         .filter(|o| matches!(o.entity, loricad_core::Entity::MLeader(_)))
         .count();
+    let (arc_lengths, jogged_radii) = dimension::own_entities(document);
     let classes = classes::section(
         ids.version,
         &classes::Counts {
@@ -218,6 +219,8 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
             tables: table::count(document),
             table_styles: ids.table_styles.len(),
             clips: ids.clips.len(),
+            arc_lengths,
+            jogged_radii,
         },
     );
 

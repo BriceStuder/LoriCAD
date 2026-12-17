@@ -105,7 +105,7 @@ Written 2026-10-31. Update it when something is done or the plan changes: tick t
 - [ ] DWG export (L).
 - [x] Associative arrays as a record beside ordinary objects, with ARRAYEDIT, done 26-11-2026 (PR #275). The array as one object (grips, a contextual tab) is in `docs/parking_lot.md`.
 - [x] Spline editing: trim, break and join (26-11-2026); extend, join with other kinds, offset, fillet, Lengthen for splines and PEDIT's vertex Tangent (27-11-2026, in the pull request that took the modify-command items off the parking lot).
-- [ ] Dimension depth: other arrowheads, styles with colours and linetypes, `DIMBREAK`, jogged radius and `ARC_DIMENSION` written as real DXF, annotative scales.
+- [ ] Dimension depth: other arrowheads, styles with colours and linetypes, `DIMBREAK`, annotative scales.
 - [ ] Multileader depth (spline leaders, block content, MLEADEREDIT).
 - [ ] A plugin system for third-party commands: Python, out of process, bundled and user-installed, with a Plugins page in Settings; planned 08-12-2026 in six stages (`docs/ARCHITECTURE.md`, "Plugins"). An AutoLISP-compatible subset is a stretch idea, not a promise.
 - [x] External references (xrefs), done 28-11-2026 (PRs #294 and #297): the model, `.lcad`, attach through the dialog and `-XREF`, the palette, the ribbon panel, markers, the `XREFTYPE`/`REFPATHTYPE`/`BINDTYPE`/`VISRETAIN`/`XCLIPFRAME` variables, Reload/Unload/Detach/Path, Bind/XBIND, XCLIP, references inside the source (loaded into the top reference's snapshot) and DXF/DWG import-export of references. What is left (a row and clip of their own for a nested reference, inverted clips, demand loading, notification and fade, the checks in the running app and in AutoCAD) is in `docs/parking_lot.md`.
