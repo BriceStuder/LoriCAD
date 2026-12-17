@@ -11,12 +11,13 @@ use loricad_ui::key;
 use super::LoriCADApp;
 use crate::array_grip_menu::DWELL;
 
-fn label(action: GripAction) -> &'static str {
+fn label(action: GripAction, polar: bool) -> &'static str {
     match action {
         GripAction::Stretch => key!("Stretch"),
         GripAction::Specify(ArrayProp::Columns) => key!("Specify number of columns"),
         GripAction::Specify(ArrayProp::Rows) => key!("Specify number of rows"),
         GripAction::Specify(ArrayProp::Items) => key!("Specify number of items"),
+        GripAction::Specify(ArrayProp::Between) if polar => key!("Specify angle between items"),
         GripAction::Specify(ArrayProp::Between) => key!("Specify distance between items"),
         GripAction::Specify(_) => key!("Specify distance"),
     }
@@ -26,8 +27,12 @@ impl LoriCADApp {
     pub(super) fn array_grip_menu(&mut self, ctx: &egui::Context) {
         let now = ctx.input(|i| i.time);
         let pointer = ctx.pointer_latest_pos();
-        let busy = self.state.command_running() || ctx.input(|i| i.pointer.primary_down());
-        let hovered = self.state.hovered_array_grip().filter(|_| !busy);
+        let running = self.state.command_running();
+        let pressing = ctx.input(|i| i.pointer.primary_down());
+        let hovered = self
+            .state
+            .hovered_array_grip()
+            .filter(|_| !running && !pressing);
         let menu = &mut self.state.pointer.array_menu;
         menu.hover = match (hovered, menu.hover) {
             (Some(hit), Some((was, since))) if hit == was => Some((hit, since)),
@@ -45,10 +50,13 @@ impl LoriCADApp {
             return;
         };
         let actions = self.state.array_grip_actions(hit);
-        if actions.is_empty() || busy {
+        // Pressing an entry must not close the menu before it is clicked.
+        if actions.is_empty() || running {
             self.state.pointer.array_menu.open = None;
             return;
         }
+        let polar =
+            self.state.array_tab_kind() == Some(loricad_core::array_props::ArrayKind::Polar);
         let mut chosen = None;
         let area = egui::Area::new(egui::Id::unique("array_grip_menu"))
             .order(egui::Order::Foreground)
@@ -59,7 +67,7 @@ impl LoriCADApp {
                     ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
                         for (i, action) in actions.iter().enumerate() {
                             // The first is what a press on the grip does.
-                            let text = egui::RichText::new(tr(label(*action)));
+                            let text = egui::RichText::new(tr(label(*action, polar)));
                             let text = if i == 0 { text.strong() } else { text };
                             if ui.selectable_label(false, text).clicked() {
                                 chosen = Some(*action);

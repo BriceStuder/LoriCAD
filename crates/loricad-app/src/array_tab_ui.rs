@@ -6,6 +6,7 @@
 //! the drawing here: a change is returned as an [`ArrayTabEdit`].
 
 use eframe::egui::{Id, Ui};
+use loricad_core::array::MAX_ITEMS;
 use loricad_core::array_props::{ArrayProp, PropValue};
 use loricad_ui::Theme;
 use rust_i18n::t;
@@ -22,7 +23,7 @@ use crate::state::AppState;
 /// A whole number of at least 1, as a count is typed.
 fn count(text: &str) -> Option<f64> {
     let value: f64 = text.trim().parse().ok()?;
-    (value.fract() == 0.0 && (1.0..=1e6).contains(&value)).then_some(value)
+    (value.fract() == 0.0 && (1.0..=MAX_ITEMS as f64).contains(&value)).then_some(value)
 }
 
 /// A distance, which may be negative (rows below, a column to the left).
