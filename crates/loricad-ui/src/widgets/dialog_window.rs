@@ -121,7 +121,7 @@ pub(super) fn dialog_window<R>(
     }
     let builder = egui::ViewportBuilder::default()
         .with_title(title)
-        .with_inner_size(size)
+        .with_inner_size(opening_size(ctx, title, fresh, size))
         .with_min_inner_size(egui::vec2(width + 2.0 * margin, min_height))
         .with_resizable(true)
         .with_minimize_button(false)
@@ -257,6 +257,21 @@ pub fn stretch(ctx: &egui::Context, extra: f32) {
     }
 }
 
+/// The size dialog `title`'s window opens at: `size` when it opens
+/// (`fresh`), and the same for as long as it stays open. egui resizes a
+/// window whenever the size its builder asks for changes; asking for the
+/// content's size each frame would resize it behind `resize_to`'s back.
+fn opening_size(ctx: &egui::Context, title: &str, fresh: bool, size: egui::Vec2) -> egui::Vec2 {
+    let id = egui::Id::unique(("dialog_vp_opening_size", title));
+    match ctx.data(|d| d.get_temp::<egui::Vec2>(id)) {
+        Some(opened) if !fresh => opened,
+        _ => {
+            ctx.data_mut(|d| d.insert_temp(id, size));
+            size
+        }
+    }
+}
+
 /// The size to make a dialog's window when its content changed size: the
 /// content's, unless the content stretched to fill the window. Then the
 /// window leads and the content follows it: making the window the content's
@@ -284,8 +299,8 @@ fn body_width(width: f32, inside: f32, spill: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        begin_stretch, body_width, dialog_window, end_stretch, lowest_height, resize_to, room,
-        stretch,
+        begin_stretch, body_width, dialog_window, end_stretch, lowest_height, opening_size,
+        resize_to, room, stretch,
     };
 
     /// Frames of a window that is made as wide as its content, whose content
@@ -405,5 +420,15 @@ mod tests {
         assert_eq!(after_drag(700.3, 250.7, 50), 700.3);
         // Dragged back to just above the content's height: it stays there.
         assert_eq!(after_drag(290.1, 250.7, 50), 290.1);
+    }
+
+    #[test]
+    fn a_window_asks_for_the_size_it_opened_at_for_as_long_as_it_is_open() {
+        let ctx = egui::Context::default();
+        let (small, large) = (egui::vec2(400.0, 300.0), egui::vec2(400.0, 700.0));
+        assert_eq!(opening_size(&ctx, "Open", true, small), small);
+        assert_eq!(opening_size(&ctx, "Open", false, large), small);
+        // Opened again: at the size it was left.
+        assert_eq!(opening_size(&ctx, "Open", true, large), large);
     }
 }
