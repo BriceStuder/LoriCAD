@@ -6,7 +6,36 @@
 
 use std::collections::HashSet;
 
-use crate::{ArrayRecord, EntityId, ItemChange, ItemOverride};
+use crate::array::Placement;
+use crate::array_motion::Motion;
+use crate::{ArrayRecord, EntityId, ItemChange, ItemOverride, Point};
+
+/// `placed` (an item's placement) with `motion` made to the item as well: a
+/// move or a rotation, which a placement can hold. `None` for a scale or a
+/// mirror, which it cannot.
+pub fn moved_placement(placed: Placement, motion: Motion) -> Option<Placement> {
+    match motion {
+        Motion::Move { dx, dy } => Some(Placement {
+            offset: placed.offset.translated(dx, dy),
+            ..placed
+        }),
+        Motion::Rotate { about, angle } => {
+            // Turning the turned-and-moved item about `about` is turning it
+            // about its own pivot by the sum, moved by the difference.
+            let to = Point::new(
+                placed.pivot.x + placed.offset.x,
+                placed.pivot.y + placed.offset.y,
+            )
+            .rotated(about, angle);
+            Some(Placement {
+                offset: Point::new(to.x - placed.pivot.x, to.y - placed.pivot.y),
+                pivot: placed.pivot,
+                angle: placed.angle + angle,
+            })
+        }
+        Motion::Scale { .. } | Motion::Mirror { .. } => None,
+    }
+}
 
 impl ArrayRecord {
     /// The layout index of each item still there, in the order of `items`
@@ -22,6 +51,25 @@ impl ArrayRecord {
             .filter(|i| !erased(i))
             .take(self.items.len().div_ceil(per))
             .collect()
+    }
+
+    /// Each item still there with the objects that are its copies.
+    pub fn item_runs(&self) -> impl Iterator<Item = (usize, &[EntityId])> {
+        let per = self.sources.len().max(1);
+        self.live_indices().into_iter().zip(self.items.chunks(per))
+    }
+
+    /// The record with item `index` placed as `placement` says, in place of
+    /// what it had.
+    pub fn with_placed(&self, index: usize, placement: Placement) -> ArrayRecord {
+        let mut record = self.clone();
+        record.overrides.retain(|o| o.index != index);
+        record.overrides.push(ItemOverride {
+            index,
+            change: ItemChange::Placed(placement),
+        });
+        record.overrides.sort_by_key(|o| o.index);
+        record
     }
 
     /// The layout index of the item `id` is a copy in; `None` for a source
@@ -76,6 +124,53 @@ mod tests {
             base: None,
             overrides: Vec::new(),
         }
+    }
+
+    fn close(a: Point, b: Point) -> bool {
+        (a.x - b.x).hypot(a.y - b.y) < 1e-9
+    }
+
+    #[test]
+    fn moving_and_turning_an_item_agree_with_doing_it_to_its_objects() {
+        let placed = Placement {
+            offset: Point::new(3.0, 1.0),
+            pivot: Point::new(1.0, 1.0),
+            angle: 0.5,
+        };
+        let at = Point::new(2.0, -1.0);
+        let motions = [
+            Motion::Move { dx: 4.0, dy: -2.0 },
+            Motion::Rotate {
+                about: Point::new(-3.0, 5.0),
+                angle: 1.1,
+            },
+        ];
+        for motion in motions {
+            let by_hand = match motion {
+                Motion::Move { dx, dy } => placed.apply_point(at).translated(dx, dy),
+                Motion::Rotate { about, angle } => placed.apply_point(at).rotated(about, angle),
+                _ => unreachable!(),
+            };
+            let new = moved_placement(placed, motion).unwrap();
+            assert!(close(new.apply_point(at), by_hand), "{motion:?}");
+        }
+        let scale = Motion::Scale {
+            about: Point::new(0.0, 0.0),
+            factor: 2.0,
+        };
+        assert!(moved_placement(placed, scale).is_none());
+    }
+
+    #[test]
+    fn placing_an_item_replaces_what_it_had_and_keeps_the_order() {
+        let a = record(&[1], &[2, 3, 4]).without(&gone(&[2]));
+        let b = a
+            .with_placed(3, Placement::STAY)
+            .with_placed(3, Placement::STAY);
+        let places: Vec<_> = b.overrides.iter().map(|o| o.index).collect();
+        assert_eq!(places, [1, 3]);
+        let runs: Vec<_> = b.item_runs().map(|(i, r)| (i, r.len())).collect();
+        assert_eq!(runs, [(2, 1), (3, 1)]);
     }
 
     fn gone(ids: &[u64]) -> HashSet<EntityId> {
