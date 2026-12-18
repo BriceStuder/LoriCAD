@@ -12,6 +12,10 @@ mod frame;
 mod transform;
 
 pub use corners::place_in_corners;
+pub(crate) use fields::{
+    as_text, evaluated, from_text, tally_fields, values, PREFIX as MARKER_PREFIX,
+    SUFFIX as MARKER_SUFFIX,
+};
 pub use fields::{marker, marker_index};
 use std::fmt;
 

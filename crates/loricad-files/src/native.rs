@@ -70,6 +70,7 @@ mod point_style;
 mod polyline_curve;
 mod properties;
 mod raster;
+mod single_line;
 pub(crate) mod spline;
 mod table;
 mod table_border;
@@ -1498,6 +1499,24 @@ mod tests {
         )))]);
         let plain = String::from_utf8(NativeFormat.write(&plain).unwrap().bytes).unwrap();
         assert!(!plain.contains("\"fields\""));
+    }
+
+    #[test]
+    fn data_fields_in_single_line_text_survive_a_round_trip() {
+        use loricad_core::block::{DataField, FieldValue};
+        let mut field = DataField::file_name();
+        field.cached = Some(FieldValue::Text("plan.lcad".into()));
+        let mut text = loricad_core::SingleLineText::new(
+            Point::new(0.0, 0.0),
+            2.5,
+            format!("File: {}", loricad_core::mtext::marker(0)),
+            TextStyleId::STANDARD,
+        );
+        text.fields = vec![field];
+        let document = Document::from_entities([Entity::Text(Box::new(text))]);
+        assert_eq!(roundtrip(&document), document);
+        let written = String::from_utf8(NativeFormat.write(&document).unwrap().bytes).unwrap();
+        assert!(written.contains("\"fields\""));
     }
 
     #[test]

@@ -99,6 +99,7 @@ pub mod purge;
 pub mod raster;
 pub mod rect;
 pub mod rect_shape;
+mod single_line_fields;
 pub mod single_line_text;
 mod spatial_index;
 pub mod spell;

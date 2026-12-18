@@ -7,6 +7,11 @@ use super::MTextEditor;
 use crate::mtext_editor::history::Kind;
 
 impl MTextEditor {
+    /// Whether the draft may hold data fields: any text but a table cell.
+    pub fn takes_fields(&self) -> bool {
+        self.cell.is_none()
+    }
+
     /// Put a data field at the caret, over the selection: its marker goes in
     /// the contents and the field with the text's others. One undo step.
     pub fn insert_field(&mut self, field: DataField, now: f64) -> bool {
