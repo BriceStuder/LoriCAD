@@ -154,6 +154,7 @@ const JOINED: &[&[&str]] = &[
         "LTypes",
         "MUltileaderstyles",
         "textSTyles",
+        "Xrefs",
         "Zero-length geometry",
         "Empty text objects",
         "All",
