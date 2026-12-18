@@ -84,6 +84,8 @@ impl LoriCADApp {
             );
             ui.add_space(6.0);
             let height = table::HEIGHT + stretch;
+            // Only there to fill the window: it may be made shorter again.
+            widgets::dialog_stretch(ui.ctx(), stretch);
             ui.vertical(|ui| {
                 ui.set_min_height(height);
                 match draft.tab {

@@ -145,9 +145,14 @@ pub(super) fn dialog_window<R>(
             let at = (outer.min.to_vec2() * ctx.pixels_per_point()).to_pos2();
             ctx.data_mut(|d| d.insert_temp(last_pos_id, (at, epoch_now)));
         }
-        let inside = ctx
-            .input(|i| i.viewport().inner_rect)
-            .map_or(width, |r| r.width() - 2.0 * margin);
+        let window = ctx.input(|i| i.viewport().inner_rect);
+        let inside = window.map_or(width, |r| r.width() - 2.0 * margin);
+        // The height the body has, for a dialog that grows a list to fill
+        // a window made taller (see `room`).
+        if let Some(r) = window {
+            let room = (r.height() - 2.0 * margin).max(0.0);
+            ctx.data_mut(|d| d.insert_temp(room_id(title), room));
+        }
         let spill = ctx.data(|d| d.get_temp::<f32>(spill_id)).unwrap_or(0.0);
         let body = body_width(width, inside, spill);
         {
@@ -265,7 +270,9 @@ fn body_width(width: f32, inside: f32, spill: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{begin_stretch, body_width, end_stretch, lowest_height, stretch};
+    use super::{
+        begin_stretch, body_width, dialog_window, end_stretch, lowest_height, room, stretch,
+    };
 
     /// Frames of a window that is made as wide as its content, whose content
     /// is `over` wider than the body it is given; the window's last width.
@@ -314,5 +321,47 @@ mod tests {
         stretch(&ctx, 40.0);
         begin_stretch(&ctx);
         assert_eq!(end_stretch(&ctx), 0.0);
+    }
+
+    /// A dialog in a window `tall` points high, whose body takes 300 points
+    /// of which it says `stretched` only fill the window; the height its body
+    /// was given, and the least height its window may be made.
+    fn in_a_window(tall: f32, stretched: f32) -> (Option<f32>, Option<f32>) {
+        let ctx = egui::Context::default();
+        let theme = crate::Theme::default();
+        theme.apply(&ctx);
+        super::set_dialogs_in_windows(&ctx, true);
+        let mut open = true;
+        let mut raw = egui::RawInput::default();
+        raw.viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .inner_rect = Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(600.0, tall),
+        ));
+        for _ in 0..2 {
+            ctx.run_pass(raw.clone(), |ctx| {
+                dialog_window(ctx, &theme, "Tall", &mut open, 400.0, |ui| {
+                    stretch(ui.ctx(), stretched);
+                    ui.allocate_space(egui::vec2(100.0, 300.0));
+                });
+            })
+            .drop_without_applying_deltas();
+        }
+        let least = egui::Id::unique(("dialog_vp_min_height", "Tall"));
+        (room(&ctx, "Tall"), ctx.data(|d| d.get_temp::<f32>(least)))
+    }
+
+    #[test]
+    fn a_dialog_knows_the_height_its_window_gives_its_body() {
+        // The 16-point margin above and below the body.
+        assert_eq!(in_a_window(700.0, 0.0).0, Some(668.0));
+    }
+
+    #[test]
+    fn a_window_gives_way_only_by_what_its_dialog_stretched() {
+        assert_eq!(in_a_window(700.0, 0.0).1, Some(332.0));
+        assert_eq!(in_a_window(700.0, 120.0).1, Some(212.0));
     }
 }
