@@ -10,6 +10,7 @@ use loricad_ui::key;
 
 use crate::array_cmd::{polar_with, rect_with};
 use crate::array_path::path_with;
+use crate::defaults::EditorDefaults;
 
 /// ARRAYEDIT: pick an object of an array (or have one selected).
 pub fn array_edit(ed: &mut Editor) -> Result<(), Cancelled> {
@@ -23,6 +24,19 @@ pub fn array_edit(ed: &mut Editor) -> Result<(), Cancelled> {
             }
         }
     };
+    edit_array(ed, id)
+}
+
+/// ARRAYEDIT on the array that holds the object `id`.
+pub(crate) fn edit_array(ed: &mut Editor, id: loricad_core::EntityId) -> Result<(), Cancelled> {
+    let result = edit_found(ed, id);
+    ed.defaults()
+        .array_first
+        .change(|f| *f = Default::default());
+    result
+}
+
+fn edit_found(ed: &mut Editor, id: loricad_core::EntityId) -> Result<(), Cancelled> {
     let found = ed.read(move |doc| {
         doc.array_holding(id).cloned().map(|record| {
             let alive = record.sources.iter().any(|s| doc.object(*s).is_some());

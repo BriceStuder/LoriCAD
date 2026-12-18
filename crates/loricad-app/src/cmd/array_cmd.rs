@@ -17,7 +17,16 @@ pub(crate) use crate::array_make::{fits, ghost, make, read_source, say_type};
 use crate::array_path::path_with;
 use crate::array_replace::replace_item;
 use crate::array_source::begin;
+use crate::defaults::EditorDefaults;
 use loricad_commands::Wording;
+
+/// An option to take as if typed at the next edit prompt, and then to finish
+/// at the one after it: what the Array tab's buttons ask of ARRAYEDIT.
+#[derive(Clone, Default)]
+pub(crate) struct FirstOption {
+    pub option: Option<&'static str>,
+    finish: bool,
+}
 
 /// The array's edit prompt, AutoCAD's "Select grip to edit array", with the
 /// array previewed. `Some(option)` for a keyword, `None` to finish (Enter
@@ -30,6 +39,16 @@ pub(crate) fn edit_prompt(
     ghost: impl Fn(Point) -> Vec<Entity> + Send + Sync + 'static,
 ) -> Result<Option<String>, Cancelled> {
     // The command line lists the options after the message.
+    let forced = ed.defaults().array_first.change(|f| match f.option.take() {
+        Some(option) => {
+            f.finish = true;
+            Some(Some(option.to_owned()))
+        }
+        None => std::mem::take(&mut f.finish).then_some(None),
+    });
+    if let Some(answer) = forced {
+        return Ok(answer);
+    }
     let mut options = PointOptions::new(key!("Select grip to edit array")).ghost_existing(ghost);
     for (label, key) in keywords {
         options = options.keyword(*label, *key);

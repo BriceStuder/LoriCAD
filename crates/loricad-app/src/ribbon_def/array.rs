@@ -8,7 +8,8 @@
 //! (`docs/parking_lot.md`).
 
 use loricad_core::array_props::ArrayKind;
-use loricad_ui::ribbon::{Column, Panel, Ribbon, Tab};
+use loricad_ui::icons;
+use loricad_ui::ribbon::{Column, Item, Panel, Ribbon, Tab};
 
 /// The title of the contextual tab shown while an array is selected.
 pub const ARRAY_TAB: &str = "Array";
@@ -56,6 +57,23 @@ pub(super) fn array(kind: ArrayKind) -> Tab {
             ..Default::default()
         });
     }
+    panels.push(Panel {
+        title: "Options",
+        columns: vec![
+            Column::Large(Item::new(
+                "array.edit_source",
+                "Edit Source",
+                icons::BLOCK_EDIT,
+            )),
+            Column::Large(Item::new(
+                "array.replace_item",
+                "Replace Item",
+                icons::EDIT_PASTE_BLOCK,
+            )),
+            Column::Large(Item::new("array.reset", "Reset Array", icons::BLOCK_RESET)),
+        ],
+        ..Default::default()
+    });
     Tab {
         title: ARRAY_TAB,
         panels,
@@ -109,8 +127,8 @@ mod tests {
 
     #[test]
     fn only_polar_and_path_arrays_have_a_properties_panel() {
-        assert_eq!(array(ArrayKind::Rectangular).panels.len(), 2);
-        assert_eq!(array(ArrayKind::Polar).panels.len(), 3);
-        assert_eq!(array(ArrayKind::Path).panels.len(), 3);
+        assert_eq!(array(ArrayKind::Rectangular).panels.len(), 3);
+        assert_eq!(array(ArrayKind::Polar).panels.len(), 4);
+        assert_eq!(array(ArrayKind::Path).panels.len(), 4);
     }
 }

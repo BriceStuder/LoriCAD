@@ -70,7 +70,10 @@ pub(super) fn viewport_mode(ctx: &egui::Context) -> bool {
 /// The dialog as its own OS window (an immediate viewport): the same body,
 /// in a native frame the user can drag to another monitor and make wider
 /// (never narrower than `width`): the body follows the window's width, and
-/// the size is kept for the session.
+/// the size is kept for the session. Never shorter than its content, so its
+/// buttons are never cut off, less what the content stretched to fill a
+/// window made taller (see `stretch`): that part gives way when it is made
+/// shorter again.
 pub(super) fn dialog_window<R>(
     ctx: &egui::Context,
     theme: &Theme,
@@ -84,6 +87,10 @@ pub(super) fn dialog_window<R>(
     let size_id = egui::Id::unique(("dialog_vp_size", title));
     let known = ctx.data(|d| d.get_temp::<egui::Vec2>(size_id));
     let size = known.unwrap_or(egui::vec2(width + 2.0 * margin, 160.0));
+    let min_height_id = egui::Id::unique(("dialog_vp_min_height", title));
+    let min_height = ctx
+        .data(|d| d.get_temp::<f32>(min_height_id))
+        .unwrap_or(1.0);
     // Position, in pixels of the whole screen (see `placement`): where it was
     // last left, else centred over the main window. Fixed for as long as the
     // dialog stays open, so it does not fight the user's drag.
@@ -115,7 +122,7 @@ pub(super) fn dialog_window<R>(
     let builder = egui::ViewportBuilder::default()
         .with_title(title)
         .with_inner_size(size)
-        .with_min_inner_size(egui::vec2(width + 2.0 * margin, 1.0))
+        .with_min_inner_size(egui::vec2(width + 2.0 * margin, min_height))
         .with_resizable(true)
         .with_minimize_button(false)
         .with_maximize_button(false)
@@ -156,13 +163,19 @@ pub(super) fn dialog_window<R>(
                     let content = ui.scope(|ui| {
                         ui.spacing_mut().item_spacing = egui::vec2(theme.unit, theme.unit * 0.5);
                         ui.set_width(body);
-                        add.take().map(|f| f(ui))
+                        begin_stretch(ctx);
+                        let inner = add.take().map(|f| f(ui));
+                        (inner, end_stretch(ctx))
                     });
-                    result = content.inner;
+                    let (inner, stretched) = content.inner;
+                    result = inner;
                     let spill = (content.response.rect.width() - body).max(0.0);
                     ctx.data_mut(|d| d.insert_temp(spill_id, spill));
-                    used =
-                        Some(content.response.rect.size() + egui::vec2(2.0 * margin, 2.0 * margin));
+                    let size =
+                        content.response.rect.size() + egui::vec2(2.0 * margin, 2.0 * margin);
+                    let least = lowest_height(size.y, stretched);
+                    ctx.data_mut(|d| d.insert_temp(min_height_id, least));
+                    used = Some(size);
                 });
         }
         if ctx.input(|i| i.viewport().close_requested()) {
@@ -205,6 +218,42 @@ pub(super) fn forget_room(ctx: &egui::Context, title: &str) {
     ctx.data_mut(|d| d.remove::<f32>(room_id(title)));
 }
 
+fn stretch_id() -> egui::Id {
+    egui::Id::unique("dialog_vp_stretch")
+}
+
+/// Start counting what the dialog being drawn stretches (see `stretch`).
+fn begin_stretch(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(stretch_id(), 0.0_f32));
+}
+
+/// Stop counting, and what the dialog stretched.
+fn end_stretch(ctx: &egui::Context) -> f32 {
+    ctx.data_mut(|d| d.remove_temp::<f32>(stretch_id()))
+        .unwrap_or(0.0)
+}
+
+/// Say, from inside a dialog's body, that `extra` points of it are only
+/// there to fill a window the user made taller (a list grown to the window):
+/// the window may be made that much shorter than the content again, the part
+/// stretched giving way (the list then scrolls). Without it, a dialog in its
+/// own window is never shorter than its content, so its buttons are never cut
+/// off. Does nothing for a dialog drawn inside the main window, which always
+/// follows its content.
+pub fn stretch(ctx: &egui::Context, extra: f32) {
+    let counting = ctx.data(|d| d.get_temp::<f32>(stretch_id()));
+    if let Some(sum) = counting {
+        let sum = sum + extra.max(0.0);
+        ctx.data_mut(|d| d.insert_temp(stretch_id(), sum));
+    }
+}
+
+/// The least height a dialog's window may be made: all of its content
+/// (`content`, margins included) but what was stretched, and never nothing.
+fn lowest_height(content: f32, stretched: f32) -> f32 {
+    (content - stretched.max(0.0)).max(1.0)
+}
+
 /// The width the dialog's body is laid out to: as wide as the window the
 /// user may have widened, less what the content took beyond the body last
 /// time (`spill`). The window is made wide enough for all of the content,
@@ -216,7 +265,7 @@ fn body_width(width: f32, inside: f32, spill: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::body_width;
+    use super::{begin_stretch, body_width, end_stretch, lowest_height, stretch};
 
     /// Frames of a window that is made as wide as its content, whose content
     /// is `over` wider than the body it is given; the window's last width.
@@ -242,5 +291,28 @@ mod tests {
         assert_eq!(body_width(500.0, 640.0, 0.0), 640.0);
         assert_eq!(body_width(500.0, 652.0, 12.0), 640.0);
         assert_eq!(body_width(500.0, 400.0, 0.0), 500.0);
+    }
+
+    #[test]
+    fn a_window_is_never_made_shorter_than_its_content_less_what_was_stretched() {
+        assert_eq!(lowest_height(420.0, 0.0), 420.0);
+        assert_eq!(lowest_height(420.0, 150.0), 270.0);
+        assert_eq!(lowest_height(420.0, -5.0), 420.0);
+        assert_eq!(lowest_height(0.0, 0.0), 1.0);
+    }
+
+    #[test]
+    fn what_a_dialog_stretches_is_added_up_and_only_while_it_is_drawn() {
+        let ctx = egui::Context::default();
+        stretch(&ctx, 40.0);
+        begin_stretch(&ctx);
+        stretch(&ctx, 30.0);
+        stretch(&ctx, 20.0);
+        stretch(&ctx, -10.0);
+        assert_eq!(end_stretch(&ctx), 50.0);
+        // Not counting any more: nothing left over for the next dialog.
+        stretch(&ctx, 40.0);
+        begin_stretch(&ctx);
+        assert_eq!(end_stretch(&ctx), 0.0);
     }
 }
