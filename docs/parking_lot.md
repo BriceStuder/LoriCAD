@@ -38,6 +38,7 @@ Keep it current: when something here is built, delete its line in the same chang
 - Object snap and tracking: the leftovers listed under "Not built" in `docs/ARCHITECTURE.md`'s object snap section (pausing to take back a tracking point, `POLARMODE` bit 1, Extension past the ends of splines, `OSOPTIONS`, `OSNAPZ`).
 - Snapping to the shape being drawn: ELLIPSE's first axis and a CV spline's control frame are not passed.
 - Window and lasso selection style: the command line does not say "Specify opposite corner", the lasso does not show its kind by the pointer, no option to start a lasso only from empty space, no highlight of what the box or lasso would take.
+- Sums in typed values: only numbers, `+ - * /` and brackets. Not done: `pi`, `sqrt` and other functions, the last distance or a measured point in a sum (AutoCAD's `'CAL`), and sums in the Properties panel's area, count and factor fields.
 - Transparent commands (`'Z` inside another command) and Ctrl+Z routed to a command's own Undo option.
 - ZOOM: All, Center, Dynamic, Scale and a typed scale; ribbon items for ZOOM Window, Objects and Previous; Previous for the views of a layout viewport.
 - Measuring: the MEASUREGEOM wrapper (its Radius and Angle are built as `RADIUS` and `ANGLE`; typing `MEASUREGEOM` itself does nothing), Radius and Angle on a polyline's arc segment, ID's temporary point mark, hatch and region areas, the DISTANCE, AREA and PERIMETER variables, area units such as square feet.
