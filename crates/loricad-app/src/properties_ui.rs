@@ -135,6 +135,9 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
                 if let Some(value) = value_row(ui, theme, document.units(), &entities, row) {
                     edit = Some((row.field, row.label, value));
                 }
+                if entities.len() > 1 {
+                    total_row(ui, theme, document.units(), &entities, row);
+                }
             }
             edit
         });
@@ -318,6 +321,29 @@ pub(crate) fn row_frame(ui: &mut Ui, theme: &Theme, label: &str) -> (Rect, Rect)
         label_cell,
         value_cell.shrink2(egui::vec2(value_padding, 1.0)),
     )
+}
+
+/// The lengths or areas of the shown entities added up, under `row`: read
+/// only, since there is no one way to share a new total among them. Empty
+/// when one of them cannot be measured.
+fn total_row(ui: &mut Ui, theme: &Theme, units: &Units, entities: &[&Entity], row: &Row) {
+    let Some(label) = properties::total_label(row.field) else {
+        return;
+    };
+    let (_, cell) = row_frame(ui, theme, &tr(label));
+    let total = properties::total(entities, row.field);
+    let shown = if total.is_finite() {
+        properties::format(units, row.unit, total)
+    } else {
+        String::new()
+    };
+    ui.painter().text(
+        cell.left_center() + egui::vec2(8.0, 0.0),
+        Align2::LEFT_CENTER,
+        shown,
+        FontId::proportional(theme.font_size_body),
+        theme.colors.text_weak,
+    );
 }
 
 /// One property row. Returns the new value when an edit is committed (Enter

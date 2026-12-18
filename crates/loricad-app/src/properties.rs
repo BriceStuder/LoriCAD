@@ -15,7 +15,7 @@ mod text;
 mod unit;
 mod viewport;
 
-pub use shared::{common_rows, shared_value, title};
+pub use shared::{common_rows, shared_value, title, total, total_label};
 pub use unit::{format, parse, Unit};
 
 use loricad_core::{arc, Entity, Point};
@@ -171,6 +171,7 @@ const RECTANGLE: &[Row] = &[
     row(Field::Y2, key!("Corner 2 Y"), Unit::Length, true),
     row(Field::RectWidth, key!("Width"), Unit::Length, true),
     row(Field::Height, key!("Height"), Unit::Length, true),
+    row(Field::Length, key!("Length"), Unit::Length, false),
     row(Field::Area, key!("Area"), Unit::Area, false),
 ];
 
@@ -322,6 +323,7 @@ pub fn value(entity: &Entity, field: Field) -> f64 {
                 Field::Y2 => max.y,
                 Field::RectWidth => w,
                 Field::Height => h,
+                Field::Length => 2.0 * (w + h),
                 Field::Area => w * h,
                 _ => f64::NAN,
             }
@@ -564,7 +566,7 @@ mod tests {
         assert!(!labels(&[&square, &open]).contains(&"Height"));
         assert_eq!(
             labels(&[&rect(0.0, 0.0, 2.0, 1.0), &square]),
-            ["Width", "Height", "Area"],
+            ["Width", "Height", "Length", "Area"],
             "a Rectangle and a rectangular polyline share their sizes"
         );
     }
