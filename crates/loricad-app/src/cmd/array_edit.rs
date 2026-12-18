@@ -504,6 +504,57 @@ mod tests {
     }
 
     #[test]
+    fn filling_the_path_makes_the_count_follow_its_length() {
+        let mut state = AppState::new();
+        state.add_entity(Entity::Rectangle {
+            min: p(0.0, 0.0),
+            max: p(1.0, 1.0),
+        });
+        state.add_entity(Entity::Line {
+            start: p(0.0, 10.0),
+            end: p(20.0, 10.0),
+        });
+        let (square, line) = {
+            let o = state.session().document().objects();
+            (o[0].id, o[1].id)
+        };
+        state.click_select(Some(square), false);
+        state.start_command("ARRAYPATH", crate::array_path::array_path);
+        state.settle_command();
+        state.answer_object(p(1.0, 10.0), Some(line), false);
+        state.settle_command();
+        reply(
+            &mut state,
+            &[
+                Reply::Keyword("Items".into()),
+                Reply::Number(5.0),
+                Reply::Keyword("Fill entire path".into()),
+                Reply::Enter,
+            ],
+        );
+        let record = &state.session().document().arrays()[0];
+        assert!(matches!(
+            record.shape,
+            ArrayShape::Path {
+                fill_path: true,
+                ..
+            }
+        ));
+        assert_eq!(record.items.len(), 4, "five places, the first the square");
+        state.perform(loricad_commands::ModifyEntities::new(
+            "Lengthen",
+            vec![(
+                line,
+                Entity::Line {
+                    start: p(0.0, 10.0),
+                    end: p(40.0, 10.0),
+                },
+            )],
+        ));
+        assert_eq!(state.session().document().arrays()[0].items.len(), 8);
+    }
+
+    #[test]
     fn a_path_array_follows_its_curve_again_and_says_when_the_curve_is_gone() {
         let mut state = AppState::new();
         state.add_entity(Entity::Rectangle {
