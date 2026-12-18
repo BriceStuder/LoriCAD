@@ -102,6 +102,8 @@ struct Renaming {
 #[derive(Default)]
 pub struct Palette {
     filter: String,
+    /// The Refresh button was clicked: every picture is made again.
+    refresh: bool,
     renaming: Option<Renaming>,
     /// A line under the thumbnails: why a rename was refused, say.
     status: String,
@@ -178,6 +180,9 @@ impl Palette {
         egui::Panel::top("blocks_palette_top")
             .frame(frame)
             .show(ui, |ui| self.top(ui, theme, kept, &mut requests));
+        if std::mem::take(&mut self.refresh) {
+            thumbs.forget_blocks();
+        }
         egui::Panel::bottom("blocks_palette_options")
             .frame(frame)
             .show(ui, |ui| {
@@ -266,7 +271,7 @@ impl Palette {
         choice(ui, theme, &mut kept.tab, &options);
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            let buttons = 3.0 * (24.0 + ui.spacing().item_spacing.x);
+            let buttons = 4.0 * (24.0 + ui.spacing().item_spacing.x);
             ui.allocate_ui(
                 egui::vec2((ui.available_width() - buttons).max(60.0), 24.0),
                 |ui| {
@@ -280,6 +285,10 @@ impl Palette {
             let manager = t!("Content Manager");
             if icon_button(ui, theme, icons::BLOCK_LIBRARY, false, true, &manager).clicked() {
                 requests.push(Request::ContentManager);
+            }
+            let refresh = t!("Refresh the thumbnails");
+            if icon_button(ui, theme, icons::XREF_PANEL_RELOAD, false, true, &refresh).clicked() {
+                self.refresh = true;
             }
             let tip = t!("Large thumbnails");
             if icon_button(ui, theme, icons::HOME_VIEW_GRID, kept.large, true, &tip).clicked() {

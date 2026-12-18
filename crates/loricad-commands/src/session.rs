@@ -244,12 +244,11 @@ impl Session {
         if let Some(erase) = crate::viewport_outlines::follow(&self.document, &done) {
             then.push(Box::new(erase));
         }
+        // And a path array follows its path, once the edits above are in.
+        crate::array_follow::follow_after(self.document_mut(), &mut then, &done);
         let changes = if then.is_empty() {
             self.history.record(action)
         } else {
-            for next in &mut then {
-                next.apply(self.document_mut());
-            }
             let name = action.name();
             let mut actions = vec![action];
             actions.extend(then);

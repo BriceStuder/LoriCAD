@@ -13,7 +13,7 @@ mod parse;
 use std::f64::consts::TAU;
 
 pub use format::{format_angle, format_area, format_length, format_point};
-pub use parse::{parse_angle, parse_length};
+pub use parse::{parse_angle, parse_length, parse_length_in};
 
 /// Most digits (or fraction steps) of precision AutoCAD allows.
 pub const MAX_PRECISION: u8 = 8;

@@ -251,6 +251,8 @@ impl Merge<'_> {
             Entity::Text(t) => {
                 let mut t = t.clone();
                 t.placement.style = self.text_style(t.placement.style);
+                let fields = self.detached(&t.fields_as_text());
+                t.set_fields_from(fields);
                 Entity::Text(t)
             }
             Entity::Insert(i) => {

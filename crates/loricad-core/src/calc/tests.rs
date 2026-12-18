@@ -1,6 +1,6 @@
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
-use super::{evaluate, CalcError, EXPRESSION_MAX, STEPS_MAX};
+use super::{arithmetic, evaluate, CalcError, EXPRESSION_MAX, STEPS_MAX};
 
 fn one(text: &str) -> Result<f64, CalcError> {
     evaluate(&[("v".to_owned(), text.to_owned())]).map(|v| v[0].1)
@@ -186,4 +186,23 @@ fn the_size_of_a_calculation_is_limited() {
     assert!(refused(&deep).contains("nested too deeply"));
     let deep_minus = format!("{}1", "-".repeat(100));
     assert!(refused(&deep_minus).contains("nested too deeply"));
+}
+
+#[test]
+fn a_typed_value_may_be_a_sum() {
+    assert_eq!(arithmetic("25.2/2"), Some(12.6));
+    assert_eq!(arithmetic("10+5*2"), Some(20.0));
+    assert_eq!(arithmetic("(10+5)*2"), Some(30.0));
+    assert_eq!(arithmetic(" 100 - 2*15 "), Some(70.0));
+    assert_eq!(arithmetic("-3*-2"), Some(6.0));
+    assert_eq!(arithmetic("1e2/4"), Some(25.0));
+}
+
+#[test]
+fn a_typed_value_is_refused_when_it_is_more_than_a_sum() {
+    for text in [
+        "", "pi*2", "sqrt(4)", "2^3", "e", "3 1/2", "1/0", "(1+2", "10,5", "L",
+    ] {
+        assert_eq!(arithmetic(text), None, "{text}");
+    }
 }

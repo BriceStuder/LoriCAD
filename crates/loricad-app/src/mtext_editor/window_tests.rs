@@ -127,3 +127,23 @@ fn a_middle_drag_over_the_text_does_not_select_it() {
     }
     assert_eq!(s.editor.selection(), before);
 }
+
+#[test]
+fn a_right_click_on_the_text_offers_insert_field_and_a_table_cell_offers_nothing() {
+    let right_click = |s: &mut Session| {
+        let at = pos2(450.0, 300.0);
+        s.frame(vec![Event::PointerMoved(at)]);
+        s.frame(vec![Session::button(at, PointerButton::Secondary, true)]);
+        s.frame(vec![Session::button(at, PointerButton::Secondary, false)]);
+        s.frame(Vec::new());
+        egui::Popup::is_any_open(&s.ctx)
+    };
+    let mut s = Session::new();
+    s.frame(Vec::new());
+    assert!(right_click(&mut s), "the menu opens");
+    let mut s = Session::new();
+    s.editor.single_line = true;
+    s.editor.cell = Some((0, 0));
+    s.frame(Vec::new());
+    assert!(!right_click(&mut s), "no spelling and no field: no menu");
+}

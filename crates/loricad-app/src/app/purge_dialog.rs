@@ -224,10 +224,11 @@ impl LoriCADApp {
         self.state.command_dialogs.purge = dialog;
     }
 
-    /// Select `item` in the tree and picture it (blocks only).
+    /// Select `item` in the tree and picture it (blocks and external
+    /// references only).
     fn show_preview(&mut self, ctx: &egui::Context, dialog: &mut Dialog, item: Item) {
         dialog.preview = None;
-        if let Item::Block(id) = &item {
+        if let Item::Block(id) | Item::Xref(id) = &item {
             let picture = block_picture(self.state.session().document(), *id);
             if let Some(p) = picture {
                 let size = [p.width as usize, p.height as usize];
