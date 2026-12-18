@@ -19,16 +19,21 @@ use loricad_commands::Wording;
 
 /// The array's edit prompt, AutoCAD's "Select grip to edit array", with the
 /// array previewed. `Some(option)` for a keyword, `None` to finish (Enter
-/// or eXit). There are no grips yet, so a click asks again.
+/// or eXit). There are no grips yet, so a click asks again. An array being
+/// edited with changes made to single items (`editing`) also offers Reset.
 pub(crate) fn edit_prompt(
     ed: &Editor,
     keywords: &[(&str, &str)],
+    editing: Option<&ArrayRecord>,
     ghost: impl Fn(Point) -> Vec<Entity> + Send + Sync + 'static,
 ) -> Result<Option<String>, Cancelled> {
     // The command line lists the options after the message.
     let mut options = PointOptions::new(key!("Select grip to edit array")).ghost_existing(ghost);
     for (label, key) in keywords {
         options = options.keyword(*label, *key);
+    }
+    if editing.is_some_and(|r| !r.overrides.is_empty()) {
+        options = options.keyword("RESet", "RES");
     }
     let options = options.keyword("eXit", "X");
     loop {
@@ -39,6 +44,18 @@ pub(crate) fn edit_prompt(
             Answer::Value(_) => ed.say(key!("Grip editing of arrays is not built yet.")),
         }
     }
+}
+
+/// Take the Reset option: the items erased or changed one by one come back
+/// as the layout has them. Whether `option` was it.
+pub(crate) fn reset_items(option: &str, editing: &mut Option<ArrayRecord>) -> bool {
+    if option != "RESet" {
+        return false;
+    }
+    if let Some(record) = editing {
+        record.overrides.clear();
+    }
+    true
 }
 
 /// A whole number from 1 to [`MAX_ITEMS`], `current` on Enter.
@@ -93,7 +110,7 @@ struct Grid {
 pub(crate) fn rect_with(
     ed: &mut Editor,
     ids: Vec<EntityId>,
-    editing: Option<ArrayRecord>,
+    mut editing: Option<ArrayRecord>,
 ) -> Result<(), Cancelled> {
     let Some(source) = read_source(ed, ids)? else {
         return Ok(());
@@ -143,9 +160,13 @@ pub(crate) fn rect_with(
             ccs,
         };
         let items = layout(&shape, source.center(), None).unwrap_or_else(|| vec![Placement::STAY]);
-        let Some(option) = edit_prompt(ed, &keywords, ghost(&source, &items))? else {
+        let Some(option) = edit_prompt(ed, &keywords, editing.as_ref(), ghost(&source, &items))?
+        else {
             return make(ed, source, items, shape, editing);
         };
+        if reset_items(&option, &mut editing) {
+            continue;
+        }
         let next = change_grid(ed, grid, &option)?;
         if fits(ed, &source, next.columns.saturating_mul(next.rows)) {
             grid = next;
@@ -234,7 +255,7 @@ pub fn array_polar(ed: &mut Editor) -> Result<(), Cancelled> {
 pub(crate) fn polar_with(
     ed: &mut Editor,
     ids: Vec<EntityId>,
-    editing: Option<ArrayRecord>,
+    mut editing: Option<ArrayRecord>,
 ) -> Result<(), Cancelled> {
     let Some(source) = read_source(ed, ids)? else {
         return Ok(());
@@ -271,9 +292,13 @@ pub(crate) fn polar_with(
             |old| ArrayShape::polar(center, items, fill, rotate).keeping_extras_of(&old.shape),
         );
         let placed = layout(&shape, base, None).unwrap_or_else(|| vec![Placement::STAY]);
-        let Some(option) = edit_prompt(ed, &keywords, ghost(&source, &placed))? else {
+        let Some(option) = edit_prompt(ed, &keywords, editing.as_ref(), ghost(&source, &placed))?
+        else {
             return make(ed, source, placed, shape, editing);
         };
+        if reset_items(&option, &mut editing) {
+            continue;
+        }
         match option.as_str() {
             "Items" => {
                 let count = ask_count(ed, key!("Enter number of items in array"), items)?;

@@ -17,6 +17,7 @@ pub mod arc;
 pub mod arc_make;
 pub mod array;
 pub mod array_grip;
+mod array_items;
 pub mod array_layout;
 pub mod array_motion;
 pub mod array_props;

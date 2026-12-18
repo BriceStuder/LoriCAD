@@ -110,9 +110,11 @@ impl Document {
             .arrays
             .iter()
             .filter_map(|a| {
-                let mut a = a.clone();
-                a.sources.retain(|id| !gone.contains(id));
-                a.items.retain(|id| !gone.contains(id));
+                let a = if touched(a) {
+                    a.without(&gone)
+                } else {
+                    a.clone()
+                };
                 (!a.sources.is_empty()).then_some(a)
             })
             .collect();
@@ -171,6 +173,7 @@ mod tests {
         let old = doc.prune_arrays(&[EntityId(2)]).unwrap();
         assert_eq!(old[0].items.len(), 2);
         assert_eq!(doc.arrays()[0].items, [EntityId(3)]);
+        assert_eq!(doc.arrays()[0].overrides.len(), 1);
         assert!(doc.prune_arrays(&[EntityId(5)]).is_none());
         doc.prune_arrays(&[EntityId(1), EntityId(3)]).unwrap();
         assert!(doc.arrays().is_empty());

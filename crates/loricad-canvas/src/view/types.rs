@@ -98,6 +98,9 @@ pub struct Click {
     pub entity: Option<EntityId>,
     /// Shift was held: remove from the selection instead of adding.
     pub remove: bool,
+    /// Ctrl was held: pick the object on its own, even when it is one of an
+    /// associative array's.
+    pub one: bool,
     /// The parameter or action of a dynamic block's schema that was hit, in
     /// the Block Editor, when no object was.
     pub item: Option<loricad_core::block::DynamicItem>,
