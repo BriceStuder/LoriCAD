@@ -3468,6 +3468,7 @@
 "step: Rename layout": "Renommage de la présentation"
 "step: Delete layout": "Suppression de la présentation"
 "step: Copy layout": "Copie de la présentation"
+"step: Move layout": "Déplacement de la présentation"
 "step: Page setup": "Mise en page"
 "step: Units": "Unités"
 "step: Drawing Properties": "Propriétés du dessin"

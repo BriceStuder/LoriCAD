@@ -144,6 +144,7 @@ mod layer_selection;
 mod layer_state_ops;
 mod layers;
 mod layers_ui;
+mod layout_reorder;
 mod layout_tabs;
 mod layouts;
 mod lcblock_doc;
