@@ -186,15 +186,7 @@ impl ArrayRecord {
     /// point it is arrayed from and a polar array's centre go with them. A
     /// path array's path is an object of its own and stays where it is.
     pub fn moved(&self, dx: f64, dy: f64) -> ArrayRecord {
-        let mut shape = self.shape;
-        if let ArrayShape::Polar { center, .. } = &mut shape {
-            *center = center.translated(dx, dy);
-        }
-        ArrayRecord {
-            shape,
-            base: self.base.map(|b| b.translated(dx, dy)),
-            ..self.clone()
-        }
+        self.carried(crate::array_motion::Motion::Move { dx, dy })
     }
 
     /// The kind of array, as the command that makes it is called.

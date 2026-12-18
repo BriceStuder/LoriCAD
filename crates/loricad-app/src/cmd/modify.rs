@@ -2,9 +2,11 @@
 //! asks and waits. See "Commands and the Editor" in docs/ARCHITECTURE.md.
 
 use loricad_commands::{AddCopies, Answer, Cancelled, Editor, Options, PointOptions};
+use loricad_core::array_motion::Motion;
 use loricad_core::{Entity, EntityId, Object, Point};
 use loricad_ui::key;
 
+use crate::array_carry::carry_arrays;
 use crate::text::plural;
 use crate::viewport_frames::{pick_or_select, record_copy};
 use loricad_commands::Wording;
@@ -46,9 +48,10 @@ pub fn move_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         }
     };
     ed.transaction("Move", move |tx| {
-        for id in ids {
-            tx.modify(id, |e| e.translated(dx, dy));
+        for id in &ids {
+            tx.modify(*id, |e| e.translated(dx, dy));
         }
+        carry_arrays(tx, &ids, Motion::Move { dx, dy });
         Ok(())
     })?;
     ed.say(
@@ -144,6 +147,9 @@ pub fn mirror_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             for o in &objects {
                 tx.modify(o.id, |e| e.mirrored(first, second));
             }
+            let ids: Vec<EntityId> = objects.iter().map(|o| o.id).collect();
+            let (a, b) = (first, second);
+            carry_arrays(tx, &ids, Motion::Mirror { a, b });
         } else {
             let images = objects
                 .iter()

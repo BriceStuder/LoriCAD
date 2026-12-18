@@ -6,15 +6,17 @@
 use std::sync::Arc;
 
 use loricad_canvas::GripHit;
-use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions, SetArrays};
+use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions};
 use loricad_core::array::Path;
 use loricad_core::array::Placement;
 use loricad_core::array_grip::{self, ArrayGripKind};
 use loricad_core::array_layout::layout;
+use loricad_core::array_motion::Motion;
 use loricad_core::array_props::{self, ArrayProp, PropValue};
 use loricad_core::{ArrayRecord, ArrayShape, Entity, EntityId, Point};
 use loricad_ui::key;
 
+use crate::array_carry::carry_arrays;
 use crate::array_cmd::ask_count;
 use crate::array_make::{fits, make, read_source, Source, PREVIEW_LIMIT};
 
@@ -208,19 +210,7 @@ fn move_array(ed: &mut Editor, record: ArrayRecord, anchor: Point) -> Result<(),
         for id in &members {
             tx.modify(*id, |e| e.translated(dx, dy));
         }
-        let records = tx
-            .document()
-            .arrays()
-            .iter()
-            .map(|a| {
-                if a.id == record.id {
-                    a.moved(dx, dy)
-                } else {
-                    a.clone()
-                }
-            })
-            .collect();
-        tx.perform(SetArrays::new(records));
+        carry_arrays(tx, &members, Motion::Move { dx, dy });
         Ok(())
     })
 }

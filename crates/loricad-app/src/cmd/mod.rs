@@ -3,6 +3,7 @@
 //! reached as `crate::<name>` (see the `use cmd::{..}` in `main.rs`).
 
 pub(crate) mod arc_cmd;
+pub(crate) mod array_carry;
 pub(crate) mod array_cmd;
 pub(crate) mod array_edit;
 pub(crate) mod array_grip;
