@@ -167,7 +167,7 @@ pub struct Options<T> {
     pub no_snap: bool,
     /// For a point prompt: leave both axes free while retaining object snaps.
     pub no_ortho: bool,
-    /// For a point prompt: no dynamic input at the pointer (a dimension's grips).
+    /// No dynamic input at the pointer (a dimension's grips, DIMJOGGED).
     pub no_dynamic_input: bool,
     /// For a point prompt: the direction of the line the point places, when
     /// that is all there is of it (XLINE's Ang). Tangent and Perpendicular

@@ -104,7 +104,7 @@ fn write_document(
     }
     if count > 0 {
         encoded.notes.push(format!(
-            "{count} arc length, jogged or jog line dimension{} written as plain lines, arcs and multiline text: they have no DIMENSION to map onto yet.",
+            "{count} jog line dimension{} written as plain lines, arcs and multiline text: a DIMENSION has no place for the jog line.",
             if count == 1 { " was" } else { "s were" }
         ));
     }

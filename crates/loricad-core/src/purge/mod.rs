@@ -7,7 +7,9 @@ mod scan;
 #[cfg(test)]
 mod tests;
 
-pub use scan::{blocked, purgeable, unnamed, unnamed_with, unused_blocks, users_of, Unnamed};
+pub use scan::{
+    blocked, purgeable, unnamed, unnamed_with, unused_blocks, unused_xrefs, users_of, Unnamed,
+};
 
 use crate::linetype::LinetypeId;
 use crate::text_style::TextStyleId;
@@ -22,19 +24,21 @@ pub enum Category {
     Linetypes,
     MLeaderStyles,
     TextStyles,
+    Xrefs,
     ZeroLength,
     EmptyText,
 }
 
 impl Category {
     /// The kinds that are named records of the drawing.
-    pub const NAMED: [Category; 6] = [
+    pub const NAMED: [Category; 7] = [
         Category::Blocks,
         Category::DimStyles,
         Category::Layers,
         Category::Linetypes,
         Category::MLeaderStyles,
         Category::TextStyles,
+        Category::Xrefs,
     ];
 
     pub fn title(self) -> &'static str {
@@ -45,6 +49,7 @@ impl Category {
             Category::Linetypes => "Linetypes",
             Category::MLeaderStyles => "Multileader styles",
             Category::TextStyles => "Text styles",
+            Category::Xrefs => "External references",
             Category::ZeroLength => "Zero-length geometry",
             Category::EmptyText => "Empty text objects",
         }
@@ -61,6 +66,8 @@ pub enum Item {
     Linetype(LinetypeId),
     MLeaderStyle(String),
     TextStyle(TextStyleId),
+    /// An external reference nothing inserts; purging it detaches it.
+    Xref(BlockId),
     ZeroLength(Vec<EntityId>),
     EmptyText(Vec<EntityId>),
 }
@@ -74,6 +81,7 @@ impl Item {
             Item::Linetype(_) => Category::Linetypes,
             Item::MLeaderStyle(_) => Category::MLeaderStyles,
             Item::TextStyle(_) => Category::TextStyles,
+            Item::Xref(_) => Category::Xrefs,
             Item::ZeroLength(_) => Category::ZeroLength,
             Item::EmptyText(_) => Category::EmptyText,
         }

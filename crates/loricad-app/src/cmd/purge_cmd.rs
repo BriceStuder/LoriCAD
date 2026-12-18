@@ -52,6 +52,7 @@ fn report(ed: &Editor, gone: &[Purgeable]) {
             Category::Linetypes => key!("Deleting linetype \"%{name}\"."),
             Category::MLeaderStyles => key!("Deleting multileader style \"%{name}\"."),
             Category::TextStyles => key!("Deleting text style \"%{name}\"."),
+            Category::Xrefs => key!("Detaching external reference \"%{name}\"."),
             Category::ZeroLength => key!("Deleting %{name} of zero-length geometry."),
             Category::EmptyText => key!("Deleting %{name} of empty text."),
         };
@@ -88,6 +89,7 @@ fn confirmed(ed: &Editor, p: &Purgeable, all: &mut bool) -> Result<bool, Cancell
         Category::Linetypes => key!("Purge Linetypes \"%{name}\"?"),
         Category::MLeaderStyles => key!("Purge Multileader styles \"%{name}\"?"),
         Category::TextStyles => key!("Purge Text styles \"%{name}\"?"),
+        Category::Xrefs => key!("Purge External references \"%{name}\"?"),
         Category::ZeroLength => key!("Purge Zero-length geometry \"%{name}\"?"),
         Category::EmptyText => key!("Purge Empty text objects \"%{name}\"?"),
     };

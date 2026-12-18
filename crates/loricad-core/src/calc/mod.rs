@@ -86,6 +86,26 @@ pub fn evaluate(steps: &[(String, String)]) -> Result<Vec<(String, f64)>, CalcEr
     Ok(known)
 }
 
+/// A value typed at a prompt that is a sum: numbers, `+ - * /` and brackets
+/// only (`25.2/2`, `(40+12)*3`), worked out with the usual priorities. `None`
+/// for anything else: names, functions and `^` are left out so a typed value
+/// never reads as one of a command's options.
+pub fn arithmetic(text: &str) -> Option<f64> {
+    fn plain(expr: &Expr) -> bool {
+        match expr {
+            Expr::Number(_) => true,
+            Expr::Negate(inner) => plain(inner),
+            Expr::Binary(op, a, b) => *op != '^' && plain(a) && plain(b),
+            Expr::Name(_) | Expr::Call(..) => false,
+        }
+    }
+    if text.chars().count() > EXPRESSION_MAX {
+        return None;
+    }
+    let expr = parse(text).ok()?;
+    plain(&expr).then(|| eval(&expr, &[]).ok()).flatten()
+}
+
 fn check_name(name: &str, known: &[(String, f64)]) -> Result<(), CalcError> {
     let plain = !name.is_empty()
         && name.len() <= NAME_MAX

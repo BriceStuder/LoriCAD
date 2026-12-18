@@ -237,7 +237,7 @@ pub(super) fn write_object(
     };
     match &object.entity {
         Entity::Dimension(d) => {
-            head(out, h, "DIMENSION");
+            head(out, h, super::dimension::record_name(d));
             super::dimension::entity(out, ids, document, object, d)?;
         }
         Entity::Insert(i) => {

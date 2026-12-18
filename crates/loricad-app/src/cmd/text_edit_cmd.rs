@@ -47,15 +47,16 @@ fn edit_one(ed: &mut Editor, id: EntityId) -> Result<bool, Cancelled> {
     let Some(typed) = ed.edit_line(Some(id), projection)? else {
         return Ok(false);
     };
-    let contents = loricad_core::text::percent_codes(
-        &SingleLineText::contents_of_projection(&typed.contents),
-        false,
-    );
-    if contents == original.contents || contents == unchanged {
+    let contents =
+        SingleLineText::percent_codes(&SingleLineText::contents_of_projection(&typed.contents));
+    if (contents == original.contents || contents == unchanged) && typed.fields == original.fields {
         return Ok(false);
     }
     let style = style.unwrap_or_else(TextStyle::standard);
-    let edited = match original.with_contents(contents, &style) {
+    // The fields go in first: an aligned text is fitted to what they show.
+    let mut with_fields = original.clone();
+    with_fields.fields = typed.fields;
+    let edited = match with_fields.with_contents(contents, &style) {
         Ok(edited) => edited,
         Err(why) => {
             ed.say(crate::message_language::because(
@@ -210,6 +211,50 @@ mod tests {
 
     fn first(state: &AppState) -> Entity {
         state.session().document().objects()[0].entity.clone()
+    }
+
+    fn shown(value: &str) -> loricad_core::block::DataField {
+        let mut field = loricad_core::block::DataField::file_name();
+        field.cached = Some(loricad_core::block::FieldValue::Text(value.into()));
+        field
+    }
+
+    #[test]
+    fn a_field_put_in_a_single_line_text_is_kept_and_undone_in_one_step() {
+        let mut state = state_with(Entity::Text(Box::new(room())));
+        state.select_all();
+        start(&mut state);
+        state.sync_mtext_editor();
+        let active = state.active;
+        let editor = state.docs[active].mtext_editor.as_mut().expect("open");
+        assert!(editor.insert_field(shown("plan.lcad"), 0.0));
+        edit_in_place(&mut state, "", Outcome::Accept);
+        let Entity::Text(text) = first(&state) else {
+            panic!("still a single-line text")
+        };
+        assert_eq!(
+            text.contents,
+            format!("ROOM 1{}", loricad_core::mtext::marker(0))
+        );
+        assert_eq!(text.field_values(), ["plan.lcad"]);
+        state.undo();
+        assert_eq!(first(&state), Entity::Text(Box::new(room())));
+    }
+
+    #[test]
+    fn editing_the_words_of_a_text_keeps_its_field() {
+        let mut text = room();
+        text.contents = format!("ROOM {}", loricad_core::mtext::marker(0));
+        text.fields = vec![shown("12")];
+        let mut state = state_with(Entity::Text(Box::new(text.clone())));
+        state.select_all();
+        start(&mut state);
+        edit_in_place(&mut state, "%%d", Outcome::Accept);
+        let Entity::Text(edited) = first(&state) else {
+            panic!("still a single-line text")
+        };
+        assert_eq!(edited.contents, format!("{}\u{B0}", text.contents));
+        assert_eq!(edited.fields, text.fields);
     }
 
     #[test]

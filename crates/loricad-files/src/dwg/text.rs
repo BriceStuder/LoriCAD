@@ -139,6 +139,7 @@ pub(super) fn entity(shape: &Shape, styles: &Styles) -> Option<Entity> {
             placement,
             alignment: None,
             baseline_offset: None,
+            fields: Vec::new(),
         };
         text.validate().ok()?;
         return Some(Entity::Text(Box::new(text)));

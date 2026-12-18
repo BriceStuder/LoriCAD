@@ -15,8 +15,8 @@ use crate::Document;
 
 use super::MText;
 
-const PREFIX: &str = "%<\\_FldIdx ";
-const SUFFIX: &str = ">%";
+pub(crate) const PREFIX: &str = "%<\\_FldIdx ";
+pub(crate) const SUFFIX: &str = ">%";
 
 /// The marker for field `index`.
 pub fn marker(index: usize) -> String {
@@ -31,16 +31,52 @@ pub fn marker_index(span: &str) -> Option<usize> {
         .ok()
 }
 
+/// What each field of a text shows, by index. Shared by multiline and
+/// single-line text, as the helpers below are.
+pub(crate) fn values(fields: &[DataField]) -> Vec<String> {
+    fields.iter().map(DataField::display).collect()
+}
+
+/// A text's fields as one text, for the checks and operations that work on
+/// whole texts.
+pub(crate) fn as_text(fields: &[DataField]) -> FieldText {
+    FieldText::Runs(fields.iter().cloned().map(FieldRun::Field).collect())
+}
+
+/// The fields of `text` (as [`as_text`] gives them, possibly changed).
+pub(crate) fn from_text(text: FieldText) -> Option<Vec<DataField>> {
+    match text {
+        FieldText::Runs(runs) => Some(
+            runs.into_iter()
+                .filter_map(|r| match r {
+                    FieldRun::Field(f) => Some(f),
+                    FieldRun::Literal(_) => None,
+                })
+                .collect(),
+        ),
+        FieldText::Literal(_) => None,
+    }
+}
+
+/// A text's fields brought up to date.
+pub(crate) fn evaluated(
+    fields: &[DataField],
+    doc: &Document,
+    context: &FieldContext,
+) -> Vec<DataField> {
+    from_text(as_text(fields).evaluated(doc, context)).unwrap_or_else(|| fields.to_vec())
+}
+
 impl MText {
     /// What each field shows, by index.
     pub fn field_values(&self) -> Vec<String> {
-        self.fields.iter().map(DataField::display).collect()
+        values(&self.fields)
     }
 
     /// The fields as one text, for the checks and operations that work on
     /// whole texts.
     pub fn fields_as_text(&self) -> FieldText {
-        FieldText::Runs(self.fields.iter().cloned().map(FieldRun::Field).collect())
+        as_text(&self.fields)
     }
 
     /// Put `field` in the text at byte `at` (a character boundary outside
@@ -113,21 +149,15 @@ impl MText {
     /// The fields replaced by those of `text` (as [`Self::fields_as_text`]
     /// gives them, possibly changed).
     pub(crate) fn set_fields_from(&mut self, text: FieldText) {
-        if let FieldText::Runs(runs) = text {
-            self.fields = runs
-                .into_iter()
-                .filter_map(|r| match r {
-                    FieldRun::Field(f) => Some(f),
-                    FieldRun::Literal(_) => None,
-                })
-                .collect();
+        if let Some(fields) = from_text(text) {
+            self.fields = fields;
         }
     }
 
     /// The text with every field brought up to date.
     pub fn evaluated(&self, doc: &Document, context: &FieldContext) -> MText {
         let mut text = self.clone();
-        text.set_fields_from(self.fields_as_text().evaluated(doc, context));
+        text.fields = evaluated(&self.fields, doc, context);
         text
     }
 
@@ -154,19 +184,18 @@ impl MText {
 
     /// Count what an update of this text did, into `update`.
     pub(crate) fn tally(&self, after: &MText, update: &mut FieldUpdate) {
-        update.found += self.fields.len();
-        update.failed += after
-            .fields
-            .iter()
-            .filter(|f| f.status == crate::block::FieldStatus::EvaluationFailed)
-            .count();
-        update.changed += self
-            .fields
-            .iter()
-            .zip(&after.fields)
-            .filter(|(a, b)| a != b)
-            .count();
+        tally_fields(&self.fields, &after.fields, update);
     }
+}
+
+/// Count what an update of a text's fields did, into `update`.
+pub(crate) fn tally_fields(before: &[DataField], after: &[DataField], update: &mut FieldUpdate) {
+    update.found += before.len();
+    update.failed += after
+        .iter()
+        .filter(|f| f.status == crate::block::FieldStatus::EvaluationFailed)
+        .count();
+    update.changed += before.iter().zip(after).filter(|(a, b)| a != b).count();
 }
 
 #[cfg(test)]

@@ -286,7 +286,8 @@ pub struct FieldUpdate {
 }
 
 /// The data fields of the objects `ids` that hold any, evaluated: the
-/// attributes of block references and multiline text. Other objects, and
+/// attributes of block references, and multiline and single-line text.
+/// Other objects, and
 /// ones without fields, are passed over.
 pub fn update_fields(doc: &Document, ids: &[EntityId], context: &FieldContext) -> FieldUpdate {
     let mut update = FieldUpdate::default();
@@ -297,6 +298,11 @@ pub fn update_fields(doc: &Document, ids: &[EntityId], context: &FieldContext) -
                 let after = text.evaluated(doc, context);
                 text.tally(&after, &mut update);
                 (after != **text).then(|| Entity::MText(Box::new(after)))
+            }
+            Some(Entity::Text(text)) if text.has_fields() => {
+                let after = text.evaluated(doc, context);
+                text.tally(&after, &mut update);
+                (after != **text).then(|| Entity::Text(Box::new(after)))
             }
             _ => None,
         };

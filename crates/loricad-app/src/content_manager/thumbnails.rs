@@ -129,6 +129,13 @@ impl Thumbnails {
         self.drawing_revision = after;
     }
 
+    /// Lets go of every block's picture, of the drawing and of the library,
+    /// so each is made again from what it is now.
+    pub fn forget_blocks(&mut self) {
+        self.drawing.clear();
+        self.library.clear();
+    }
+
     /// The drawing blocks that have a picture, by name.
     #[cfg(test)]
     pub fn drawing_pictures(&self) -> Vec<String> {
@@ -410,5 +417,18 @@ mod tests {
         doc.set_blocks(blocks);
         thumbs.keep_current(&env_at(&handle, &doc, 3));
         assert_eq!(thumbs.drawing_pictures(), ["Valve"]);
+    }
+
+    #[test]
+    fn refreshing_lets_every_block_picture_go_to_be_made_again() {
+        let ctx = egui::Context::default();
+        let mut thumbs = Thumbnails::default();
+        thumbs
+            .drawing
+            .insert("Box".into(), (UNNOTED, a_picture(&ctx)));
+        let id = BlockUuid::new();
+        thumbs.library.insert(id, (0, a_picture(&ctx)));
+        thumbs.forget_blocks();
+        assert!(thumbs.drawing.is_empty() && thumbs.library.is_empty());
     }
 }

@@ -4,7 +4,7 @@
 use loricad_core::dimension::Arrow;
 use loricad_core::hatch::HatchStyle;
 use loricad_core::mleader::MLeaderLineType;
-use loricad_core::units::{format_angle, format_area, format_length, parse_angle, parse_length};
+use loricad_core::units::{format_angle, format_area, format_length, parse_angle, parse_length_in};
 use loricad_core::{AngleFormat, Units};
 
 use loricad_ui::i18n::tr;
@@ -137,7 +137,7 @@ pub fn parse(units: &Units, unit: Unit, text: &str) -> Option<f64> {
     };
     let plain = |text: &str| text.parse().ok().filter(|v: &f64| v.is_finite());
     match unit {
-        Unit::Length => parse_length(without(name)),
+        Unit::Length => parse_length_in(units, without(name)),
         Unit::Angle => parse_angle(units, text).map(f64::to_degrees),
         Unit::Area => plain(without(&format!("{name}\u{b2}"))),
         Unit::Count | Unit::Factor => plain(text),
