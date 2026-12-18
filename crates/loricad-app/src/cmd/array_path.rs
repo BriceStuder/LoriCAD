@@ -11,6 +11,7 @@ use loricad_ui::key;
 use crate::array_cmd::{
     ask_count, edit_prompt, fits, ghost, make, read_source, reset_items, say_type,
 };
+use crate::array_make::Source;
 use crate::array_replace::replace_item;
 use crate::array_source::begin;
 use loricad_commands::Wording;
@@ -45,7 +46,7 @@ pub(crate) fn path_with(
     say_type(ed, "Path");
     let (dx, dy) = source.spacing();
     let (path, path_id, reversed, mut spacing, mut items, mut method, mut align);
-    let mut tangent = None;
+    let (mut tangent, mut fill) = (None, false);
     match editing.as_ref().map(|r| r.shape) {
         Some(ArrayShape::Path {
             path: id,
@@ -55,9 +56,10 @@ pub(crate) fn path_with(
             align: aligned,
             divide,
             tangent: pointing,
+            fill_path: filling,
             ..
         }) => {
-            tangent = pointing;
+            (tangent, fill) = (pointing, filling);
             let found = ed.read(move |doc| doc.get(id).and_then(Path::of))?;
             let Some(found) = found else {
                 ed.say(key!("The path curve of the array is gone."));
@@ -99,7 +101,8 @@ pub(crate) fn path_with(
         let shape = editing
             .as_ref()
             .map_or(made, |old| made.keeping_extras_of(&old.shape))
-            .with_tangent(tangent);
+            .with_tangent(tangent)
+            .with_fill_path(fill);
         let from = editing.as_ref().and_then(|r| r.base);
         let placed = layout(&shape, from.unwrap_or_else(|| source.center()), Some(&path))
             .unwrap_or_else(|| vec![Placement::STAY]);
@@ -137,6 +140,7 @@ pub(crate) fn path_with(
                 };
                 if method == Method::Divide {
                     spacing = path.spacing_dividing(items);
+                    fill = false;
                 }
             }
             "Items" if method == Method::Divide => {
@@ -144,41 +148,63 @@ pub(crate) fn path_with(
                 if fits(ed, &source, count) {
                     items = count;
                     spacing = path.spacing_dividing(items);
+                    fill = false;
                 }
             }
             "Items" => {
-                let options =
-                    NumberOptions::new(key!("Specify the distance between items along path"))
-                        .default(spacing);
-                let distance = ed.get_distance(options)?;
-                if distance <= 1e-9 {
-                    ed.say(key!("Requires a positive value."));
-                    continue;
-                }
-                let most = path.items_fitting(distance);
-                ed.say(Wording::new(
-                    key!("Maximum items = %{most}"),
-                    &[("most", &most.to_string())],
-                ));
-                let options = NumberOptions::new(key!("Specify number of items"))
-                    .default(most as f64)
-                    .keyword("Fill entire path", "F");
-                let count = match ed.ask_number(options)? {
-                    Answer::Value(n) if n >= 1.0 && n.fract() == 0.0 => (n as usize).min(most),
-                    Answer::Value(_) => {
-                        ed.say(key!("Requires a positive integer."));
-                        continue;
-                    }
-                    _ => most,
-                };
-                if fits(ed, &source, count) {
-                    (spacing, items) = (distance, count);
+                if let Some((distance, count, filling)) = ask_measured(ed, &source, &path, spacing)?
+                {
+                    (spacing, items, fill) = (distance, count, filling);
                 }
             }
             "TAngent direction" => tangent = ask_tangent(ed, tangent)?,
             _ => align = ask_align(ed, align)?,
         }
     }
+}
+
+/// The distance between items and how many there are, for measuring along
+/// the path; whether the path is to be filled. `None` when an answer was not
+/// usable or the array would be too big.
+fn ask_measured(
+    ed: &Editor,
+    source: &Source,
+    path: &Path,
+    spacing: f64,
+) -> Result<Option<(f64, usize, bool)>, Cancelled> {
+    let options =
+        NumberOptions::new(key!("Specify the distance between items along path")).default(spacing);
+    let distance = ed.get_distance(options)?;
+    if distance <= 1e-9 {
+        ed.say(key!("Requires a positive value."));
+        return Ok(None);
+    }
+    let most = path.items_fitting(distance);
+    ed.say(Wording::new(
+        key!("Maximum items = %{most}"),
+        &[("most", &most.to_string())],
+    ));
+    let options = NumberOptions::new(key!("Specify number of items"))
+        .default(most as f64)
+        .keyword("Fill entire path", "F");
+    let answer = ed.ask_number(options)?;
+    let count = match answer {
+        Answer::Value(n) if n >= 1.0 && n.fract() == 0.0 => (n as usize).min(most),
+        Answer::Value(_) => {
+            ed.say(key!("Requires a positive integer."));
+            return Ok(None);
+        }
+        _ => most,
+    };
+    if !fits(ed, source, count) {
+        return Ok(None);
+    }
+    // Filling the path keeps the count following its length.
+    Ok(Some((
+        distance,
+        count,
+        matches!(answer, Answer::Keyword(_)),
+    )))
 }
 
 /// Whether the items turn with the path, asked as Yes or No.

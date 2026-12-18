@@ -122,6 +122,15 @@ impl ArrayShape {
         }
     }
 
+    /// A path array that fills its path or not; the shape of another kind is
+    /// as it was.
+    pub fn with_fill_path(mut self, filling: bool) -> ArrayShape {
+        if let ArrayShape::Path { fill_path, .. } = &mut self {
+            *fill_path = filling;
+        }
+        self
+    }
+
     /// This shape with what a command does not ask about (rows, and whether
     /// a path array fills its path) taken from `old`, when it is of the same
     /// kind.
