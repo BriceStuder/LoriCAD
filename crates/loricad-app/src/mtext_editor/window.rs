@@ -115,7 +115,7 @@ pub fn show(
             editor.place_at(x, y, true);
         }
     }
-    super::spelling::menu(&response, &ctx, editor, aids, now);
+    super::context_menu::show(&response, &ctx, editor, aids, now);
     let events = if typing_elsewhere {
         Vec::new()
     } else {
@@ -261,7 +261,11 @@ pub fn show(
     };
     outcome = outcome.or(chosen);
     let dialog = if editor.single_line {
-        None
+        // A single-line text takes fields too (Ctrl+F), a table cell not.
+        match editor.takes_fields() {
+            true => super::field_dialog::show(&ctx, theme, editor, now),
+            false => None,
+        }
     } else {
         super::paragraph_dialog::show(&ctx, theme, editor, now)
             .or_else(|| super::field_dialog::show(&ctx, theme, editor, now))

@@ -2,7 +2,7 @@
 //! fields of an attribute because DXF places both in the same way; its
 //! [`MText`] projection is the one drawing, picking and plotting use.
 
-use crate::block::{AttributeText, TextHorizontal, TextVertical};
+use crate::block::{AttributeText, DataField, TextHorizontal, TextVertical};
 use crate::mtext::MTextAttachment;
 use crate::text::{self, Format, NodeKind};
 use crate::text_style::TextStyle;
@@ -33,6 +33,9 @@ pub struct SingleLineText {
     /// The vertical distance from a DXF justification point to its saved
     /// baseline, in text heights. A ratio follows moves, rotations and scales.
     pub baseline_offset: Option<f64>,
+    /// The data fields the contents' markers point at (see
+    /// `single_line_fields.rs`).
+    pub fields: Vec<DataField>,
 }
 
 impl SingleLineText {
@@ -47,6 +50,7 @@ impl SingleLineText {
             placement: AttributeText::new(position, height, style),
             alignment: None,
             baseline_offset: None,
+            fields: Vec::new(),
         }
     }
 
@@ -55,6 +59,7 @@ impl SingleLineText {
         if self.contents.len() > MAX_TEXT_BYTES {
             return Err("the text is too long");
         }
+        self.validate_fields()?;
         if self.contents.contains(['\0', '\r', '\n']) {
             return Err("single-line text cannot contain NUL or a line break");
         }
@@ -82,9 +87,10 @@ impl SingleLineText {
 
     /// The equivalent multiline text used by the shared text engine.
     pub fn projection(&self) -> MText {
-        let mut projected = self.placement.projection(&self.contents);
+        let mut projected = self.placement.projection(&self.held_contents());
         projected.single_line = true;
-        projected.contents = text::percent_decorations(&projected.contents);
+        projected.contents = Self::restored(&text::percent_decorations(&projected.contents));
+        projected.fields = self.fields.clone();
 
         // Justification along the line is still measured by the text engine.
         // Place the top a cap height above the baseline when it is known.
@@ -163,15 +169,22 @@ impl SingleLineText {
         };
         // The editor shows decoration switches as styling; put them back as
         // legacy TEXT codes, without taking escaped \L or \O for switches.
+        // A field marker stands as one character until the words are out.
         let mut contents = String::with_capacity(projected.len());
         for node in parsed.nodes {
-            contents.push_str(match node.kind {
-                NodeKind::Format(Format::Underline(_)) => "%%u",
-                NodeKind::Format(Format::Overline(_)) => "%%o",
-                _ => &projected[node.source],
-            });
+            let source = &projected[node.source];
+            match node.kind {
+                NodeKind::Format(Format::Underline(_)) => contents.push_str("%%u"),
+                NodeKind::Format(Format::Overline(_)) => contents.push_str("%%o"),
+                NodeKind::Field => match Self::field_holder(source) {
+                    Some(holder) => contents.push(holder),
+                    None => contents.push_str(source),
+                },
+                _ => contents.push_str(source),
+            }
         }
-        text::plain_text_of(&contents, 0..contents.len()).replace(['\r', '\n'], " ")
+        let words = text::plain_text_of(&contents, 0..contents.len()).replace(['\r', '\n'], " ");
+        Self::restored(&words)
     }
 
     /// The same text with new words. Its place, height, rotation, style and
