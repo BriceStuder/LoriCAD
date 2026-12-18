@@ -137,9 +137,12 @@ fn key_pressed(editor: &mut MTextEditor, key: Key, m: Modifiers, now: f64, done:
         Key::Escape => done.outcome = Some(Outcome::Cancel),
         Key::Enter if m.command || editor.single_line => done.outcome = Some(Outcome::Accept),
         Key::Enter => done.touched |= editor.insert("\n", now),
-        // One line of plain text: no tabs and no formatting or field keys.
+        // One line of plain text: no tabs and no formatting keys; fields
+        // only in a single-line text, not in a table cell.
         Key::Tab | Key::U | Key::B | Key::I | Key::F
-            if editor.single_line && (key == Key::Tab || m.command) => {}
+            if editor.single_line
+                && (key == Key::Tab || m.command)
+                && !(key == Key::F && editor.takes_fields()) => {}
         Key::Tab if !m.command => done.touched |= editor.insert("\t", now),
         Key::Backspace => done.touched |= editor.backspace(m.command, now),
         Key::Delete => done.touched |= editor.delete(m.command, now),
@@ -395,6 +398,7 @@ mod tests {
     fn one_line_enter_accepts_and_nothing_makes_a_break_tab_or_format() {
         let mut e = editor("");
         e.single_line = true;
+        e.cell = Some((0, 0));
         let done = handle_events(
             &mut e,
             &[
@@ -412,7 +416,15 @@ d	e"
             0.0,
         );
         assert_eq!(e.contents(), "abc d e", "no tab, break or bold");
-        assert!(!e.field_dialog);
+        assert!(!e.field_dialog, "a table cell holds no field");
         assert_eq!(done.outcome, Some(Outcome::Accept));
+    }
+
+    #[test]
+    fn ctrl_f_opens_the_field_dialog_in_a_single_line_text() {
+        let mut e = editor("");
+        e.single_line = true;
+        handle_events(&mut e, &[ctrl(Key::F)], 0.0);
+        assert!(e.field_dialog);
     }
 }

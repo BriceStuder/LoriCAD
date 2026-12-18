@@ -4,7 +4,7 @@
 
 use loricad_canvas::{SnapKind, SnapOverride, SnapPoint};
 use loricad_commands::{Prompt as Ask, Reply, Wants};
-use loricad_core::units::parse_length;
+use loricad_core::units::parse_length_in;
 use loricad_core::Point;
 
 use crate::prompt_reply::{keyword_reply, takes_clicked_points};
@@ -109,7 +109,7 @@ impl AppState {
         if ask.wants != Wants::Point {
             return None;
         }
-        self.track_point_at(parse_length(text)?)
+        self.track_point_at(parse_length_in(&self.units(), text)?)
     }
 
     /// A click was turned down because the one-shot override found no snap:

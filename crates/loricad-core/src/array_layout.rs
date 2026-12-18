@@ -114,6 +114,7 @@ pub fn layout(shape: &ArrayShape, base: Point, path: Option<&Path>) -> Option<Ve
             divide,
             rows,
             row_spacing,
+            tangent,
             ..
         } => {
             let path = path?;
@@ -126,7 +127,7 @@ pub fn layout(shape: &ArrayShape, base: Point, path: Option<&Path>) -> Option<Ve
             } else {
                 spacing
             };
-            let line = path.array(count, spacing, align)?;
+            let line = path.array(count, spacing, align, tangent)?;
             let start_direction = path.at(0.0).1;
             let mut all = Vec::with_capacity(total);
             for row in 0..rows {
@@ -223,6 +224,7 @@ mod tests {
             fill_path,
             rows,
             row_spacing: 2.0,
+            tangent: None,
         }
     }
 

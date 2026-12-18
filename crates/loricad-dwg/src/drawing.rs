@@ -15,7 +15,7 @@ use crate::handles::DwgHandle;
 use crate::header::DwgHeader;
 use crate::limits::DwgLimits;
 use crate::lineweight::{lineweight, DwgLineweight};
-use crate::pass::{Pass, Record, Stored};
+use crate::pass::{unread, Pass, Record, Stored};
 use crate::report::{Degradation, ImportReport, Skipped};
 use crate::shapes::{self, DwgAttribute, Shape, MAX_ABS_COORDINATE};
 use crate::spline;
@@ -120,6 +120,10 @@ fn decode(
     if v.is_entity && !v.version.lists_owned() {
         pass.next.insert(v.handle, refs.next);
     }
+    let streams = &mut *v.streams;
+    if crate::dimension::store(streams, v.handle, &v.kind, (common, refs), limits, pass) {
+        return Ok(());
+    }
     let ObjectKind::Fixed(kind) = v.kind else {
         if crate::mesh::store_class(v, limits, pass) {
             return Ok(());
@@ -130,9 +134,7 @@ fn decode(
         return Ok(());
     };
     let s = &mut *v.streams;
-    if crate::dimension::store(s, v.handle, kind, (common, refs), limits, pass)
-        || crate::viewport::store(s, kind, (common, refs), limits, pass)
-    {
+    if crate::viewport::store(s, kind, (common, refs), limits, pass) {
         return Ok(());
     }
     let stored = match kind {
@@ -215,12 +217,6 @@ fn decode(
     };
     let look = crate::mesh::look_of(common, refs);
     pass.records.insert(v.handle, Record { look, stored });
-    Ok(())
-}
-
-/// Notes a text entity whose fields did not read.
-fn unread(pass: &mut Pass, handle: DwgHandle, name: &str) -> Result<(), DwgError> {
-    pass.others.insert(handle, format!("{name} (unreadable)"));
     Ok(())
 }
 

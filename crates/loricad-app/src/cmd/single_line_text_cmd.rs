@@ -4,7 +4,7 @@
 //! text engine draws its projection.
 
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, PointOptions};
-use loricad_core::block::{TextHorizontal, TextVertical};
+use loricad_core::block::{DataField, TextHorizontal, TextVertical};
 use loricad_core::{Entity, Point, SingleLineText, TextAlignmentMode, TextStyleId};
 use loricad_ui::key;
 
@@ -185,14 +185,16 @@ fn add_text(
     start: &Start,
     height: f64,
     rotation: f64,
-    contents: String,
+    (contents, fields): (String, Vec<DataField>),
 ) -> Result<(), Cancelled> {
-    let contents = loricad_core::text::percent_codes(&contents, false);
+    let contents = SingleLineText::percent_codes(&contents);
     if contents.trim().is_empty() {
         return Ok(());
     }
     let style = start.style;
     let mut text = new_text(ed, start.at, height, contents, style)?;
+    // The fields go in first: an aligned text is fitted to what they show.
+    text.fields = fields;
     match start.mode {
         PlacementMode::Justified(horizontal, vertical) => {
             text.placement.rotation = rotation;
@@ -248,7 +250,7 @@ pub fn draw_text(ed: &mut Editor) -> Result<(), Cancelled> {
         return Ok(());
     };
     let contents = SingleLineText::contents_of_projection(&typed.contents);
-    add_text(ed, &start, height, rotation, contents)
+    add_text(ed, &start, height, rotation, (contents, typed.fields))
 }
 
 /// -TEXT: the same text asked on the command line, in the order AutoCAD
@@ -271,7 +273,7 @@ pub fn draw_text_line(ed: &mut Editor) -> Result<(), Cancelled> {
         Answer::Enter => return Ok(()),
         Answer::Keyword(_) => return Err(Cancelled),
     };
-    add_text(ed, &start, height, rotation, contents)
+    add_text(ed, &start, height, rotation, (contents, Vec::new()))
 }
 
 #[cfg(test)]

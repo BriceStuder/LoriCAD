@@ -1,20 +1,25 @@
 //! Which dimensions the DXF writer writes as DIMENSION entities (see
-//! `write2000/dimension.rs`) and which it writes as the lines, arcs and
-//! text they are drawn with: an arc length dimension, a jogged radius, and
-//! a dimension with a jog line have no DIMENSION to map onto yet.
+//! `write2000/dimension.rs`; an arc length and a jogged radius are entities
+//! of their own there) and which it writes as the lines, arcs and text they
+//! are drawn with: a dimension with a jog line, which a DIMENSION has no place for.
 
 use std::borrow::Cow;
 
 use loricad_core::{DimKind, Dimension, Document, Entity};
 
-/// Whether `d` is written as a DIMENSION.
+/// Whether `d` is written as a dimension.
 pub(super) fn is_real(d: &Dimension) -> bool {
-    d.jog_line.is_none()
-        && match &d.kind {
-            DimKind::ArcLength { .. } => false,
-            DimKind::Radial { jog, .. } => jog.is_none(),
-            _ => true,
-        }
+    // One whose points have run together draws nothing to make a block of.
+    d.jog_line.is_none() && (!has_own_entity(d) || d.text_anchor().is_some())
+}
+
+/// Whether `d` is an entity of its own in DXF, with a class to declare: an
+/// arc length or a jogged radius.
+pub(super) fn has_own_entity(d: &Dimension) -> bool {
+    matches!(
+        &d.kind,
+        DimKind::ArcLength { .. } | DimKind::Radial { jog: Some(_), .. }
+    )
 }
 
 /// The drawing with each dimension that is not [`is_real`] replaced by its
@@ -66,21 +71,15 @@ mod tests {
 
     #[test]
     fn real_dimensions_stay_and_the_others_become_their_picture_in_place() {
-        let arc = Dimension::arc_length(
-            p(0.0, 0.0),
-            p(5.0, 0.0),
-            p(0.0, 5.0),
-            p(6.0, 6.0),
-            &DimStyle::default(),
-        );
-        let pieces = arc.picture().len();
+        let jog = aligned().with_jog_line(Some(p(1.0, 5.0))).unwrap();
+        let pieces = jog.picture().len();
         let mut doc = Document::default();
         doc.add(Entity::Line {
             start: p(0.0, 0.0),
             end: p(1.0, 0.0),
         });
         doc.add(Entity::Dimension(Box::new(aligned())));
-        doc.add(Entity::Dimension(Box::new(arc)));
+        doc.add(Entity::Dimension(Box::new(jog)));
         doc.add(Entity::Circle {
             center: p(0.0, 0.0),
             radius: 1.0,
@@ -96,17 +95,14 @@ mod tests {
     }
 
     #[test]
-    fn a_jog_line_or_a_jogged_radius_is_not_real() {
+    fn a_jog_line_is_not_real_and_neither_is_a_jogged_radius_of_no_length() {
         assert!(is_real(&aligned()));
         let jog = aligned().with_jog_line(Some(p(1.0, 5.0))).unwrap();
         assert!(!is_real(&jog));
-        let jogged = Dimension::jogged(
-            p(0.0, 0.0),
-            p(5.0, 0.0),
-            p(3.0, 3.0),
-            p(4.0, 1.0),
-            &DimStyle::default(),
-        );
-        assert!(!is_real(&jogged));
+        let style = DimStyle::default();
+        let jogged =
+            |shown| Dimension::jogged(p(0.0, 0.0), p(5.0, 0.0), shown, p(4.0, 1.0), &style);
+        assert!(is_real(&jogged(p(3.0, 3.0))));
+        assert!(!is_real(&jogged(p(5.0, 0.0))));
     }
 }

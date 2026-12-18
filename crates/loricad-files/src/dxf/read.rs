@@ -326,7 +326,7 @@ impl Importer {
             "LEADER" => self.leader(record),
             "ACAD_TABLE" => self.table(record),
             "MULTILEADER" => self.multileader(record),
-            "DIMENSION" => self.dimension(record),
+            "DIMENSION" | "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => self.dimension(record),
             "INSERT" => self.insert(record),
             "LWPOLYLINE" => {
                 self.flattened += usize::from(Self::lifted(record, &[38]));

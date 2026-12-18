@@ -18,7 +18,6 @@ pub(super) fn dimension(
     let point = |p: [f64; 2]| Point::new(p[0], p[1]);
     Parts {
         kind: d.kind as i64,
-        large: false,
         x_datum: d.x_datum,
         p10: Some(point(d.p10)),
         p13: d.p13.map(point),
@@ -29,6 +28,8 @@ pub(super) fn dimension(
         oblique: d.oblique,
         horizontal: d.horizontal,
         leader_length: d.leader_length,
+        arc_leader: d.arc_leader,
+        measurement: d.measurement,
         text: d.text.clone(),
         text_position: d.text_position.map(point),
         text_angle: d.text_angle,
@@ -57,6 +58,8 @@ mod tests {
             horizontal: 0.0,
             leader_length: None,
             x_datum: false,
+            arc_leader: false,
+            measurement: None,
             text: String::new(),
             text_position: None,
             text_angle: None,

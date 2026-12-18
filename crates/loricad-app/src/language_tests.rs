@@ -152,6 +152,12 @@ fn core_labels() -> BTreeSet<&'static str> {
             .iter()
             .map(|a| a.label()),
     );
+    // The Purge dialog's kinds.
+    labels.extend(
+        loricad_core::purge::Category::NAMED
+            .iter()
+            .map(|c| c.title()),
+    );
     labels
 }
 

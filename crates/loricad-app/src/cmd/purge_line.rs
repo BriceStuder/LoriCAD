@@ -25,13 +25,14 @@ const UNAVAILABLE: [(&str, &str, &str); 10] = [
 ];
 
 /// The named kinds, with the label and key each answers to.
-const KINDS: [(Category, &str, &str); 6] = [
+const KINDS: [(Category, &str, &str); 7] = [
     (Category::Blocks, "Blocks", "B"),
     (Category::DimStyles, "Dimstyles", "D"),
     (Category::Layers, "LAyers", "LA"),
     (Category::Linetypes, "LTypes", "LT"),
     (Category::MLeaderStyles, "MUltileaderstyles", "MU"),
     (Category::TextStyles, "textSTyles", "ST"),
+    (Category::Xrefs, "Xrefs", "X"),
 ];
 
 /// The items of `category` whose names match one of the comma-separated

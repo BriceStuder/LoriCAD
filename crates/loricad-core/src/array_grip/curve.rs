@@ -96,6 +96,7 @@ pub(super) fn dragged(
         mut fill_path,
         mut rows,
         mut row_spacing,
+        tangent,
     } = *shape
     else {
         return None;
@@ -151,6 +152,7 @@ pub(super) fn dragged(
         fill_path,
         rows,
         row_spacing,
+        tangent,
     })
 }
 
@@ -187,6 +189,7 @@ mod tests {
             fill_path,
             rows,
             row_spacing: if rows > 1 { 2.0 } else { 0.0 },
+            tangent: None,
         }
     }
 

@@ -95,6 +95,7 @@ const MARKED: &[&str] = &[
     "hatch_choices",
     "hatch_gallery",
     "hatch_pattern_row",
+    "mtext_editor/context_menu",
     "mtext_editor/field_dialog",
     "mtext_editor/paragraph_dialog",
     "mtext_editor/paragraph_dialog/parts",

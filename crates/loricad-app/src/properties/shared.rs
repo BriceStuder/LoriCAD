@@ -51,3 +51,50 @@ pub fn shared_value(entities: &[&Entity], field: Field) -> Option<f64> {
         .all(|e| (value(e, field) - first).abs() < 1e-9)
         .then_some(first)
 }
+
+/// The label of the row that adds up `field` across several entities, shown
+/// under that field's own row: lengths and areas.
+pub fn total_label(field: Field) -> Option<&'static str> {
+    match field {
+        Field::Length => Some(key!("Total length")),
+        Field::Area => Some(key!("Total area")),
+        _ => None,
+    }
+}
+
+/// `field` added up across several entities; not a number when one of them
+/// cannot be measured.
+pub fn total(entities: &[&Entity], field: Field) -> f64 {
+    entities.iter().map(|e| value(e, field)).sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use loricad_core::Point;
+
+    #[test]
+    fn totals_add_up_lengths_and_areas() {
+        let line = Entity::Line {
+            start: Point::new(0.0, 0.0),
+            end: Point::new(3.0, 4.0),
+        };
+        let quarter = Entity::Arc {
+            center: Point::new(0.0, 0.0),
+            radius: 2.0,
+            start: 0.0,
+            end: std::f64::consts::FRAC_PI_2,
+        };
+        let sum = total(&[&line, &line, &quarter], Field::Length);
+        assert!((sum - (10.0 + std::f64::consts::PI)).abs() < 1e-9);
+        assert_eq!(total(&[], Field::Length), 0.0);
+        let square = Entity::Rectangle {
+            min: Point::new(0.0, 0.0),
+            max: Point::new(2.0, 3.0),
+        };
+        assert_eq!(total(&[&square, &square], Field::Length), 20.0);
+        assert_eq!(total(&[&square, &square], Field::Area), 12.0);
+        assert_eq!(total_label(Field::Area), Some("Total area"));
+        assert_eq!(total_label(Field::Radius), None);
+    }
+}
