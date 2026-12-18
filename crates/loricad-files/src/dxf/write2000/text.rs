@@ -182,7 +182,8 @@ pub(super) fn single_line(
     };
     out.point3(10, finite(first.x)?, finite(first.y)?, 0.0);
     out.pair(40, finite(p.height)?);
-    out.pair(1, escaped(&text.contents));
+    // A field is written as what it shows, as for multiline text.
+    out.pair(1, escaped(&text.flattened_contents()));
     out.pair(50, finite(p.rotation.to_degrees())?);
     out.pair(41, finite(p.width_factor)?);
     out.pair(51, finite(p.oblique.to_degrees())?);
@@ -339,6 +340,35 @@ mod tests {
         let (text, notes) = written(&doc);
         assert!(text.contains("MTEXT") && text.contains("10.00"));
         assert!(notes.iter().any(|n| n.contains("Dimensions")));
+    }
+
+    #[test]
+    fn a_field_in_single_line_text_is_written_as_its_value_and_reads_back() {
+        use loricad_core::block::{DataField, FieldValue};
+        let mut text = SingleLineText::new(
+            Point::new(0.0, 0.0),
+            2.5,
+            format!("File: {}", loricad_core::mtext::marker(0)),
+            TextStyleId::STANDARD,
+        );
+        let mut field = DataField::file_name();
+        field.cached = Some(FieldValue::Text("plan.dxf".into()));
+        text.fields = vec![field];
+        let mut doc = Document::default();
+        doc.add(Entity::Text(Box::new(text)));
+        let (written, _) = written(&doc);
+        assert!(written.contains("  1\r\nFile: plan.dxf\r\n"));
+        assert!(!written.contains("FldIdx"));
+        let read = DxfFormat.read(written.as_bytes()).unwrap().document;
+        let words: Vec<String> = read
+            .objects()
+            .iter()
+            .filter_map(|o| match &o.entity {
+                Entity::Text(t) => Some(t.contents.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(words, ["File: plan.dxf"]);
     }
 
     #[test]

@@ -185,14 +185,13 @@ fn wave(a: Pos2, b: Pos2) -> Vec<Pos2> {
         .collect()
 }
 
-/// A right click on a misspelt word opens a menu of replacements. The word
-/// is the one under the caret, which the click has just placed.
-pub(super) fn menu(
+/// On a right click, keeps the misspelt word under the caret (which the
+/// click has just placed) for the menu, or forgets the last one.
+pub(super) fn remember(
     response: &egui::Response,
     ctx: &egui::Context,
-    editor: &mut MTextEditor,
+    editor: &MTextEditor,
     aids: &Aids<'_>,
-    now: f64,
 ) {
     let Some(defaults) = &aids.spell else { return };
     if response.secondary_clicked() {
@@ -218,11 +217,26 @@ pub(super) fn menu(
             None => d.remove::<Target>(target_id()),
         });
     }
+}
+
+/// Whether a right click left a misspelt word for the menu.
+pub(super) fn has_target(ctx: &egui::Context, aids: &Aids<'_>) -> bool {
+    aids.spell.is_some() && ctx.data(|d| d.get_temp::<Target>(target_id())).is_some()
+}
+
+/// The menu's replacements for the remembered word, if there is one.
+pub(super) fn items(
+    ui: &mut egui::Ui,
+    ctx: &egui::Context,
+    editor: &mut MTextEditor,
+    aids: &Aids<'_>,
+    now: f64,
+) {
+    let Some(defaults) = &aids.spell else { return };
     let Some(target) = ctx.data(|d| d.get_temp::<Target>(target_id())) else {
         return;
     };
-    response
-        .context_menu(|ui| menu_items(ui, ctx, editor, (defaults, aids.language), &target, now));
+    menu_items(ui, ctx, editor, (defaults, aids.language), &target, now);
 }
 
 fn menu_items(

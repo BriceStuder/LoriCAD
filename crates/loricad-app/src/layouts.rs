@@ -348,7 +348,7 @@ impl AppState {
         self.enter_layout(id);
     }
 
-    pub fn duplicate_layout(&mut self, id: LayoutId) {
+    pub fn duplicate_layout(&mut self, id: LayoutId, at: Option<usize>) {
         let document = &self.session().document();
         let name = document.unused_layout_name();
         if let Some(copy) = document.copied_layout(id, name) {
@@ -357,7 +357,7 @@ impl AppState {
             let session = &mut self.docs[self.active].session;
             let _ = session.transaction("Copy layout", |tx| {
                 let mut layouts = tx.document().layouts().to_vec();
-                layouts.push(copy);
+                layouts.insert(at.unwrap_or(usize::MAX).min(layouts.len()), copy);
                 tx.perform(SetLayouts::new("Copy layout", layouts));
                 crate::layout_cmd::copy_sheet_into(tx, id, copy_id);
                 Ok::<(), ()>(())
@@ -541,7 +541,7 @@ mod tests {
             start: Point::new(1.0, 1.0),
             end: Point::new(2.0, 2.0),
         });
-        state.duplicate_layout(id);
+        state.duplicate_layout(id, None);
         let Space::Paper(copy) = state.space() else {
             panic!("the copy is entered");
         };
@@ -577,7 +577,7 @@ mod tests {
             tx.modify(viewport, move |_| Entity::Viewport(Box::new(clipped)));
             Ok::<(), ()>(())
         });
-        state.duplicate_layout(id);
+        state.duplicate_layout(id, None);
         let Space::Paper(copy) = state.space() else {
             panic!("the copy is entered");
         };

@@ -43,7 +43,10 @@ pub struct Place {
 pub fn slots_of(entity: &Entity) -> Vec<(Slot, TextForm, &str)> {
     let mut out = Vec::new();
     match entity {
-        Entity::Text(t) => out.push((Slot::Text, TextForm::Plain, t.contents.as_str())),
+        // A text holding fields is left alone, as an attribute value is.
+        Entity::Text(t) if !t.has_fields() => {
+            out.push((Slot::Text, TextForm::Plain, t.contents.as_str()))
+        }
         Entity::MText(m) => out.push((Slot::MText, TextForm::Formatted, m.contents.as_str())),
         Entity::Dimension(d) => {
             if let DimText::Custom(text) = &d.text {

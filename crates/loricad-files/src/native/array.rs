@@ -51,6 +51,8 @@ enum ShapeDto {
         rows: usize,
         #[serde(default, skip_serializing_if = "is_zero")]
         row_spacing: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tangent: Option<f64>,
     },
 }
 
@@ -191,6 +193,7 @@ impl TableDto {
                             fill_path,
                             rows,
                             row_spacing,
+                            tangent,
                         } => ShapeDto::Path {
                             path: path.0,
                             reversed,
@@ -201,6 +204,7 @@ impl TableDto {
                             fill_path,
                             rows,
                             row_spacing,
+                            tangent,
                         },
                     },
                     base: a.base.map(|b| [b.x, b.y]),
@@ -272,6 +276,7 @@ impl TableDto {
                     fill_path,
                     rows,
                     row_spacing,
+                    tangent,
                 } => ArrayShape::Path {
                     path: EntityId(path),
                     reversed,
@@ -282,6 +287,7 @@ impl TableDto {
                     fill_path,
                     rows,
                     row_spacing,
+                    tangent,
                 },
             };
             if !shape_is_sane(&shape) {
@@ -437,6 +443,7 @@ mod tests {
                 fill_path: true,
                 rows: 3,
                 row_spacing: -1.0,
+                tangent: Some(0.5),
             },
             base: None,
             overrides: Vec::new(),

@@ -339,9 +339,30 @@ fn objects_and_the_table_are_independent_for_unreferenced_roots() {
     doc.remove_many(&ids);
     assert!(doc.xref(ROOT).is_some());
     assert_eq!(doc.validate(), Ok(()));
-    assert!(!crate::purge::purgeable(&doc)
+    // PURGE offers it as an external reference, never as a block.
+    let items: Vec<_> = crate::purge::purgeable(&doc)
+        .into_iter()
+        .map(|p| p.item)
+        .collect();
+    assert!(!items.contains(&crate::purge::Item::Block(ROOT)));
+    assert!(items.contains(&crate::purge::Item::Xref(ROOT)));
+}
+
+#[test]
+fn an_inserted_reference_is_not_purged_and_says_why() {
+    let (mut doc, _, host) = sample();
+    let root = doc.block(ROOT).unwrap().clone();
+    doc.add_with(
+        Entity::Insert(Box::new(Insert::new_xref(root, Point::default()))),
+        Attributes::on_layer(host),
+    );
+    let stays = crate::purge::blocked(&doc);
+    let listed = stays
         .iter()
-        .any(|p| p.item == crate::purge::Item::Block(ROOT)));
+        .find(|b| b.item == crate::purge::Item::Xref(ROOT))
+        .expect("listed");
+    assert_eq!(listed.reasons, ["Inserted 1 time"]);
+    assert!(crate::purge::unused_xrefs(&doc).is_empty());
 }
 
 #[test]

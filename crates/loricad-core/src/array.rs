@@ -307,11 +307,21 @@ impl Path {
     /// A path array: `items` from the start every `spacing`. The first item
     /// is where the objects are; each copy moves by how far the path has
     /// travelled, and with `align` also turns as the path turns.
-    pub fn array(&self, items: usize, spacing: f64, align: bool) -> Option<Vec<Placement>> {
+    ///
+    /// `tangent` is the direction the objects point in, made tangent to the
+    /// path; without it they point along the path where it starts.
+    pub fn array(
+        &self,
+        items: usize,
+        spacing: f64,
+        align: bool,
+        tangent: Option<f64>,
+    ) -> Option<Vec<Placement>> {
         if !count_ok(items) || !spacing.is_finite() || spacing < 0.0 {
             return None;
         }
         let (start, start_dir) = self.at(0.0);
+        let start_dir = tangent.unwrap_or(start_dir);
         Some(
             (0..items)
                 .map(|k| {
@@ -399,6 +409,25 @@ mod tests {
     }
 
     #[test]
+    fn a_tangent_direction_turns_the_objects_to_lie_along_the_path() {
+        let path = Path::of(&Entity::Line {
+            start: p(0.0, 0.0),
+            end: p(30.0, 0.0),
+        })
+        .unwrap();
+        // The objects point up: along the path, they are turned a quarter
+        // round the other way.
+        let items = path.array(3, 10.0, true, Some(FRAC_PI_2)).unwrap();
+        for item in &items {
+            assert!((item.angle + FRAC_PI_2).abs() < 1e-9);
+        }
+        assert!(close(items[1].apply_point(p(0.0, 1.0)), p(11.0, 0.0)));
+        // Normal is what no tangent gives.
+        let normal = path.array(3, 10.0, true, None).unwrap();
+        assert!(normal.iter().all(|i| i.angle.abs() < 1e-9));
+    }
+
+    #[test]
     fn a_path_array_moves_and_turns_with_the_path() {
         let path = Path::of(&Entity::Polyline {
             points: vec![p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0)],
@@ -407,7 +436,7 @@ mod tests {
             widths: Vec::new(),
         })
         .unwrap();
-        let items = path.array(3, 10.0, true).unwrap();
+        let items = path.array(3, 10.0, true, None).unwrap();
         assert_eq!(
             items[0],
             Placement {
@@ -417,7 +446,7 @@ mod tests {
         );
         // A point just above the start goes to just left of the last item.
         assert!(close(items[2].apply_point(p(0.0, 1.0)), p(9.0, 10.0)));
-        let plain = path.array(3, 10.0, false).unwrap();
+        let plain = path.array(3, 10.0, false, None).unwrap();
         assert!(close(plain[2].apply_point(p(0.0, 1.0)), p(10.0, 11.0)));
     }
 

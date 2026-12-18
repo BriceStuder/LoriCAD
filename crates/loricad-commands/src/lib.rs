@@ -7,6 +7,7 @@
 mod action;
 mod answer;
 mod array_action;
+mod array_follow;
 mod associations;
 mod block_action;
 mod table_style_action;

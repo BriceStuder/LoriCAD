@@ -14,6 +14,8 @@ pub(super) struct Counts {
     pub table_styles: usize,
     /// Clipped references, each with a filter.
     pub clips: usize,
+    pub arc_lengths: usize,
+    pub jogged_radii: usize,
 }
 
 /// The section. Files from 2004 on say how many objects each class has
@@ -94,6 +96,18 @@ pub(super) fn section(version: Version, counts: &Counts) -> Out {
             0,
         ));
     }
+    for (name, class, count) in [
+        ("ARC_DIMENSION", "AcDbArcDimension", counts.arc_lengths),
+        (
+            "LARGE_RADIAL_DIMENSION",
+            "AcDbRadialDimensionLarge",
+            counts.jogged_radii,
+        ),
+    ] {
+        if count > 0 {
+            all.push((name, class, "ObjectDBX Classes", 1025, count, 1));
+        }
+    }
     for (name, class, app, flags, count, entity) in all {
         classes.pair(0, "CLASS");
         classes.pair(1, name);
@@ -123,6 +137,8 @@ mod tests {
             tables: 0,
             table_styles: 0,
             clips: 0,
+            arc_lengths: 0,
+            jogged_radii: 0,
         };
         for (version, expected) in [
             (Version::R2000, 0),

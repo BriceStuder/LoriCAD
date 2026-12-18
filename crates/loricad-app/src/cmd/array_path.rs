@@ -2,7 +2,7 @@
 //! AutoCAD 2020's, recorded as associative or not like the other arrays (see
 //! `array_cmd.rs`).
 
-use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, Picked};
+use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, Picked, PointOptions};
 use loricad_core::array::{Path, Placement};
 use loricad_core::array_layout::layout;
 use loricad_core::{ArrayRecord, ArrayShape, EntityId, Point};
@@ -11,6 +11,7 @@ use loricad_ui::key;
 use crate::array_cmd::{
     ask_count, edit_prompt, fits, ghost, make, read_source, reset_items, say_type,
 };
+use crate::array_make::Source;
 use crate::array_replace::replace_item;
 use crate::array_source::begin;
 use loricad_commands::Wording;
@@ -45,6 +46,7 @@ pub(crate) fn path_with(
     say_type(ed, "Path");
     let (dx, dy) = source.spacing();
     let (path, path_id, reversed, mut spacing, mut items, mut method, mut align);
+    let (mut tangent, mut fill) = (None, false);
     match editing.as_ref().map(|r| r.shape) {
         Some(ArrayShape::Path {
             path: id,
@@ -53,8 +55,11 @@ pub(crate) fn path_with(
             spacing: step,
             align: aligned,
             divide,
+            tangent: pointing,
+            fill_path: filling,
             ..
         }) => {
+            (tangent, fill) = (pointing, filling);
             let found = ed.read(move |doc| doc.get(id).and_then(Path::of))?;
             let Some(found) = found else {
                 ed.say(key!("The path curve of the array is gone."));
@@ -78,7 +83,12 @@ pub(crate) fn path_with(
             (method, align) = (Method::Measure, true);
         }
     }
-    let keywords = [("Method", "M"), ("Items", "I"), ("Align items", "A")];
+    let keywords = [
+        ("Method", "M"),
+        ("Items", "I"),
+        ("Align items", "A"),
+        ("TAngent direction", "TA"),
+    ];
     loop {
         let made = ArrayShape::path(
             path_id,
@@ -90,7 +100,9 @@ pub(crate) fn path_with(
         );
         let shape = editing
             .as_ref()
-            .map_or(made, |old| made.keeping_extras_of(&old.shape));
+            .map_or(made, |old| made.keeping_extras_of(&old.shape))
+            .with_tangent(tangent)
+            .with_fill_path(fill);
         let from = editing.as_ref().and_then(|r| r.base);
         let placed = layout(&shape, from.unwrap_or_else(|| source.center()), Some(&path))
             .unwrap_or_else(|| vec![Placement::STAY]);
@@ -128,6 +140,7 @@ pub(crate) fn path_with(
                 };
                 if method == Method::Divide {
                     spacing = path.spacing_dividing(items);
+                    fill = false;
                 }
             }
             "Items" if method == Method::Divide => {
@@ -135,49 +148,103 @@ pub(crate) fn path_with(
                 if fits(ed, &source, count) {
                     items = count;
                     spacing = path.spacing_dividing(items);
+                    fill = false;
                 }
             }
             "Items" => {
-                let options =
-                    NumberOptions::new(key!("Specify the distance between items along path"))
-                        .default(spacing);
-                let distance = ed.get_distance(options)?;
-                if distance <= 1e-9 {
-                    ed.say(key!("Requires a positive value."));
-                    continue;
-                }
-                let most = path.items_fitting(distance);
-                ed.say(Wording::new(
-                    key!("Maximum items = %{most}"),
-                    &[("most", &most.to_string())],
-                ));
-                let options = NumberOptions::new(key!("Specify number of items"))
-                    .default(most as f64)
-                    .keyword("Fill entire path", "F");
-                let count = match ed.ask_number(options)? {
-                    Answer::Value(n) if n >= 1.0 && n.fract() == 0.0 => (n as usize).min(most),
-                    Answer::Value(_) => {
-                        ed.say(key!("Requires a positive integer."));
-                        continue;
-                    }
-                    _ => most,
-                };
-                if fits(ed, &source, count) {
-                    (spacing, items) = (distance, count);
+                if let Some((distance, count, filling)) = ask_measured(ed, &source, &path, spacing)?
+                {
+                    (spacing, items, fill) = (distance, count, filling);
                 }
             }
-            _ => {
-                let current = if align { "Yes" } else { "No" };
-                let answer = ed.get_keyword(
-                    Options::new(key!("Align arrayed items to the path?"))
-                        .keyword("Yes", "Y")
-                        .keyword("No", "N")
-                        .default(current.to_owned()),
-                )?;
-                align = answer == "Yes";
-            }
+            "TAngent direction" => tangent = ask_tangent(ed, tangent)?,
+            _ => align = ask_align(ed, align)?,
         }
     }
+}
+
+/// The distance between items and how many there are, for measuring along
+/// the path; whether the path is to be filled. `None` when an answer was not
+/// usable or the array would be too big.
+fn ask_measured(
+    ed: &Editor,
+    source: &Source,
+    path: &Path,
+    spacing: f64,
+) -> Result<Option<(f64, usize, bool)>, Cancelled> {
+    let options =
+        NumberOptions::new(key!("Specify the distance between items along path")).default(spacing);
+    let distance = ed.get_distance(options)?;
+    if distance <= 1e-9 {
+        ed.say(key!("Requires a positive value."));
+        return Ok(None);
+    }
+    let most = path.items_fitting(distance);
+    ed.say(Wording::new(
+        key!("Maximum items = %{most}"),
+        &[("most", &most.to_string())],
+    ));
+    let options = NumberOptions::new(key!("Specify number of items"))
+        .default(most as f64)
+        .keyword("Fill entire path", "F");
+    let answer = ed.ask_number(options)?;
+    let count = match answer {
+        Answer::Value(n) if n >= 1.0 && n.fract() == 0.0 => (n as usize).min(most),
+        Answer::Value(_) => {
+            ed.say(key!("Requires a positive integer."));
+            return Ok(None);
+        }
+        _ => most,
+    };
+    if !fits(ed, source, count) {
+        return Ok(None);
+    }
+    // Filling the path keeps the count following its length.
+    Ok(Some((
+        distance,
+        count,
+        matches!(answer, Answer::Keyword(_)),
+    )))
+}
+
+/// Whether the items turn with the path, asked as Yes or No.
+fn ask_align(ed: &Editor, align: bool) -> Result<bool, Cancelled> {
+    let answer = ed.get_keyword(
+        Options::new(key!("Align arrayed items to the path?"))
+            .keyword("Yes", "Y")
+            .keyword("No", "N")
+            .default(if align { "Yes" } else { "No" }.to_owned()),
+    )?;
+    Ok(answer == "Yes")
+}
+
+/// The direction the objects point in, to be made tangent to the path: none
+/// for Normal (along the path where it starts), or the angle of the line
+/// through two points.
+fn ask_tangent(ed: &Editor, current: Option<f64>) -> Result<Option<f64>, Cancelled> {
+    let chosen = ed.get_keyword(
+        Options::new(key!("Specify the tangent direction of the objects"))
+            .keyword("Normal", "N")
+            .keyword("2points", "2")
+            .default(
+                if current.is_some() {
+                    "2points"
+                } else {
+                    "Normal"
+                }
+                .to_owned(),
+            ),
+    )?;
+    if chosen == "Normal" {
+        return Ok(None);
+    }
+    let from = ed.get_point(PointOptions::new(key!("Specify first point of tangent")))?;
+    let to = ed.get_point(PointOptions::new(key!("Specify second point of tangent")).base(from))?;
+    if (to.x - from.x).hypot(to.y - from.y) < 1e-9 {
+        ed.say(key!("The two points are the same."));
+        return Ok(current);
+    }
+    Ok(Some((to.y - from.y).atan2(to.x - from.x)))
 }
 
 /// The path curve picked, run from the end nearer the pick, with its id and
