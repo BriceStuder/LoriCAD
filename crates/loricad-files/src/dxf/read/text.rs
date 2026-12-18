@@ -54,6 +54,10 @@ fn font_of(record: &Record) -> FontDescriptor {
 /// chunks, and the cut can fall after a space), and in what a dimension puts
 /// round its value, in its style (3, 4) or on its own (1000).
 pub(super) fn value_of(record: &str, code: i32, raw: &str) -> String {
+    let record = match record {
+        "ARC_DIMENSION" | "LARGE_RADIAL_DIMENSION" => "DIMENSION",
+        other => other,
+    };
     let kept = match (record, code) {
         // A dimension's one space means "no text".
         ("MTEXT", 1 | 3)
