@@ -8,7 +8,9 @@ use loricad_core::array_layout::layout;
 use loricad_core::{ArrayRecord, ArrayShape, EntityId, Point};
 use loricad_ui::key;
 
-use crate::array_cmd::{ask_count, edit_prompt, fits, ghost, make, read_source, say_type};
+use crate::array_cmd::{
+    ask_count, edit_prompt, fits, ghost, make, read_source, reset_items, say_type,
+};
 use loricad_commands::Wording;
 
 /// ARRAYPATH: select objects and the path curve; the items are spaced along
@@ -33,7 +35,7 @@ enum Method {
 pub(crate) fn path_with(
     ed: &mut Editor,
     ids: Vec<EntityId>,
-    editing: Option<ArrayRecord>,
+    mut editing: Option<ArrayRecord>,
 ) -> Result<(), Cancelled> {
     let Some(source) = read_source(ed, ids.clone())? else {
         return Ok(());
@@ -89,9 +91,13 @@ pub(crate) fn path_with(
             .map_or(made, |old| made.keeping_extras_of(&old.shape));
         let placed =
             layout(&shape, source.center(), Some(&path)).unwrap_or_else(|| vec![Placement::STAY]);
-        let Some(option) = edit_prompt(ed, &keywords, ghost(&source, &placed))? else {
+        let Some(option) = edit_prompt(ed, &keywords, editing.as_ref(), ghost(&source, &placed))?
+        else {
             return make(ed, source, placed, shape, editing);
         };
+        if reset_items(&option, &mut editing) {
+            continue;
+        }
         match option.as_str() {
             "Method" => {
                 let current = if method == Method::Divide {

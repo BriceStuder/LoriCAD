@@ -193,6 +193,57 @@ mod tests {
     }
 
     #[test]
+    fn an_erased_item_stays_erased_through_an_edit_until_reset_brings_it_back() {
+        let mut state = arrayed();
+        let doc = state.session().document();
+        let (gone, kept) = (doc.arrays()[0].items[1], doc.arrays()[0].items[2]);
+        state.perform(loricad_commands::RemoveEntities::new(vec![gone]));
+        let record = state.session().document().arrays()[0].clone();
+        assert_eq!(record.items.len(), 4);
+        assert_eq!(record.overrides.len(), 1, "the erased item is remembered");
+        assert_eq!(record.item_index(kept), Some(3));
+        // An edit leaves it erased.
+        state.start_command("ARRAYEDIT", array_edit);
+        state.settle_command();
+        state.answer_object(p(0.0, 0.0), Some(kept), false);
+        state.settle_command();
+        let ask = state.waiting().unwrap();
+        assert!(ask.keywords.iter().any(|k| k.label == "RESet"));
+        reply(&mut state, &[Reply::Enter]);
+        assert_eq!(ids(&state).len(), 5);
+        // Reset brings it back.
+        state.start_command("ARRAYEDIT", array_edit);
+        state.settle_command();
+        state.answer_object(p(0.0, 0.0), Some(kept), false);
+        state.settle_command();
+        reply(&mut state, &[Reply::Keyword("RESet".into()), Reply::Enter]);
+        assert_eq!(ids(&state).len(), 6);
+        let record = &state.session().document().arrays()[0];
+        assert!(record.overrides.is_empty());
+        assert_eq!(record.items.len(), 5);
+    }
+
+    #[test]
+    fn ctrl_click_picks_one_item_and_erasing_it_is_remembered_by_the_array() {
+        let registry = crate::commands::build_registry();
+        let mut state = arrayed();
+        let item = state.session().document().arrays()[0].items[1];
+        state.click_select(None, false);
+        state.click_select_one(item, false);
+        assert_eq!(state.selection().len(), 1);
+        registry.execute("modify.erase", &mut state).unwrap();
+        state.settle_command();
+        let doc = state.session().document();
+        assert_eq!(doc.len(), 5);
+        assert_eq!(doc.arrays()[0].items.len(), 4);
+        assert_eq!(doc.arrays()[0].overrides.len(), 1);
+        state.undo();
+        let doc = state.session().document();
+        assert_eq!(doc.len(), 6);
+        assert!(doc.arrays()[0].overrides.is_empty());
+    }
+
+    #[test]
     fn exploding_an_array_leaves_its_objects_as_they_are() {
         let mut state = arrayed();
         state.select_all();
