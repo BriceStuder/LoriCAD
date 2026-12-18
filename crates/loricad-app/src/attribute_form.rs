@@ -30,6 +30,8 @@ const MARK_CELL: f32 = 18.0 + 2.0 * 6.0;
 const FIELD_CELL: f32 = 22.0 + 6.0;
 /// The "+1" check box's cell (box, gap, label) and the gap before it.
 const NUMBER_CELL: f32 = 40.0 + 6.0;
+/// Room kept for the list's scroll bar.
+const SCROLL_BAR: f32 = 12.0;
 /// The preview is never taller than this.
 const PREVIEW_HEIGHT: f32 = 200.0;
 
@@ -72,7 +74,7 @@ impl Form {
     /// How wide the form would like to be: room for the longest prompt (up
     /// to a limit) and a value field. A dialog holding it takes at least this.
     pub fn width_wanted(&mut self, ctx: &egui::Context) -> f32 {
-        self.label_width(ctx) + MARK_CELL + FIELD_MIN + FIELD_CELL + NUMBER_CELL
+        self.label_width(ctx) + MARK_CELL + FIELD_MIN + FIELD_CELL + NUMBER_CELL + SCROLL_BAR
     }
 
     fn label_width(&mut self, ctx: &egui::Context) -> f32 {
@@ -142,18 +144,28 @@ impl Form {
         which: &[usize],
         shown: &mut Shown,
     ) {
+        // The value column takes what the other cells leave, worked out here:
+        // a grid cell only knows its column's width of the last frame, which
+        // would squeeze the field a little more each frame.
+        let value_width = (ui.available_width()
+            - look.label_width
+            - MARK_CELL
+            - FIELD_CELL
+            - NUMBER_CELL
+            - SCROLL_BAR)
+            .max(FIELD_MIN);
         egui::Grid::new(id)
             .num_columns(5)
             .spacing([6.0, 4.0])
             .show(ui, |ui| {
                 for &i in which {
-                    self.row(ui, look, i, shown);
+                    self.row(ui, look, i, value_width, shown);
                     ui.end_row();
                 }
             });
     }
 
-    fn row(&mut self, ui: &mut egui::Ui, look: &Rows<'_>, i: usize, shown: &mut Shown) {
+    fn row(&mut self, ui: &mut egui::Ui, look: &Rows<'_>, i: usize, width: f32, shown: &mut Shown) {
         let theme = look.theme;
         let row = &mut self.draft.rows[i];
         let tag = t!("Tag: %{tag}", tag = row.tag);
@@ -174,11 +186,14 @@ impl Form {
             // grid).
             ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
         }
-        let width = (ui.available_width() - FIELD_CELL - NUMBER_CELL).max(120.0);
         let id = egui::Id::unique(("attribute_value", i));
         let edited = ui
-            .add_enabled_ui(!row.constant, |ui| {
-                field_text_edit::show(ui, theme, id, &mut row.runs, width)
+            .allocate_ui(egui::vec2(width, 0.0), |ui| {
+                ui.set_min_width(width);
+                ui.add_enabled_ui(!row.constant, |ui| {
+                    field_text_edit::show(ui, theme, id, &mut row.runs, width)
+                })
+                .inner
             })
             .inner;
         if let Some(caret) = edited.caret {
@@ -396,12 +411,12 @@ mod tests {
         let huge = form(&"very long prompt ".repeat(20)).width_wanted(&ctx);
         assert_eq!(
             short,
-            LABEL_MIN + MARK_CELL + FIELD_MIN + FIELD_CELL + NUMBER_CELL
+            LABEL_MIN + MARK_CELL + FIELD_MIN + FIELD_CELL + NUMBER_CELL + SCROLL_BAR
         );
         assert!(long > short, "{long} > {short}");
         assert_eq!(
             huge,
-            LABEL_MAX + MARK_CELL + FIELD_MIN + FIELD_CELL + NUMBER_CELL,
+            LABEL_MAX + MARK_CELL + FIELD_MIN + FIELD_CELL + NUMBER_CELL + SCROLL_BAR,
             "longer wraps"
         );
     }
