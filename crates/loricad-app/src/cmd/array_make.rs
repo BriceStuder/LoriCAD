@@ -18,15 +18,40 @@ const MAX_COPIES: usize = 200_000;
 /// The most objects the preview draws.
 pub(crate) const PREVIEW_LIMIT: usize = 2_000;
 
+/// Objects that take the place of an array's, once it is laid out again.
+pub(crate) struct Replacement {
+    /// The objects they replace, which are erased.
+    pub old: Vec<EntityId>,
+    /// How far they are moved to be lined up with the array.
+    pub dx: f64,
+    pub dy: f64,
+}
+
 /// The objects an array copies.
 pub(crate) struct Source {
     /// The objects, which are still in the drawing.
     pub ids: Vec<EntityId>,
     pub objects: Vec<(Entity, Attributes)>,
     pub bounds: Bounds,
+    /// Set when these objects replace those of the array being edited.
+    pub replaces: Option<Replacement>,
 }
 
 impl Source {
+    /// These objects moved as `by` says, to replace others.
+    pub fn shifted(mut self, by: Replacement) -> Source {
+        let (dx, dy) = (by.dx, by.dy);
+        for (entity, _) in &mut self.objects {
+            *entity = entity.translated(dx, dy);
+        }
+        self.bounds = Bounds {
+            min: self.bounds.min.translated(dx, dy),
+            max: self.bounds.max.translated(dx, dy),
+        };
+        self.replaces = Some(by);
+        self
+    }
+
     /// The width and height of the objects together, for default spacings:
     /// one and a half times each (a side with no size takes the other's).
     pub fn spacing(&self) -> (f64, f64) {
@@ -67,6 +92,7 @@ pub(crate) fn read_source(ed: &Editor, ids: Vec<EntityId>) -> Result<Option<Sour
             ids,
             objects,
             bounds,
+            replaces: None,
         })
     })
 }
@@ -145,9 +171,16 @@ pub(crate) fn make(
         return Ok(());
     }
     let sources = source.ids;
+    let replaces = source.replaces;
     ed.transaction("Array", move |tx| {
         if let Some(old) = &editing {
             tx.remove(old.items.clone());
+        }
+        // Replacement objects are lined up where the old ones were.
+        if let Some(r) = replaces.as_ref().filter(|r| r.dx != 0.0 || r.dy != 0.0) {
+            for id in &sources {
+                tx.modify(*id, |e| e.translated(r.dx, r.dy));
+            }
         }
         let before = tx.document().objects().len();
         tx.add_with(copies);
@@ -177,6 +210,10 @@ pub(crate) fn make(
                 }),
             }
             tx.perform(SetArrays::new(records));
+        }
+        // The record holds the new objects now, so these leave it.
+        if let Some(r) = replaces {
+            tx.remove(r.old);
         }
         Ok(())
     })?;

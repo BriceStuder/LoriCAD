@@ -68,31 +68,27 @@ pub fn explode_objects(ed: &mut Editor) -> Result<(), Cancelled> {
             "An external reference cannot be exploded; detach it or edit the source drawing."
         ));
     }
-    let freed_any = !freed.is_empty();
-    if freed_any {
-        let count = freed.len();
-        ed.transaction("Explode", move |tx| {
+    if gone.is_empty() && freed.is_empty() {
+        if filled == 0 && refused == 0 {
+            ed.say(key!(
+                "Nothing to explode: lines, circles, arcs, ellipses and splines are already simple."
+            ));
+        }
+        return Ok(());
+    }
+    let (from, to, arrays) = (gone.len(), parts.len(), freed.len());
+    // The arrays that go and the objects that break are one undo step.
+    let made = ed.transaction("Explode", move |tx| {
+        if !freed.is_empty() {
             let left = (tx.document().arrays().iter())
                 .filter(|a| !freed.contains(&a.id))
                 .cloned()
                 .collect();
             tx.perform(loricad_commands::SetArrays::new(left));
-            Ok(())
-        })?;
-        let said = Wording::new(key!("Exploded %{arrays}."), &[]);
-        ed.say(said.part("arrays", crate::text::arrays(count)));
-    }
-    if gone.is_empty() && (filled > 0 || refused > 0 || freed_any) {
-        return Ok(());
-    }
-    if gone.is_empty() {
-        ed.say(key!(
-            "Nothing to explode: lines, circles, arcs, ellipses and splines are already simple."
-        ));
-        return Ok(());
-    }
-    let (from, to) = (gone.len(), parts.len());
-    let made = ed.transaction("Explode", move |tx| {
+        }
+        if gone.is_empty() {
+            return Ok(Vec::new());
+        }
         let before = tx.document().objects().len();
         tx.add_with(parts);
         let made: Vec<EntityId> = tx.document().objects()[before..]
@@ -102,6 +98,13 @@ pub fn explode_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         tx.remove(gone);
         Ok(made)
     })?;
+    if arrays > 0 {
+        let said = Wording::new(key!("Exploded %{arrays}."), &[]);
+        ed.say(said.part("arrays", crate::text::arrays(arrays)));
+    }
+    if from == 0 {
+        return Ok(());
+    }
     // As in AutoCAD, the pieces end up selected.
     ed.select(made);
     let said = Wording::new(key!("Exploded %{objects} into %{into}."), &[]);
@@ -177,6 +180,39 @@ mod tests {
         state.start_command("Explode", explode_objects);
         state.settle_command();
         state
+    }
+
+    #[test]
+    fn an_array_and_a_rectangle_exploded_together_are_one_undo_step() {
+        use crate::array_cmd::array_polar;
+        use loricad_commands::Reply;
+        let mut state = AppState::new();
+        let circle = Entity::Circle {
+            center: Point::new(0.0, 0.0),
+            radius: 1.0,
+        };
+        state.add_entity(circle);
+        state.select_all();
+        state.start_command("ARRAYPOLAR", array_polar);
+        state.settle_command();
+        state.answer_point(Point::new(10.0, 0.0));
+        state.settle_command();
+        state.reply(Reply::Enter);
+        state.settle_command();
+        state.add_entity(Entity::Rectangle {
+            min: Point::new(50.0, 0.0),
+            max: Point::new(52.0, 2.0),
+        });
+        state.select_all();
+        let before = state.session().document().objects().len();
+        state.start_command("Explode", explode_objects);
+        state.settle_command();
+        assert!(state.session().document().arrays().is_empty());
+        // The array's objects stay; the rectangle is four lines.
+        assert_eq!(state.session().document().objects().len(), before + 3);
+        state.undo();
+        assert_eq!(state.session().document().arrays().len(), 1);
+        assert_eq!(state.session().document().objects().len(), before);
     }
 
     #[test]

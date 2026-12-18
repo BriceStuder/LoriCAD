@@ -18,8 +18,9 @@ impl Document {
     }
 
     /// `ids` with every object of the arrays they belong to: an array is
-    /// picked as one object. Objects that are gone or cannot be selected are
-    /// left out of what is added.
+    /// picked as one object. Objects that are gone are left out of what is
+    /// added, and an array with an object that cannot be selected is not
+    /// added at all.
     pub fn expand_array_selection(&self, ids: Vec<EntityId>) -> Vec<EntityId> {
         if self.arrays.is_empty() || ids.is_empty() {
             return ids;
@@ -34,11 +35,16 @@ impl Document {
             if !members().any(|id| picked.contains(id)) {
                 continue;
             }
+            // An array with an object that cannot be picked (on a locked
+            // layer, say) is not picked as one: that would leave it partly
+            // picked and erased.
+            let pickable =
+                |o: &crate::Object| o.layout == self.active_layout() && self.is_selectable(o);
+            if !members().filter_map(|id| self.object(*id)).all(pickable) {
+                continue;
+            }
             for id in members() {
-                let selectable = self
-                    .object(*id)
-                    .is_some_and(|o| o.layout == self.active_layout() && self.is_selectable(o));
-                if selectable && seen.insert(*id) {
+                if self.object(*id).is_some() && seen.insert(*id) {
                     all.push(*id);
                 }
             }
@@ -104,9 +110,11 @@ impl Document {
             .arrays
             .iter()
             .filter_map(|a| {
-                let mut a = a.clone();
-                a.sources.retain(|id| !gone.contains(id));
-                a.items.retain(|id| !gone.contains(id));
+                let a = if touched(a) {
+                    a.without(&gone)
+                } else {
+                    a.clone()
+                };
                 (!a.sources.is_empty()).then_some(a)
             })
             .collect();
@@ -165,9 +173,43 @@ mod tests {
         let old = doc.prune_arrays(&[EntityId(2)]).unwrap();
         assert_eq!(old[0].items.len(), 2);
         assert_eq!(doc.arrays()[0].items, [EntityId(3)]);
+        assert_eq!(doc.arrays()[0].overrides.len(), 1);
         assert!(doc.prune_arrays(&[EntityId(5)]).is_none());
         doc.prune_arrays(&[EntityId(1), EntityId(3)]).unwrap();
         assert!(doc.arrays().is_empty());
+    }
+
+    #[test]
+    fn an_array_with_an_object_on_a_locked_layer_is_not_picked_as_one() {
+        use crate::{Attributes, Entity, Layer, Object};
+        let mut doc = Document::default();
+        let walls = doc.allocate_layer_id();
+        doc.push_layer(Layer::new(walls, "Walls"));
+        for i in 1..=3 {
+            // The third is on Walls.
+            let layer = if i == 3 {
+                walls
+            } else {
+                crate::LayerId::DEFAULT
+            };
+            let at = Point::new(i as f64, 0.0);
+            let object = Object::new(
+                EntityId(i),
+                Entity::Point { at },
+                Attributes::on_layer(layer),
+                None,
+            );
+            doc.push(object);
+        }
+        doc.set_arrays(vec![record(1, &[1], &[2, 3])]);
+        let all = doc.expand_array_selection(vec![EntityId(1)]);
+        assert_eq!(all.len(), 3);
+        let mut layer = doc.layer(walls).cloned().unwrap();
+        layer.locked = true;
+        doc.replace_layer(layer);
+        // Locked: a pick stays what it was, rather than part of the array.
+        let one = doc.expand_array_selection(vec![EntityId(1)]);
+        assert_eq!(one, [EntityId(1)]);
     }
 
     #[test]
