@@ -15,8 +15,27 @@ struct Entry {
 }
 
 /// The blocks nothing uses, after removing others that only they used, in
-/// table order.
+/// table order. External references are left out: see [`unused_xrefs`].
 pub fn unused_blocks(doc: &Document) -> Vec<Arc<BlockDef>> {
+    unreferenced(doc)
+        .into_iter()
+        .filter(|b| doc.xref(b.id).is_none())
+        .collect()
+}
+
+/// The external references nothing inserts, in the drawing or in a block
+/// that stays (AutoCAD's "Unreferenced"), in table order. Purging one
+/// detaches it.
+pub fn unused_xrefs(doc: &Document) -> Vec<Arc<BlockDef>> {
+    unreferenced(doc)
+        .into_iter()
+        .filter(|b| doc.xref(b.id).is_some())
+        .collect()
+}
+
+/// Every table record (blocks and external references) nothing uses, after
+/// removing the blocks that only they used.
+fn unreferenced(doc: &Document) -> Vec<Arc<BlockDef>> {
     let mut kept: Vec<Arc<BlockDef>> = doc.blocks().to_vec();
     loop {
         let used = |id: BlockId| {
@@ -34,19 +53,21 @@ pub fn unused_blocks(doc: &Document) -> Vec<Arc<BlockDef>> {
     }
     doc.blocks()
         .iter()
-        .filter(|b| !kept.iter().any(|k| k.id == b.id) && doc.xref(b.id).is_none())
+        .filter(|b| !kept.iter().any(|k| k.id == b.id))
         .cloned()
         .collect()
 }
 
-fn block_entries(doc: &Document, out: &mut Vec<Entry>) {
-    let unused = unused_blocks(doc);
+/// Blocks and external references, each with what keeps it: `xrefs` says
+/// which of the two kinds to list.
+fn table_entries(doc: &Document, xrefs: bool, out: &mut Vec<Entry>) {
+    let unused = unreferenced(doc);
     let gone = |id: BlockId| unused.iter().any(|u| u.id == id);
     for block in doc.blocks() {
-        let mut reasons = Vec::new();
-        if doc.xref(block.id).is_some() {
-            reasons.push("It is an external reference".to_owned());
+        if doc.xref(block.id).is_some() != xrefs {
+            continue;
         }
+        let mut reasons = Vec::new();
         if !gone(block.id) {
             let refs = doc.block_references(block.id).len();
             if refs > 0 {
@@ -62,7 +83,11 @@ fn block_entries(doc: &Document, out: &mut Vec<Entry>) {
             }
         }
         out.push(Entry {
-            item: Item::Block(block.id),
+            item: if xrefs {
+                Item::Xref(block.id)
+            } else {
+                Item::Block(block.id)
+            },
             name: block.name.clone(),
             reasons,
         });
@@ -231,12 +256,13 @@ fn entries(doc: &Document) -> Vec<Entry> {
     dim_style_entries(doc, &mut styles);
     mleader_style_entries(doc, &mut styles);
     let mut out = Vec::new();
-    block_entries(doc, &mut out);
+    table_entries(doc, false, &mut out);
     dim_style_entries(doc, &mut out);
     layer_entries(doc, &mut out);
     linetype_entries(doc, &mut out);
     mleader_style_entries(doc, &mut out);
     text_style_entries(doc, &styles, &mut out);
+    table_entries(doc, true, &mut out);
     out
 }
 
@@ -316,7 +342,9 @@ pub fn users_of(doc: &Document, item: &Item) -> Vec<EntityId> {
         _ => false,
     };
     let used = |o: &crate::Object| match item {
-        Item::Block(id) => matches!(&o.entity, Entity::Insert(i) if i.block.holds(*id)),
+        Item::Block(id) | Item::Xref(id) => {
+            matches!(&o.entity, Entity::Insert(i) if i.block.holds(*id))
+        }
         Item::Layer(id) => o.attrs.layer == *id,
         Item::Linetype(id) => doc.linetype_of(o) == *id,
         Item::DimStyle(name) => {

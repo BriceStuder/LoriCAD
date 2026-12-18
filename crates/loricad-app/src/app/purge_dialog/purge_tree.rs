@@ -18,10 +18,11 @@ enum Row {
     Missing(&'static str),
 }
 
-const ROWS: [Row; 15] = [
+const ROWS: [Row; 16] = [
     Row::Named(Category::Blocks),
     Row::Missing(key!("Detail view styles")),
     Row::Named(Category::DimStyles),
+    Row::Named(Category::Xrefs),
     Row::Missing(key!("Groups")),
     Row::Named(Category::Layers),
     Row::Named(Category::Linetypes),

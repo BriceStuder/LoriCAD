@@ -179,6 +179,7 @@ fn kind_of(item: &Item) -> &'static str {
         Item::Linetype(_) => "linetype",
         Item::MLeaderStyle(_) => "mleader_style",
         Item::TextStyle(_) => "text_style",
+        Item::Xref(_) => "xref",
         Item::ZeroLength(_) | Item::EmptyText(_) => "object",
     }
 }
