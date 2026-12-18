@@ -27,6 +27,23 @@ pub fn show(
     runs: &mut Vec<FieldRun>,
     width: f32,
 ) -> Edited {
+    draw(ui, theme, id, runs, width, false)
+}
+
+/// The same without a frame, filling a cell of a list (whose selected row
+/// is grey already, so a field is marked by a darker ground).
+pub fn cell(ui: &mut egui::Ui, theme: &Theme, id: egui::Id, runs: &mut Vec<FieldRun>) -> Edited {
+    draw(ui, theme, id, runs, ui.available_width(), true)
+}
+
+fn draw(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    id: egui::Id,
+    runs: &mut Vec<FieldRun>,
+    width: f32,
+    in_cell: bool,
+) -> Edited {
     let shown = field_edit::shown(runs);
     let spans = field_edit::field_spans(runs);
     let mut buffer = shown.clone();
@@ -36,7 +53,11 @@ pub fn show(
     } else {
         ui.visuals().weak_text_color()
     };
-    let ground = theme.colors.pressed;
+    let ground = if in_cell {
+        theme.colors.border
+    } else {
+        theme.colors.pressed
+    };
     let mut layouter =
         |ui: &egui::Ui, text: &dyn egui::TextBuffer, wrap: f32| -> Arc<egui::Galley> {
             let text = text.as_str();
@@ -59,11 +80,14 @@ pub fn show(
             job.wrap.max_width = wrap;
             ui.fonts_mut(|f| f.layout_job(job))
         };
-    let mut output = egui::TextEdit::singleline(&mut buffer)
+    let mut edit = egui::TextEdit::singleline(&mut buffer)
         .id(id)
         .desired_width(width)
-        .layouter(&mut layouter)
-        .show(ui);
+        .layouter(&mut layouter);
+    if in_cell {
+        edit = edit.frame(egui::Frame::NONE);
+    }
+    let mut output = edit.show(ui);
     let before_id = id.with("field_text_caret");
     let before: Option<(usize, usize)> = ui.data(|d| d.get_temp(before_id));
     let mut range = output.state.cursor.char_range();

@@ -1,8 +1,10 @@
 //! The Attribute Editor (EATTEDIT), laid out as AutoCAD's: the block
 //! and the selected attribute's tag at the top with Select block at the
-//! right, then three tabs. Attribute lists the values; Text Options and
-//! Properties edit the attribute selected in that list. OK and Apply hand
-//! the draft back to the command, which makes the change.
+//! right, then three tabs. Attribute lists the values, typed in the list
+//! itself; Text Options and Properties edit the attribute selected in that
+//! list. A dialog in its own window made taller gives the room to the tabs,
+//! so the list shows more rows. OK and Apply hand the draft back to the
+//! command, which makes the change.
 
 use eframe::egui;
 use loricad_commands::{Reply, Wants};
@@ -67,56 +69,67 @@ impl LoriCADApp {
         let problem = draft.problem();
         let theme = &self.theme;
         let document = self.state.session().document();
-        widgets::dialog(
-            ctx,
-            theme,
-            &t!("Attribute Editor"),
-            &mut open,
-            WIDTH,
-            |ui| {
-                header(ui, theme, &draft, &mut pressed);
-                ui.add_space(6.0);
-                widgets::tab_strip(
-                    ui,
-                    theme,
-                    &mut draft.tab,
-                    &[key!("Attribute"), key!("Text Options"), key!("Properties")],
-                );
-                ui.add_space(6.0);
-                ui.vertical(|ui| {
-                    ui.set_min_height(190.0);
-                    match draft.tab {
-                        0 => attribute_tab(ui, theme, &mut draft, &mut pressed),
-                        1 => text_tab(ui, &mut draft, document),
-                        _ => properties_tab(ui, theme, &mut draft, document),
-                    }
-                });
-                ui.add_space(12.0);
-                if let Some(why) = &problem {
-                    ui.colored_label(ui.visuals().error_fg_color, why);
-                }
-                ui.horizontal(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add_enabled_ui(false, |ui| {
-                            widgets::secondary_button(ui, theme, &t!("Help"));
-                        });
-                        if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
-                            pressed = Pressed::Cancel;
+        let title = t!("Attribute Editor");
+        let stretch_id = egui::Id::unique("attribute_editor_stretch");
+        let stretch = ctx.data(|d| d.get_temp::<f32>(stretch_id)).unwrap_or(0.0);
+        let room = widgets::dialog_room(ctx, &title);
+        widgets::dialog(ctx, theme, &title, &mut open, WIDTH, |ui| {
+            header(ui, theme, &draft, &mut pressed);
+            ui.add_space(6.0);
+            widgets::tab_strip(
+                ui,
+                theme,
+                &mut draft.tab,
+                &[key!("Attribute"), key!("Text Options"), key!("Properties")],
+            );
+            ui.add_space(6.0);
+            let height = table::HEIGHT + stretch;
+            ui.vertical(|ui| {
+                ui.set_min_height(height);
+                match draft.tab {
+                    0 => {
+                        if table::list(ui, theme, &mut draft, height).is_some() {
+                            pressed = Pressed::Field;
                         }
-                        ui.add_enabled_ui(problem.is_none(), |ui| {
-                            if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
-                                pressed = Pressed::Ok;
-                            }
-                        });
-                        ui.add_enabled_ui(draft.is_changed() && problem.is_none(), |ui| {
-                            if widgets::secondary_button(ui, theme, &t!("Apply")).clicked() {
-                                pressed = Pressed::Apply;
-                            }
-                        });
+                    }
+                    1 => text_tab(ui, &mut draft, document),
+                    _ => properties_tab(ui, theme, &mut draft, document),
+                }
+            });
+            ui.add_space(12.0);
+            if let Some(why) = &problem {
+                ui.colored_label(ui.visuals().error_fg_color, why);
+            }
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add_enabled_ui(false, |ui| {
+                        widgets::secondary_button(ui, theme, &t!("Help"));
+                    });
+                    if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
+                        pressed = Pressed::Cancel;
+                    }
+                    ui.add_enabled_ui(problem.is_none(), |ui| {
+                        if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
+                            pressed = Pressed::Ok;
+                        }
+                    });
+                    ui.add_enabled_ui(draft.is_changed() && problem.is_none(), |ui| {
+                        if widgets::secondary_button(ui, theme, &t!("Apply")).clicked() {
+                            pressed = Pressed::Apply;
+                        }
                     });
                 });
-            },
-        );
+            });
+            // What the tabs get beyond their own height: the room the
+            // window has that the content leaves, rounded down so the
+            // content never asks the window for a fraction more.
+            let natural = ui.min_rect().height() - stretch;
+            let now = room.map_or(0.0, |room| (room - natural).max(0.0).floor());
+            if now != stretch {
+                ui.ctx().data_mut(|d| d.insert_temp(stretch_id, now));
+                ui.ctx().request_repaint();
+            }
+        });
         match pressed {
             Pressed::Ok => self
                 .state
@@ -168,43 +181,6 @@ fn header(
             }
         });
     });
-}
-
-fn attribute_tab(
-    ui: &mut egui::Ui,
-    theme: &loricad_ui::Theme,
-    draft: &mut EditorDraft,
-    pressed: &mut Pressed,
-) {
-    table::list(ui, theme, draft);
-    ui.add_space(8.0);
-    let selected = draft.selected;
-    if let Some(row) = draft.rows.get_mut(selected) {
-        ui.horizontal(|ui| {
-            ui.label(t!("Value:"));
-            // The button first, from the right: the field takes what is left.
-            let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
-            ui.allocate_ui_with_layout(
-                size,
-                egui::Layout::right_to_left(egui::Align::Center),
-                |ui| {
-                    if widgets::secondary_button(ui, theme, &t!("Field...")).clicked() {
-                        *pressed = Pressed::Field;
-                    }
-                    let room = ui.available_width();
-                    let edit = ui.add_enabled(
-                        !row.is_field,
-                        egui::TextEdit::singleline(&mut row.value).desired_width(room),
-                    );
-                    if row.is_field {
-                        edit.on_disabled_hover_text(t!(
-                            "This value is a data field. Choose another with Field."
-                        ));
-                    }
-                },
-            );
-        });
-    }
 }
 
 fn text_tab(ui: &mut egui::Ui, draft: &mut EditorDraft, document: &Document) {

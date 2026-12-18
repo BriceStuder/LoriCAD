@@ -187,6 +187,24 @@ pub(super) fn dialog_window<R>(
     result
 }
 
+fn room_id(title: &str) -> egui::Id {
+    egui::Id::unique(("dialog_vp_room", title))
+}
+
+/// The height the body of dialog `title` has in its own window, which the
+/// user may have made taller than the content needs: a dialog with a list
+/// can grow the list to fill it. None for a dialog drawn inside the main
+/// window, whose height always follows its content.
+pub fn room(ctx: &egui::Context, title: &str) -> Option<f32> {
+    ctx.data(|d| d.get_temp::<f32>(room_id(title)))
+}
+
+/// Forget the height of dialog `title`'s window: it is drawn inside the main
+/// window now.
+pub(super) fn forget_room(ctx: &egui::Context, title: &str) {
+    ctx.data_mut(|d| d.remove::<f32>(room_id(title)));
+}
+
 /// The width the dialog's body is laid out to: as wide as the window the
 /// user may have widened, less what the content took beyond the body last
 /// time (`spill`). The window is made wide enough for all of the content,
