@@ -3,7 +3,7 @@ use eframe::egui;
 use std::collections::BTreeMap;
 
 use loricad_commands::{DynamicDimensions, Prompt, Wants};
-use loricad_core::units::{format_angle, format_length, parse_angle, parse_length};
+use loricad_core::units::{format_angle, format_length, parse_angle, parse_length_in};
 use loricad_core::{AngleFormat, Point, Units};
 use loricad_ui::key;
 
@@ -56,7 +56,7 @@ pub fn parse_field(field: Field, text: &str, reading: impl Into<Reading>) -> Opt
         Field::Angle => parse_angle(units, text).map(|a| units.to_display_angle(a).to_degrees()),
         Field::Sweep => angles::parse_sweep(units, text),
         Field::Number => parse_number(text),
-        _ => parse_length(text),
+        _ => parse_length_in(units, text),
     }
 }
 

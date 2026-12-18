@@ -3,7 +3,7 @@
 //! are tested without a running command.
 
 use loricad_commands::{Prompt as Ask, Reply, Wants};
-use loricad_core::units::parse_length;
+use loricad_core::units::parse_length_in;
 use loricad_core::{Ccs, Point};
 
 use crate::cmdline::parse_number;
@@ -70,7 +70,7 @@ pub(crate) fn typed_reply_with_mode(
 ) -> Option<Result<Reply, &'static str>> {
     let reading = reading.into();
     let text = text.trim();
-    let length = parse_length(text);
+    let length = parse_length_in(&reading.units, text);
     let point = parse_point_with_mode(text, origin, mode, reading);
     let by_point = |p: Point| reply_for_point(ask, reading.ccs, p).map(Ok);
     let angle = |text: &str| {

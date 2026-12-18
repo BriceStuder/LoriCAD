@@ -6,15 +6,39 @@ fn number(text: &str) -> Option<f64> {
     text.trim().parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
-/// A typed length, in drawing units. Plain numbers (`12.5`, `1.25e1`), feet and
-/// inches (`5'`, `5'-3 1/2"`, `3.5"`) and fractions (`1/2`, `3 1/2`) are all
-/// understood whatever the display format, and a bare number is in drawing
-/// units, which are inches in feet-and-inches formats.
+/// A typed length, in drawing units. Plain numbers (`12.5`, `1.25e1`), sums
+/// (`25.2/2`, `(40+12)*3`), feet and inches (`5'`, `5'-3 1/2"`, `3.5"`) and
+/// fractions (`1/2`, `3 1/2`) are all understood whatever the display format,
+/// and a bare number is in drawing units, which are inches in feet-and-inches
+/// formats. `3-1/2` is a sum here (2.5); [`parse_length_in`] reads it as 3½
+/// in a drawing whose lengths are written in fractions.
 pub fn parse_length(text: &str) -> Option<f64> {
+    length(text, false)
+}
+
+/// [`parse_length`] in the drawing's units: where lengths are written in
+/// fractions (architectural, fractional), `3-1/2` is three and a half, as
+/// those formats write it, and not a sum.
+pub fn parse_length_in(units: &Units, text: &str) -> Option<f64> {
+    length(text, units.length.is_fraction())
+}
+
+fn length(text: &str, hyphen_fractions: bool) -> Option<f64> {
     let text = text.trim();
     if let Some(v) = number(text) {
         return Some(v);
     }
+    if text.contains(['\'', '"']) {
+        feet_and_inches(text)
+    } else if hyphen_fractions {
+        feet_and_inches(text).or_else(|| crate::calc::arithmetic(text))
+    } else {
+        crate::calc::arithmetic(text).or_else(|| feet_and_inches(text))
+    }
+}
+
+/// `5'-3 1/2"`, `3.5"`, `3 1/2`: a length in feet and inches.
+fn feet_and_inches(text: &str) -> Option<f64> {
     let (negative, body) = match text.strip_prefix('-') {
         Some(rest) => (true, rest.trim_start()),
         None => (false, text.strip_prefix('+').unwrap_or(text)),
@@ -50,9 +74,10 @@ fn inches_value(text: &str) -> Option<f64> {
 
 /// A typed angle, as radians counter-clockwise from east.
 ///
-/// A bare number is in the drawing's angle format (degrees, grads or
-/// radians). Letters say what was meant whatever the format: `45d30'15.5"`,
-/// `50g`, `0.78r`, and for surveyor's units a bearing such as `N 45d E`. A
+/// A bare number, or a sum such as `90/4` or `180-30`, is in the drawing's
+/// angle format (degrees, grads or radians). Letters say what was meant
+/// whatever the format: `45d30'15.5"`, `50g`, `0.78r`, and for surveyor's
+/// units a bearing such as `N 45d E`. A
 /// value is counted from the base angle in the angle direction, except
 /// bearings, which are absolute.
 pub fn parse_angle(units: &Units, text: &str) -> Option<f64> {
@@ -62,7 +87,7 @@ pub fn parse_angle(units: &Units, text: &str) -> Option<f64> {
             return Some(angle.to_radians());
         }
     }
-    let shown = if let Some(v) = number(text) {
+    let shown = if let Some(v) = number(text).or_else(|| crate::calc::arithmetic(text)) {
         match units.angle {
             AngleFormat::Gradians => v * 0.9_f64.to_radians(),
             AngleFormat::Radians => v,
@@ -165,10 +190,52 @@ mod tests {
     }
 
     #[test]
+    fn sums_are_worked_out() {
+        assert!(close(parse_length("25.2/2"), 12.6));
+        assert!(close(parse_length("10+5*2"), 20.0));
+        assert!(close(parse_length("(40+12)*3"), 156.0));
+        assert!(close(parse_length("-25.2/2"), -12.6));
+        assert!(close(parse_length("3-1/2"), 2.5));
+        assert_eq!(parse_length("2^3"), None);
+        assert_eq!(parse_length("pi"), None);
+    }
+
+    #[test]
+    fn a_hyphen_joins_a_fraction_where_lengths_are_fractions() {
+        for (format, hyphen) in [
+            (LengthFormat::Decimal, 2.5),
+            (LengthFormat::Engineering, 2.5),
+            (LengthFormat::Architectural, 3.5),
+            (LengthFormat::Fractional, 3.5),
+        ] {
+            let units = Units {
+                length: format,
+                ..Units::default()
+            };
+            assert!(
+                close(parse_length_in(&units, "3-1/2"), hyphen),
+                "{format:?}"
+            );
+            assert!(close(parse_length_in(&units, "3 1/2"), 3.5), "{format:?}");
+            assert!(
+                close(parse_length_in(&units, "(10+2)*3"), 36.0),
+                "{format:?}"
+            );
+            assert!(close(parse_length_in(&units, "10-2"), 8.0), "{format:?}");
+        }
+    }
+
+    #[test]
+    fn an_angle_may_be_a_sum() {
+        let degrees = Units::default();
+        assert!(close(parse_angle(&degrees, "90/2"), FRAC_PI_2 / 2.0));
+        assert!(close(parse_angle(&degrees, "200-20"), PI));
+    }
+
+    #[test]
     fn fractions_are_inches() {
         assert!(close(parse_length("1/2"), 0.5));
         assert!(close(parse_length("3 1/2"), 3.5));
-        assert!(close(parse_length("3-1/2"), 3.5));
         assert_eq!(parse_length("1/0"), None);
         assert_eq!(parse_length("'3"), None);
         assert_eq!(parse_length("5'x"), None);
@@ -223,7 +290,7 @@ mod tests {
         ));
         assert!(close(parse_angle(&units, "30'"), 0.5_f64.to_radians()));
         assert!(close(parse_angle(&units, "-5d30'"), -5.5_f64.to_radians()));
-        for bad in ["d", "45d30'15\"7", "45'30d", "45dd", "x", "", "1/2"] {
+        for bad in ["d", "45d30'15\"7", "45'30d", "45dd", "x", ""] {
             assert_eq!(parse_angle(&units, bad), None, "{bad}");
         }
     }

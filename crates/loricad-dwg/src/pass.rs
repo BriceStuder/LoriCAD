@@ -82,3 +82,13 @@ pub(crate) struct Pass {
     /// Entities of types not supported, by DXF name.
     pub(crate) others: BTreeMap<DwgHandle, String>,
 }
+
+/// Notes a text entity whose fields did not read.
+pub(crate) fn unread(
+    pass: &mut Pass,
+    handle: DwgHandle,
+    name: &str,
+) -> Result<(), crate::error::DwgError> {
+    pass.others.insert(handle, format!("{name} (unreadable)"));
+    Ok(())
+}

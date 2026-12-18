@@ -47,6 +47,10 @@ pub enum ArrayShape {
         fill_path: bool,
         rows: usize,
         row_spacing: f64,
+        /// The direction the objects point in, as an angle, which is made
+        /// tangent to the path (the "2 Points" tangent direction); `None`
+        /// when they point along the path where it starts.
+        tangent: Option<f64>,
     },
 }
 
@@ -82,7 +86,49 @@ impl ArrayShape {
             fill_path: false,
             rows: 1,
             row_spacing: 0.0,
+            tangent: None,
         }
+    }
+
+    /// A path array with its objects pointing in the direction `tangent`
+    /// (an angle) to be tangent to the path; the shape of another kind is
+    /// as it was.
+    pub fn with_tangent(self, to: Option<f64>) -> ArrayShape {
+        match self {
+            ArrayShape::Path {
+                path,
+                reversed,
+                items,
+                spacing,
+                align,
+                divide,
+                fill_path,
+                rows,
+                row_spacing,
+                ..
+            } => ArrayShape::Path {
+                path,
+                reversed,
+                items,
+                spacing,
+                align,
+                divide,
+                fill_path,
+                rows,
+                row_spacing,
+                tangent: to,
+            },
+            other => other,
+        }
+    }
+
+    /// A path array that fills its path or not; the shape of another kind is
+    /// as it was.
+    pub fn with_fill_path(mut self, filling: bool) -> ArrayShape {
+        if let ArrayShape::Path { fill_path, .. } = &mut self {
+            *fill_path = filling;
+        }
+        self
     }
 
     /// This shape with what a command does not ask about (rows, and whether
@@ -123,6 +169,7 @@ impl ArrayShape {
                     fill_path,
                     rows,
                     row_spacing,
+                    tangent,
                     ..
                 },
             ) => ArrayShape::Path {
@@ -135,6 +182,7 @@ impl ArrayShape {
                 fill_path: *fill_path,
                 rows: *rows,
                 row_spacing: *row_spacing,
+                tangent: *tangent,
             },
             (shape, _) => shape,
         }

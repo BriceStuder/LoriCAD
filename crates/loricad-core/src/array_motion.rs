@@ -113,6 +113,7 @@ impl ArrayRecord {
                 fill_path,
                 rows,
                 row_spacing,
+                tangent,
             } => ArrayShape::Path {
                 path,
                 reversed,
@@ -123,6 +124,7 @@ impl ArrayRecord {
                 fill_path,
                 rows,
                 row_spacing: row(row_spacing),
+                tangent: tangent.map(|t| motion.direction(t)),
             },
         };
         ArrayRecord {
@@ -323,5 +325,26 @@ mod tests {
             panic!("path");
         };
         assert_eq!((path, reversed, spacing), (EntityId(9), true, 4.0));
+    }
+
+    #[test]
+    fn the_direction_objects_point_in_turns_and_flips_with_them() {
+        let path =
+            ArrayShape::path(EntityId(9), false, 4, 2.0, true, false).with_tangent(Some(0.5));
+        let tangent = |motion| match record(path).carried(motion).shape {
+            ArrayShape::Path { tangent, .. } => tangent,
+            _ => None,
+        };
+        let turned = Motion::Rotate {
+            about: p(3.0, 3.0),
+            angle: 0.25,
+        };
+        assert!((tangent(turned).unwrap() - 0.75).abs() < 1e-12);
+        let flipped = Motion::Mirror {
+            a: p(0.0, 0.0),
+            b: p(1.0, 0.0),
+        };
+        assert!((tangent(flipped).unwrap() + 0.5).abs() < 1e-12);
+        assert_eq!(tangent(Motion::Move { dx: 1.0, dy: 2.0 }), Some(0.5));
     }
 }

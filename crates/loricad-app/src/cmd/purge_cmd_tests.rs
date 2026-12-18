@@ -252,3 +252,75 @@ fn a_block_picture_shows_parts_on_a_layer_switched_off_or_frozen() {
         assert_eq!(block_picture(&copy, id).map(|p| p.rgba), shown);
     }
 }
+
+/// A drawing with the reference "plan", inserted nowhere, whose layer
+/// "plan|Murs" holds its one line.
+fn unreferenced_xref(state: &mut AppState) {
+    use loricad_core::{
+        BlockDef, BlockEntity, BlockObjectId, Layer, XrefDef, XrefKind, XrefLayer, XrefPathType,
+    };
+    let mut doc = state.session().document().clone();
+    let walls = doc.allocate_layer_id();
+    doc.push_layer(Layer::new(walls, "plan|Murs"));
+    let id = doc.allocate_block_id();
+    doc.push_block(std::sync::Arc::new(BlockDef {
+        id,
+        name: "plan".to_owned(),
+        base: Point::default(),
+        description: String::new(),
+        unit: Default::default(),
+        entities: vec![BlockEntity::new(
+            BlockObjectId(0),
+            line(0.0, 5.0),
+            Attributes::on_layer(walls),
+        )],
+        dynamic: None,
+    }));
+    doc.push_xref(XrefDef {
+        block: id,
+        path: "plan.dwg".to_owned(),
+        path_type: XrefPathType::Relative,
+        kind: XrefKind::Attach,
+        unloaded: false,
+        stamp: None,
+        layers: vec![XrefLayer {
+            source: "Murs".to_owned(),
+            layer: walls,
+        }],
+        blocks: Vec::new(),
+        clip: None,
+        report: Default::default(),
+    });
+    let active = state.active;
+    state.docs[active].session = loricad_commands::Session::with_document(doc);
+}
+
+#[test]
+fn the_command_line_detaches_a_reference_inserted_nowhere_with_its_layers() {
+    let mut state = AppState::new();
+    unreferenced_xref(&mut state);
+    state.start_command("-PURGE", purge_prompt);
+    state.settle_command();
+    answer(&mut state, &["X", "*", "N"]);
+    let doc = state.session().document();
+    assert!(doc.xrefs().is_empty());
+    assert!(doc.blocks().is_empty());
+    assert!(!doc.layers().iter().any(|l| l.name == "plan|Murs"));
+    assert!(said(&state, "Detaching external reference \"plan\"."));
+    state.undo();
+    let doc = state.session().document();
+    assert_eq!(doc.xrefs().len(), 1);
+    assert!(doc.layers().iter().any(|l| l.name == "plan|Murs"));
+}
+
+#[test]
+fn purging_blocks_leaves_references_and_purging_all_takes_them() {
+    let mut state = AppState::new();
+    unreferenced_xref(&mut state);
+    state.start_command("-PURGE", purge_prompt);
+    state.settle_command();
+    answer(&mut state, &["B", "*", "N"]);
+    assert_eq!(state.session().document().xrefs().len(), 1);
+    run(&mut state, Purge::default());
+    assert!(state.session().document().xrefs().is_empty());
+}

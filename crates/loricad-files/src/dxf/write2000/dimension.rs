@@ -2,9 +2,11 @@
 //! anonymous block (`*D1`, `*D2`...) that holds its picture, and a DIMSTYLE
 //! from the table, with the variables it overrides as extended data.
 //!
-//! Only the kinds that map one to one onto a DIMENSION are written (linear,
-//! aligned, radius, diameter, angular and ordinate); the others are written
-//! as their pictures (see `dimensions::is_real`). AutoCAD has opened, and drawn
+//! Every kind is written; a dimension with a jog line is written as its
+//! picture (see `dimensions::is_real`). An arc length and a jogged radius are
+//! entities of their own, `ARC_DIMENSION` and `LARGE_RADIAL_DIMENSION`, with
+//! the groups of a DIMENSION, as AutoCAD 2018 writes them, in a file of
+//! AutoCAD 2007 or later with their classes. AutoCAD has opened, and drawn
 //! again, horizontal, radius, diameter and three-point angular ones; the
 //! others have only been through ezdxf, whose audit passes.
 
@@ -13,6 +15,7 @@ use std::f64::consts::TAU;
 use loricad_core::{DimKind, DimText, Dimension, Document, Entity, Object, Point};
 
 use super::{hex, Ids};
+use crate::dxf::dimensions::has_own_entity;
 use crate::dxf::dimstyle_codec::{codes, differences, text_of, xdata_code};
 use crate::dxf::write::{finite, Out};
 use crate::FileError;
@@ -74,6 +77,27 @@ fn line_angle(p1: Point, p2: Point, rotation: Option<f64>) -> f64 {
     rotation.unwrap_or_else(|| (p2.y - p1.y).atan2(p2.x - p1.x))
 }
 
+/// The entity `d` is written as.
+pub(super) fn record_name(d: &Dimension) -> &'static str {
+    match &d.kind {
+        DimKind::ArcLength { .. } => "ARC_DIMENSION",
+        DimKind::Radial { jog: Some(_), .. } => "LARGE_RADIAL_DIMENSION",
+        _ => "DIMENSION",
+    }
+}
+
+/// How many arc lengths and jogged radii the drawing is written with: those
+/// in its blocks are written as pictures.
+pub(super) fn own_entities(document: &Document) -> (usize, usize) {
+    let count = |name: &str| {
+        let objects = document.objects().iter().filter(|o| is_written(&o.entity));
+        objects
+            .filter(|o| matches!(&o.entity, Entity::Dimension(d) if record_name(d) == name))
+            .count()
+    };
+    (count("ARC_DIMENSION"), count("LARGE_RADIAL_DIMENSION"))
+}
+
 /// The groups of a DIMENSION after the entity header, the way AutoCAD
 /// orders them: the common part, then the kind's.
 pub(super) fn entity(
@@ -95,6 +119,12 @@ pub(super) fn entity(
             rotation,
             ..
         } => (i32::from(rotation.is_none()), *line_point),
+        // 32, which AutoCAD sets on every dimension: the block is this one's.
+        DimKind::Radial {
+            center,
+            jog: Some(_),
+            ..
+        } => (9 + 32, *center),
         DimKind::Radial {
             center,
             diameter: false,
@@ -125,7 +155,10 @@ pub(super) fn entity(
         DimKind::Ordinate { x_datum, frame, .. } => {
             (6 + if *x_datum { 64 } else { 0 }, frame.origin)
         }
-        DimKind::ArcLength { .. } => return Err(super::super::write::unexploded()),
+        // The type of a three-point angle: the entity's name tells them apart.
+        DimKind::ArcLength { arc_point, .. } => {
+            (5 + 32, d.arc_point_over_arc().unwrap_or(*arc_point))
+        }
     };
     let flags = kind_flag | if d.text_pos.is_some() { 128 } else { 0 };
     out.pair(100, "AcDbDimension");
@@ -134,6 +167,11 @@ pub(super) fn entity(
     point(out, 11, text)?;
     out.pair(70, flags);
     out.pair(71, 5);
+    // The reader tells by it which of the two arcs between its ends an arc
+    // length is of.
+    if let Some(measured) = d.measurement().filter(|_| has_own_entity(d)) {
+        out.pair(42, finite(measured)?);
+    }
     match &d.text {
         DimText::Measured => {}
         DimText::Hidden => out.pair(1, " "),
@@ -175,6 +213,17 @@ pub(super) fn entity(
             if rotation.is_some() {
                 out.pair(100, "AcDbRotatedDimension");
             }
+        }
+        DimKind::Radial {
+            chord_point,
+            jog: Some((shown, at)),
+            ..
+        } => {
+            out.pair(100, "AcDbRadialDimensionLarge");
+            point(out, 13, *shown)?;
+            point(out, 14, *at)?;
+            point(out, 15, *chord_point)?;
+            out.pair(40, 0.0);
         }
         DimKind::Radial {
             chord_point,
@@ -222,7 +271,27 @@ pub(super) fn entity(
             point(out, 13, *feature)?;
             point(out, 14, *leader_end)?;
         }
-        DimKind::ArcLength { .. } => return Err(super::super::write::unexploded()),
+        DimKind::ArcLength {
+            center,
+            start,
+            end,
+            leader,
+            ..
+        } => {
+            let angle = |p: &Point| (p.y - center.y).atan2(p.x - center.x).rem_euclid(TAU);
+            out.pair(100, "AcDbArcDimension");
+            point(out, 13, *start)?;
+            point(out, 14, *end)?;
+            point(out, 15, *center)?;
+            // Not a part of an arc (70); its angles; whether it has a leader
+            // (71), whose points AutoCAD always gives as the arc's ends.
+            out.pair(70, 0);
+            out.pair(40, finite(angle(start))?);
+            out.pair(41, finite(angle(end))?);
+            out.pair(71, i32::from(*leader));
+            point(out, 16, *start)?;
+            point(out, 17, *end)?;
+        }
     }
     overrides(out, ids, document, d);
     Ok(())
@@ -276,6 +345,9 @@ pub(super) fn block_names(document: &Document) -> Vec<(loricad_core::EntityId, S
         .map(|(i, o)| (o.id, format!("*D{}", i + 1)))
         .collect()
 }
+
+#[cfg(test)]
+mod own_entity_tests;
 
 #[cfg(test)]
 mod tests {
