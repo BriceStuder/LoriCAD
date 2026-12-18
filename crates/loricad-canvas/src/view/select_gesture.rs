@@ -185,6 +185,7 @@ impl View {
                     entity,
                     item,
                     remove: press.shift,
+                    one: ui.input(|i| i.modifiers.ctrl),
                 });
             }
         }

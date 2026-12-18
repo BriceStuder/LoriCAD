@@ -10,6 +10,7 @@ use loricad_ui::key;
 
 use crate::array_cmd::{polar_with, rect_with};
 use crate::array_path::path_with;
+use crate::defaults::EditorDefaults;
 
 /// ARRAYEDIT: pick an object of an array (or have one selected).
 pub fn array_edit(ed: &mut Editor) -> Result<(), Cancelled> {
@@ -23,6 +24,19 @@ pub fn array_edit(ed: &mut Editor) -> Result<(), Cancelled> {
             }
         }
     };
+    edit_array(ed, id)
+}
+
+/// ARRAYEDIT on the array that holds the object `id`.
+pub(crate) fn edit_array(ed: &mut Editor, id: loricad_core::EntityId) -> Result<(), Cancelled> {
+    let result = edit_found(ed, id);
+    ed.defaults()
+        .array_first
+        .change(|f| *f = Default::default());
+    result
+}
+
+fn edit_found(ed: &mut Editor, id: loricad_core::EntityId) -> Result<(), Cancelled> {
     let found = ed.read(move |doc| {
         doc.array_holding(id).cloned().map(|record| {
             let alive = record.sources.iter().any(|s| doc.object(*s).is_some());
@@ -190,6 +204,100 @@ mod tests {
         state.undo();
         assert_eq!(ids(&state).len(), 6);
         assert_eq!(state.session().document().arrays().len(), 1);
+    }
+
+    #[test]
+    fn an_erased_item_stays_erased_through_an_edit_until_reset_brings_it_back() {
+        let mut state = arrayed();
+        let doc = state.session().document();
+        let (gone, kept) = (doc.arrays()[0].items[1], doc.arrays()[0].items[2]);
+        state.perform(loricad_commands::RemoveEntities::new(vec![gone]));
+        let record = state.session().document().arrays()[0].clone();
+        assert_eq!(record.items.len(), 4);
+        assert_eq!(record.overrides.len(), 1, "the erased item is remembered");
+        assert_eq!(record.item_index(kept), Some(3));
+        // An edit leaves it erased.
+        state.start_command("ARRAYEDIT", array_edit);
+        state.settle_command();
+        state.answer_object(p(0.0, 0.0), Some(kept), false);
+        state.settle_command();
+        let ask = state.waiting().unwrap();
+        assert!(ask.keywords.iter().any(|k| k.label == "RESet"));
+        reply(&mut state, &[Reply::Enter]);
+        assert_eq!(ids(&state).len(), 5);
+        // Reset brings it back.
+        state.start_command("ARRAYEDIT", array_edit);
+        state.settle_command();
+        state.answer_object(p(0.0, 0.0), Some(kept), false);
+        state.settle_command();
+        reply(&mut state, &[Reply::Keyword("RESet".into()), Reply::Enter]);
+        assert_eq!(ids(&state).len(), 6);
+        let record = &state.session().document().arrays()[0];
+        assert!(record.overrides.is_empty());
+        assert_eq!(record.items.len(), 5);
+    }
+
+    #[test]
+    fn ctrl_click_picks_one_item_and_erasing_it_is_remembered_by_the_array() {
+        let registry = crate::commands::build_registry();
+        let mut state = arrayed();
+        let item = state.session().document().arrays()[0].items[1];
+        state.click_select(None, false);
+        state.click_select_one(item, false);
+        assert_eq!(state.selection().len(), 1);
+        registry.execute("modify.erase", &mut state).unwrap();
+        state.settle_command();
+        let doc = state.session().document();
+        assert_eq!(doc.len(), 5);
+        assert_eq!(doc.arrays()[0].items.len(), 4);
+        assert_eq!(doc.arrays()[0].overrides.len(), 1);
+        state.undo();
+        let doc = state.session().document();
+        assert_eq!(doc.len(), 6);
+        assert!(doc.arrays()[0].overrides.is_empty());
+    }
+
+    #[test]
+    fn replacing_the_item_swaps_the_objects_in_every_item_in_one_undo_step() {
+        let mut state = arrayed();
+        let doc = state.session().document();
+        let (old, item) = (doc.arrays()[0].sources[0], doc.arrays()[0].items[0]);
+        state.add_entity(Entity::Circle {
+            center: p(50.0, 50.0),
+            radius: 1.0,
+        });
+        let id = *ids(&state).last().unwrap();
+        state.start_command("ARRAYEDIT", array_edit);
+        state.settle_command();
+        state.answer_object(p(0.0, 0.0), Some(item), false);
+        state.settle_command();
+        reply(&mut state, &[Reply::Keyword("REPlace item".into())]);
+        reply(&mut state, &[Reply::Selection(vec![id])]);
+        state.answer_point(p(50.0, 50.0));
+        state.settle_command();
+        reply(&mut state, &[Reply::Enter]);
+        let doc = state.session().document();
+        let record = &doc.arrays()[0];
+        assert_eq!(record.sources, [id]);
+        assert_eq!(record.items.len(), 5);
+        assert!(doc.get(old).is_none(), "the old objects are erased");
+        assert_eq!(doc.len(), 6, "a circle in each of the six places");
+        let centres: Vec<_> = doc
+            .objects()
+            .iter()
+            .filter_map(|o| match o.entity {
+                Entity::Circle { center, .. } => Some((center.x, center.y)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(centres.len(), 6);
+        assert!(centres.contains(&(1.0, 1.0)), "{centres:?}");
+        assert!(centres.contains(&(11.0, 6.0)), "{centres:?}");
+        state.undo();
+        let doc = state.session().document();
+        assert_eq!(doc.len(), 7, "the square array and the circle");
+        assert!(doc.get(old).is_some());
+        assert_ne!(doc.arrays()[0].sources, [id]);
     }
 
     #[test]

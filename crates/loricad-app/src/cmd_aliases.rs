@@ -105,6 +105,7 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("AR", "ARRAY", "modify.array"),
     ("ARRAY", "ARRAY", "modify.array"),
     ("ARRAYEDIT", "ARRAYEDIT", "modify.array_edit"),
+    ("ARRAYCLOSE", "ARRAYCLOSE", "modify.array_close"),
     ("ARRAYRECT", "ARRAYRECT", "modify.array_rect"),
     ("ARRAYPATH", "ARRAYPATH", "modify.array_path"),
     ("ARRAYPOLAR", "ARRAYPOLAR", "modify.array_polar"),

@@ -193,6 +193,17 @@ impl crate::state::AppState {
         }
     }
 
+    /// Ctrl+click: pick the object alone even if it is an item of an
+    /// associative array, so that it can be erased or changed on its own (the
+    /// array remembers it). While a command runs it is a plain click, as the
+    /// command's own pick takes the whole array.
+    pub fn click_select_one(&mut self, id: loricad_core::EntityId, remove: bool) {
+        if self.command_running() {
+            return self.click_select(Some(id), remove);
+        }
+        self.select_ids([id], remove);
+    }
+
     /// Select what a finished region (box, polygon or fence) covers.
     pub fn apply_region(&mut self, found: loricad_canvas::RegionSelect) {
         let hits = loricad_canvas::select_in(self.session().document(), &found.region);
