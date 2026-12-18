@@ -12,9 +12,10 @@ use super::hatch::HatchDto;
 use super::leader::LeaderDto;
 use super::mleader::MLeaderDto;
 use super::raster::ImageDto;
+use super::single_line::SingleLineTextDto;
 use super::spline::SplineDto;
 use super::table::TableDto;
-use super::text::{MTextDto, SingleLineTextDto};
+use super::text::MTextDto;
 use super::viewport::ViewportDto;
 use crate::FileError;
 

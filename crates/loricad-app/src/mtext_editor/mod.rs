@@ -4,6 +4,7 @@
 
 mod app_state;
 mod box_handles;
+mod context_menu;
 mod field_dialog;
 #[cfg(test)]
 mod field_pick_tests;
