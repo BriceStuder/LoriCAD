@@ -12,6 +12,7 @@ use crate::array_cmd::{
     ask_count, edit_prompt, fits, ghost, make, read_source, reset_items, say_type,
 };
 use crate::array_replace::replace_item;
+use crate::array_source::begin;
 use loricad_commands::Wording;
 
 /// ARRAYPATH: select objects and the path curve; the items are spaced along
@@ -99,6 +100,9 @@ pub(crate) fn path_with(
         };
         if reset_items(&option, &mut editing) {
             continue;
+        }
+        if option == "SOUrce" {
+            return editing.as_ref().map_or(Ok(()), |r| begin(ed, r));
         }
         if option == "REPlace item" {
             source = replace_item(ed, source, &mut editing)?;

@@ -42,6 +42,8 @@ pub struct CommandDefaults {
     pub hatch: Slot<hatch_memory::Memory>,
     /// `ARRAYASSOCIATIVITY` turned off: arrays are made without a record.
     pub array_plain: Slot<bool>,
+    /// The array whose source objects are being edited (not saved).
+    pub array_source: crate::array_source::SourceEditing,
     pub matching: Slot<crate::match_props::Matching>,
     pub overkill: Slot<loricad_core::overkill::Settings>,
     pub pedit: Slot<pedit_memory::Memory>,
@@ -71,6 +73,7 @@ impl CommandDefaults {
             attribute: Slot::new(attribute_memory::load(storage)),
             donut: Slot::default(),
             array_plain: Slot::default(),
+            array_source: Default::default(),
             hatch: Slot::new(hatch_memory::load(storage)),
             matching: Slot::default(),
             overkill: Slot::new(overkill_memory::load(storage)),

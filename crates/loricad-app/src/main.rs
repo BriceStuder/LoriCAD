@@ -55,22 +55,24 @@ mod command_language;
 mod command_record;
 use cmd::{
     arc_cmd, array_carry, array_cmd, array_edit, array_grip, array_make, array_path, array_replace,
-    attdef_cmd, attribute_dialog_cmd, attribute_edit, attribute_prompt, attribute_sync_cmd,
-    block_cmd, block_dialog_cmd, boundary_cmd, break_cmd, circle, corner_memory, corners,
-    dim_override_cmd, dimension_angular_cmd, dimension_centre_cmd, dimension_chain_cmd,
-    dimension_cmd, dimension_edit_cmd, dimension_jogged_cmd, dimension_ordinate_cmd,
-    dimension_space_cmd, divide_cmd, donut_cmd, draw, dynamic_block_cmd, dynamic_block_prompts,
-    dynamic_lookup_cmd, dynamic_parameter_cmd, dynamic_visibility_cmd, edges, edges_options,
-    edges_sweep, ellipse_cmd, explode, field_cmd, field_dialog_cmd, group_cmd, hatch_areas,
-    hatch_cmd, hatch_edit, image_clip_cmd, join, layer_isolate, layer_state_cmd, layer_switch,
-    layout_cmd, leader_cmd, lengthen, library_add_cmd, library_insert_cmd, line_modes, match_props,
-    measure_cmd, mleader_align_cmd, mleader_cmd, mleader_edit_cmd, modify, mtext, offset,
-    overkill_cmd, overkill_line, pedit_cmd, pedit_curve, pedit_join, pedit_vertex, plot_line,
-    plot_line_said, point_cmd, polygon_cmd, polyline_arc, polyline_cmd, purge_cmd, purge_line,
-    rect_variants, rectangle, scale_rotate, single_line_text_cmd, spell_cmd, spell_scope,
-    spline_cmd, stretch, table_cmd, table_edit_cmd, table_merge_cmd, table_shape_cmd,
-    text_edit_cmd, viewport_frames, vpclip_cmd, xbind_cmd, xclip_cmd, xline_cmd, xref_apply,
+    array_source, attdef_cmd, attribute_dialog_cmd, attribute_edit, attribute_prompt,
+    attribute_sync_cmd, block_cmd, block_dialog_cmd, boundary_cmd, break_cmd, circle,
+    corner_memory, corners, dim_override_cmd, dimension_angular_cmd, dimension_centre_cmd,
+    dimension_chain_cmd, dimension_cmd, dimension_edit_cmd, dimension_jogged_cmd,
+    dimension_ordinate_cmd, dimension_space_cmd, divide_cmd, donut_cmd, draw, dynamic_block_cmd,
+    dynamic_block_prompts, dynamic_lookup_cmd, dynamic_parameter_cmd, dynamic_visibility_cmd,
+    edges, edges_options, edges_sweep, ellipse_cmd, explode, field_cmd, field_dialog_cmd,
+    group_cmd, hatch_areas, hatch_cmd, hatch_edit, image_clip_cmd, join, layer_isolate,
+    layer_state_cmd, layer_switch, layout_cmd, leader_cmd, lengthen, library_add_cmd,
+    library_insert_cmd, line_modes, match_props, measure_cmd, mleader_align_cmd, mleader_cmd,
+    mleader_edit_cmd, modify, mtext, offset, overkill_cmd, overkill_line, pedit_cmd, pedit_curve,
+    pedit_join, pedit_vertex, plot_line, plot_line_said, point_cmd, polygon_cmd, polyline_arc,
+    polyline_cmd, purge_cmd, purge_line, rect_variants, rectangle, scale_rotate,
+    single_line_text_cmd, spell_cmd, spell_scope, spline_cmd, stretch, table_cmd, table_edit_cmd,
+    table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames, vpclip_cmd, xbind_cmd,
+    xclip_cmd, xline_cmd, xref_apply,
 };
+mod array_commands;
 mod array_grip_menu;
 mod array_tab;
 mod array_tab_ui;
