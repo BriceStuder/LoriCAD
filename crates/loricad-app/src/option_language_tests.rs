@@ -190,10 +190,21 @@ const JOINED: &[&[&str]] = &[
     &["Move", "Stretch", "Scale", "Rotate", "Flip"],
 ];
 
+/// -FIELD's options, made from the field list it shares with the Field
+/// dialog: the scan cannot read them.
+fn field_prompts() -> Vec<(String, Vec<Keyword>)> {
+    use crate::field_prompt::{case_keywords, kind_keywords};
+    vec![
+        ("field types".to_owned(), kind_keywords()),
+        ("field formats".to_owned(), case_keywords()),
+    ]
+}
+
 /// In every language, no two options of one prompt share a shortcut.
 #[test]
 fn shortcuts_are_unique_in_each_prompt() {
     let mut prompts = scanned_prompts();
+    prompts.extend(field_prompts());
     prompts.extend(JOINED.iter().map(|labels| {
         let keywords = labels.iter().map(|l| Keyword::new(*l, "")).collect();
         ("JOINED".to_owned(), keywords)
@@ -234,6 +245,7 @@ fn shortcuts_are_unique_in_each_prompt() {
 fn every_option_is_translated_into_french() {
     let mut missing: BTreeSet<String> = scanned_prompts()
         .iter()
+        .chain(&field_prompts())
         .flat_map(|(_, keywords)| keywords.iter())
         .filter(|k| translated(k, "fr").is_none())
         .map(translation_key)
@@ -250,6 +262,7 @@ const NOT_OPTIONS: &[&str] = &[];
 fn every_option_translation_is_still_offered() {
     let mut offered: BTreeSet<String> = scanned_prompts()
         .iter()
+        .chain(&field_prompts())
         .flat_map(|(_, keywords)| keywords.iter().map(translation_key))
         .collect();
     let properties = loricad_core::block::ObjectProperty::ALL;

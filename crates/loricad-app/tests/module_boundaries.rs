@@ -60,6 +60,7 @@ const EDITOR_ONLY: &[&str] = &[
     "explode.rs",
     "field_cmd.rs",
     "field_dialog_cmd.rs",
+    "field_prompt.rs",
     "group_cmd.rs",
     "hatch_areas.rs",
     "hatch_cmd.rs",

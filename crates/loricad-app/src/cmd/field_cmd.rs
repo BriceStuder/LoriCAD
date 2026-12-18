@@ -1,16 +1,16 @@
-//! FIELD and UPDATEFIELD: put a data field into an attribute, and bring the
-//! fields of block references up to date. FIELD is asked on the command line
-//! (an Insert Field dialog is not built); it offers the object properties and
-//! the file name that `loricad_core::block` evaluates.
+//! -FIELD and UPDATEFIELD: put a data field into an attribute or a new
+//! multiline text, and bring the fields of block references up to date.
+//! -FIELD asks on the command line (FIELD, in `field_dialog_cmd.rs`, is the
+//! dialog); it offers the fields of `field_kinds::KINDS`, as the dialog does,
+//! with their formats.
 
-use loricad_commands::{Answer, Cancelled, Editor, ModifyEntities, Options};
-use loricad_core::block::{
-    update_fields, DataField, FieldContext, FieldRun, FieldText, ObjectProperty,
-};
-use loricad_core::Entity;
+use loricad_commands::{Answer, Cancelled, Editor, ModifyEntities, Options, Picked};
+use loricad_core::block::{update_fields, FieldContext, FieldRun, FieldText};
+use loricad_core::{Entity, EntityId};
 use loricad_ui::key;
 
-use crate::attribute_edit::pick_attributed_insert;
+use crate::field_dialog_cmd::place_field_mtext;
+use crate::field_prompt::ask_field;
 use loricad_commands::Wording;
 
 /// What the drawing knows about itself that a field may show, as the command
@@ -20,15 +20,6 @@ pub(crate) fn field_context(ed: &Editor) -> FieldContext {
         .get::<FieldContext>()
         .map(|c| (*c).clone())
         .unwrap_or_default()
-}
-
-/// The shortest answer that tells the property from the others.
-fn key(property: ObjectProperty) -> &'static str {
-    match property {
-        ObjectProperty::Length => "Le",
-        ObjectProperty::Layer => "La",
-        other => &other.name()[..1],
-    }
 }
 
 /// UPDATEFIELD: evaluate every data field in the attributes of the selected
@@ -96,40 +87,54 @@ fn ask_tag(ed: &Editor, tags: &[String]) -> Result<usize, Cancelled> {
     }
 }
 
-/// The field to put in, asked for: the file name, or a property of an object
-/// picked.
-fn ask_field(ed: &mut Editor) -> Result<DataField, Cancelled> {
-    let kind = Options::<String>::new(key!("Field type"))
-        .keyword("Object property", "O")
-        .keyword("Filename", "F")
-        .default("Object property".to_owned());
-    if ed.get_keyword(kind)? == "Filename" {
-        return Ok(DataField::file_name());
+/// Where -FIELD puts the field.
+enum Target {
+    /// An attribute of this block reference.
+    Insert(EntityId),
+    /// A new multiline text.
+    MText,
+}
+
+/// A block reference with attributes, picked (or the one selected), or the
+/// Mtext option.
+fn pick_target(ed: &mut Editor) -> Result<Target, Cancelled> {
+    let attributed = |ed: &Editor, id| {
+        ed.read(move |doc| match doc.get(id) {
+            Some(Entity::Insert(i)) => Some(!i.attributes.is_empty()),
+            _ => None,
+        })
+    };
+    if let [id] = ed.pickset() {
+        let id = *id;
+        if attributed(ed, id)? == Some(true) {
+            return Ok(Target::Insert(id));
+        }
     }
     loop {
-        let Answer::Value(picked) = ed.ask_object(Options::new(key!("Select object")))? else {
-            return Err(Cancelled);
+        let options = Options::<Picked>::new(key!("Select block reference")).keyword("Mtext", "M");
+        let picked = match ed.ask_object(options)? {
+            Answer::Value(picked) => picked,
+            Answer::Keyword(_) => return Ok(Target::MText),
+            Answer::Enter => return Err(Cancelled),
         };
-        let id = picked.id;
-        let Some(properties) = ed.read(move |doc| doc.get(id).map(ObjectProperty::of))? else {
-            continue;
-        };
-        let Some(first) = properties.first().copied() else {
-            continue;
-        };
-        let mut options = Options::<String>::new(key!("Property")).default(first.name().to_owned());
-        for p in &properties {
-            options = options.keyword(p.name(), key(*p));
+        match attributed(ed, picked.id)? {
+            Some(true) => return Ok(Target::Insert(picked.id)),
+            Some(false) => ed.say(key!("That block reference has no attributes.")),
+            None => ed.say(key!("That is not a block reference.")),
         }
-        let chosen = ed.get_keyword(options)?;
-        let property = ObjectProperty::from_name(&chosen).unwrap_or(first);
-        return Ok(DataField::object_property(id, property));
     }
 }
 
-/// FIELD: make an attribute of a block reference show a data field.
+/// -FIELD: make an attribute of a block reference show a data field, or
+/// (Mtext) place a new multiline text that holds one.
 pub fn insert_field(ed: &mut Editor) -> Result<(), Cancelled> {
-    let id = pick_attributed_insert(ed, true)?;
+    let id = match pick_target(ed)? {
+        Target::Insert(id) => id,
+        Target::MText => {
+            let field = ask_field(ed)?;
+            return place_field_mtext(ed, field);
+        }
+    };
     let Some(mut insert) = ed.read(move |doc| match doc.get(id) {
         Some(Entity::Insert(i)) => Some((**i).clone()),
         _ => None,
@@ -273,9 +278,49 @@ mod tests {
         state.select_ids([id], false);
         state.start_command("FIELD", insert_field);
         state.settle_command();
-        submit_all(&mut state, &["A", "Filename"]);
+        submit_all(&mut state, &["A", "Filename", ""]);
         assert!(!state.command_running());
         assert_eq!(values(&state, id)[0], "plan.lcad");
+    }
+
+    /// -FIELD's Mtext option answered with `answers`: the texts it made.
+    fn mtext_field(answers: &[&str]) -> (AppState, Vec<loricad_core::MText>) {
+        let mut state = AppState::new();
+        let active = state.active;
+        state.docs[active].path = Some(std::path::PathBuf::from("c:/work/plan.lcad"));
+        state.start_command("-FIELD", insert_field);
+        state.settle_command();
+        submit_all(&mut state, answers);
+        assert!(!state.command_running());
+        let texts = state
+            .session()
+            .document()
+            .objects()
+            .iter()
+            .filter_map(|o| match &o.entity {
+                Entity::MText(t) => Some((**t).clone()),
+                _ => None,
+            })
+            .collect();
+        (state, texts)
+    }
+
+    #[test]
+    fn every_field_of_the_dialog_is_offered_with_its_format() {
+        let (_, texts) = mtext_field(&["M", "D", "yyyy", "0,0"]);
+        assert_eq!(texts[0].fields[0].format_code(), Some("yyyy"));
+        let (_, texts) = mtext_field(&["M", "Filename", "Uppercase", "0,0"]);
+        assert_eq!(texts[0].field_values(), ["PLAN.LCAD"]);
+    }
+
+    #[test]
+    fn the_mtext_option_places_a_new_text_holding_the_field_in_one_undo_step() {
+        let (mut state, texts) = mtext_field(&["M", "Filename", "", "5,5"]);
+        assert_eq!(texts.len(), 1);
+        assert_eq!(texts[0].field_values(), ["plan.lcad"]);
+        assert_eq!(texts[0].insertion, Point::new(5.0, 5.0));
+        state.undo();
+        assert!(state.session().document().objects().is_empty());
     }
 
     #[test]

@@ -158,6 +158,7 @@ mod tests {
         "dimension_space_cmd",
         "field_cmd",
         "field_dialog_cmd",
+        "field_prompt",
         "file_io",
         "files",
         "hatch_cmd",
