@@ -69,6 +69,39 @@ pub(super) fn measurement(kind: &DimKind) -> Option<f64> {
     geometry(kind).map(|g| g.radius * g.sweep)
 }
 
+/// The radius of a dimension arc the user gave no place for.
+fn unplaced(measured: f64, arrow_room: f64) -> f64 {
+    measured + 3.0 * arrow_room.max(1.0)
+}
+
+impl Dimension {
+    /// Where a file keeps the dimension arc of an arc length (DXF group 10):
+    /// the point it was placed through or, when that is not over the measured
+    /// arc, the middle of the dimension arc. AutoCAD keeps no point on the
+    /// other side, where it would tell of the rest of the circle.
+    pub fn arc_point_over_arc(&self) -> Option<Point> {
+        let DimKind::ArcLength {
+            center, arc_point, ..
+        } = &self.kind
+        else {
+            return None;
+        };
+        let g = geometry(&self.kind)?;
+        let (x, y) = sub(*arc_point, *center);
+        let placed = x.hypot(y);
+        let turn = (y.atan2(x) - g.start).rem_euclid(TAU);
+        if placed > 1e-12 && turn <= g.sweep {
+            return Some(*arc_point);
+        }
+        let radius = if placed > 1e-12 {
+            placed
+        } else {
+            unplaced(g.radius, self.style.resolved().arrow_room())
+        };
+        Some(along(*center, direction(g.start + g.sweep / 2.0), radius))
+    }
+}
+
 pub(super) fn build(dim: &Dimension) -> Option<Built> {
     let DimKind::ArcLength {
         center,
@@ -142,7 +175,7 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     let ra = if on_arc > 1e-12 {
         on_arc
     } else {
-        measured + 3.0 * size.max(1.0)
+        unplaced(measured, size)
     };
     let a2 = a1 + sweep;
     let mid = a1 + sweep / 2.0;
@@ -323,6 +356,22 @@ mod tests {
 
     fn p(x: f64, y: f64) -> Point {
         Point::new(x, y)
+    }
+
+    #[test]
+    fn a_file_keeps_the_dimension_arc_over_the_measured_one() {
+        let style = DimStyle::default();
+        let through = |at| {
+            Dimension::arc_length(p(0.0, 0.0), p(10.0, 0.0), p(0.0, 10.0), at, &style)
+                .arc_point_over_arc()
+                .unwrap()
+        };
+        assert_eq!(through(p(12.0, 5.0)), p(12.0, 5.0));
+        // Placed on the other side: the same dimension arc, at its middle.
+        let half = 20.0 * std::f64::consts::FRAC_1_SQRT_2;
+        assert!(dist(through(p(-20.0, 0.0)), p(half, half)) < 1e-9);
+        // Placed at the centre: where it is drawn.
+        assert!(dist(through(p(0.0, 0.0)), p(0.0, 0.0)) > 10.0);
     }
 
     fn quarter(style: &DimStyle) -> Dimension {
