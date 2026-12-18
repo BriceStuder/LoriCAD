@@ -9,6 +9,7 @@ pub(crate) mod array_edit;
 pub(crate) mod array_grip;
 pub(crate) mod array_make;
 pub(crate) mod array_path;
+pub(crate) mod array_replace;
 pub(crate) mod attdef_cmd;
 pub(crate) mod attribute_dialog_cmd;
 pub(crate) mod attribute_edit;
