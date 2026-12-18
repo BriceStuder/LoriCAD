@@ -2,7 +2,7 @@
 //! AutoCAD 2020's, recorded as associative or not like the other arrays (see
 //! `array_cmd.rs`).
 
-use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, Picked};
+use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, Picked, PointOptions};
 use loricad_core::array::{Path, Placement};
 use loricad_core::array_layout::layout;
 use loricad_core::{ArrayRecord, ArrayShape, EntityId, Point};
@@ -45,6 +45,7 @@ pub(crate) fn path_with(
     say_type(ed, "Path");
     let (dx, dy) = source.spacing();
     let (path, path_id, reversed, mut spacing, mut items, mut method, mut align);
+    let mut tangent = None;
     match editing.as_ref().map(|r| r.shape) {
         Some(ArrayShape::Path {
             path: id,
@@ -53,8 +54,10 @@ pub(crate) fn path_with(
             spacing: step,
             align: aligned,
             divide,
+            tangent: pointing,
             ..
         }) => {
+            tangent = pointing;
             let found = ed.read(move |doc| doc.get(id).and_then(Path::of))?;
             let Some(found) = found else {
                 ed.say(key!("The path curve of the array is gone."));
@@ -78,7 +81,12 @@ pub(crate) fn path_with(
             (method, align) = (Method::Measure, true);
         }
     }
-    let keywords = [("Method", "M"), ("Items", "I"), ("Align items", "A")];
+    let keywords = [
+        ("Method", "M"),
+        ("Items", "I"),
+        ("Align items", "A"),
+        ("TAngent direction", "TA"),
+    ];
     loop {
         let made = ArrayShape::path(
             path_id,
@@ -90,7 +98,8 @@ pub(crate) fn path_with(
         );
         let shape = editing
             .as_ref()
-            .map_or(made, |old| made.keeping_extras_of(&old.shape));
+            .map_or(made, |old| made.keeping_extras_of(&old.shape))
+            .with_tangent(tangent);
         let from = editing.as_ref().and_then(|r| r.base);
         let placed = layout(&shape, from.unwrap_or_else(|| source.center()), Some(&path))
             .unwrap_or_else(|| vec![Placement::STAY]);
@@ -166,18 +175,50 @@ pub(crate) fn path_with(
                     (spacing, items) = (distance, count);
                 }
             }
-            _ => {
-                let current = if align { "Yes" } else { "No" };
-                let answer = ed.get_keyword(
-                    Options::new(key!("Align arrayed items to the path?"))
-                        .keyword("Yes", "Y")
-                        .keyword("No", "N")
-                        .default(current.to_owned()),
-                )?;
-                align = answer == "Yes";
-            }
+            "TAngent direction" => tangent = ask_tangent(ed, tangent)?,
+            _ => align = ask_align(ed, align)?,
         }
     }
+}
+
+/// Whether the items turn with the path, asked as Yes or No.
+fn ask_align(ed: &Editor, align: bool) -> Result<bool, Cancelled> {
+    let answer = ed.get_keyword(
+        Options::new(key!("Align arrayed items to the path?"))
+            .keyword("Yes", "Y")
+            .keyword("No", "N")
+            .default(if align { "Yes" } else { "No" }.to_owned()),
+    )?;
+    Ok(answer == "Yes")
+}
+
+/// The direction the objects point in, to be made tangent to the path: none
+/// for Normal (along the path where it starts), or the angle of the line
+/// through two points.
+fn ask_tangent(ed: &Editor, current: Option<f64>) -> Result<Option<f64>, Cancelled> {
+    let chosen = ed.get_keyword(
+        Options::new(key!("Specify the tangent direction of the objects"))
+            .keyword("Normal", "N")
+            .keyword("2points", "2")
+            .default(
+                if current.is_some() {
+                    "2points"
+                } else {
+                    "Normal"
+                }
+                .to_owned(),
+            ),
+    )?;
+    if chosen == "Normal" {
+        return Ok(None);
+    }
+    let from = ed.get_point(PointOptions::new(key!("Specify first point of tangent")))?;
+    let to = ed.get_point(PointOptions::new(key!("Specify second point of tangent")).base(from))?;
+    if (to.x - from.x).hypot(to.y - from.y) < 1e-9 {
+        ed.say(key!("The two points are the same."));
+        return Ok(current);
+    }
+    Ok(Some((to.y - from.y).atan2(to.x - from.x)))
 }
 
 /// The path curve picked, run from the end nearer the pick, with its id and
