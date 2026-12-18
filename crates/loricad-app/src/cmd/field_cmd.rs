@@ -1,5 +1,5 @@
 //! -FIELD and UPDATEFIELD: put a data field into an attribute or a new
-//! multiline text, and bring the fields of block references up to date.
+//! multiline or single-line text, and bring the fields of block references up to date.
 //! -FIELD asks on the command line (FIELD, in `field_dialog_cmd.rs`, is the
 //! dialog); it offers the fields of `field_kinds::KINDS`, as the dialog does,
 //! with their formats.
@@ -11,6 +11,7 @@ use loricad_ui::key;
 
 use crate::field_dialog_cmd::place_field_mtext;
 use crate::field_prompt::ask_field;
+use crate::single_line_text_cmd::place_field_text;
 use loricad_commands::Wording;
 
 /// What the drawing knows about itself that a field may show, as the command
@@ -93,10 +94,12 @@ enum Target {
     Insert(EntityId),
     /// A new multiline text.
     MText,
+    /// A new single-line text.
+    Text,
 }
 
 /// A block reference with attributes, picked (or the one selected), or the
-/// Mtext option.
+/// Mtext or Text option.
 fn pick_target(ed: &mut Editor) -> Result<Target, Cancelled> {
     let attributed = |ed: &Editor, id| {
         ed.read(move |doc| match doc.get(id) {
@@ -111,9 +114,12 @@ fn pick_target(ed: &mut Editor) -> Result<Target, Cancelled> {
         }
     }
     loop {
-        let options = Options::<Picked>::new(key!("Select block reference")).keyword("Mtext", "M");
+        let options = Options::<Picked>::new(key!("Select block reference"))
+            .keyword("Mtext", "M")
+            .keyword("Text", "T");
         let picked = match ed.ask_object(options)? {
             Answer::Value(picked) => picked,
+            Answer::Keyword(word) if word == "Text" => return Ok(Target::Text),
             Answer::Keyword(_) => return Ok(Target::MText),
             Answer::Enter => return Err(Cancelled),
         };
@@ -126,13 +132,17 @@ fn pick_target(ed: &mut Editor) -> Result<Target, Cancelled> {
 }
 
 /// -FIELD: make an attribute of a block reference show a data field, or
-/// (Mtext) place a new multiline text that holds one.
+/// place a new multiline (Mtext) or single-line (Text) text that holds one.
 pub fn insert_field(ed: &mut Editor) -> Result<(), Cancelled> {
     let id = match pick_target(ed)? {
         Target::Insert(id) => id,
         Target::MText => {
             let field = ask_field(ed)?;
             return place_field_mtext(ed, field);
+        }
+        Target::Text => {
+            let field = ask_field(ed)?;
+            return place_field_text(ed, field);
         }
     };
     let Some(mut insert) = ed.read(move |doc| match doc.get(id) {
@@ -319,6 +329,35 @@ mod tests {
         assert_eq!(texts.len(), 1);
         assert_eq!(texts[0].field_values(), ["plan.lcad"]);
         assert_eq!(texts[0].insertion, Point::new(5.0, 5.0));
+        state.undo();
+        assert!(state.session().document().objects().is_empty());
+    }
+
+    #[test]
+    fn the_text_option_places_a_single_line_text_holding_the_field_in_one_undo_step() {
+        let mut state = AppState::new();
+        let active = state.active;
+        state.docs[active].path = Some(std::path::PathBuf::from("c:/work/plan.lcad"));
+        state.start_command("-FIELD", insert_field);
+        state.settle_command();
+        submit_all(&mut state, &["T", "Filename", "Uppercase", "5,5", "3", "0"]);
+        assert!(!state.command_running());
+        let texts: Vec<_> = state
+            .session()
+            .document()
+            .objects()
+            .iter()
+            .filter_map(|o| match &o.entity {
+                Entity::Text(t) => Some((**t).clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts.len(), 1);
+        assert_eq!(texts[0].field_values(), ["PLAN.LCAD"]);
+        assert_eq!(texts[0].flattened_contents(), "PLAN.LCAD");
+        assert_eq!(texts[0].position(), Point::new(5.0, 5.0));
+        assert_eq!(texts[0].placement.height, 3.0);
+        assert_eq!(state.session().document().validate(), Ok(()));
         state.undo();
         assert!(state.session().document().objects().is_empty());
     }
