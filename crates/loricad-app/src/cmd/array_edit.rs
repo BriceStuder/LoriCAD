@@ -397,6 +397,63 @@ mod tests {
     }
 
     #[test]
+    fn a_path_array_follows_its_path_when_the_path_is_changed_and_undo_takes_both_back() {
+        let mut state = AppState::new();
+        state.add_entity(Entity::Rectangle {
+            min: p(0.0, 0.0),
+            max: p(1.0, 1.0),
+        });
+        state.add_entity(Entity::Line {
+            start: p(0.0, 10.0),
+            end: p(20.0, 10.0),
+        });
+        let (square, line) = {
+            let o = state.session().document().objects();
+            (o[0].id, o[1].id)
+        };
+        state.click_select(Some(square), false);
+        state.start_command("ARRAYPATH", crate::array_path::array_path);
+        state.settle_command();
+        state.answer_object(p(1.0, 10.0), Some(line), false);
+        state.settle_command();
+        reply(
+            &mut state,
+            &[
+                Reply::Keyword("Items".into()),
+                Reply::Number(5.0),
+                Reply::Enter,
+                Reply::Enter,
+            ],
+        );
+        let top = |state: &AppState| {
+            let doc = state.session().document();
+            let tops = (doc.objects().iter())
+                .filter(|o| !matches!(o.entity, Entity::Line { .. }))
+                .map(|o| o.bounds().max.y);
+            tops.fold(f64::MIN, f64::max)
+        };
+        let before = top(&state);
+        let old_items = state.session().document().arrays()[0].items.clone();
+        state.perform(loricad_commands::ModifyEntities::new(
+            "Tilt path",
+            vec![(
+                line,
+                Entity::Line {
+                    start: p(0.0, 10.0),
+                    end: p(20.0, 30.0),
+                },
+            )],
+        ));
+        assert!(top(&state) > before + 10.0, "{before} {}", top(&state));
+        let doc = state.session().document();
+        assert_eq!(doc.arrays()[0].items.len(), 4);
+        assert_ne!(doc.arrays()[0].items, old_items, "the copies are new");
+        state.undo();
+        assert!((top(&state) - before).abs() < 1e-9);
+        assert_eq!(state.session().document().arrays()[0].items, old_items);
+    }
+
+    #[test]
     fn a_path_array_follows_its_curve_again_and_says_when_the_curve_is_gone() {
         let mut state = AppState::new();
         state.add_entity(Entity::Rectangle {

@@ -122,6 +122,11 @@ impl<'a> Transaction<'a> {
         }
     }
 
+    /// The edits made so far, as they were done.
+    pub(crate) fn into_done(self) -> Vec<Box<dyn Action>> {
+        self.done
+    }
+
     /// The edits as one action named `name`, or `None` if nothing was done.
     pub(crate) fn finish(mut self, name: &str) -> Option<Box<dyn Action>> {
         if self.done.is_empty() {
@@ -137,6 +142,8 @@ impl<'a> Transaction<'a> {
         if let Some(erase) = crate::viewport_outlines::follow(self.document, &changes) {
             self.perform(erase);
         }
+        // A path array follows its path.
+        crate::array_follow::follow(&mut self, &changes);
         Some(Box::new(Batch {
             name: name.to_owned(),
             actions: self.done,
