@@ -454,6 +454,56 @@ mod tests {
     }
 
     #[test]
+    fn a_two_point_tangent_turns_the_items_and_the_array_remembers_it() {
+        let mut state = AppState::new();
+        state.add_entity(Entity::Rectangle {
+            min: p(0.0, 0.0),
+            max: p(1.0, 1.0),
+        });
+        state.add_entity(Entity::Line {
+            start: p(0.0, 10.0),
+            end: p(20.0, 10.0),
+        });
+        let (square, line) = {
+            let o = state.session().document().objects();
+            (o[0].id, o[1].id)
+        };
+        state.click_select(Some(square), false);
+        state.start_command("ARRAYPATH", crate::array_path::array_path);
+        state.settle_command();
+        state.answer_object(p(1.0, 10.0), Some(line), false);
+        state.settle_command();
+        reply(
+            &mut state,
+            &[
+                Reply::Keyword("Items".into()),
+                Reply::Number(5.0),
+                Reply::Enter,
+                Reply::Keyword("TAngent direction".into()),
+                Reply::Keyword("2points".into()),
+            ],
+        );
+        state.answer_point(p(0.0, 0.0));
+        state.settle_command();
+        state.answer_point(p(0.0, 1.0));
+        state.settle_command();
+        reply(&mut state, &[Reply::Enter]);
+        let doc = state.session().document();
+        let tangent = match doc.arrays()[0].shape {
+            ArrayShape::Path { tangent, .. } => tangent,
+            _ => None,
+        };
+        assert!((tangent.unwrap() - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+        // The second item, turned a quarter round about the path's start.
+        let second = doc.object(doc.arrays()[0].items[0]).unwrap().bounds();
+        let centre = p(
+            (second.min.x + second.max.x) / 2.0,
+            (second.min.y + second.max.y) / 2.0,
+        );
+        assert!((centre.x + 4.5).abs() < 1e-9 && (centre.y - 9.5).abs() < 1e-9);
+    }
+
+    #[test]
     fn a_path_array_follows_its_curve_again_and_says_when_the_curve_is_gone() {
         let mut state = AppState::new();
         state.add_entity(Entity::Rectangle {
