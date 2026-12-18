@@ -244,6 +244,49 @@ mod tests {
     }
 
     #[test]
+    fn replacing_the_item_swaps_the_objects_in_every_item_in_one_undo_step() {
+        let mut state = arrayed();
+        let doc = state.session().document();
+        let (old, item) = (doc.arrays()[0].sources[0], doc.arrays()[0].items[0]);
+        state.add_entity(Entity::Circle {
+            center: p(50.0, 50.0),
+            radius: 1.0,
+        });
+        let id = *ids(&state).last().unwrap();
+        state.start_command("ARRAYEDIT", array_edit);
+        state.settle_command();
+        state.answer_object(p(0.0, 0.0), Some(item), false);
+        state.settle_command();
+        reply(&mut state, &[Reply::Keyword("REPlace item".into())]);
+        reply(&mut state, &[Reply::Selection(vec![id])]);
+        state.answer_point(p(50.0, 50.0));
+        state.settle_command();
+        reply(&mut state, &[Reply::Enter]);
+        let doc = state.session().document();
+        let record = &doc.arrays()[0];
+        assert_eq!(record.sources, [id]);
+        assert_eq!(record.items.len(), 5);
+        assert!(doc.get(old).is_none(), "the old objects are erased");
+        assert_eq!(doc.len(), 6, "a circle in each of the six places");
+        let centres: Vec<_> = doc
+            .objects()
+            .iter()
+            .filter_map(|o| match o.entity {
+                Entity::Circle { center, .. } => Some((center.x, center.y)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(centres.len(), 6);
+        assert!(centres.contains(&(1.0, 1.0)), "{centres:?}");
+        assert!(centres.contains(&(11.0, 6.0)), "{centres:?}");
+        state.undo();
+        let doc = state.session().document();
+        assert_eq!(doc.len(), 7, "the square array and the circle");
+        assert!(doc.get(old).is_some());
+        assert_ne!(doc.arrays()[0].sources, [id]);
+    }
+
+    #[test]
     fn exploding_an_array_leaves_its_objects_as_they_are() {
         let mut state = arrayed();
         state.select_all();

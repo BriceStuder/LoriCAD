@@ -24,6 +24,7 @@ const EDITOR_ONLY: &[&str] = &[
     "array_grip.rs",
     "array_make.rs",
     "array_path.rs",
+    "array_replace.rs",
     "attdef_cmd.rs",
     "attribute_dialog_cmd.rs",
     "attribute_edit.rs",

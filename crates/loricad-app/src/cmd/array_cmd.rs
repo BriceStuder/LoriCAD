@@ -15,6 +15,7 @@ use loricad_core::{ArrayRecord, ArrayShape, Entity, EntityId, Point};
 
 pub(crate) use crate::array_make::{fits, ghost, make, read_source, say_type};
 use crate::array_path::path_with;
+use crate::array_replace::replace_item;
 use loricad_commands::Wording;
 
 /// The array's edit prompt, AutoCAD's "Select grip to edit array", with the
@@ -31,6 +32,9 @@ pub(crate) fn edit_prompt(
     let mut options = PointOptions::new(key!("Select grip to edit array")).ghost_existing(ghost);
     for (label, key) in keywords {
         options = options.keyword(*label, *key);
+    }
+    if editing.is_some() {
+        options = options.keyword("REPlace item", "REP");
     }
     if editing.is_some_and(|r| !r.overrides.is_empty()) {
         options = options.keyword("RESet", "RES");
@@ -112,7 +116,7 @@ pub(crate) fn rect_with(
     ids: Vec<EntityId>,
     mut editing: Option<ArrayRecord>,
 ) -> Result<(), Cancelled> {
-    let Some(source) = read_source(ed, ids)? else {
+    let Some(mut source) = read_source(ed, ids)? else {
         return Ok(());
     };
     say_type(ed, "Rectangular");
@@ -159,12 +163,18 @@ pub(crate) fn rect_with(
             row_spacing: grid.row_spacing,
             ccs,
         };
-        let items = layout(&shape, source.center(), None).unwrap_or_else(|| vec![Placement::STAY]);
+        let from = editing.as_ref().and_then(|r| r.base);
+        let items = layout(&shape, from.unwrap_or_else(|| source.center()), None)
+            .unwrap_or_else(|| vec![Placement::STAY]);
         let Some(option) = edit_prompt(ed, &keywords, editing.as_ref(), ghost(&source, &items))?
         else {
             return make(ed, source, items, shape, editing);
         };
         if reset_items(&option, &mut editing) {
+            continue;
+        }
+        if option == "REPlace item" {
+            source = replace_item(ed, source, &mut editing)?;
             continue;
         }
         let next = change_grid(ed, grid, &option)?;
@@ -257,7 +267,7 @@ pub(crate) fn polar_with(
     ids: Vec<EntityId>,
     mut editing: Option<ArrayRecord>,
 ) -> Result<(), Cancelled> {
-    let Some(source) = read_source(ed, ids)? else {
+    let Some(mut source) = read_source(ed, ids)? else {
         return Ok(());
     };
     say_type(ed, "Polar");
@@ -297,6 +307,10 @@ pub(crate) fn polar_with(
             return make(ed, source, placed, shape, editing);
         };
         if reset_items(&option, &mut editing) {
+            continue;
+        }
+        if option == "REPlace item" {
+            source = replace_item(ed, source, &mut editing)?;
             continue;
         }
         match option.as_str() {
