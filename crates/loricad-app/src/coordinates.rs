@@ -2,7 +2,7 @@
 //! Lengths and angles are read in the drawing's units, and coordinates and
 //! direction angles in its custom coordinate system; a `*` after any `@` or
 //! `#` reads the point in world coordinates instead (`*10,20`, `@*5<0`).
-use loricad_core::units::{format_angle, format_point, parse_angle, parse_length};
+use loricad_core::units::{format_angle, format_point, parse_angle, parse_length_in};
 use loricad_core::{Ccs, Document, Point, Units};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -100,9 +100,15 @@ pub fn parse_point_with_mode(
         None => (reading.ccs, body),
     };
     let (x, y) = if let Some((a, b)) = body.split_once(',') {
-        (parse_length(a)?, parse_length(b)?)
+        (
+            parse_length_in(&reading.units, a)?,
+            parse_length_in(&reading.units, b)?,
+        )
     } else if let Some((d, a)) = body.split_once('<') {
-        let (d, a) = (parse_length(d)?, parse_angle(&reading.units, a)?);
+        let (d, a) = (
+            parse_length_in(&reading.units, d)?,
+            parse_angle(&reading.units, a)?,
+        );
         (d * a.cos(), d * a.sin())
     } else {
         return None;
@@ -135,6 +141,19 @@ mod tests {
         assert_eq!(point("@*"), None);
         assert_eq!(point("@x"), None);
         assert_eq!(point("#"), None);
+    }
+
+    #[test]
+    fn a_coordinate_may_be_a_sum() {
+        let origin = Point::new(3.0, 4.0);
+        let point = |text| {
+            parse_point_with_mode(text, origin, CoordinateMode::CommandLine, &Units::default())
+        };
+        assert_eq!(point("25.2/2,10*3"), Some(Point::new(12.6, 30.0)));
+        assert_eq!(point("@(1+1)*2,-3"), Some(Point::new(7.0, 1.0)));
+        assert_eq!(point("*10-4,2"), Some(Point::new(6.0, 2.0)));
+        let polar = point("8+2<90").map(|p| (p.x.round(), p.y.round()));
+        assert_eq!(polar, Some((0.0, 10.0)));
     }
 
     #[test]

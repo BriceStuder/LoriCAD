@@ -231,8 +231,11 @@ pub fn parse_point(text: &str, base: Point, units: &loricad_core::Units) -> Opti
     )
 }
 
+/// A typed number: `12.5`, or a sum such as `25.2/2` or `(3+1)*2`.
 pub fn parse_number(text: &str) -> Option<f64> {
-    text.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+    let text = text.trim();
+    let plain = text.parse::<f64>().ok().filter(|v| v.is_finite());
+    plain.or_else(|| loricad_core::calc::arithmetic(text))
 }
 
 /// A command offered while typing, or one way of typing it.
@@ -429,6 +432,9 @@ impl AppState {
         let plugin = self.automation.plugin_hub.find_alias(t);
         if let Some(command) = plugin.or_else(|| self.automation.plugin_hub.find(t)) {
             self.start_plugin_command(command);
+            return None;
+        }
+        if self.quick_calc(t) {
             return None;
         }
         self.cmdline

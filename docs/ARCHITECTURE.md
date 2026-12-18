@@ -906,8 +906,18 @@ an angle is radians counter-clockwise from east. Units only decide the text.
   `format_angle`, `format_point`, `parse_length`, `parse_angle`, with round-trip
   tests for every format. Architectural and engineering lengths take one drawing
   unit to be one inch. `parse_length` accepts feet and inches (`5'-3 1/2"`), mixed
-  fractions and plain numbers in every format. `parse_angle` takes a bare number
-  in the drawing's angle format, or letters that say what was meant (`45d30'15"`,
+  fractions, plain numbers and sums in every format. A sum is numbers, `+ - * /`
+  and brackets with the usual priorities (`25.2/2`, `(40+12)*3`), worked out by
+  `calc::arithmetic`; names, functions and `^` are left out so a typed value never
+  reads as a command option. Prompts, coordinates, dynamic input and the
+  Properties panel read lengths with `parse_length_in`: where lengths are written
+  in fractions (architectural, fractional) `3-1/2` is 3½, as those formats write
+  it, and elsewhere it is a sum (2.5). A plain number prompt (`parse_number`)
+  takes sums too, and a sum typed at the command line that no command or prompt
+  takes is worked out and shown (`Command: 5+2 = 7`, `quick_calc.rs`) instead
+  of "Unknown command"; a plain number is still refused. `parse_angle` takes a
+  bare number or a sum in the drawing's angle format, or letters that say what
+  was meant (`45d30'15"`,
   `100g`, `1.5r`, and bearings `N 45d E`). A typed angle counts from `ANGBASE` in
   the `ANGDIR` direction (`Units::to_display_angle` / `from_display_angle`);
   surveyor's bearings are absolute.

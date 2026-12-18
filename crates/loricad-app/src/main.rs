@@ -198,6 +198,7 @@ mod properties_ui;
 mod property_edit;
 mod purge_delete;
 mod purge_memory;
+mod quick_calc;
 mod quit_state;
 mod raster_cache;
 mod raster_features;
