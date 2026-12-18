@@ -5,7 +5,7 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 
 use super::fit::fit;
 use super::font;
-use super::sketch::{along, beside_line, direction, dist, readable, sub, Sketch};
+use super::sketch::{along, beside_line, direction, dist, dot, readable, sub, unit, Sketch};
 use super::{Built, DimKind, Dimension};
 use crate::Point;
 
@@ -166,7 +166,12 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     let length = ra * sweep;
     let (arrows_in, text_in) = fit(length, size, clearance, s.fit, s.text_inside);
 
-    let radial = direction(mid);
+    // The way from the centre to the text: text the user moved turns with the
+    // arc it is over.
+    let radial = dim
+        .text_pos
+        .and_then(|at| unit(sub(at, c)))
+        .unwrap_or(direction(mid));
     let horizontal = if text_in {
         s.inside_horizontal
     } else {
@@ -175,7 +180,7 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     let text_angle = if horizontal {
         0.0
     } else {
-        readable(mid + FRAC_PI_2)
+        readable(radial.1.atan2(radial.0) + FRAC_PI_2)
     };
     let text_angle = dim.text_angle.unwrap_or(text_angle);
     // Text runs straight along the tangent while the arc falls away from it,
@@ -187,12 +192,16 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
     let centred = s.text_above == 0 && text_in && !horizontal && below.is_none();
     let default_centre = {
         let m = along(c, radial, ra);
+        // Above is the way the text reads: inside the arc on its lower half.
+        let up = dot(direction(text_angle + FRAC_PI_2), radial);
+        let above = if up < -1e-9 { -lift } else { lift };
         let offset = match s.text_above {
             _ if below.is_some() => 0.0,
-            4 if !text_in || horizontal => -lift,
-            4 => -lift,
+            4 => -above,
             0 if centred => 0.0,
-            _ => lift,
+            // Away from what is measured (DIMTAD 2).
+            2 => lift,
+            _ => above,
         };
         along(m, radial, offset)
     };
@@ -284,17 +293,19 @@ pub(super) fn draw(dim: &Dimension, layout: Layout) -> Option<Built> {
             );
         }
     }
-    // The leader runs radially, a quarter of the way along, so it clears
-    // the text at the middle.
-    if leader && sweep > FRAC_PI_2 && (ra - measured).abs() > size {
-        let at = a1 + sweep / 4.0;
-        let sign = if ra >= measured { 1.0 } else { -1.0 };
-        let (tip, far) = (
-            along(c, direction(at), measured),
-            along(c, direction(at), ra),
-        );
-        out.line(tip, far);
-        out.arrow(s.arrow, tip, (sign * at.cos(), sign * at.sin()), size);
+    // The leader runs along the radius from the edge of the text.
+    if leader && sweep > FRAC_PI_2 {
+        let from = dist(c, centre);
+        let sign = if from >= measured { 1.0 } else { -1.0 };
+        let (run, up) = (direction(text_angle), direction(text_angle + FRAC_PI_2));
+        let (wide, high) = (dot(radial, run).abs(), dot(radial, up).abs());
+        let tall = g + font::contents_height(&contents, h) / 2.0;
+        let far = from - sign * (wide * (width / 2.0 + g) + high * tall);
+        if sign * (far - measured) > size {
+            let tip = along(c, radial, measured);
+            out.line(tip, along(c, radial, far));
+            out.arrow(s.arrow, tip, (sign * radial.0, sign * radial.1), size);
+        }
     }
     Some(Built {
         pieces: out.pieces,
@@ -444,5 +455,67 @@ mod tests {
             &DimStyle::default(),
         );
         assert!(d.picture().is_empty());
+    }
+
+    /// An arc length of a drawing AutoCAD 2018 saved, its text moved along
+    /// the arc, as it drew it.
+    #[test]
+    fn moved_text_turns_with_the_arc_and_takes_the_leader_along() {
+        let style = DimStyle {
+            arrow_size: 2.5,
+            text_height: 2.5,
+            text_gap: 0.625,
+            text_above: 1,
+            inside_horizontal: false,
+            outside_horizontal: false,
+            ..DimStyle::default()
+        };
+        let c = p(2161.726842958331, 1101.372383748088);
+        let mut d = Dimension::arc_length(
+            c,
+            p(2185.12704355791, 1130.794412672745),
+            p(2180.523286598977, 1068.815988360885),
+            p(2111.027100859283, 1062.933915662789),
+            &style,
+        );
+        if let DimKind::ArcLength { leader, .. } = &mut d.kind {
+            *leader = true;
+        }
+        let d = d.with_text_anchor(p(2106.426185550371, 1132.833740487777));
+        let pieces = d.picture();
+        let run = pieces.iter().find_map(|e| match e {
+            Entity::MText(t) => Some(t.direction),
+            _ => None,
+        });
+        let run = run.unwrap();
+        assert!((run.x - 0.4944908791194575).abs() < 1e-6, "{run:?}");
+        assert!((run.y - 0.8691828176325543).abs() < 1e-6, "{run:?}");
+        // The leader's point on the arc measured, and its way to the text.
+        let tip = p(2129.051751268235, 1119.961723628452);
+        let far = pieces.iter().find_map(|e| match e {
+            Entity::Line { start, end } if dist(*start, tip) < 1e-6 => Some(*end),
+            _ => None,
+        });
+        let far = far.expect("a leader to where AutoCAD points it");
+        assert!((dist(c, far) - 63.62373517528348).abs() < 1e-6);
+    }
+
+    #[test]
+    fn text_above_the_lower_half_of_an_arc_is_inside_it() {
+        let mut d = Dimension::arc_length(
+            p(0.0, 0.0),
+            p(-50.0, 0.0),
+            p(0.0, -50.0),
+            p(-48.0, -48.0),
+            &DimStyle {
+                text_above: 1,
+                inside_horizontal: false,
+                ..DimStyle::default()
+            },
+        );
+        let on_arc = 48.0 * 2f64.sqrt();
+        assert!(dist(p(0.0, 0.0), d.text_centre().unwrap()) < on_arc);
+        d.style.text_above = 2;
+        assert!(dist(p(0.0, 0.0), d.text_centre().unwrap()) > on_arc);
     }
 }
