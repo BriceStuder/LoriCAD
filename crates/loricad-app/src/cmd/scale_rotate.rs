@@ -4,9 +4,11 @@
 use loricad_commands::{
     Answer, Cancelled, Editor, NumberOptions, NumberOrPoint, Options, PointOptions,
 };
-use loricad_core::{Entity, Object, Point};
+use loricad_core::array_motion::Motion;
+use loricad_core::{Entity, EntityId, Object, Point};
 use loricad_ui::key;
 
+use crate::array_carry::carry_arrays;
 use crate::modify::{entities_of, objects_of};
 use crate::units_state::angle_message;
 use loricad_commands::Wording;
@@ -28,6 +30,7 @@ fn apply(
     name: &'static str,
     objects: Vec<Object>,
     copy: bool,
+    motion: Motion,
     change: impl Fn(&Entity) -> Entity + Send + 'static,
 ) -> Result<(), Cancelled> {
     ed.transaction(name, move |tx| {
@@ -42,6 +45,8 @@ fn apply(
             for o in &objects {
                 tx.modify(o.id, |e| change(e));
             }
+            let ids: Vec<EntityId> = objects.iter().map(|o| o.id).collect();
+            carry_arrays(tx, &ids, motion);
         }
         Ok(())
     })
@@ -136,7 +141,13 @@ pub fn scale_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         ed.say(key!("Requires a positive value."));
     };
     let count = crate::text::objects(objects.len());
-    apply(ed, "Scale", objects, copy, move |e| e.scaled(base, factor))?;
+    let motion = Motion::Scale {
+        about: base,
+        factor,
+    };
+    apply(ed, "Scale", objects, copy, motion, move |e| {
+        e.scaled(base, factor)
+    })?;
     let said = Wording::new(key!("Scaled %{objects} by %{factor}"), &[]);
     ed.say(
         said.part("objects", count)
@@ -212,7 +223,10 @@ pub fn rotate_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         }
     };
     let count = crate::text::objects(objects.len());
-    apply(ed, "Rotate", objects, copy, move |e| e.rotated(base, angle))?;
+    let motion = Motion::Rotate { about: base, angle };
+    apply(ed, "Rotate", objects, copy, motion, move |e| {
+        e.rotated(base, angle)
+    })?;
     let units = ed.read(|doc| *doc.units())?;
     let angle = angle_message(&units, angle);
     let said = Wording::new(key!("Rotated %{objects} %{angle}"), &[("angle", &angle)]);
