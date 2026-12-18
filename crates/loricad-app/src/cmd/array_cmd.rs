@@ -16,6 +16,7 @@ use loricad_core::{ArrayRecord, ArrayShape, Entity, EntityId, Point};
 pub(crate) use crate::array_make::{fits, ghost, make, read_source, say_type};
 use crate::array_path::path_with;
 use crate::array_replace::replace_item;
+use crate::array_source::begin;
 use loricad_commands::Wording;
 
 /// The array's edit prompt, AutoCAD's "Select grip to edit array", with the
@@ -35,6 +36,7 @@ pub(crate) fn edit_prompt(
     }
     if editing.is_some() {
         options = options.keyword("REPlace item", "REP");
+        options = options.keyword("SOUrce", "SOU");
     }
     if editing.is_some_and(|r| !r.overrides.is_empty()) {
         options = options.keyword("RESet", "RES");
@@ -173,6 +175,9 @@ pub(crate) fn rect_with(
         if reset_items(&option, &mut editing) {
             continue;
         }
+        if option == "SOUrce" {
+            return editing.as_ref().map_or(Ok(()), |r| begin(ed, r));
+        }
         if option == "REPlace item" {
             source = replace_item(ed, source, &mut editing)?;
             continue;
@@ -308,6 +313,9 @@ pub(crate) fn polar_with(
         };
         if reset_items(&option, &mut editing) {
             continue;
+        }
+        if option == "SOUrce" {
+            return editing.as_ref().map_or(Ok(()), |r| begin(ed, r));
         }
         if option == "REPlace item" {
             source = replace_item(ed, source, &mut editing)?;
