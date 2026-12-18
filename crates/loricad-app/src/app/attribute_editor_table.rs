@@ -16,8 +16,9 @@ const PAD: f32 = 8.0;
 /// takes the rest.
 const COLUMNS: [f32; 2] = [0.26, 0.32];
 
-/// Draw the list and select the attribute that is clicked.
-pub(super) fn list(ui: &mut egui::Ui, theme: &Theme, draft: &mut EditorDraft) {
+/// Draw the list, `stretch` taller than its own height (the dialog made
+/// taller), and select the attribute that is clicked.
+pub(super) fn list(ui: &mut egui::Ui, theme: &Theme, draft: &mut EditorDraft, stretch: f32) {
     let c = &theme.colors;
     let font = egui::FontId::proportional(theme.font_size_body);
     egui::Frame::new()
@@ -41,8 +42,9 @@ pub(super) fn list(ui: &mut egui::Ui, theme: &Theme, draft: &mut EditorDraft) {
             ui.painter()
                 .hline(head.x_range(), head.bottom(), (1.0, c.border));
             egui::ScrollArea::vertical()
-                .max_height(HEIGHT - ROW)
-                .auto_shrink([false, true])
+                .max_height(HEIGHT - ROW + stretch)
+                // Made taller, the list fills the room even with few rows.
+                .auto_shrink([false, stretch <= 0.0])
                 .show(ui, |ui| {
                     for i in 0..draft.rows.len() {
                         let (rect, response) =

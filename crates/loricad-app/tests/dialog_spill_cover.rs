@@ -110,7 +110,9 @@ fn imports_dialog(text: &str) -> bool {
 }
 
 fn draws_a_dialog(text: &str) -> bool {
-    text.contains("widgets::dialog(") || imports_dialog(text)
+    text.contains("widgets::dialog(")
+        || text.contains("widgets::dialog_tall(")
+        || imports_dialog(text)
 }
 
 /// Whether the text has `available_width()` less a number written out.

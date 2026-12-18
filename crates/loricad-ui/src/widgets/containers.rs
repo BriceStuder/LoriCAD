@@ -22,6 +22,19 @@ pub fn dialog<R>(
     width: f32,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> Option<R> {
+    framed(ctx, theme, title, open, width, false, add_contents)
+}
+
+/// `dialog`, made taller by its bottom edge too when `tall` (`dialog_tall`).
+pub(super) fn framed<R>(
+    ctx: &egui::Context,
+    theme: &Theme,
+    title: &str,
+    open: &mut bool,
+    width: f32,
+    tall: bool,
+    add_contents: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
     if viewport_mode(ctx) {
         return dialog_window(ctx, theme, title, open, width, add_contents);
     }
@@ -119,6 +132,9 @@ pub fn dialog<R>(
                 c.text,
             );
             dialog_resize::right_edge(ui, title, ui.min_rect());
+            if tall {
+                dialog_resize::bottom_edge(ui, title, ui.min_rect());
+            }
             let mut corner = ui.new_child(
                 egui::UiBuilder::new()
                     .max_rect(Rect::from_min_max(

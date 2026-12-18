@@ -17,7 +17,7 @@ mod switch;
 
 pub use cards::{preset_card, template_card};
 pub use containers::{dialog, group_box, tabbed_page};
-pub use dialog_resize::spill as dialog_spill;
+pub use dialog_resize::{dialog_tall, extra_height as dialog_extra_height, spill as dialog_spill};
 pub use dialog_window::{bring_dialogs_back, keep_above_main, set_dialogs_in_windows};
 pub use field_row::field_row;
 pub use file_button::file_button;

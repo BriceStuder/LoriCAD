@@ -67,56 +67,53 @@ impl LoriCADApp {
         let problem = draft.problem();
         let theme = &self.theme;
         let document = self.state.session().document();
-        widgets::dialog(
-            ctx,
-            theme,
-            &t!("Attribute Editor"),
-            &mut open,
-            WIDTH,
-            |ui| {
-                header(ui, theme, &draft, &mut pressed);
-                ui.add_space(6.0);
-                widgets::tab_strip(
-                    ui,
-                    theme,
-                    &mut draft.tab,
-                    &[key!("Attribute"), key!("Text Options"), key!("Properties")],
-                );
-                ui.add_space(6.0);
-                ui.vertical(|ui| {
-                    ui.set_min_height(190.0);
-                    match draft.tab {
-                        0 => attribute_tab(ui, theme, &mut draft, &mut pressed),
-                        1 => text_tab(ui, &mut draft, document),
-                        _ => properties_tab(ui, theme, &mut draft, document),
-                    }
-                });
-                ui.add_space(12.0);
-                if let Some(why) = &problem {
-                    ui.colored_label(ui.visuals().error_fg_color, why);
+        let title = t!("Attribute Editor");
+        // The height the user has added by the bottom edge goes to the tabs:
+        // the attribute list shows more rows.
+        let stretch = widgets::dialog_extra_height(ctx, &title);
+        widgets::dialog_tall(ctx, theme, &title, &mut open, WIDTH, |ui| {
+            header(ui, theme, &draft, &mut pressed);
+            ui.add_space(6.0);
+            widgets::tab_strip(
+                ui,
+                theme,
+                &mut draft.tab,
+                &[key!("Attribute"), key!("Text Options"), key!("Properties")],
+            );
+            ui.add_space(6.0);
+            ui.vertical(|ui| {
+                ui.set_min_height(190.0 + stretch);
+                match draft.tab {
+                    0 => attribute_tab(ui, theme, &mut draft, &mut pressed, stretch),
+                    1 => text_tab(ui, &mut draft, document),
+                    _ => properties_tab(ui, theme, &mut draft, document),
                 }
-                ui.horizontal(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add_enabled_ui(false, |ui| {
-                            widgets::secondary_button(ui, theme, &t!("Help"));
-                        });
-                        if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
-                            pressed = Pressed::Cancel;
+            });
+            ui.add_space(12.0);
+            if let Some(why) = &problem {
+                ui.colored_label(ui.visuals().error_fg_color, why);
+            }
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add_enabled_ui(false, |ui| {
+                        widgets::secondary_button(ui, theme, &t!("Help"));
+                    });
+                    if widgets::secondary_button(ui, theme, &t!("Cancel")).clicked() {
+                        pressed = Pressed::Cancel;
+                    }
+                    ui.add_enabled_ui(problem.is_none(), |ui| {
+                        if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
+                            pressed = Pressed::Ok;
                         }
-                        ui.add_enabled_ui(problem.is_none(), |ui| {
-                            if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
-                                pressed = Pressed::Ok;
-                            }
-                        });
-                        ui.add_enabled_ui(draft.is_changed() && problem.is_none(), |ui| {
-                            if widgets::secondary_button(ui, theme, &t!("Apply")).clicked() {
-                                pressed = Pressed::Apply;
-                            }
-                        });
+                    });
+                    ui.add_enabled_ui(draft.is_changed() && problem.is_none(), |ui| {
+                        if widgets::secondary_button(ui, theme, &t!("Apply")).clicked() {
+                            pressed = Pressed::Apply;
+                        }
                     });
                 });
-            },
-        );
+            });
+        });
         match pressed {
             Pressed::Ok => self
                 .state
@@ -175,8 +172,9 @@ fn attribute_tab(
     theme: &loricad_ui::Theme,
     draft: &mut EditorDraft,
     pressed: &mut Pressed,
+    stretch: f32,
 ) {
-    table::list(ui, theme, draft);
+    table::list(ui, theme, draft, stretch);
     ui.add_space(8.0);
     let selected = draft.selected;
     if let Some(row) = draft.rows.get_mut(selected) {
