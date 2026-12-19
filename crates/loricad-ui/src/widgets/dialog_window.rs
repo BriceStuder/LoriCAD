@@ -121,7 +121,7 @@ pub(super) fn dialog_window<R>(
     }
     let builder = egui::ViewportBuilder::default()
         .with_title(title)
-        .with_inner_size(size)
+        .with_inner_size(opening_size(ctx, title, fresh, size))
         .with_min_inner_size(egui::vec2(width + 2.0 * margin, min_height))
         .with_resizable(true)
         .with_minimize_button(false)
@@ -131,6 +131,7 @@ pub(super) fn dialog_window<R>(
     let mut add = Some(add_contents);
     let mut result = None;
     let mut used = None;
+    let mut stretched = 0.0;
     let spill_id = egui::Id::unique(("dialog_vp_spill", title));
     ctx.show_viewport_immediate(id, builder, |root, _class| {
         let ctx = &root.ctx().clone();
@@ -145,9 +146,14 @@ pub(super) fn dialog_window<R>(
             let at = (outer.min.to_vec2() * ctx.pixels_per_point()).to_pos2();
             ctx.data_mut(|d| d.insert_temp(last_pos_id, (at, epoch_now)));
         }
-        let inside = ctx
-            .input(|i| i.viewport().inner_rect)
-            .map_or(width, |r| r.width() - 2.0 * margin);
+        let window = ctx.input(|i| i.viewport().inner_rect);
+        let inside = window.map_or(width, |r| r.width() - 2.0 * margin);
+        // The height the body has, for a dialog that grows a list to fill
+        // a window made taller (see `room`).
+        if let Some(r) = window {
+            let room = (r.height() - 2.0 * margin).max(0.0);
+            ctx.data_mut(|d| d.insert_temp(room_id(title), room));
+        }
         let spill = ctx.data(|d| d.get_temp::<f32>(spill_id)).unwrap_or(0.0);
         let body = body_width(width, inside, spill);
         {
@@ -167,13 +173,14 @@ pub(super) fn dialog_window<R>(
                         let inner = add.take().map(|f| f(ui));
                         (inner, end_stretch(ctx))
                     });
-                    let (inner, stretched) = content.inner;
+                    let (inner, grew) = content.inner;
                     result = inner;
+                    stretched = grew;
                     let spill = (content.response.rect.width() - body).max(0.0);
                     ctx.data_mut(|d| d.insert_temp(spill_id, spill));
                     let size =
                         content.response.rect.size() + egui::vec2(2.0 * margin, 2.0 * margin);
-                    let least = lowest_height(size.y, stretched);
+                    let least = lowest_height(size.y, grew);
                     ctx.data_mut(|d| d.insert_temp(min_height_id, least));
                     used = Some(size);
                 });
@@ -188,7 +195,9 @@ pub(super) fn dialog_window<R>(
     if let Some(used) = used {
         if known != Some(used) {
             ctx.data_mut(|d| d.insert_temp(size_id, used));
-            ctx.send_viewport_cmd_to(id, egui::ViewportCommand::InnerSize(used));
+            if let Some(size) = resize_to(used, stretched) {
+                ctx.send_viewport_cmd_to(id, egui::ViewportCommand::InnerSize(size));
+            }
             // A first guess of the size centred it; centre it on the real one.
             let centred =
                 known.is_none() && ctx.data(|d| d.get_temp::<bool>(centred_id)) == Some(true);
@@ -198,6 +207,24 @@ pub(super) fn dialog_window<R>(
         }
     }
     result
+}
+
+fn room_id(title: &str) -> egui::Id {
+    egui::Id::unique(("dialog_vp_room", title))
+}
+
+/// The height the body of dialog `title` has in its own window, which the
+/// user may have made taller than the content needs: a dialog with a list
+/// can grow the list to fill it. None for a dialog drawn inside the main
+/// window, whose height always follows its content.
+pub fn room(ctx: &egui::Context, title: &str) -> Option<f32> {
+    ctx.data(|d| d.get_temp::<f32>(room_id(title)))
+}
+
+/// Forget the height of dialog `title`'s window: it is drawn inside the main
+/// window now.
+pub(super) fn forget_room(ctx: &egui::Context, title: &str) {
+    ctx.data_mut(|d| d.remove::<f32>(room_id(title)));
 }
 
 fn stretch_id() -> egui::Id {
@@ -230,6 +257,30 @@ pub fn stretch(ctx: &egui::Context, extra: f32) {
     }
 }
 
+/// The size dialog `title`'s window opens at: `size` when it opens
+/// (`fresh`), and the same for as long as it stays open. egui resizes a
+/// window whenever the size its builder asks for changes; asking for the
+/// content's size each frame would resize it behind `resize_to`'s back.
+fn opening_size(ctx: &egui::Context, title: &str, fresh: bool, size: egui::Vec2) -> egui::Vec2 {
+    let id = egui::Id::unique(("dialog_vp_opening_size", title));
+    match ctx.data(|d| d.get_temp::<egui::Vec2>(id)) {
+        Some(opened) if !fresh => opened,
+        _ => {
+            ctx.data_mut(|d| d.insert_temp(id, size));
+            size
+        }
+    }
+}
+
+/// The size to make a dialog's window when its content changed size: the
+/// content's, unless the content stretched to fill the window. Then the
+/// window leads and the content follows it: making the window the content's
+/// size would fight the user's drag, the content catching up a frame late,
+/// and rounding to whole pixels would shrink it a little each time.
+fn resize_to(used: egui::Vec2, stretched: f32) -> Option<egui::Vec2> {
+    (stretched <= 0.0).then_some(used)
+}
+
 /// The least height a dialog's window may be made: all of its content
 /// (`content`, margins included) but what was stretched, and never nothing.
 fn lowest_height(content: f32, stretched: f32) -> f32 {
@@ -247,7 +298,10 @@ fn body_width(width: f32, inside: f32, spill: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{begin_stretch, body_width, end_stretch, lowest_height, stretch};
+    use super::{
+        begin_stretch, body_width, dialog_window, end_stretch, lowest_height, opening_size,
+        resize_to, room, stretch,
+    };
 
     /// Frames of a window that is made as wide as its content, whose content
     /// is `over` wider than the body it is given; the window's last width.
@@ -296,5 +350,85 @@ mod tests {
         stretch(&ctx, 40.0);
         begin_stretch(&ctx);
         assert_eq!(end_stretch(&ctx), 0.0);
+    }
+
+    /// A dialog in a window `tall` points high, whose body takes 300 points
+    /// of which it says `stretched` only fill the window; the height its body
+    /// was given, and the least height its window may be made.
+    fn in_a_window(tall: f32, stretched: f32) -> (Option<f32>, Option<f32>) {
+        let ctx = egui::Context::default();
+        let theme = crate::Theme::default();
+        theme.apply(&ctx);
+        super::set_dialogs_in_windows(&ctx, true);
+        let mut open = true;
+        let mut raw = egui::RawInput::default();
+        raw.viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .inner_rect = Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(600.0, tall),
+        ));
+        for _ in 0..2 {
+            ctx.run_pass(raw.clone(), |ctx| {
+                dialog_window(ctx, &theme, "Tall", &mut open, 400.0, |ui| {
+                    stretch(ui.ctx(), stretched);
+                    ui.allocate_space(egui::vec2(100.0, 300.0));
+                });
+            })
+            .drop_without_applying_deltas();
+        }
+        let least = egui::Id::unique(("dialog_vp_min_height", "Tall"));
+        (room(&ctx, "Tall"), ctx.data(|d| d.get_temp::<f32>(least)))
+    }
+
+    #[test]
+    fn a_dialog_knows_the_height_its_window_gives_its_body() {
+        // The 16-point margin above and below the body.
+        assert_eq!(in_a_window(700.0, 0.0).0, Some(668.0));
+    }
+
+    #[test]
+    fn a_window_gives_way_only_by_what_its_dialog_stretched() {
+        assert_eq!(in_a_window(700.0, 0.0).1, Some(332.0));
+        assert_eq!(in_a_window(700.0, 120.0).1, Some(212.0));
+    }
+
+    /// The height, after `frames` frames, of a window the user dragged from
+    /// its content's height to `tall` points high, at 1.25 pixels a point, around a dialog whose list fills
+    /// it a frame late (as the Attribute Editor's does): content `natural`
+    /// points high without the list's stretch.
+    fn after_drag(tall: f32, natural: f32, frames: usize) -> f32 {
+        let mut known = Some(egui::vec2(500.0, natural + 32.0));
+        let (mut window, mut stretched) = (tall, 0.0_f32);
+        for _ in 0..frames {
+            let used = egui::vec2(500.0, natural + stretched + 32.0);
+            if known != Some(used) {
+                known = Some(used);
+                if let Some(size) = resize_to(used, stretched) {
+                    window = (size.y * 1.25).round() / 1.25;
+                }
+            }
+            stretched = (window - 32.0 - natural).max(0.0).floor();
+        }
+        window
+    }
+
+    #[test]
+    fn a_window_its_list_fills_stays_the_height_the_user_dragged_it_to() {
+        assert_eq!(after_drag(700.3, 250.7, 2), 700.3);
+        assert_eq!(after_drag(700.3, 250.7, 50), 700.3);
+        // Dragged back to just above the content's height: it stays there.
+        assert_eq!(after_drag(290.1, 250.7, 50), 290.1);
+    }
+
+    #[test]
+    fn a_window_asks_for_the_size_it_opened_at_for_as_long_as_it_is_open() {
+        let ctx = egui::Context::default();
+        let (small, large) = (egui::vec2(400.0, 300.0), egui::vec2(400.0, 700.0));
+        assert_eq!(opening_size(&ctx, "Open", true, small), small);
+        assert_eq!(opening_size(&ctx, "Open", false, large), small);
+        // Opened again: at the size it was left.
+        assert_eq!(opening_size(&ctx, "Open", true, large), large);
     }
 }

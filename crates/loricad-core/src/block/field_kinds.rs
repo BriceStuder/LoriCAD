@@ -181,11 +181,27 @@ impl FieldCategory {
     }
 }
 
-/// A field the dialog lists.
+/// A field offered by FIELD's dialog and by -FIELD's prompts: a field added
+/// to [`KINDS`] is offered by both.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FieldKind {
     pub name: &'static str,
     pub category: FieldCategory,
+    /// The letter that answers it at -FIELD's prompt (each kind its own).
+    pub key: &'static str,
+}
+
+impl FieldKind {
+    /// Whether it shows a time, formatted by a date pattern (any other
+    /// field but an object's shows text, put in a case).
+    pub fn is_time(&self) -> bool {
+        self.category == FieldCategory::DateTime
+    }
+}
+
+/// The field of [`KINDS`] called `name`.
+pub fn kind(name: &str) -> Option<&'static FieldKind> {
+    KINDS.iter().find(|k| k.name == name)
 }
 
 /// The fields offered, in the order the dialog lists them.
@@ -196,38 +212,47 @@ pub const OBJECT: &str = key!("Object");
 pub const KINDS: [FieldKind; 9] = [
     FieldKind {
         name: key!("Author"),
+        key: "A",
         category: FieldCategory::Document,
     },
     FieldKind {
         name: key!("Comments"),
+        key: "C",
         category: FieldCategory::Document,
     },
     FieldKind {
         name: key!("Date"),
+        key: "D",
         category: FieldCategory::DateTime,
     },
     FieldKind {
         name: key!("Filename"),
+        key: "F",
         category: FieldCategory::Document,
     },
     FieldKind {
         name: key!("HyperlinkBase"),
+        key: "H",
         category: FieldCategory::Document,
     },
     FieldKind {
         name: key!("Keywords"),
+        key: "K",
         category: FieldCategory::Document,
     },
     FieldKind {
         name: OBJECT,
+        key: "O",
         category: FieldCategory::Objects,
     },
     FieldKind {
         name: key!("Subject"),
+        key: "S",
         category: FieldCategory::Document,
     },
     FieldKind {
         name: key!("Title"),
+        key: "T",
         category: FieldCategory::Document,
     },
 ];
@@ -247,8 +272,8 @@ pub fn formats(name: &str, context: &FieldContext) -> Vec<FormatChoice> {
         label: key!("(none)").into(),
         code: String::new(),
     };
-    let rest: Vec<FormatChoice> = match name {
-        "Date" => DATE_FORMATS
+    let rest: Vec<FormatChoice> = match kind(name) {
+        Some(k) if k.is_time() => DATE_FORMATS
             .iter()
             .map(|p| FormatChoice {
                 label: context
@@ -258,7 +283,7 @@ pub fn formats(name: &str, context: &FieldContext) -> Vec<FormatChoice> {
             })
             .collect(),
         // Every other field shows text, which can be put in a case.
-        n if n != OBJECT => CASES
+        _ if name != OBJECT => CASES
             .iter()
             .map(|(label, code)| FormatChoice {
                 label: (*label).into(),
@@ -375,5 +400,20 @@ mod tests {
         assert_eq!(dates[1].code, "M/d/yyyy");
         assert_eq!(formats("Filename", &ctx).len(), 5);
         assert!(DataField::of_kind("Nope", "").is_none());
+    }
+
+    #[test]
+    fn each_field_has_its_own_command_line_letter() {
+        for (i, a) in KINDS.iter().enumerate() {
+            assert!(!a.key.is_empty(), "{} has no letter", a.name);
+            for b in &KINDS[i + 1..] {
+                assert!(
+                    !a.key.eq_ignore_ascii_case(b.key),
+                    "{} and {}",
+                    a.name,
+                    b.name
+                );
+            }
+        }
     }
 }

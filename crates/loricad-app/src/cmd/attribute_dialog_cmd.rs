@@ -256,7 +256,7 @@ mod tests {
         let mut draft = open_editor(&mut state);
         assert_eq!(draft.block, "Label");
         assert_eq!(draft.rows.len(), 2);
-        draft.rows[1].value = "edited".into();
+        draft.rows[1].set_text("edited");
         draft.rows[1].text.height = 3.0;
         state.reply(Reply::AttributeEditor(Box::new(draft), true));
         state.settle_command();
@@ -279,6 +279,7 @@ mod tests {
         state.select_ids([id], false);
         let mut draft = open_editor(&mut state);
         draft.selected = 1;
+        draft.rows[1].set_text("");
         state.reply(Reply::AttributeEditorField(Box::new(draft)));
         state.settle_command();
         dialog(&mut state, Wants::FieldDialog);
@@ -291,8 +292,8 @@ mod tests {
             .map(|d| *d)
             .unwrap();
         assert_eq!(back.selected, 1, "the editor comes back where it was");
-        assert_eq!(back.rows[1].value, "Plot 7", "the field shows at once");
-        assert!(back.rows[1].is_field);
+        assert_eq!(back.rows[1].text(), "Plot 7", "the field shows at once");
+        assert!(back.rows[1].has_field());
         state.reply(Reply::AttributeEditor(Box::new(back), true));
         state.settle_command();
         assert_eq!(values(&state, id), ["dflt", "Plot 7"]);
@@ -310,7 +311,7 @@ mod tests {
         let (mut state, id) = attributed_insert();
         state.select_ids([id], false);
         let mut draft = open_editor(&mut state);
-        draft.rows[0].value = "typed".into();
+        draft.rows[0].set_text("typed");
         state.reply(Reply::AttributeEditorField(Box::new(draft)));
         state.settle_command();
         dialog(&mut state, Wants::FieldDialog);
@@ -323,8 +324,8 @@ mod tests {
             .and_then(|a| a.attribute_editor.clone())
             .map(|d| *d)
             .unwrap();
-        assert_eq!(back.rows[0].value, "typed", "what was typed is kept");
-        assert!(back.rows.iter().all(|r| r.field.is_none()));
+        assert_eq!(back.rows[0].text(), "typed", "what was typed is kept");
+        assert!(back.rows.iter().all(|r| !r.has_field()));
     }
 
     #[test]
@@ -334,7 +335,7 @@ mod tests {
         let mut draft = open_editor(&mut state);
         draft.selected = 1;
         draft.tab = 2;
-        draft.rows[0].value = "one".into();
+        draft.rows[0].set_text("one");
         state.reply(Reply::AttributeEditor(Box::new(draft), false));
         state.settle_command();
         dialog(&mut state, Wants::AttributeEditorDialog);
@@ -348,7 +349,7 @@ mod tests {
             .unwrap();
         assert_eq!((again.selected, again.tab), (1, 2), "it stays where it was");
         assert!(!again.is_changed(), "Apply is not offered until a change");
-        again.rows[1].value = "two".into();
+        again.rows[1].set_text("two");
         state.reply(Reply::AttributeEditor(Box::new(again), true));
         state.settle_command();
         assert_eq!(values(&state, id), ["one", "two"]);
@@ -363,7 +364,7 @@ mod tests {
         let (mut state, id) = attributed_insert();
         state.select_ids([id], false);
         let mut draft = open_editor(&mut state);
-        draft.rows[0].value = "lost".into();
+        draft.rows[0].set_text("lost");
         state.cancel_command();
         assert_eq!(values(&state, id), ["dflt", "dflt"]);
     }
@@ -373,7 +374,7 @@ mod tests {
         let (mut state, id) = attributed_insert();
         state.select_ids([id], false);
         let mut draft = open_editor(&mut state);
-        draft.rows[0].value = "typed".into();
+        draft.rows[0].set_text("typed");
         state.reply(Reply::AttributeEditorSelect(Box::new(draft)));
         state.settle_command();
         assert_ne!(state.waiting().unwrap().wants, Wants::AttributeEditorDialog);
@@ -382,7 +383,11 @@ mod tests {
         let back = state.waiting().unwrap();
         assert_eq!(back.wants, Wants::AttributeEditorDialog);
         let back = back.attribute_editor.clone().map(|d| *d).unwrap();
-        assert_eq!(back.rows[0].value, "typed", "what was typed is still there");
+        assert_eq!(
+            back.rows[0].text(),
+            "typed",
+            "what was typed is still there"
+        );
         assert!(back.is_changed());
         assert_eq!(
             values(&state, id),

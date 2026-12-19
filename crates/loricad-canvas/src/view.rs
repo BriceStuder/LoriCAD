@@ -413,12 +413,14 @@ impl View {
             };
             self.paint_cursor(ui, rect, at, shape, over, document.ccs());
         }
+        // In a layout too; a double-click on no object (or a viewport) enters one.
         let double_click = (selecting
-            && !in_layout
             && !on_grip
+            && !layout_input.leave_viewport
             && response.double_clicked_by(PointerButton::Primary))
         .then(|| cursor.and_then(|c| pick_here(document, c, tolerance)))
-        .flatten();
+        .flatten()
+        .filter(|id| !matches!(document.get(*id), Some(Entity::Viewport(_))));
         CanvasOutput {
             rect: Some(rect),
             preview_cursor,
@@ -439,7 +441,9 @@ impl View {
             placed_snap: placed_at.and_then(|(_, snap)| snap),
             snapped,
             viewport_edit: layout_input.viewport_edit,
-            enter_viewport: layout_input.enter_viewport,
+            enter_viewport: layout_input
+                .enter_viewport
+                .filter(|_| double_click.is_none()),
             leave_viewport: layout_input.leave_viewport,
         }
     }

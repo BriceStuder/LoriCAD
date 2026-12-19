@@ -1,8 +1,8 @@
 //! FIELD: the Field dialog, then a new multiline text that holds the field,
 //! as AutoCAD does when no text is being edited. Selecting an object for an
 //! object field closes the dialog for the pick and opens it again with the
-//! object. `-FIELD` (in `field_cmd.rs`) puts a field in an attribute from
-//! command-line prompts.
+//! object. `-FIELD` (in `field_cmd.rs`) asks on the command line and puts the
+//! field in an attribute or, with its Mtext option, in a new multiline text.
 
 use loricad_commands::{Answer, Cancelled, Editor, FieldAnswer, Options, Picked};
 use loricad_core::block::{DataField, FieldDraft, ObjectChoice};
@@ -48,6 +48,11 @@ pub(crate) fn choose_field(ed: &mut Editor) -> Result<DataField, Cancelled> {
 
 pub fn insert_field_dialog(ed: &mut Editor) -> Result<(), Cancelled> {
     let field = choose_field(ed)?;
+    place_field_mtext(ed, field)
+}
+
+/// A new multiline text holding `field`, at a point asked for: one undo step.
+pub(crate) fn place_field_mtext(ed: &mut Editor, field: DataField) -> Result<(), Cancelled> {
     let at = ed.get_point(key!("Specify start point of multiline text"))?;
     let context = field_context(ed);
     let field = ed.read(move |doc| field.evaluated(doc, &context))?;

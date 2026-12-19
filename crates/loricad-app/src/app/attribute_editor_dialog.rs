@@ -1,8 +1,10 @@
 //! The Attribute Editor (EATTEDIT), laid out as AutoCAD's: the block
 //! and the selected attribute's tag at the top with Select block at the
-//! right, then three tabs. Attribute lists the values; Text Options and
-//! Properties edit the attribute selected in that list. OK and Apply hand
-//! the draft back to the command, which makes the change.
+//! right, then three tabs. Attribute lists the values, typed in the list
+//! itself; Text Options and Properties edit the attribute selected in that
+//! list. A dialog in its own window made taller gives the room to the tabs,
+//! so the list shows more rows. OK and Apply hand the draft back to the
+//! command, which makes the change.
 
 use eframe::egui;
 use loricad_commands::{Reply, Wants};
@@ -68,10 +70,10 @@ impl LoriCADApp {
         let theme = &self.theme;
         let document = self.state.session().document();
         let title = t!("Attribute Editor");
-        // The height the user has added by the bottom edge goes to the tabs:
-        // the attribute list shows more rows.
-        let stretch = widgets::dialog_extra_height(ctx, &title);
-        widgets::dialog_tall(ctx, theme, &title, &mut open, WIDTH, |ui| {
+        let stretch_id = egui::Id::unique("attribute_editor_stretch");
+        let stretch = ctx.data(|d| d.get_temp::<f32>(stretch_id)).unwrap_or(0.0);
+        let room = widgets::dialog_room(ctx, &title);
+        widgets::dialog(ctx, theme, &title, &mut open, WIDTH, |ui| {
             header(ui, theme, &draft, &mut pressed);
             ui.add_space(6.0);
             widgets::tab_strip(
@@ -81,10 +83,17 @@ impl LoriCADApp {
                 &[key!("Attribute"), key!("Text Options"), key!("Properties")],
             );
             ui.add_space(6.0);
+            let height = table::HEIGHT + stretch;
+            // Only there to fill the window: it may be made shorter again.
+            widgets::dialog_stretch(ui.ctx(), stretch);
             ui.vertical(|ui| {
-                ui.set_min_height(190.0 + stretch);
+                ui.set_min_height(height);
                 match draft.tab {
-                    0 => attribute_tab(ui, theme, &mut draft, &mut pressed, stretch),
+                    0 => {
+                        if table::list(ui, theme, &mut draft, height).is_some() {
+                            pressed = Pressed::Field;
+                        }
+                    }
                     1 => text_tab(ui, &mut draft, document),
                     _ => properties_tab(ui, theme, &mut draft, document),
                 }
@@ -113,6 +122,15 @@ impl LoriCADApp {
                     });
                 });
             });
+            // What the tabs get beyond their own height: the room the
+            // window has that the content leaves, rounded down so the
+            // content never asks the window for a fraction more.
+            let natural = ui.min_rect().height() - stretch;
+            let now = room.map_or(0.0, |room| (room - natural).max(0.0).floor());
+            if now != stretch {
+                ui.ctx().data_mut(|d| d.insert_temp(stretch_id, now));
+                ui.ctx().request_repaint();
+            }
         });
         match pressed {
             Pressed::Ok => self
@@ -165,44 +183,6 @@ fn header(
             }
         });
     });
-}
-
-fn attribute_tab(
-    ui: &mut egui::Ui,
-    theme: &loricad_ui::Theme,
-    draft: &mut EditorDraft,
-    pressed: &mut Pressed,
-    stretch: f32,
-) {
-    table::list(ui, theme, draft, stretch);
-    ui.add_space(8.0);
-    let selected = draft.selected;
-    if let Some(row) = draft.rows.get_mut(selected) {
-        ui.horizontal(|ui| {
-            ui.label(t!("Value:"));
-            // The button first, from the right: the field takes what is left.
-            let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
-            ui.allocate_ui_with_layout(
-                size,
-                egui::Layout::right_to_left(egui::Align::Center),
-                |ui| {
-                    if widgets::secondary_button(ui, theme, &t!("Field...")).clicked() {
-                        *pressed = Pressed::Field;
-                    }
-                    let room = ui.available_width();
-                    let edit = ui.add_enabled(
-                        !row.is_field,
-                        egui::TextEdit::singleline(&mut row.value).desired_width(room),
-                    );
-                    if row.is_field {
-                        edit.on_disabled_hover_text(t!(
-                            "This value is a data field. Choose another with Field."
-                        ));
-                    }
-                },
-            );
-        });
-    }
 }
 
 fn text_tab(ui: &mut egui::Ui, draft: &mut EditorDraft, document: &Document) {
