@@ -211,6 +211,17 @@ pub struct MText {
     pub background: Option<MTextBackground>,
     pub columns: MTextColumns,
     pub preserved: PreservedMTextFields,
+    /// Mirroring of this text on its own, beyond its style's: an attribute's
+    /// Backwards and Upside down. Not saved with an MTEXT.
+    pub mirror: TextMirror,
+}
+
+/// Text drawn mirrored about its insertion point: backwards turns it across
+/// the vertical, upside down across the horizontal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextMirror {
+    pub backward: bool,
+    pub upside_down: bool,
 }
 
 /// What is wrong with an `MText`.
@@ -260,6 +271,7 @@ impl MText {
             background: None,
             columns: MTextColumns::default(),
             preserved: PreservedMTextFields::default(),
+            mirror: TextMirror::default(),
         }
     }
 
@@ -326,5 +338,7 @@ impl MText {
     }
 }
 
+#[cfg(test)]
+mod mirror_tests;
 #[cfg(test)]
 mod tests;

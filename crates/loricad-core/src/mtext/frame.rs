@@ -55,9 +55,17 @@ impl MText {
     /// The drawing point for layout coordinates: `x` along the text and `y`
     /// up from the top of the block (so lines sit at negative `y`). The
     /// attachment is applied using `layout`'s own frame.
+    ///
+    /// Mirrored text (`layout.backward`, `layout.upside_down`) is reflected
+    /// about the insertion point, so it reaches left of it or below it; every
+    /// glyph point goes through here, so the letters are reflected too.
     pub fn world_point(&self, layout: &TextLayout, x: f64, y: f64) -> Point {
         let (left, top) = self.offsets(layout.frame_width, layout.frame_height);
-        self.at(left + x, top + y)
+        let (across, up) = (left + x, top + y);
+        self.at(
+            if layout.backward { -across } else { across },
+            if layout.upside_down { -up } else { up },
+        )
     }
 
     /// The layout coordinates of a drawing point: the inverse of
@@ -66,7 +74,11 @@ impl MText {
         let (ux, uy) = self.unit_direction();
         let (left, top) = self.offsets(layout.frame_width, layout.frame_height);
         let (dx, dy) = (world.x - self.insertion.x, world.y - self.insertion.y);
-        (dx * ux + dy * uy - left, -dx * uy + dy * ux - top)
+        let (across, up) = (dx * ux + dy * uy, -dx * uy + dy * ux);
+        (
+            if layout.backward { -across } else { across } - left,
+            if layout.upside_down { -up } else { up } - top,
+        )
     }
 
     /// The frame's corners: top left, top right, bottom right, bottom left.

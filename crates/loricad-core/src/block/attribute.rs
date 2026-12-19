@@ -16,7 +16,7 @@
 use std::sync::Arc;
 
 use crate::block::field::FieldText;
-use crate::mtext::{MText, MTextAttachment};
+use crate::mtext::{MText, MTextAttachment, TextMirror};
 use crate::text::escape_for_contents;
 use crate::{Attributes, Point, TextStyleId};
 
@@ -165,6 +165,10 @@ impl AttributeText {
         let mut m = MText::new(self.position, self.height, contents, self.style);
         m.direction = Point::new(self.rotation.cos(), self.rotation.sin());
         m.attachment = self.attachment();
+        m.mirror = TextMirror {
+            backward: self.generation_flags & 2 != 0,
+            upside_down: self.generation_flags & 4 != 0,
+        };
         m
     }
 }
