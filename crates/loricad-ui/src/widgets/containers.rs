@@ -25,6 +25,7 @@ pub fn dialog<R>(
     if viewport_mode(ctx) {
         return dialog_window(ctx, theme, title, open, width, add_contents);
     }
+    super::dialog_window::forget_room(ctx, title);
     let width = width + dialog_resize::extra(ctx, title);
     let c = &theme.colors;
     let radius = theme.radius + 3;

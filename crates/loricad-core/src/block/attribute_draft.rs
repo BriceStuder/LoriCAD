@@ -8,7 +8,7 @@ use crate::block::attribute::{
     normalized_tag, tag_problem, AttributeDefinition, AttributeDefinitionId, AttributeFlags,
     AttributeReference, AttributeText, TextHorizontal, TextVertical,
 };
-use crate::block::{DataField, FieldRun, FieldText, Insert};
+use crate::block::{field_edit, DataField, FieldRun, FieldText, Insert};
 use crate::{Attributes, Point, TextStyleId};
 
 /// How text hangs on its point, from the dialog's list (the entries this
@@ -244,12 +244,9 @@ impl TextOptions {
 pub struct EditorRow {
     pub tag: String,
     pub prompt: String,
-    /// What is shown and edited. A data field is shown and not edited.
-    pub value: String,
-    pub is_field: bool,
-    /// A data field chosen in the editor to be the value, in place of what
-    /// it held.
-    pub field: Option<DataField>,
+    /// The value as it is edited: text and data fields, each field one
+    /// unit that text may be typed before or after.
+    pub runs: Vec<FieldRun>,
     /// Whether no definition of the block stands behind it.
     pub orphan: bool,
     pub text: TextOptions,
@@ -265,6 +262,26 @@ pub struct EditorDraft {
     pub selected: usize,
     /// The tab: 0 Attribute, 1 Text Options, 2 Properties.
     pub tab: usize,
+    /// Where the caret was in the selected value, in characters as it
+    /// reads, for a field to go in there; the end when it is not known.
+    pub caret: Option<usize>,
+}
+
+impl EditorRow {
+    /// The value as it reads, each field by its value.
+    pub fn text(&self) -> String {
+        field_edit::shown(&self.runs)
+    }
+
+    /// Make the value the plain `text`.
+    pub fn set_text(&mut self, text: &str) {
+        self.runs = field_edit::runs_of(&FieldText::Literal(text.to_owned()));
+    }
+
+    /// Whether the value holds a data field.
+    pub fn has_field(&self) -> bool {
+        self.runs.iter().any(|r| matches!(r, FieldRun::Field(_)))
+    }
 }
 
 impl EditorDraft {
@@ -284,9 +301,7 @@ impl EditorDraft {
                 EditorRow {
                     tag: r.tag.clone(),
                     prompt: definition.map_or_else(|| r.tag.clone(), |d| d.prompt.clone()),
-                    value: r.value.display(),
-                    is_field: r.value.has_fields(),
-                    field: None,
+                    runs: field_edit::runs_of(&r.value),
                     orphan: definition.is_none(),
                     text: TextOptions::of(&r.text),
                     look: insert.attribute_attributes(r, own),
@@ -299,15 +314,17 @@ impl EditorDraft {
             rows,
             selected: 0,
             tab: 0,
+            caret: None,
         }
     }
 
-    /// Make `field` the value of the attribute selected.
+    /// Put the data field `field` (evaluated, so it shows its value) in the
+    /// attribute selected, where its caret was.
     pub fn set_field(&mut self, field: DataField) {
+        let caret = self.caret.take();
         if let Some(row) = self.rows.get_mut(self.selected) {
-            row.value = field.display();
-            row.is_field = true;
-            row.field = Some(field);
+            let at = caret.unwrap_or_else(|| row.text().chars().count());
+            row.runs = field_edit::with_field(&row.runs, at, field);
         }
     }
 
@@ -340,11 +357,8 @@ impl EditorDraft {
                 continue;
             }
             let mut r: AttributeReference = insert.attributes[i].clone();
-            if row.value != before.value && !row.is_field {
-                r.value = FieldText::Literal(row.value.clone());
-            }
-            if let Some(field) = &row.field {
-                r.value = FieldText::Runs(vec![FieldRun::Field(field.clone())]);
+            if row.runs != before.runs {
+                r.value = field_edit::text_of(&row.runs);
             }
             if row.text != before.text {
                 row.text.write(&mut r.text);
@@ -460,7 +474,7 @@ mod tests {
         let i = insert();
         let own = Attributes::on_layer(LayerId::DEFAULT);
         let mut draft = EditorDraft::new(&i, &own);
-        draft.rows[1].value = "new".into();
+        draft.rows[1].set_text("new");
         assert!(draft.is_changed());
         let out = draft.apply(&i, &own).unwrap();
         assert_eq!(out.attributes[0], i.attributes[0]);
@@ -496,20 +510,26 @@ mod tests {
     }
 
     #[test]
-    fn a_data_field_is_shown_and_never_replaced_by_the_editor() {
-        use crate::block::{DataField, FieldRun, FieldValue};
+    fn a_data_field_stays_a_field_and_text_typed_around_it_is_kept() {
+        use crate::block::{field_edit, DataField, FieldRun, FieldValue};
         let mut i = insert();
         let field = DataField::new("AcVar", "x", Some(FieldValue::Text("shown".into())));
         i.attributes[0].value = FieldText::Runs(vec![FieldRun::Field(field)]);
         let own = Attributes::on_layer(LayerId::DEFAULT);
         let mut draft = EditorDraft::new(&i, &own);
-        assert!(draft.rows[0].is_field);
-        assert_eq!(draft.rows[0].value, "shown");
-        draft.rows[0].value = "typed".into();
+        assert!(draft.rows[0].has_field());
+        assert_eq!(draft.rows[0].text(), "shown");
         draft.rows[0].text.height = 3.0;
         let out = draft.apply(&i, &own).unwrap();
-        assert!(out.attributes[0].value.has_fields(), "the field stays");
+        assert_eq!(out.attributes[0].value, i.attributes[0].value);
         assert_eq!(out.attributes[0].text.height, 3.0);
+        // Typed before and after it, as in the list's value cell.
+        let runs = field_edit::edited(&draft.rows[0].runs, "Ref shown", 4);
+        let runs = field_edit::edited(&runs, "Ref shown!", 10);
+        draft.rows[0].runs = runs;
+        let out = draft.apply(&i, &own).unwrap();
+        assert!(out.attributes[0].value.has_fields(), "the field stays");
+        assert_eq!(out.attributes[0].value.display(), "Ref shown!");
     }
 
     #[test]
@@ -559,7 +579,7 @@ mod field_row_tests {
     }
 
     #[test]
-    fn a_field_chosen_for_a_row_becomes_that_attributes_value_and_nothing_else_changes() {
+    fn a_field_chosen_for_a_row_goes_after_its_text_and_nothing_else_changes() {
         let insert = two_attributes();
         let own = Attributes::on_layer(LayerId::DEFAULT);
         let mut draft = EditorDraft::new(&insert, &own);
@@ -570,9 +590,9 @@ mod field_row_tests {
             Some(FieldValue::Text("Plot 7".into())),
         ));
         assert!(draft.is_changed());
-        assert_eq!(draft.rows[1].value, "Plot 7");
+        assert_eq!(draft.rows[1].text(), "dPlot 7");
         let out = draft.apply(&insert, &own).expect("a change");
-        assert_eq!(out.attributes[1].value.display(), "Plot 7");
+        assert_eq!(out.attributes[1].value.display(), "dPlot 7");
         assert!(out.attributes[1].value.has_fields());
         assert_eq!(
             out.attributes[0], insert.attributes[0],
@@ -581,7 +601,7 @@ mod field_row_tests {
     }
 
     #[test]
-    fn a_field_replaces_one_the_row_already_held() {
+    fn a_field_goes_where_the_caret_was_and_at_the_end_when_it_is_not_known() {
         let mut insert = two_attributes();
         insert.attributes[0].value = FieldText::Runs(vec![FieldRun::Field(DataField::new(
             "AcVar",
@@ -590,13 +610,14 @@ mod field_row_tests {
         ))]);
         let own = Attributes::on_layer(LayerId::DEFAULT);
         let mut draft = EditorDraft::new(&insert, &own);
-        assert!(draft.rows[0].is_field);
-        draft.set_field(DataField::new(
-            "AcVar",
-            "y",
-            Some(FieldValue::Text("new".into())),
-        ));
+        assert!(draft.rows[0].has_field());
+        let new = DataField::new("AcVar", "y", Some(FieldValue::Text("new".into())));
+        draft.caret = Some(0);
+        draft.set_field(new.clone());
         let out = draft.apply(&insert, &own).unwrap();
-        assert_eq!(out.attributes[0].value.display(), "new");
+        assert_eq!(out.attributes[0].value.display(), "newold");
+        assert_eq!(draft.caret, None, "the caret is used once");
+        draft.set_field(new);
+        assert_eq!(draft.rows[0].text(), "newoldnew");
     }
 }
