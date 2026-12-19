@@ -260,6 +260,9 @@ mod view_freeze;
 mod view_twist_cmd;
 #[cfg(test)]
 mod viewport_follow_tests;
+mod viewport_scale;
+mod viewport_scale_list;
+mod vp_switch;
 mod vpclip_commands;
 mod wblock_cmd;
 mod whats_new;

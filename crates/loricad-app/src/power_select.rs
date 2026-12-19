@@ -180,7 +180,10 @@ fn read(document: &Document, object: &Object, prop: Prop) -> Reading {
             Attr::Set(w) => format!("{:.2} mm", f64::from(w.0) / 100.0),
         }),
         Prop::LinetypeScale => Reading::Number(attrs.linetype_scale),
-        Prop::Field(f) => Reading::Number(properties::value(&object.entity, f)),
+        Prop::Field(f) => Reading::Number(
+            properties::value(&object.entity, f)
+                / properties::shown_per(document, object.layout, f.unit()),
+        ),
     }
 }
 

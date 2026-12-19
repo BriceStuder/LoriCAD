@@ -332,8 +332,9 @@ impl AppState {
         let (_, width, height) = PAPER_SIZES[0];
         let name = document.unused_layout_name();
         let margin = self.settings.plot_margins_mm;
+        let scales = crate::viewport_scale::listed(&self.settings.viewport_scales);
         let (layout, viewport) =
-            crate::layout_cmd::new_sheet(document, name, (width, height), margin);
+            crate::layout_cmd::new_sheet(document, name, (width, height), margin, &scales);
         let id = layout.id;
         self.interrupt_command();
         let session = &mut self.docs[self.active].session;

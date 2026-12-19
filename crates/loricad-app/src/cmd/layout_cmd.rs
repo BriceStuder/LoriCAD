@@ -6,7 +6,7 @@ use loricad_commands::{
     AddCopies, Answer, Cancelled, Editor, Options, PointOptions, RemoveEntities, SetLayouts,
 };
 use loricad_core::{
-    format_scale, parse_scale, Entity, EntityId, LayerId, Layout, LayoutId, Point, Viewport,
+    read_scale, scale_label, Entity, EntityId, LayerId, Layout, LayoutId, Point, Viewport,
     ViewportId, PAPER_SIZES,
 };
 
@@ -29,11 +29,12 @@ pub fn layout_command(ed: &mut Editor, current: Option<LayoutId>) -> Result<(), 
     if option == "New" {
         let name = ed.get_string(Options::<String>::new(key!("Enter new layout name")))?;
         let margin = ed.defaults().plot_margins.get();
+        let scales = ed.defaults().viewport_scales.get();
         return edit_layouts(ed, "New layout", move |doc| {
             let name = checked_name(doc, &name, None)?;
             let (_, width, height) = PAPER_SIZES[0];
             let mut layouts = doc.layouts().to_vec();
-            let (layout, viewport) = new_sheet(doc, name, (width, height), margin);
+            let (layout, viewport) = new_sheet(doc, name, (width, height), margin, &scales);
             let id = layout.id;
             layouts.push(layout);
             Ok(Edit {
@@ -130,15 +131,19 @@ fn checked_name(
     }
 }
 
-/// A new layout with `margin` all round, and its viewport.
+/// A new layout with `margin` all round, and its viewport, framing the
+/// drawing at one of `scales`.
 pub(crate) fn new_sheet(
     doc: &loricad_core::Document,
     name: String,
     (width, height): (f64, f64),
     margin: f64,
+    scales: &[f64],
 ) -> (Layout, Viewport) {
     let (mut layout, viewport) = doc.new_layout(name, width, height);
     let shift = layout.set_margins_keeping_paper([margin; 4]);
+    let real_size = layout.real_size(doc.units().insert);
+    let viewport = viewport.at_listed_scale(doc.model_bounds(), scales, real_size);
     (layout, viewport.moved_by(shift.x, shift.y))
 }
 
@@ -336,9 +341,15 @@ pub fn mview(ed: &mut Editor, layout: LayoutId) -> Result<(), Cancelled> {
         return Ok(());
     }
     let center = Point::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+    let scales = ed.defaults().viewport_scales.get();
     edit_layouts(ed, "MVIEW", move |doc| {
         doc.layout(layout).ok_or(key!("The layout is gone."))?;
-        let viewport = Viewport::framing(center, width, height, doc.model_bounds());
+        let model = doc.model_bounds();
+        let viewport = Viewport::framing(center, width, height, model).at_listed_scale(
+            model,
+            &scales,
+            doc.viewport_real_size(layout),
+        );
         Ok(Edit {
             new_viewports: vec![(layout, viewport)],
             ..Edit::default()
@@ -346,12 +357,13 @@ pub fn mview(ed: &mut Editor, layout: LayoutId) -> Result<(), Cancelled> {
     })
 }
 
-/// VPSCALE: set a viewport's scale from a ratio such as 1:50, keeping the
-/// model point at its middle.
+/// VPSCALE: set a viewport's scale from a ratio such as 1:50, as it reads on
+/// the paper whatever the drawing's unit, keeping the model point at its
+/// middle.
 pub fn vpscale(ed: &mut Editor, layout: LayoutId, viewport: ViewportId) -> Result<(), Cancelled> {
     let state = ed.read(move |doc| {
         let vp = doc.viewport_on(layout, viewport)?;
-        Some((vp.scale, vp.locked))
+        Some((vp.scale / doc.viewport_real_size(layout), vp.locked))
     })?;
     let Some((scale, locked)) = state else {
         return Ok(());
@@ -360,16 +372,17 @@ pub fn vpscale(ed: &mut Editor, layout: LayoutId, viewport: ViewportId) -> Resul
         ed.say(key!("The viewport is locked; unlock it with VPLOCK."));
         return Ok(());
     }
+    let shown = scale_label(scale);
     let text = ed.ask_string(
         Options::<String>::new(key!("Enter scale as paper:model, for example 1:50"))
-            .default(format_scale(scale)),
+            .default(shown.clone()),
     )?;
     let text = match text {
-        Answer::Value(text) => text,
-        Answer::Enter => format_scale(scale),
+        Answer::Value(text) if text != shown => text,
+        Answer::Value(_) | Answer::Enter => return Ok(()),
         Answer::Keyword(_) => return Err(Cancelled),
     };
-    let Some(new_scale) = parse_scale(&text) else {
+    let Some(new_scale) = read_scale(&text) else {
         ed.say(Wording::new(
             key!("\"%{text}\" is not a scale."),
             &[("text", text.trim())],
@@ -377,7 +390,8 @@ pub fn vpscale(ed: &mut Editor, layout: LayoutId, viewport: ViewportId) -> Resul
         return Ok(());
     };
     edit_layouts(ed, "VPSCALE", move |doc| {
-        with_viewport(doc, viewport, |v| v.scale = new_scale)
+        let stored = new_scale * doc.viewport_real_size(layout);
+        with_viewport(doc, viewport, |v| v.scale = stored)
             .map(|e| Edit::viewports(vec![(viewport, e)]))
             .ok_or_else(|| key!("The viewport is gone.").to_owned())
     })

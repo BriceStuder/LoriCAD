@@ -16,7 +16,7 @@ mod unit;
 mod viewport;
 
 pub use shared::{common_rows, shared_value, title, total, total_label};
-pub use unit::{format, parse, Unit};
+pub use unit::{format, parse, shown_per, Unit};
 
 use loricad_core::{arc, Entity, Point};
 use loricad_ui::key;

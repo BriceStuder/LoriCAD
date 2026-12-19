@@ -159,8 +159,8 @@ pub use join::{join, Merged};
 pub use join_gap::closed;
 pub use layer::{Attr, Attributes, Color, Layer, LayerId, LayerLook, Lineweight};
 pub use layout::{
-    format_scale, paper_size, paper_size_name, parse_scale, Layout, LayoutId, Viewport, ViewportId,
-    MIN_SHEET, PAPER_SIZES,
+    fitting_scale, format_scale, paper_size, paper_size_name, parse_scale, read_scale, same_scale,
+    scale_label, Layout, LayoutId, Viewport, ViewportId, MIN_SHEET, PAPER_SIZES,
 };
 pub use leader::Leader;
 pub use linetype::{Linetype, LinetypeError, LinetypeId, LinetypeTable, StrokeElement};

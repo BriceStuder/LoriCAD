@@ -18,7 +18,7 @@ const LINETYPE_MANAGER: &str = "format.linetype";
 const SELECT_COLORS: &str = key!("Select Colors...");
 const MANAGE_LINETYPES: &str = key!("Manage Linetypes...");
 /// Width of the icon at the left of each list.
-const ICON_W: f32 = 20.0;
+pub(crate) const ICON_W: f32 = 20.0;
 
 /// One of the three property lists, with its icon at the left.
 pub(crate) fn show(
@@ -96,7 +96,7 @@ fn pick_of(attr: Attr<Color>) -> Pick {
 }
 
 /// The list's icon, not clickable (lineweight).
-fn paint_icon(ui: &Ui, theme: &Theme, rect: Rect, icon: char) {
+pub(crate) fn paint_icon(ui: &Ui, theme: &Theme, rect: Rect, icon: char) {
     loricad_ui::icon_set::paint(
         ui.painter(),
         egui::pos2(rect.left() + 9.0, rect.center().y),

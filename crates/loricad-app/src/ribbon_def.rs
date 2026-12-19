@@ -27,7 +27,7 @@ pub use hatch::{
     has_hatch_tab, OPTIONS as HATCH_OPTIONS, PATTERN_GALLERY, PROPERTIES as HATCH_PROPERTIES,
 };
 pub use hatch::{tab_after_hatch, with_hatch_tab};
-pub use layout::LAYOUT_TAB;
+pub use layout::{LAYOUT_TAB, VIEWPORT_SCALE};
 
 /// The title of the contextual tab shown while the Block Editor is open.
 pub const BLOCK_EDITOR_TAB: &str = "Block Editor";
