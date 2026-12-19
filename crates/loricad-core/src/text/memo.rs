@@ -46,8 +46,7 @@ impl Key {
                 text.flow.code() | u8::from(style.vertical) << 7,
                 text.columns.kind as u8 | u8::from(text.single_line) << 7,
                 text.attachment.code(),
-                u8::from(style.backward || text.mirror.backward)
-                    | u8::from(style.upside_down || text.mirror.upside_down) << 1,
+                u8::from(text.mirror.backward) | u8::from(text.mirror.upside_down) << 1,
             ],
             font: style.font.clone(),
         }

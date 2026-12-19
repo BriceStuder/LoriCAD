@@ -163,8 +163,7 @@ pub struct TextLayout {
     /// text's own width; as tall as the text.
     pub frame_width: f64,
     pub frame_height: f64,
-    /// The text is mirrored about its insertion point (its style's flags or its
-    /// own): see [`crate::mtext::MText::world_point`].
+    /// The text is mirrored about its insertion point (`MText::mirror`): see [`crate::mtext::MText::world_point`].
     pub backward: bool,
     pub upside_down: bool,
     pub diagnostics: Vec<LayoutDiagnostic>,
@@ -327,8 +326,10 @@ pub fn layout_text(text: &MText, style: &TextStyle) -> TextLayout {
         None => layout.actual_width.max(EMPTY_WIDTH * cx.params.height),
     };
     layout.frame_height = layout.actual_height.max(text.reference_height);
-    layout.backward = style.backward || text.mirror.backward;
-    layout.upside_down = style.upside_down || text.mirror.upside_down;
+    // As in AutoCAD, the text's own flags rule (a style's are what new text
+    // starts with), and multiline text without any ignores the style's.
+    layout.backward = text.mirror.backward;
+    layout.upside_down = text.mirror.upside_down;
     layout
 }
 

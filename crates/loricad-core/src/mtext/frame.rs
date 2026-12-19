@@ -36,9 +36,28 @@ impl MText {
         (layout.frame_width, layout.frame_height)
     }
 
+    /// [`MText::at_raw`] with the text's own mirroring applied: the frame, the
+    /// picked area and the grips of mirrored text lie where it is drawn.
+    fn at(&self, across: f64, up: f64) -> Point {
+        let (across, up) = self.mirrored(across, up);
+        self.at_raw(across, up)
+    }
+
+    /// `across` and `up` reflected about the insertion point as the text is.
+    fn mirrored(&self, across: f64, up: f64) -> (f64, f64) {
+        (
+            if self.mirror.backward {
+                -across
+            } else {
+                across
+            },
+            if self.mirror.upside_down { -up } else { up },
+        )
+    }
+
     /// A point `across` along the text direction and `up` along its
     /// perpendicular, measured from the insertion point.
-    fn at(&self, across: f64, up: f64) -> Point {
+    fn at_raw(&self, across: f64, up: f64) -> Point {
         let (ux, uy) = self.unit_direction();
         Point::new(
             self.insertion.x + across * ux - up * uy,
@@ -62,7 +81,7 @@ impl MText {
     pub fn world_point(&self, layout: &TextLayout, x: f64, y: f64) -> Point {
         let (left, top) = self.offsets(layout.frame_width, layout.frame_height);
         let (across, up) = (left + x, top + y);
-        self.at(
+        self.at_raw(
             if layout.backward { -across } else { across },
             if layout.upside_down { -up } else { up },
         )
@@ -130,11 +149,14 @@ impl MText {
 
     /// Whether `p` lies on the area the text fills (its edges count).
     pub fn text_contains(&self, p: Point) -> bool {
-        let [a, b, c, _] = self.text_frame();
+        let layout = self.layout(&TextStyle::standard());
+        let (left, top) = self.offsets(layout.frame_width, layout.frame_height);
+        let (start, end) = layout.text_span;
         let (ux, uy) = self.unit_direction();
-        let along = |q: Point| q.x * ux + q.y * uy;
-        let up = |q: Point| -q.x * uy + q.y * ux;
-        (along(a)..=along(b)).contains(&along(p)) && (up(c)..=up(a)).contains(&up(p))
+        let (dx, dy) = (p.x - self.insertion.x, p.y - self.insertion.y);
+        let (across, up) = self.mirrored(dx * ux + dy * uy, -dx * uy + dy * ux);
+        (left + start..=left + end).contains(&across)
+            && (top - layout.actual_height..=top).contains(&up)
     }
 
     /// Whether `p` lies inside the frame (its edges count).
@@ -143,7 +165,7 @@ impl MText {
         let (width, height) = self.extent();
         let (left, top) = self.offsets(width, height);
         let (dx, dy) = (p.x - self.insertion.x, p.y - self.insertion.y);
-        let (across, up) = (dx * ux + dy * uy, -dx * uy + dy * ux);
+        let (across, up) = self.mirrored(dx * ux + dy * uy, -dx * uy + dy * ux);
         (left..=left + width).contains(&across) && (top - height..=top).contains(&up)
     }
 
@@ -200,7 +222,7 @@ impl MText {
             return Some(self.translated(dx, dy));
         }
         let (ux, uy) = self.unit_direction();
-        let (along, up) = (dx * ux + dy * uy, -dx * uy + dy * ux);
+        let (along, up) = self.mirrored(dx * ux + dy * uy, -dx * uy + dy * ux);
         let (old_width, old_height) = self.extent();
         let width = if index == 2 {
             old_width

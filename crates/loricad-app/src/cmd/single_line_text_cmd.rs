@@ -168,13 +168,16 @@ fn new_text(
     style: TextStyleId,
 ) -> Result<SingleLineText, Cancelled> {
     let factors = ed.read(move |doc| {
-        doc.text_style(style)
-            .map(|style| (style.width_factor, style.oblique_radians))
+        doc.text_style(style).map(|style| {
+            let flags = u8::from(style.backward) * 2 + u8::from(style.upside_down) * 4;
+            (style.width_factor, style.oblique_radians, flags)
+        })
     })?;
     let mut text = SingleLineText::new(at, height, contents, style);
-    if let Some((width, oblique)) = factors {
+    if let Some((width, oblique, flags)) = factors {
         text.placement.width_factor = width;
         text.placement.oblique = oblique;
+        text.placement.generation_flags = flags;
     }
     Ok(text)
 }
