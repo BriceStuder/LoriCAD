@@ -375,6 +375,7 @@ impl MTextDto {
                 unimplemented_441: self.unimplemented_441,
                 background_extra_bits: self.background.as_ref().map_or(0, |b| b.extra_bits),
             },
+            mirror: Default::default(),
         };
         text.validate()
             .or_else(|e| invalid(format!("text is not valid: {e}")))?;
