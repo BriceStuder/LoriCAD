@@ -48,6 +48,8 @@ pub enum Edit {
         block: loricad_core::BlockId,
         kind: Option<EntityKind>,
     },
+    /// A scale picked in the list of viewport scales, or a change to the list.
+    ViewportScale(crate::viewport_scale::ScaleEdit),
     /// Show the External References palette with this xref selected.
     ShowXref(loricad_core::BlockId),
     /// The pattern, by name, the selected hatches are to have.
@@ -78,6 +80,7 @@ impl AppState {
                 kind,
             } => self.set_dynamic_value(parameter, part, value, kind),
             Edit::Block { block, kind } => self.replace_block(block, kind),
+            Edit::ViewportScale(edit) => self.apply_scale_edit(edit),
             Edit::HatchPattern { name, kind } => self.set_hatch_pattern(&name, kind),
             Edit::ShowXref(_) => {
                 self.layout_request = Some(crate::dock::LayoutRequest::Show(

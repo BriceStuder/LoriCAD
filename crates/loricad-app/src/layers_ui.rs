@@ -265,7 +265,7 @@ fn row(
         }
         // The VP Freeze switch is the sun or snowflake in a square.
         if name == "vp_freeze" {
-            crate::ribbon_slots::paint_vp_switch(ui.painter(), cell.center(), 14.0, glyph);
+            crate::vp_switch::paint_vp_switch(ui.painter(), cell.center(), 14.0, glyph);
         } else {
             let (icon, color) = glyph;
             loricad_ui::icon_set::paint(
@@ -304,7 +304,7 @@ fn row(
         ));
     }
     if let Some(vp) = vp {
-        let glyph = crate::ribbon_slots::vp_glyph(vp.frozen, c.text_weak);
+        let glyph = crate::vp_switch::vp_glyph(vp.frozen, c.text_weak);
         if switch(ui, cols.vp_freeze, "vp_freeze", glyph, &vp.tip()) {
             result.edit = Some(LayerEdit::SetInViewport(targets.clone(), !vp.frozen));
         }

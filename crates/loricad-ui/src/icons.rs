@@ -279,6 +279,7 @@ icons! {
     LAYOUT_VPLAYER = '\u{e52d}';
     LAYOUT_VPLOCK = '\u{e10e}';
     LAYOUT_VPSCALE = '\u{e2eb}';
+    LAYOUT_VPSCALE_REMOVE = '\u{e1b1}';
     /// Clip a viewport (VPCLIP): crop marks, as for clipping an image.
     LAYOUT_VPCLIP = '\u{e0af}';
     LAYOUT_VPCLIP_DELETE = '\u{e178}';

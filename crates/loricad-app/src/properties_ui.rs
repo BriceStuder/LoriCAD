@@ -3,23 +3,25 @@
 //! Values look like plain text until hovered or focused.
 
 use eframe::egui::{self, Align2, FontId, Rect, Sense, Stroke, Ui};
-use loricad_core::{Entity, EntityKind, Object, Units};
+use loricad_core::{Entity, EntityKind, Object};
 use loricad_ui::i18n::tr;
 use loricad_ui::{icons, key, menu, Theme};
 use rust_i18n::t;
 
 use crate::attr_rows;
 use crate::attribute_rows;
-use crate::properties::{self, Row};
+use crate::properties;
 use crate::state::AppState;
 use crate::style_rows;
 
 pub use crate::property_edit::Edit;
 pub(crate) use flag_cell::flag_cell;
 pub(crate) use text_cell::text_cell;
+use value_row::{total_row, value_row};
 
 mod flag_cell;
 mod text_cell;
+mod value_row;
 
 const ROW_HEIGHT: f32 = 22.0;
 const HEADER_HEIGHT: f32 = 20.0;
@@ -132,23 +134,14 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
             pattern = crate::hatch_pattern_row::show(ui, theme, &entities, state, filter);
             let mut edit = None;
             for row in &rows {
-                if let Some(value) = value_row(ui, theme, document.units(), &entities, row) {
-                    edit = Some((row.field, row.label, value));
-                }
+                edit = value_row(ui, theme, state, &entities, row, filter).or(edit);
                 if entities.len() > 1 {
                     total_row(ui, theme, document.units(), &entities, row);
                 }
             }
             edit
         });
-        if let Some((field, label, value)) = geometry {
-            edit = Some(Edit::Value {
-                field,
-                label,
-                value,
-                kind: filter,
-            });
-        }
+        edit = geometry.or(edit);
     }
     edit = pattern.or(edit);
     if let Some(block) = reveal {
@@ -321,79 +314,4 @@ pub(crate) fn row_frame(ui: &mut Ui, theme: &Theme, label: &str) -> (Rect, Rect)
         label_cell,
         value_cell.shrink2(egui::vec2(value_padding, 1.0)),
     )
-}
-
-/// The lengths or areas of the shown entities added up, under `row`: read
-/// only, since there is no one way to share a new total among them. Empty
-/// when one of them cannot be measured.
-fn total_row(ui: &mut Ui, theme: &Theme, units: &Units, entities: &[&Entity], row: &Row) {
-    let Some(label) = properties::total_label(row.field) else {
-        return;
-    };
-    let (_, cell) = row_frame(ui, theme, &tr(label));
-    let total = properties::total(entities, row.field);
-    let shown = if total.is_finite() {
-        properties::format(units, row.unit, total)
-    } else {
-        String::new()
-    };
-    ui.painter().text(
-        cell.left_center() + egui::vec2(8.0, 0.0),
-        Align2::LEFT_CENTER,
-        shown,
-        FontId::proportional(theme.font_size_body),
-        theme.colors.text_weak,
-    );
-}
-
-/// One property row. Returns the new value when an edit is committed (Enter
-/// or clicking away); Esc discards it. Entities that disagree show "Varies"
-/// and typing a value sets all of them. A yes-or-no row is a check box.
-fn value_row(
-    ui: &mut Ui,
-    theme: &Theme,
-    units: &Units,
-    entities: &[&Entity],
-    row: &Row,
-) -> Option<f64> {
-    let shared = properties::shared_value(entities, row.field);
-    let shown = shared
-        .map(|v| properties::format(units, row.unit, v))
-        .unwrap_or_default();
-    let label = tr(row.label);
-    let (label_cell, cell) = row_frame(ui, theme, &label);
-    ui.interact(
-        label_cell,
-        ui.scope_id().with(("label", row.field)),
-        Sense::hover(),
-    )
-    .on_hover_text(match row.unit.suffix(units) {
-        suffix if suffix.is_empty() => label.into_owned(),
-        suffix => format!("{label} ({suffix})"),
-    });
-    if row.unit == properties::Unit::Flag {
-        let id = ui.scope_id().with(("property_flag", row.field));
-        let on = flag_cell(ui, theme, cell, id, shared.map(|v| v != 0.0), row.editable)?;
-        return Some(if on { 1.0 } else { 0.0 });
-    }
-    if !row.editable {
-        let varies = tr(attr_rows::VARIES);
-        let text = if shared.is_some() {
-            shown.as_str()
-        } else {
-            &varies
-        };
-        ui.painter().text(
-            cell.left_center() + egui::vec2(8.0, 0.0),
-            Align2::LEFT_CENTER,
-            text,
-            FontId::proportional(theme.font_size_body),
-            theme.colors.text_weak,
-        );
-        return None;
-    }
-
-    let id = egui::Id::unique(("property", row.field));
-    let committed = text_cell(ui, theme, cell, id, &shown)?;
-    properties::parse(units, row.unit, &committed)
 }

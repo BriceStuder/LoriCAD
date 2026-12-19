@@ -151,6 +151,8 @@ pub struct Settings {
     /// The margin on every side of a PDF or SVG plot of a new drawing, or of
     /// a drawing whose printer is not on this computer (the Files page).
     pub plot_margins_mm: f64,
+    /// The scales offered for layout viewports (`1:50`).
+    pub viewport_scales: Vec<String>,
     /// The experimental MCP automation endpoint is on. Off by default.
     pub automation_enabled: bool,
     /// Folders automation may open and write files in. Nothing outside
@@ -224,6 +226,7 @@ impl Default for Settings {
             plot_dpi: 300,
             plot_view_when_done: true,
             plot_margins_mm: 5.0,
+            viewport_scales: crate::viewport_scale::stock(),
             automation_enabled: false,
             automation_roots: Vec::new(),
             plugins_enabled: Vec::new(),
@@ -573,6 +576,7 @@ mod tests {
             plot_dpi: 600,
             plot_view_when_done: false,
             plot_margins_mm: 2.5,
+            viewport_scales: vec!["1:75".into()],
             automation_enabled: true,
             automation_roots: vec!["/tmp/a".into(), "C:\\Plans".into()],
             plugins_enabled: vec!["hello".into()],

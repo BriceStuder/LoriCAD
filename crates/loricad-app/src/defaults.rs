@@ -63,6 +63,9 @@ pub struct CommandDefaults {
     /// The margin of every side of a new layout, in mm: the user setting
     /// `plot_margins_mm`, kept here for the LAYOUT command (not saved here).
     pub plot_margins: Slot<f64>,
+    /// The user's list of viewport scales (the setting `viewport_scales`), kept
+    /// here for the commands that make a viewport (not saved here).
+    pub viewport_scales: Slot<Vec<f64>>,
     /// The block library of the Content Manager, opened on first use.
     pub library: crate::content_library::LibraryHandle,
     /// The blocks last inserted, for the Blocks palette's Recent tab.
@@ -91,6 +94,7 @@ impl CommandDefaults {
             text: Slot::new(text_memory::load(storage)),
             trim: Slot::new(trim_memory::load(storage)),
             plot_margins: Slot::default(),
+            viewport_scales: Slot::default(),
             library: Default::default(),
             recent_blocks: Slot::new(crate::blocks_palette::recent::load(storage)),
         }
@@ -119,10 +123,12 @@ impl AppState {
     }
 
     /// Make `settings` the user's settings, and hand the commands what they
-    /// read of them (the margins of a new layout).
+    /// read of them (the margins of a new layout, the viewport scales).
     pub fn set_settings(&mut self, settings: crate::settings::Settings) {
         let margins = settings.plot_margins_mm;
         self.defaults.plot_margins.change(|m| *m = margins);
+        let scales = crate::viewport_scale::listed(&settings.viewport_scales);
+        self.defaults.viewport_scales.change(|s| *s = scales);
         self.settings = settings;
     }
 

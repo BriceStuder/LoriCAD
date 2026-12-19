@@ -78,7 +78,7 @@ pub(crate) mod table_style_manager;
 mod text_style_dialog;
 mod text_style_preview;
 mod title_bar;
-mod unit_status;
+pub(crate) mod unit_status;
 mod units_compass;
 mod units_dialog;
 mod update_notice;

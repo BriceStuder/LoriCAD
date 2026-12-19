@@ -266,7 +266,9 @@ impl AppState {
         if changes.is_empty() {
             return;
         }
-        let value = properties::format(doc.session.document().units(), field.unit(), new);
+        let document = doc.session.document();
+        let per = properties::shown_per(document, document.active_layout(), field.unit());
+        let value = properties::format(document.units(), field.unit(), new / per);
         doc.session
             .perform(ModifyEntities::new(format!("Change {label}"), changes));
         let said = Wording::new(key!("%{label} set to %{value}"), &[("value", &value)]);

@@ -3,16 +3,18 @@
 //! exist: Layout (New, Page Setup, and Plot, which AutoCAD keeps on its Output
 //! tab, a tab this ribbon does not have) and Layout Viewports (Rectangular,
 //! Polygonal and Object, which AutoCAD folds into one drop-down button and
-//! this tab shows side by side, Clip and Remove Clipping, Lock, and the viewport scale and
-//! layers). Display is LoriCAD's own: the
-//! Light Paper toggle (`canvas_style.rs`). It never takes the focus (see the
-//! module notes in `ribbon_def.rs`).
+//! this tab shows side by side, Clip and Remove Clipping, the list of viewport
+//! scales, which AutoCAD has in its status bar, Lock and the viewport layers).
+//! Display is LoriCAD's own: the Light Paper toggle (`canvas_style.rs`). It
+//! never takes the focus (see the module notes in `ribbon_def.rs`).
 
 use loricad_ui::icons;
-use loricad_ui::ribbon::{Column, Item, Panel, Tab};
+use loricad_ui::ribbon::{Cell, Column, Item, Panel, Tab};
 
 /// The title of the contextual tab shown while a layout is open.
 pub const LAYOUT_TAB: &str = "Layout";
+/// The list of viewport scales, drawn by the app in its slot.
+pub const VIEWPORT_SCALE: &str = "viewport.scale";
 
 pub(super) fn layout() -> Tab {
     Tab {
@@ -59,10 +61,21 @@ pub(super) fn layout() -> Tab {
                         "Remove Clipping",
                         icons::LAYOUT_VPCLIP_DELETE,
                     )),
-                    Column::Stack(vec![
-                        Item::new("layout.vplock", "Lock", icons::LAYOUT_VPLOCK),
-                        Item::new("layout.vpscale", "Viewport Scale", icons::LAYOUT_VPSCALE),
-                        Item::new("layout.vplayer", "Viewport Layers", icons::LAYOUT_VPLAYER),
+                    Column::Rows(vec![
+                        vec![Cell::Slot {
+                            id: VIEWPORT_SCALE,
+                            width: 140.0,
+                        }],
+                        vec![Cell::Button(Item::new(
+                            "layout.vplock",
+                            "Lock",
+                            icons::LAYOUT_VPLOCK,
+                        ))],
+                        vec![Cell::Button(Item::new(
+                            "layout.vplayer",
+                            "Viewport Layers",
+                            icons::LAYOUT_VPLAYER,
+                        ))],
                     ]),
                 ],
                 ..Default::default()

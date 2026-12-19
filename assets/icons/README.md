@@ -253,7 +253,8 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](layout-page-setup.svg) | `layout-page-setup.svg` | file-cog | Page Setup |
 | ![](layout-vplayer.svg) | `layout-vplayer.svg` | layers | Viewport Layers |
 | ![](layout-vplock.svg) | `layout-vplock.svg` | lock | Lock, nav_gizmo.rs |
-| ![](layout-vpscale.svg) | `layout-vpscale.svg` | scaling | Viewport Scale |
+| ![](layout-vpscale.svg) | `layout-vpscale.svg` | scaling | viewport_scale_list.rs |
+| ![](layout-vpscale-remove.svg) | `layout-vpscale-remove.svg` | x | viewport_scale_list.rs |
 | ![](layout-vpclip.svg) | `layout-vpclip.svg` | crop | viewport: Clip (Clip a viewport (VPCLIP): crop marks, as for clipping an image.) |
 | ![](layout-vpclip-delete.svg) | `layout-vpclip-delete.svg` | square-x | Remove Clipping |
 | ![](layout-tabs-new.svg) | `layout-tabs-new.svg` | plus | layout_tabs.rs (New layout, after the Model and layout tabs.) |

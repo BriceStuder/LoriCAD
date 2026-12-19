@@ -14,6 +14,7 @@ use loricad_core::layout::clip::{closed_outline, OutlineProblem};
 use loricad_core::{Entity, EntityId, LayoutId, Point, Viewport, ViewportId};
 use loricad_ui::key;
 
+use crate::defaults::EditorDefaults;
 use crate::polyline_cmd::ask_path;
 
 /// How far from a viewport's edge a click still designates it, as a share
@@ -199,6 +200,7 @@ fn record(
     viewport: Option<ViewportId>,
     outline: Outline,
 ) -> Result<Option<OutlineProblem>, Cancelled> {
+    let scales = ed.defaults().viewport_scales.get();
     ed.transaction(name, move |tx| {
         let drawn = matches!(outline, Outline::Drawn(_));
         let object = match outline {
@@ -227,7 +229,9 @@ fn record(
                     (frame.min.y + frame.max.y) / 2.0,
                 );
                 let (width, height) = (frame.max.x - frame.min.x, frame.max.y - frame.min.y);
-                let mut vp = Viewport::framing(center, width, height, doc.model_bounds());
+                let (model, real_size) = (doc.model_bounds(), doc.viewport_real_size(layout));
+                let mut vp = Viewport::framing(center, width, height, model)
+                    .at_listed_scale(model, &scales, real_size);
                 vp.clip = Some(object);
                 (None, vp, None)
             }),

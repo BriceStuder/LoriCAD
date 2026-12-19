@@ -5,7 +5,7 @@ use loricad_core::dimension::Arrow;
 use loricad_core::hatch::HatchStyle;
 use loricad_core::mleader::MLeaderLineType;
 use loricad_core::units::{format_angle, format_area, format_length, parse_angle, parse_length_in};
-use loricad_core::{AngleFormat, Units};
+use loricad_core::{AngleFormat, Document, LayoutId, Units};
 
 use loricad_ui::i18n::tr;
 use rust_i18n::t;
@@ -94,6 +94,15 @@ impl Field {
     }
 }
 
+/// What a stored value is divided by to be shown: a viewport's scale reads as
+/// on the paper of its sheet `layout` (`Document::viewport_real_size`).
+pub fn shown_per(document: &Document, layout: Option<LayoutId>, unit: Unit) -> f64 {
+    match layout {
+        Some(layout) if unit == Unit::Ratio => document.viewport_real_size(layout),
+        _ => 1.0,
+    }
+}
+
 /// A value as the panel shows and edits it, in the drawing's units.
 pub fn format(units: &Units, unit: Unit, value: f64) -> String {
     match unit {
@@ -102,7 +111,7 @@ pub fn format(units: &Units, unit: Unit, value: f64) -> String {
         Unit::Area => format_area(units, value),
         Unit::Count => format!("{value:.0}"),
         Unit::Factor => format!("{value:.p$}", p = usize::from(units.length_precision)),
-        Unit::Ratio => loricad_core::format_scale(value),
+        Unit::Ratio => loricad_core::scale_label(value),
         Unit::Flag if value != 0.0 => t!("Yes").into_owned(),
         Unit::Flag => t!("No").into_owned(),
         Unit::Fill => match value.round() as i64 {
@@ -141,7 +150,7 @@ pub fn parse(units: &Units, unit: Unit, text: &str) -> Option<f64> {
         Unit::Angle => parse_angle(units, text).map(f64::to_degrees),
         Unit::Area => plain(without(&format!("{name}\u{b2}"))),
         Unit::Count | Unit::Factor => plain(text),
-        Unit::Ratio => loricad_core::parse_scale(text),
+        Unit::Ratio => loricad_core::read_scale(text),
         // The words shown are also understood in the interface's language.
         _ if unit == Unit::Flag && shown_as(text, "Yes") => Some(1.0),
         _ if unit == Unit::Flag && shown_as(text, "No") => Some(0.0),

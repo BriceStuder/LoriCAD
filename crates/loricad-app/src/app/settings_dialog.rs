@@ -327,7 +327,9 @@ impl LoriCADApp {
 
     /// Make `new` the active settings, updating the theme and UI scale if
     /// they changed. Saved with the rest of the app state on exit.
-    fn apply_settings(&mut self, ctx: &egui::Context, new: Settings) {
+    fn apply_settings(&mut self, ctx: &egui::Context, mut new: Settings) {
+        // The ribbon's, which may have changed since the dialog opened.
+        new.viewport_scales = self.state.settings.viewport_scales.clone();
         if new.palette != self.state.settings.palette {
             self.theme = Theme::with_palette(new.palette);
             self.theme.apply(ctx);

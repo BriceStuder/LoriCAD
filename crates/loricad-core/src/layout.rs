@@ -9,6 +9,9 @@
 use crate::{Bounds, LayerId, PlotRotation, PlotSettings, Point};
 
 pub mod clip;
+mod scale;
+
+pub use scale::{fitting_scale, read_scale, same_scale, scale_label};
 
 /// Permanent identity of a layout. Never reused within a drawing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -54,8 +57,9 @@ pub const MIN_SHEET: f64 = 10.0;
 /// layout's paper space ([`crate::Entity::Viewport`]), with a layer, a colour
 /// and a linetype like any other; its border is drawn with them.
 ///
-/// `scale` is paper millimetres per model unit (a 1:50 viewport of a drawing in
-/// millimetres has `scale` 0.02). The model point `view_center` appears at the
+/// `scale` is paper millimetres per model unit (a 1:50 viewport has `scale`
+/// 0.02 in a drawing in millimetres and 20 in one in metres: see
+/// `Document::viewport_real_size`). The model point `view_center` appears at the
 /// middle of the window.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Viewport {
@@ -103,13 +107,18 @@ impl Viewport {
         };
         if let Some(b) = model {
             vp.view_center = Point::new((b.min.x + b.max.x) / 2.0, (b.min.y + b.max.y) / 2.0);
-            let (w, h) = (b.max.x - b.min.x, b.max.y - b.min.y);
-            let fit = (width / w.max(1e-9)).min(height / h.max(1e-9)) * 0.9;
-            if fit.is_finite() && fit > 0.0 {
+            if let Some(fit) = vp.fit_of(b) {
                 vp.scale = tidy_scale(fit);
             }
         }
         vp
+    }
+
+    /// The scale at which `model` fills the window but for a small border.
+    fn fit_of(&self, model: Bounds) -> Option<f64> {
+        let (w, h) = (model.max.x - model.min.x, model.max.y - model.min.y);
+        let fit = (self.width / w.max(1e-9)).min(self.height / h.max(1e-9)) * 0.9;
+        (fit.is_finite() && fit > 0.0).then_some(fit)
     }
 
     /// Whether a layer is frozen in this viewport.

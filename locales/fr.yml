@@ -322,6 +322,12 @@
 "Plot": "Tracer"
 "Rectangular": "Rectangulaire"
 "Viewport Scale": "Échelle de la fenêtre"
+"Viewport scale set to %{scale}": "Échelle de la fenêtre réglée à %{scale}"
+"The viewport is locked: unlock it to change its scale.": "La fenêtre est verrouillée : déverrouillez-la pour changer son échelle."
+"Select a viewport to see and change its scale.": "Sélectionnez une fenêtre pour voir et changer son échelle."
+"The drawing has no unit: one unit counts as 1 mm.": "Le dessin n'a pas d'unité : une unité compte pour 1 mm."
+"Remove from the list": "Retirer de la liste"
+"Add: 1:75": "Ajouter : 1:75"
 "Viewport Layers": "Calques de la fenêtre"
 "Light Paper": "Papier clair"
 
@@ -3555,6 +3561,7 @@
 "step: VPCLIP": "FDELIM"
 "step: VPLAYER": "CALQUEFEN"
 "step: VPSCALE": "ECHELLEFEN"
+"step: Viewport scale": "Échelle de la fenêtre"
 "step: XCLIPFRAME": "XCLIPFRAME"
 
 # Step 7e: dynamic blocks, and the texts left by the earlier steps.

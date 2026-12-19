@@ -12,7 +12,7 @@ use rust_i18n::t;
 use super::LoriCADApp;
 
 /// The colour of "Unitless": a drawing with no unit is worth noticing.
-const UNITLESS: egui::Color32 = egui::Color32::from_rgb(235, 170, 40);
+pub(crate) const UNITLESS: egui::Color32 = egui::Color32::from_rgb(235, 170, 40);
 
 /// The units the menu offers, by `INSUNITS` code: the others are in the
 /// UNITS dialog.
