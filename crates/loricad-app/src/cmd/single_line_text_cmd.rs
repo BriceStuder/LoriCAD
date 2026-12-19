@@ -5,6 +5,7 @@
 
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, PointOptions};
 use loricad_core::block::{DataField, TextHorizontal, TextVertical};
+use loricad_core::mtext::marker;
 use loricad_core::{Entity, Point, SingleLineText, TextAlignmentMode, TextStyleId};
 use loricad_ui::key;
 
@@ -253,9 +254,9 @@ pub fn draw_text(ed: &mut Editor) -> Result<(), Cancelled> {
     add_text(ed, &start, height, rotation, (contents, typed.fields))
 }
 
-/// -TEXT: the same text asked on the command line, in the order AutoCAD
-/// has used: start point, height, rotation, then the words.
-pub fn draw_text_line(ed: &mut Editor) -> Result<(), Cancelled> {
+/// -TEXT's placement: start point, height, then rotation, in the order
+/// AutoCAD has used.
+fn ask_line_placement(ed: &Editor) -> Result<(Start, f64, f64), Cancelled> {
     let start = ask_start(ed)?;
     let height = ask_height(ed, &start, true)?;
     let level = ed.read(|doc| doc.ccs().angle)?;
@@ -268,12 +269,28 @@ pub fn draw_text_line(ed: &mut Editor) -> Result<(), Cancelled> {
                 .base(start.at),
         )?
     };
+    Ok((start, height, rotation))
+}
+
+/// -TEXT: the same text asked on the command line: the placement, then the
+/// words.
+pub fn draw_text_line(ed: &mut Editor) -> Result<(), Cancelled> {
+    let (start, height, rotation) = ask_line_placement(ed)?;
     let contents = match ed.ask_string(Options::<String>::new(key!("Enter text")))? {
         Answer::Value(text) => text,
         Answer::Enter => return Ok(()),
         Answer::Keyword(_) => return Err(Cancelled),
     };
     add_text(ed, &start, height, rotation, (contents, Vec::new()))
+}
+
+/// -FIELD's Text option: a new single-line text, placed as -TEXT places one,
+/// whose only words are `field` (evaluated now). One undo step.
+pub(crate) fn place_field_text(ed: &mut Editor, field: DataField) -> Result<(), Cancelled> {
+    let (start, height, rotation) = ask_line_placement(ed)?;
+    let context = crate::field_cmd::field_context(ed);
+    let field = ed.read(move |doc| field.evaluated(doc, &context))?;
+    add_text(ed, &start, height, rotation, (marker(0), vec![field]))
 }
 
 #[cfg(test)]
