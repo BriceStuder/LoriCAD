@@ -20,6 +20,7 @@ mod home_keyboard;
 mod home_layout;
 mod idle_at_prompt;
 mod layer_naming;
+mod layout_double_click;
 mod line_middle;
 mod linetypes;
 mod mleader_styles;
@@ -168,12 +169,8 @@ fn coordinate_expression_and_tab_lock_survive_cursor_motion() {
         app.state.docs[0].view.last_point(),
         Some(Point::new(100.0, 200.0))
     );
-    frame(
-        &mut app,
-        &ctx,
-        vec![Event::PointerMoved(Pos2::new(450.0, 300.0))],
-        0.05,
-    );
+    let moved = vec![Event::PointerMoved(Pos2::new(450.0, 300.0))];
+    frame(&mut app, &ctx, moved, 0.05);
     frame(&mut app, &ctx, vec![Event::Text("10".into())], 0.06);
     for n in 0..30 {
         frame(
