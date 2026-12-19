@@ -138,6 +138,9 @@ fn row(
     let mut caret = edited.caret;
     if edit.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) && i + 1 < count {
         // On to the next value.
+        // The Enter is spent here: left in the frame, the next row's box (drawn
+        // after this one, and focused now) would take it as its own and let go.
+        ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
         ui.memory_mut(|m| m.request_focus(base.with(i + 1)));
         draft.selected = i + 1;
         draft.caret = None;
