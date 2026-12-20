@@ -1,7 +1,7 @@
 //! Undoable changes to the image-definition table and the raster display
 //! settings.
 
-use loricad_core::{Document, RasterImageDef, RasterSettings};
+use loricad_core::{Document, PathMove, RasterImageDef, RasterSettings};
 
 use crate::{Action, Changes};
 
@@ -41,6 +41,12 @@ impl Action for SetRasterDefinitions {
 
     fn changes(&self) -> Changes {
         Changes::rasters()
+    }
+
+    fn move_reference_paths(&mut self, moved: &PathMove) {
+        for def in &mut self.defs {
+            def.move_path(moved);
+        }
     }
 }
 

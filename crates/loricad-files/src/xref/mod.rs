@@ -6,12 +6,14 @@
 //! core values.
 
 mod error;
+mod moved;
 mod path;
 mod plan;
 mod remap;
 mod source;
 
 pub use error::{XrefLoadError, XrefPlanError};
+pub use moved::MovedHost;
 pub use path::{classify, format_saved_path, resolve, stamp, XrefPathError};
 pub use plan::plan_xref;
 pub use source::{read_source, XrefLimits, XrefSource};

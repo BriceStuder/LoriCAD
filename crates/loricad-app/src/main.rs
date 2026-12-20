@@ -211,6 +211,7 @@ mod raster_manage;
 mod recent;
 mod recovery;
 mod rect_memory;
+mod reference_paths;
 mod renderer;
 mod renderer_settings;
 mod reveal;

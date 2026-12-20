@@ -180,6 +180,7 @@ mod point_style;
 mod polyline_curves;
 mod queries;
 mod rasters;
+mod reference_paths;
 mod settings;
 mod spatial;
 #[cfg(test)]
@@ -200,6 +201,7 @@ mod xref_validate;
 mod xrefs;
 
 pub use object::Object;
+pub use reference_paths::PathMove;
 pub use spatial::SpatialStats;
 pub use transplant::{
     Absorbed, BlockClash, BlockNameClash, BringError, Brought, LibraryPlacement, Placed, Placement,
