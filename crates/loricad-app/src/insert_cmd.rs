@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, PointOptions};
 use loricad_core::block::AttributeReference;
-use loricad_core::{BlockDef, Entity, Insert, InsertUnits, Point};
+use loricad_core::{BlockDef, Entity, Insert, Point};
 use loricad_ui::key;
 
 use crate::attribute_prompt::ask_values;
@@ -119,7 +119,8 @@ pub(crate) fn choose_block(ed: &Editor) -> Result<Option<Arc<BlockDef>>, Cancell
 /// insertion point, and the block is placed at full size and unturned.
 /// Scale and Rotate at the point prompt change that first, so the preview
 /// shows them. A block in other units than the drawing's (their `INSUNITS`)
-/// is scaled by the ratio, on top of the scale chosen. One undo step.
+/// is scaled by the ratio, on top of the scale chosen (a layout's unit can be
+/// the millimetre instead: `space_unit.rs`). One undo step.
 pub fn insert_block(ed: &mut Editor) -> Result<(), Cancelled> {
     let Some(block) = choose_block(ed)? else {
         return Ok(());
@@ -155,8 +156,7 @@ impl crate::state::AppState {
 /// The rest of INSERT, once the block is known: where, at what scale and
 /// turn, its attribute values, and the reference.
 fn place_block(ed: &mut Editor, block: Arc<BlockDef>) -> Result<(), Cancelled> {
-    let from = block.unit;
-    let units = ed.read(move |doc| InsertUnits::ratio(from, doc.units().insert))?;
+    let units = crate::space_unit::block_ratio(ed, &block)?;
     let mut scale = (1.0, 1.0);
     // Level with the coordinate system's X axis unless turned.
     let mut rotation = ed.read(|doc| doc.ccs().angle)?;
@@ -200,6 +200,7 @@ mod tests {
     use super::*;
     use crate::block_cmd::define_block;
     use crate::state::AppState;
+    use loricad_core::InsertUnits;
 
     fn p(x: f64, y: f64) -> Point {
         Point::new(x, y)

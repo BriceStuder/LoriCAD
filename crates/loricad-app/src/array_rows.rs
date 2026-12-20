@@ -74,7 +74,7 @@ fn rows(ui: &mut Ui, theme: &Theme, state: &AppState) -> Option<ArrayTabEdit> {
             PropValue::Distance(d) => text_cell(ui, theme, cell, id, &plain(d))
                 .and_then(|text| distance(&text))
                 .map(PropValue::Distance),
-            PropValue::Angle(a) => text_cell(ui, theme, cell, id, &reading.show_turn(a))
+            PropValue::Angle(a) => text_cell(ui, theme, cell, id, &reading.show_extent(a))
                 .and_then(|text| reading.turn(&text))
                 .map(PropValue::Angle),
         };

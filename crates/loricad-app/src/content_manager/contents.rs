@@ -7,8 +7,9 @@ use loricad_content::library::BlockInfo;
 use loricad_ui::{icon_set, icons, Theme};
 
 use super::actions::Action;
-use super::block_menu::library_menu;
+use super::block_menu::block_interactions;
 use super::list::{empty_state, list_header, list_row, list_widths, shown_folder};
+use super::picks::opened;
 use super::snapshot::Snapshot;
 use super::tree::drop_target;
 use super::{Editing, Env, Place, Selected, View, Window};
@@ -145,6 +146,10 @@ impl Window {
             empty_state(ui, theme, snap.narrowed, text);
             return;
         }
+        let choice = self.block_choice(snap);
+        if let Some((lead, picks)) = choice.all(self.all_asked) {
+            actions.push(Action::Pick(lead.unwrap_or_default(), picks));
+        }
         match self.view {
             View::Grid => {
                 ui.horizontal_wrapped(|ui| {
@@ -157,7 +162,9 @@ impl Window {
                         }
                     }
                     for block in &snap.shown {
-                        self.block_tile(ui, theme, env, block, actions);
+                        let on = choice.has(&Selected::Block(block.id));
+                        let tile = self.block_tile(ui, theme, env, block, on);
+                        block_interactions(&tile, block, snap, &choice, actions);
                     }
                 });
             }
@@ -185,7 +192,9 @@ impl Window {
                     }
                 }
                 for block in &snap.shown {
-                    self.block_row(ui, theme, widths, block, actions);
+                    let on = choice.has(&Selected::Block(block.id));
+                    let row = block_row(ui, theme, widths, block, on);
+                    block_interactions(&row, block, snap, &choice, actions);
                 }
             }
         }
@@ -197,9 +206,8 @@ impl Window {
         theme: &Theme,
         env: &Env,
         block: &BlockInfo,
-        actions: &mut Vec<Action>,
-    ) {
-        let selected = self.selected == Selected::Block(block.id);
+        selected: bool,
+    ) -> egui::Response {
         let texture = self.thumbs.library_block(ui.ctx(), env, block.id);
         let picture = match &texture {
             Ok(Some(t)) => Picture::Texture(t),
@@ -211,52 +219,7 @@ impl Window {
         } else {
             block.name.clone()
         };
-        let response = tile(ui, theme, &label, selected, picture);
-        self.block_interactions(&response, block, actions);
-    }
-
-    fn block_row(
-        &mut self,
-        ui: &mut egui::Ui,
-        theme: &Theme,
-        widths: [f32; 2],
-        block: &BlockInfo,
-        actions: &mut Vec<Action>,
-    ) {
-        let selected = self.selected == Selected::Block(block.id);
-        let folder = shown_folder(&block.folder);
-        let icon = block.favourite.then_some(icons::CONTENT_FAVOURITE);
-        let tags = block.tags.join(", ");
-        let response = list_row(
-            ui,
-            theme,
-            widths,
-            selected,
-            [&block.name, &folder, &tags],
-            icon,
-        );
-        self.block_interactions(&response, block, actions);
-    }
-
-    /// Click to choose, double-click to insert, drag to a folder, right-click
-    /// for the menu.
-    fn block_interactions(
-        &self,
-        response: &egui::Response,
-        block: &BlockInfo,
-        actions: &mut Vec<Action>,
-    ) {
-        if response.clicked() {
-            actions.push(Action::Select(Selected::Block(block.id)));
-        }
-        if response.double_clicked() {
-            actions.push(Action::Insert(block.id));
-        }
-        if response.drag_started() {
-            response.dnd_set_drag_payload(block.id);
-        }
-        let (id, name, favourite) = (block.id, block.name.clone(), block.favourite);
-        response.context_menu(|ui| library_menu(ui, id, &name, favourite, actions));
+        tile(ui, theme, &label, selected, picture)
     }
 
     fn trash_items(
@@ -276,18 +239,37 @@ impl Window {
         ui.add_space(4.0);
         let widths = list_widths(ui);
         list_header(ui, theme, widths, [key!("Name"), key!("Deleted from"), ""]);
+        let choice = self.block_choice(snap);
+        if let Some((lead, picks)) = choice.all(self.all_asked) {
+            actions.push(Action::Pick(lead.unwrap_or_default(), picks));
+        }
         for item in &snap.trash {
-            let selected = self.selected == Selected::Trashed(item.id);
+            let this = Selected::Trashed(item.id);
             let from = shown_folder(&item.folder);
-            let response = list_row(ui, theme, widths, selected, [&item.name, &from, ""], None);
-            if response.clicked() {
-                actions.push(Action::Select(Selected::Trashed(item.id)));
+            let cells = [item.name.as_str(), &from, ""];
+            let response = list_row(ui, theme, widths, choice.has(&this), cells, None);
+            if let Some((lead, picks)) = choice.touched(&response, &this) {
+                actions.push(Action::Pick(lead.unwrap_or_default(), picks));
             }
-            if response.double_clicked() {
-                actions.push(Action::Restore(item.id));
+            if opened(&response) {
+                actions.push(Action::Restore(vec![item.id]));
             }
         }
     }
+}
+
+fn block_row(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    widths: [f32; 2],
+    block: &BlockInfo,
+    selected: bool,
+) -> egui::Response {
+    let folder = shown_folder(&block.folder);
+    let icon = block.favourite.then_some(icons::CONTENT_FAVOURITE);
+    let tags = block.tags.join(", ");
+    let cells = [block.name.as_str(), &folder, &tags];
+    list_row(ui, theme, widths, selected, cells, icon)
 }
 
 /// What a tile shows above its name.

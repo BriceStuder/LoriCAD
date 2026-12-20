@@ -1,0 +1,175 @@
+//! The model tab drawn by the GPU (see `gpu/`): the scene's lines through a
+//! paint callback at this frame's camera, what the GPU does not draw yet
+//! painted live over them, then the highlights of the selection, as the
+//! tiles have them. Until the first scene is built the tiles draw.
+
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+
+use egui::Painter;
+use loricad_core::Bounds;
+
+use super::entity_paint::Highlights;
+use super::*;
+use crate::gpu::{scene, Built, Draw, Gpu, Renderer, ViewUniform};
+use crate::layer_cache::Slot;
+
+/// The widest a line is drawn on either side, in points, so a chunk just off
+/// the screen whose lines reach onto it is still drawn.
+const REACH_POINTS: f64 = 16.0;
+
+/// The width of a plain line in points (`entity_paint::PLAIN_LINE_PX`).
+const PLAIN_POINTS: f32 = 1.5;
+
+/// The view's choice of renderer and what it keeps on the GPU.
+#[derive(Default)]
+pub(super) struct GpuView {
+    gpu: Option<Gpu>,
+    renderer: Renderer,
+    built: RefCell<Built>,
+}
+
+impl View {
+    /// The graphics the window is drawn with (none: the tiles always draw)
+    /// and the user's choice of renderer.
+    pub fn set_gpu(&mut self, gpu: Option<Gpu>, renderer: Renderer) {
+        if !renderer.uses_gpu(gpu.as_ref()) {
+            self.gpu.built.get_mut().clear();
+        }
+        self.gpu.gpu = gpu;
+        self.gpu.renderer = renderer;
+    }
+
+    /// Whether the GPU draws the model tab now: chosen, and its scene built.
+    /// A zoom then shows at once and nothing waits for tiles.
+    pub(super) fn gpu_draws(&self) -> bool {
+        let chosen = self.gpu.renderer.uses_gpu(self.gpu.gpu.as_ref());
+        chosen && self.space == Space::Model && self.gpu.built.borrow().shown().is_some()
+    }
+
+    /// The model space's lines drawn by the GPU, with the highlights; false,
+    /// drawing nothing, when the tiles should draw them (not chosen, or no
+    /// scene built yet).
+    pub(super) fn paint_model_gpu(
+        &self,
+        (painter, rect, style, document): (&Painter, Rect, &CanvasStyle, &Document),
+        frozen: &[LayerId],
+        selection: &BTreeSet<EntityId>,
+        hover: Option<EntityId>,
+    ) -> bool {
+        let gpu = self.gpu.gpu.as_ref();
+        let (Some(gpu), Some(token)) = (gpu, self.document_token) else {
+            return false;
+        };
+        if !self.gpu.renderer.uses_gpu(Some(gpu)) {
+            return false;
+        }
+        let mut built = self.gpu.built.borrow_mut();
+        let key = (token, frozen.to_vec());
+        let shared = self.shared_document.upgrade();
+        built.update(gpu, painter.ctx(), key, document, shared);
+        if built.shown().is_none() {
+            return false;
+        }
+        self.tile_stores.borrow_mut().forget_slot(Slot::Model);
+        let (pipeline, binding) = built.pipeline(gpu);
+        let Some(shown) = built.shown() else {
+            return false;
+        };
+        let reach = REACH_POINTS / self.camera.zoom;
+        let visible = grown(self.camera.visible_world(rect), reach);
+        if let Some(segments) = &shown.segments {
+            let runs = scene::visible(&shown.scene.chunks, &visible);
+            if !runs.is_empty() {
+                let view = self.uniform(painter, rect, style, shown.scene.origin);
+                let view = ViewUniform {
+                    linear_target: u32::from(pipeline.linear_target()),
+                    ..view
+                };
+                let segments = std::sync::Arc::clone(segments);
+                let draw = Draw {
+                    pipeline,
+                    binding,
+                    segments,
+                    view,
+                    runs,
+                };
+                painter.add(egui_wgpu::Callback::new_paint_callback(rect, draw));
+            }
+        }
+        let none = BTreeSet::new();
+        for live in shown
+            .scene
+            .live
+            .iter()
+            .filter(|l| l.bounds.intersects(&visible))
+        {
+            let Some(object) = document.object(live.id) else {
+                continue;
+            };
+            match &live.pieces {
+                None => {
+                    self.paint_object(painter, rect, style, document, object, frozen, &none, None)
+                }
+                Some(only) => {
+                    let kept = self
+                        .insert_pieces
+                        .borrow_mut()
+                        .of(Some(token), document, object);
+                    if let Some(pieces) = kept {
+                        let pieces = (live.id, pieces.as_slice());
+                        self.paint_insert_pieces(
+                            painter,
+                            rect,
+                            style,
+                            document,
+                            pieces,
+                            frozen,
+                            Some(only),
+                        );
+                    }
+                }
+            }
+        }
+        let args = (painter, rect, style, document);
+        self.paint_highlights(args, None, frozen, selection, hover, Highlights::All);
+        true
+    }
+
+    /// What the shader is told: the camera, the canvas and the colours.
+    fn uniform(
+        &self,
+        painter: &Painter,
+        rect: Rect,
+        style: &CanvasStyle,
+        origin: Point,
+    ) -> ViewUniform {
+        let ppp = painter.ctx().pixels_per_point();
+        let (cx, lx) = scene::split(self.camera.center.x - origin.x);
+        let (cy, ly) = scene::split(self.camera.center.y - origin.y);
+        let turn = match self.camera.twist {
+            0.0 => [1.0, 0.0],
+            t => [t.cos() as f32, t.sin() as f32],
+        };
+        let fg = style.entity.to_array().map(|c| f32::from(c) / 255.0);
+        ViewUniform {
+            center_hi: [cx, cy],
+            center_lo: [lx, ly],
+            viewport: [rect.width() * ppp, rect.height() * ppp],
+            zoom: (self.camera.zoom * f64::from(ppp)) as f32,
+            zoom_points: self.camera.zoom as f32,
+            turn,
+            ppp,
+            plain: if self.lineweights { 0.0 } else { PLAIN_POINTS },
+            foreground: fg,
+            ..Default::default()
+        }
+    }
+}
+
+fn grown(b: Bounds, by: f64) -> Bounds {
+    Bounds {
+        min: Point::new(b.min.x - by, b.min.y - by),
+        max: Point::new(b.max.x + by, b.max.y + by),
+    }
+}

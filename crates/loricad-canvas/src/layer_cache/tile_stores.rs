@@ -65,10 +65,23 @@ impl TileStores {
         self.stores.get_mut(&place).map(|(s, _)| s)
     }
 
+    /// Let go of every store of `slot` (the GPU draws it now).
+    pub fn forget_slot(&mut self, slot: Slot) {
+        self.stores.retain(|p, _| p.slot != slot);
+    }
+
     /// Let go of the highlight tiles of `slot`: nothing large is selected.
     pub fn forget_selected(&mut self, slot: Slot) {
         self.stores
             .retain(|p, _| p.slot != slot || p.selected.is_none());
+    }
+
+    /// The stores of `slot`: its lines and a large selection's highlight.
+    pub fn in_slot(&self, slot: Slot) -> impl Iterator<Item = &TileStore> {
+        self.stores
+            .iter()
+            .filter(move |(p, _)| p.slot == slot)
+            .map(|(_, (s, _))| s)
     }
 
     pub fn clear(&mut self) {

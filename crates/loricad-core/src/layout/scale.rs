@@ -5,7 +5,7 @@
 //! is the sheet's [`Layout::real_size`]: the `scale` of a 1:1 viewport.
 
 use super::{format_scale, parse_scale, tidy_scale, Layout, Viewport};
-use crate::{Document, InsertUnits, LayoutId, PaperUnits, PlotScale, StandardScale};
+use crate::{Document, InsertUnits, LayoutId};
 
 impl Layout {
     /// The [`Viewport::scale`] that shows a model in `units` at its real size
@@ -13,24 +13,10 @@ impl Layout {
     /// sheet's own (a unit is a millimetre of paper).
     pub fn real_size(&self, units: InsertUnits) -> f64 {
         // The paper is in millimetres, but for AutoCAD's layouts in inches.
-        let paper_mm = if self.plot.paper_units == PaperUnits::Inches {
-            25.4
-        } else {
-            1.0
-        };
+        let paper_mm = self.plot.paper_unit_mm();
         let model_mm = units.metres().map_or(paper_mm, |m| m * 1000.0);
         // A sheet drawn to be plotted at another scale than 1:1.
-        let plotted = match self.plot.scale {
-            PlotScale::Standard {
-                kind: StandardScale::Fit,
-                ..
-            } => 1.0,
-            PlotScale::Standard { value, .. } => value,
-            PlotScale::Custom {
-                paper_units,
-                drawing_units,
-            } => paper_units / drawing_units,
-        };
+        let plotted = self.plot.scale.ratio().unwrap_or(1.0);
         let size = model_mm / (paper_mm * plotted);
         if size.is_finite() && size > 0.0 {
             size
@@ -112,7 +98,7 @@ impl Viewport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Bounds, PlotSettings, Point};
+    use crate::{Bounds, PaperUnits, PlotScale, PlotSettings, Point, StandardScale};
 
     fn layout() -> Layout {
         Layout {

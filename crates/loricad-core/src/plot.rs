@@ -193,7 +193,7 @@ fn add_paper(
             sheet,
             document,
             &object,
-            TOLERANCE_MM,
+            TOLERANCE_MM / layout.plot.paper_unit_mm(),
             (&same, &frame, &window),
         )?;
     }

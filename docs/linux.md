@@ -72,7 +72,7 @@ Be careful how far to trust a green tick. These runs use a virtual display with 
 
 **It does not start, or starts and closes at once.** Run it from a terminal and read the last line.
 
-- `NoGlutinConfigs` or "no matching configuration": the graphics setup offers no OpenGL configuration the program could use. LoriCAD asks for smooth (multisampled) edges first and settles for plain ones, so this now only appears when there is no usable OpenGL at all. Install the Mesa packages above; for a quick test try `LIBGL_ALWAYS_SOFTWARE=1 loricad`.
+- A wgpu error (no adapter, no device, no surface): the graphics setup offers neither Vulkan nor OpenGL that the program could use. LoriCAD asks for smooth (multisampled) edges first and then tries any backend with plain ones, so this only appears when there is no usable Vulkan or OpenGL at all. Install the Mesa packages above; for a quick test try `WGPU_BACKEND=gl LIBGL_ALWAYS_SOFTWARE=1 loricad`. `WGPU_BACKEND=vulkan` or `gl` also chooses the backend when one of them misbehaves.
 - "error while loading shared libraries": install the packages in the table above.
 
 **Open or Save As does nothing.** The status bar says that no file dialog is available (and the command line keeps the longer explanation). Install `xdg-desktop-portal` and a backend for your desktop, or `zenity`. Until then you can drop a file on the window or give its name when you start the program: `loricad drawing.dxf`. Saving a drawing that has no file yet needs a dialog.

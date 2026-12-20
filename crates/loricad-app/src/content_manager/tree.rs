@@ -135,8 +135,8 @@ fn folder_node(
         });
 }
 
-/// A block dragged from the contents and dropped on a folder (in the tree or
-/// among the contents) moves there.
+/// Blocks dragged from the contents and dropped on a folder (in the tree or
+/// among the contents) move there.
 pub(super) fn drop_target(
     ui: &egui::Ui,
     theme: &Theme,
@@ -144,7 +144,7 @@ pub(super) fn drop_target(
     path: &str,
     actions: &mut Vec<Action>,
 ) {
-    if response.dnd_hover_payload::<BlockUuid>().is_some() {
+    if response.dnd_hover_payload::<Vec<BlockUuid>>().is_some() {
         ui.painter().rect_stroke(
             response.rect,
             3.0,
@@ -152,8 +152,8 @@ pub(super) fn drop_target(
             egui::StrokeKind::Inside,
         );
     }
-    if let Some(dropped) = response.dnd_release_payload::<BlockUuid>() {
-        actions.push(Action::Move(*dropped, path.to_owned()));
+    if let Some(dropped) = response.dnd_release_payload::<Vec<BlockUuid>>() {
+        actions.push(Action::Move(dropped.to_vec(), path.to_owned()));
     }
 }
 

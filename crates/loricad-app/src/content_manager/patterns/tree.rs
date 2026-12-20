@@ -12,9 +12,9 @@ use super::super::chrome;
 use super::super::Place;
 use super::{PatternAction, PatternEditing, PatternPlace, PatternSnap};
 
-/// What is dragged when a library pattern is: its id.
-#[derive(Clone, Copy, Debug)]
-pub struct DraggedPattern(pub i64);
+/// What is dragged when library patterns are: their ids.
+#[derive(Clone, Debug)]
+pub struct DraggedPatterns(pub Vec<i64>);
 
 pub fn show(
     ui: &mut egui::Ui,
@@ -123,8 +123,8 @@ fn folder_node(
         });
 }
 
-/// A pattern dragged from the contents and dropped on a folder (in the tree
-/// or among the contents) moves there.
+/// Patterns dragged from the contents and dropped on a folder (in the tree
+/// or among the contents) move there.
 pub(super) fn drop_target(
     ui: &egui::Ui,
     theme: &Theme,
@@ -132,7 +132,7 @@ pub(super) fn drop_target(
     path: &str,
     actions: &mut Vec<Action>,
 ) {
-    if response.dnd_hover_payload::<DraggedPattern>().is_some() {
+    if response.dnd_hover_payload::<DraggedPatterns>().is_some() {
         ui.painter().rect_stroke(
             response.rect,
             3.0,
@@ -140,9 +140,9 @@ pub(super) fn drop_target(
             egui::StrokeKind::Inside,
         );
     }
-    if let Some(dropped) = response.dnd_release_payload::<DraggedPattern>() {
+    if let Some(dropped) = response.dnd_release_payload::<DraggedPatterns>() {
         actions.push(Action::Pattern(PatternAction::Move(
-            dropped.0,
+            dropped.0.clone(),
             path.to_owned(),
         )));
     }

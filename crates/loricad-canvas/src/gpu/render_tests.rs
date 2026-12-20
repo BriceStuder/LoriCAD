@@ -1,0 +1,188 @@
+//! The shader run for real, offscreen, where the machine has graphics (CI's
+//! Linux containers have software Vulkan or OpenGL, Windows has WARP): lines
+//! land where the camera puts them, turn with the view, and the tiniest
+//! objects are left out. Without an adapter a test says so and passes.
+
+use egui_wgpu::wgpu;
+
+use super::*;
+use crate::gpu::scene::Seg;
+
+const SIDE: u32 = 64;
+
+/// A device, or none on a machine without graphics.
+fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
+    // Never Vulkan and OpenGL together: that crashes some Windows drivers
+    // (see `loricad-app/src/renderer.rs`).
+    let fallback = match cfg!(target_os = "windows") {
+        true => wgpu::Backends::DX12,
+        false => wgpu::Backends::PRIMARY | wgpu::Backends::GL,
+    };
+    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+    desc.backends = wgpu::Backends::from_env().unwrap_or(fallback);
+    let instance = wgpu::Instance::new(desc);
+    let options = wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::LowPower,
+        ..Default::default()
+    };
+    let adapter = pollster::block_on(instance.request_adapter(&options)).ok()?;
+    pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()
+}
+
+/// A plain red segment from `a` to `b` (drawing units about the origin).
+fn seg(a: [f32; 2], b: [f32; 2], size: f32, pick: f32) -> Seg {
+    Seg {
+        hi: a,
+        lo: [0.0; 2],
+        d: [b[0] - a[0], b[1] - a[1]],
+        rgba: [255, 0, 0, 255],
+        weight: 1.5,
+        size,
+        pick,
+    }
+}
+
+/// The view of a 64-pixel canvas showing 256 units across, turned by `twist`.
+fn view(twist: f32) -> ViewUniform {
+    ViewUniform {
+        viewport: [SIDE as f32; 2],
+        zoom: 0.25,
+        zoom_points: 0.25,
+        turn: [twist.cos(), twist.sin()],
+        ppp: 1.0,
+        plain: 1.5,
+        foreground: [1.0; 4],
+        ..Default::default()
+    }
+}
+
+/// The red channel of each pixel after drawing `segs` through `uniform`,
+/// row by row from the top; none without graphics.
+fn draw(segs: &[Seg], uniform: ViewUniform) -> Option<Vec<u8>> {
+    let Some((device, queue)) = device() else {
+        eprintln!("no graphics adapter here: the GPU drawing is not tried");
+        return None;
+    };
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let pipeline = Pipeline::new(&device, format, 1);
+    let binding = pipeline.view_binding(&device);
+    queue.write_buffer(&binding.buffer, 0, bytemuck::bytes_of(&uniform));
+    let segments = upload(&device, segs)?;
+    let target = device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d {
+            width: SIDE,
+            height: SIDE,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let read = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: u64::from(SIDE * SIDE * 4),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let texture_view = target.create_view(&Default::default());
+    let mut encoder = device.create_command_encoder(&Default::default());
+    {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &texture_view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(&pipeline.pipeline);
+        pass.set_bind_group(0, &binding.group, &[]);
+        pass.set_vertex_buffer(0, segments.slice(..));
+        pass.draw(0..4, 0..segs.len() as u32);
+    }
+    encoder.copy_texture_to_buffer(
+        target.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &read,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(SIDE * 4),
+                rows_per_image: None,
+            },
+        },
+        target.size(),
+    );
+    queue.submit([encoder.finish()]);
+    read.map_async(wgpu::MapMode::Read, .., |_| {});
+    device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
+    let bytes = read.get_mapped_range(..).ok()?;
+    Some(bytes.chunks(4).map(|px| px[0]).collect())
+}
+
+fn at(red: &[u8], x: u32, y: u32) -> u8 {
+    red[(y * SIDE + x) as usize]
+}
+
+/// The brightest of the two pixels either side of the middle.
+fn middle(red: &[u8], along: u32, across_x: bool) -> u8 {
+    let (a, b) = match across_x {
+        true => (at(red, 31, along), at(red, 32, along)),
+        false => (at(red, along, 31), at(red, along, 32)),
+    };
+    a.max(b)
+}
+
+#[test]
+fn a_line_lands_where_the_camera_puts_it() {
+    // Along the X axis through the middle of the view.
+    let Some(red) = draw(&[seg([-100.0, 0.0], [100.0, 0.0], 200.0, 0.0)], view(0.0)) else {
+        return;
+    };
+    let lit = middle(&red, 10, false);
+    assert!(lit > 170, "lit on the middle row: {lit}");
+    assert_eq!(at(&red, 10, 5), 0, "dark well above it");
+    assert_eq!(at(&red, 10, 58), 0, "dark well below it");
+}
+
+#[test]
+fn a_turned_view_turns_the_line() {
+    let quarter = std::f32::consts::FRAC_PI_2;
+    let Some(red) = draw(
+        &[seg([-100.0, 0.0], [100.0, 0.0], 200.0, 0.0)],
+        view(quarter),
+    ) else {
+        return;
+    };
+    let lit = middle(&red, 10, true);
+    assert!(lit > 170, "lit down the middle column: {lit}");
+    assert_eq!(
+        at(&red, 10, 31).max(at(&red, 10, 32)),
+        0,
+        "the middle row away from it is dark"
+    );
+}
+
+#[test]
+fn the_tiniest_objects_are_thinned_as_the_tiles_thin_them() {
+    // 0.4 units at 0.25 points a unit is 0.1 points: drawn only when its
+    // pick is under 0.2 (see `insert_paint::strength`).
+    let kept = seg([-100.0, 0.0], [100.0, 0.0], 0.4, 0.1);
+    let left = seg([-100.0, 0.0], [100.0, 0.0], 0.4, 0.9);
+    let (Some(with), Some(without)) = (draw(&[kept], view(0.0)), draw(&[left], view(0.0))) else {
+        return;
+    };
+    let faint = middle(&with, 10, false);
+    assert!(
+        faint > 0 && faint < 150,
+        "a picked one shows, faint: {faint}"
+    );
+    assert_eq!(middle(&without, 10, false), 0, "the others are left out");
+}

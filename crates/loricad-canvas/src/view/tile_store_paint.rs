@@ -91,11 +91,15 @@ impl View {
         let mut stores = self.tile_stores.borrow_mut();
         self.take_tiles(&mut stores);
         let store = stores.get(place, ctx.cumulative_pass_nr());
-        store.sync(key, &self.camera, rect, scale);
+        // While a zoom waits for its picture, the tiles are made for the
+        // camera it waits for and the picture shown stays as it is.
+        let (camera, holding) = (self.tile_camera(place.slot), self.holding(place.slot));
+        store.holding = holding;
+        store.sync(key, &camera, rect, scale);
         self.judge_edits(store, token, document, scale);
         // Only what the painter shows: a viewport shows part of the canvas.
         let shown = rect.intersect(painter.clip_rect());
-        let wanted = store.wanted(&self.camera, rect, shown);
+        let wanted = store.wanted(&camera, rect, shown);
         let missing: Vec<Coord> = wanted
             .visible
             .iter()
@@ -189,7 +193,11 @@ impl View {
                 (painter, style, document, space, frozen),
             );
         }
-        if self.draw_tiles(painter, rect, store, &wanted.visible) {
+        let from_before = match holding {
+            true => self.draw_held(painter, rect, store),
+            false => self.draw_tiles(painter, rect, store, &wanted.visible),
+        };
+        if from_before {
             store.moved += 1;
         }
         let keep: Vec<Coord> = wanted
@@ -256,7 +264,7 @@ impl View {
 
     /// Keep the tiles the threads made; one that needs the screen's fonts is
     /// made here from now on.
-    fn take_tiles(&self, stores: &mut TileStores) {
+    pub(super) fn take_tiles(&self, stores: &mut TileStores) {
         let done = self
             .tile_pool
             .borrow()

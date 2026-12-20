@@ -194,6 +194,8 @@ pub mod table_styles;
 mod text_styles;
 mod transplant;
 #[cfg(test)]
+mod without_objects_tests;
+#[cfg(test)]
 mod xref_tests;
 mod xref_validate;
 mod xrefs;

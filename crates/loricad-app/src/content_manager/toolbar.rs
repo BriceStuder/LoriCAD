@@ -20,7 +20,7 @@ impl Window {
         &mut self,
         ui: &mut egui::Ui,
         theme: &Theme,
-        units: &[loricad_core::InsertUnits],
+        snap: &Snapshot,
         shelves: Option<&Shelves>,
         actions: &mut Vec<Action>,
     ) {
@@ -74,7 +74,7 @@ impl Window {
                 loricad_ui::widgets::text_field(ui, theme, &mut self.search, &hint);
             });
             if kind.is_none() {
-                self.filter.menu(ui, theme, units);
+                self.filter.menu(ui, theme, &snap.units);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some(bar) = &kind {
@@ -94,7 +94,11 @@ impl Window {
                         ))
                         .clicked()
                 {
-                    actions.push(Action::AddObjects);
+                    // The drawing's blocks chosen here, else LIBADD.
+                    actions.push(match self.drawing_blocks_chosen(snap) {
+                        names if names.is_empty() => Action::AddObjects,
+                        names => Action::AddAllFromDrawing(names),
+                    });
                 }
                 if kind.as_ref().is_some_and(|bar| !bar.pictures) {
                     return;
@@ -128,7 +132,7 @@ impl Window {
             {
                 return;
             }
-            if let Some(name) = self.taken.clone() {
+            if let Some(name) = self.taken.first().cloned() {
                 ui.label(t!("The library already has \"%{name}\":", name = name));
                 if ui.button(t!("Keep both")).clicked() {
                     actions.push(Action::AddFromDrawing(

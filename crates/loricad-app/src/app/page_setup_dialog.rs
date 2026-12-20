@@ -29,6 +29,7 @@ impl LoriCADApp {
         let error_id = egui::Id::unique("page_setup_error");
         let error: Option<String> = ctx.data(|d| d.get_temp(error_id));
         let placed = placed_of(ctx, self.state.session().document(), &draft);
+        let in_mm = self.state.settings.layouts_in_mm;
         widgets::dialog(
             ctx,
             theme,
@@ -51,7 +52,7 @@ impl LoriCADApp {
                     let column = ((ui.available_width() - gaps) / 3.0).floor();
                     ui.vertical(|ui| {
                         ui.set_width(column);
-                        left_column(ui, theme, &mut draft, placed);
+                        left_column(ui, theme, &mut draft, placed, in_mm);
                     });
                     ui.vertical(|ui| {
                         ui.set_width(column);
@@ -165,7 +166,7 @@ fn preview_column(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &PageDraf
         painter.text(
             egui::pos2(canvas.center().x, paper.max.y + 10.0),
             egui::Align2::CENTER_TOP,
-            format!("{width:.0} × {height:.0} mm"),
+            boxes::PaperUnit::of(&draft.plot).size_text(width, height),
             egui::FontId::proportional(12.0),
             ui.visuals().text_color(),
         );

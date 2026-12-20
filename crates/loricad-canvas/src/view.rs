@@ -25,13 +25,14 @@ mod crosshair;
 mod dash_paint;
 mod dynamic_overlay;
 use constants::{BOX_MIN_PX, GRID_MAJOR_EVERY, GRID_MIN_PX, HIGHLIGHT_WIDTH, WHEEL_ZOOM_RATE};
-mod entity_paint;
+pub(crate) mod entity_paint;
+mod gpu_paint;
 mod group_paint;
 mod hatch_paint;
 mod infinite_paint;
 #[cfg(test)]
 mod input_tests;
-mod insert_paint;
+pub(crate) mod insert_paint;
 mod insert_pieces;
 mod layer_paint;
 mod layout;
@@ -68,6 +69,7 @@ mod twist;
 mod wheel;
 mod xref_paint;
 mod zoom_ahead;
+mod zoom_hold;
 pub use text_mask::paint_mask;
 pub use text_paint::paint_text;
 mod reference_context;
@@ -79,10 +81,8 @@ pub use layout::Space;
 pub use raster_paint::{ImageKey, ImageSlot, ImageSlots};
 pub use select_gesture::{PickMode, SelectionOptions};
 use types::Request;
-pub use types::{
-    CanvasOutput, CanvasStyle, Click, Crosshair, Ghost, GhostStyle, GridSettings, PointPrompt,
-    PointerSizes, RegionSelect, SchemaHandle,
-};
+pub use types::{CanvasOutput, CanvasStyle, Click, Crosshair, Ghost, GhostStyle, GridSettings};
+pub use types::{PointPrompt, PointerSizes, RegionSelect, SchemaHandle};
 
 /// Per-drawing view state.
 #[derive(Default)]
@@ -138,10 +138,9 @@ pub struct View {
     snap_acquire: acquire::Acquire,
     /// Grips picked with Shift, waiting for one of them to be pressed.
     warm: Vec<GripHit>,
-    /// A grip was pressed, or a prompt's point placed, and the button is
-    /// still down: its release is not a click on the drawing, and moving is
-    /// not a box selection. A command that ends on that press has stopped
-    /// prompting by the release, which would otherwise select what is there.
+    /// A grip was pressed, or a prompt's point placed, and the button is still
+    /// down: its release is not a click and moving is not a box selection (a
+    /// command ended by that press would otherwise select what is there).
     press_taken: bool,
     /// Last point given by a click or typed entry (origin of relative ones).
     last_point: Option<Point>,
@@ -166,11 +165,9 @@ pub struct View {
     insert_pieces: std::cell::RefCell<insert_pieces::InsertPieces>,
     pictures: raster_paint::Pictures,
     cache_config: CacheConfig,
-    /// What the drawing is now, as `Session::draw_token` says; none until the
-    /// app gives it, and then nothing is kept.
+    /// The drawing's `Session::draw_token`, as the app gives it; with none, nothing is kept.
     document_token: Option<(u64, u64)>,
-    /// The drawing, for making tiles on other threads (`tile_pool.rs`); weak,
-    /// so that an edit while no tile is being made copies nothing.
+    /// The drawing, weak (an edit copies nothing), for tiles and scenes made on threads.
     shared_document: std::sync::Weak<Document>,
     /// The lines of each place the drawing is painted as tiles (see
     /// `tile_store_paint.rs`), the threads that make them, and a `View` to
@@ -178,8 +175,7 @@ pub struct View {
     tile_stores: std::cell::RefCell<crate::layer_cache::TileStores>,
     tile_pool: std::cell::RefCell<Option<tile_pool::TilePool>>,
     tile_worker: std::cell::RefCell<Option<Box<View>>>,
-    /// What edits touched, up to the drawing `set_edits` last named; read by
-    /// each store of tiles when it next judges which are still right.
+    /// What edits touched, up to the drawing `set_edits` last named (for the tiles).
     edits: std::cell::RefCell<Option<tile_edits::Edits>>,
     /// While a tile is painted: the world box of the tile (and its overscan),
     /// which painting culls by in place of the canvas's.
@@ -187,9 +183,12 @@ pub struct View {
     /// The selection as the tile jobs hold it, with its hash.
     selected_set:
         std::cell::RefCell<Option<(u64, std::sync::Arc<std::collections::BTreeSet<EntityId>>)>>,
-    /// Where the pointer is and how far a wheel notch zooms, to make the next
-    /// zoom's tiles beforehand.
+    /// The wheel as known, to make the next zoom's tiles beforehand.
     zoom_guess: zoom_ahead::Guess,
+    /// A zoom waiting for its picture (see `zoom_hold.rs`).
+    zoom_hold: zoom_hold::Hold,
+    /// The renderer chosen and the GPU's scene of the model tab (`gpu_paint.rs`).
+    gpu: gpu_paint::GpuView,
 }
 
 impl View {
@@ -234,6 +233,7 @@ impl View {
         if !in_layout {
             self.wheel_zoom(ui, rect, response.hovered(), pointer);
         }
+        self.land_zoom(ui.ctx(), rect, document);
         self.note_view(ui.input(|i| i.time));
 
         let tolerance = self.sizes.pick / self.camera.zoom;

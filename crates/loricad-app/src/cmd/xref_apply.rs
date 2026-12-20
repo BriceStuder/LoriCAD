@@ -50,7 +50,8 @@ fn with_record(doc: &loricad_core::Document, record: &XrefDef) -> Vec<XrefDef> {
     xrefs
 }
 
-/// Attach: add the snapshot and one insert at `at`.
+/// Attach: add the snapshot and one insert at `at`, scaled from the source's
+/// unit to that of the space drawn in (`space_unit.rs`).
 pub(crate) fn attach(
     ed: &mut Editor,
     plan: XrefPlan,
@@ -58,7 +59,7 @@ pub(crate) fn attach(
     scale: (f64, f64),
     rotation: f64,
 ) -> Result<(), Cancelled> {
-    let unit = plan.unit_factor;
+    let unit = crate::space_unit::block_ratio(ed, &plan.root)?;
     ed.transaction("Attach external reference", move |tx| {
         tables(tx, &plan);
         let xrefs = with_record(tx.document(), &plan.xref);

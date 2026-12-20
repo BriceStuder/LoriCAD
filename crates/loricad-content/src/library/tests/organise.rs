@@ -183,3 +183,32 @@ fn favourites_and_recents_are_kept_in_order_and_capped() {
         Err(LibraryError::NotFound)
     );
 }
+
+#[test]
+fn several_blocks_are_changed_together_or_not_at_all() {
+    let (_dir, mut lib) = open();
+    let a = add(&mut lib, "a", 1.0);
+    let b = add(&mut lib, "b", 2.0);
+    add(&mut lib, "c", 3.0);
+    lib.move_blocks(&[a, b], "Piping").expect("moves");
+    assert_eq!(names(&lib.blocks_in("Piping")), ["a", "b"]);
+    assert_eq!(names(&lib.blocks_in("")), ["c"]);
+
+    let unknown = BlockUuid::new();
+    assert!(lib.move_blocks(&[a, unknown], "Other").is_err());
+    assert_eq!(names(&lib.blocks_in("Piping")), ["a", "b"]);
+    assert!(lib.delete_blocks(&[a, unknown], NOW).is_err());
+    assert_eq!(names(&lib.blocks()), ["c", "a", "b"]);
+
+    // One that is a favourite already keeps its place.
+    lib.set_favourite(b, true).expect("favourite");
+    lib.set_favourites(&[a, b], true).expect("favourites");
+    assert_eq!(names(&lib.favourites()), ["b", "a"]);
+
+    lib.delete_blocks(&[a, b], NOW).expect("deletes");
+    assert_eq!(names(&reopen(&lib).blocks()), ["c"]);
+    let items: Vec<u64> = lib.trash_items().iter().map(|t| t.id).collect();
+    let back = lib.restore_all(&items, NameTaken::Cancel, NOW);
+    assert_eq!(back.expect("restores").len(), 2);
+    assert_eq!(names(&lib.blocks_in("Piping")), ["a", "b"]);
+}

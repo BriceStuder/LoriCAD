@@ -7,7 +7,9 @@ use loricad_content::library::BlockInfo;
 use loricad_ui::Theme;
 
 use super::actions::{Action, Taken};
+use super::block_menu::{batch_action, is_favourite};
 use super::name_edit::{name_line, NameEdit};
+use super::picks::batch_details;
 use super::snapshot::{DrawingBlock, Snapshot};
 use super::unit_menu::{unit_text, unit_with_pencil};
 use super::{Editing, Env, Selected, Window};
@@ -72,6 +74,12 @@ impl Window {
         actions: &mut Vec<Action>,
     ) {
         ui.add_space(4.0);
+        let choice = self.block_choice(snap);
+        if choice.several() {
+            let asked = batch_details(ui, theme, choice.chosen(), |c| is_favourite(snap, c));
+            actions.extend(asked.map(batch_action));
+            return;
+        }
         match self.selected.clone() {
             Selected::Block(_) => match &snap.selected {
                 Some(block) => self.block_details(ui, theme, env, block, actions),
@@ -96,7 +104,7 @@ impl Window {
                     };
                     ui.label(t!("Deleted from %{from}. Kept for 30 days.", from = from));
                     if ui.button(t!("Restore")).clicked() {
-                        actions.push(Action::Restore(id));
+                        actions.push(Action::Restore(vec![id]));
                     }
                 }
             }
@@ -278,10 +286,10 @@ impl Window {
                 format!("\u{2606} {}", t!("Favourite"))
             };
             if ui.button(star).clicked() {
-                actions.push(Action::Favourite(block.id, !block.favourite));
+                actions.push(Action::Favourite(vec![block.id], !block.favourite));
             }
             if ui.button(t!("Delete")).clicked() {
-                actions.push(Action::Delete(block.id));
+                actions.push(Action::Delete(vec![block.id]));
             }
         });
     }

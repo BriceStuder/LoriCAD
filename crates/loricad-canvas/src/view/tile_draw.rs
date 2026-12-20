@@ -46,9 +46,12 @@ impl View {
         store: &mut TileStore,
         visible: &[Coord],
     ) -> bool {
-        let fade = if store
-            .current()
-            .is_some_and(|n| visible.iter().all(|c| n.entry(*c).is_some()))
+        // A zoom that waited for its picture has no old one to fade out.
+        let fades = self.cache_config.zoom == crate::layer_cache::ZoomShow::AtOnce;
+        let fade = if fades
+            && store
+                .current()
+                .is_some_and(|n| visible.iter().all(|c| n.entry(*c).is_some()))
         {
             store.fade()
         } else {

@@ -20,7 +20,7 @@ fn existing(ed: &Editor, name: &str) -> Result<Option<(loricad_core::BlockId, St
 
 pub fn define_block_dialog(ed: &mut Editor) -> Result<(), Cancelled> {
     let mut draft = BlockDraft::new(ed.pickset());
-    draft.unit = ed.read(|doc| doc.units().insert)?;
+    draft.unit = crate::space_unit::current(ed)?;
     let found = loop {
         let (button, d) = ed.ask_block_dialog(draft)?;
         draft = d;

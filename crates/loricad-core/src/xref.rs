@@ -219,8 +219,6 @@ pub struct XrefPlan {
     pub text_styles: Option<TextStylePlan>,
     /// Full replacement linetype table, when the source needed linetypes.
     pub linetypes: Option<LinetypeTable>,
-    /// Source unit / host unit, for the Attach dialog's factor.
-    pub unit_factor: f64,
 }
 
 /// What a load adds to the text-style table, which is replaced as a whole.

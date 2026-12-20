@@ -29,6 +29,10 @@ impl LoriCADApp {
             self.state.pointer.context_menu = None;
             return;
         }
+        // Ctrl+A chooses the Content Manager's items when it was clicked last.
+        if !only_erase && self.state.command_dialogs.content.take_select_all(ctx) {
+            return;
+        }
         let clipboard = (!only_erase)
             .then(|| crate::clipboard::shortcut(ctx))
             .flatten();

@@ -50,6 +50,7 @@ impl PageDraft {
             name,
             width,
             height,
+            own_scale: space == PlotSpace::Model || !plot.is_plain_sheet(),
             plot,
             kept_scale: (1.0, 1.0),
         })
@@ -79,6 +80,9 @@ pub struct PageDraft {
     pub plot: PlotSettings,
     /// The custom scale (paper mm, drawing units) to come back to when Fit to paper is turned off.
     pub kept_scale: (f64, f64),
+    /// Its scale is shown even when layouts are always in mm: the Model tab's,
+    /// or a layout that was not plotted 1:1 in mm when the setup was opened.
+    pub own_scale: bool,
 }
 
 impl Doc {

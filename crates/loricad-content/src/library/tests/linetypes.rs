@@ -88,3 +88,33 @@ fn a_taken_name_is_kept_beside_and_folders_move_with_their_linetypes() {
     assert_eq!(lib.trash_of::<LinetypeDef>().len(), 3);
     assert_eq!(lib.recents_of::<LinetypeDef>(), ["dashed"]);
 }
+
+#[test]
+fn several_linetypes_are_changed_together_or_not_at_all() {
+    let (_dir, mut lib) = open();
+    add(&mut lib, NameTaken::KeepBoth);
+    let ids: Vec<i64> = lib.live::<LinetypeDef>().iter().map(|p| p.id).collect();
+    assert_eq!(ids.len(), 2, "FENCE and CENTER_2");
+    lib.move_all_shelved::<LinetypeDef>(&ids, "Outside")
+        .unwrap();
+    assert_eq!(lib.shelved_in::<LinetypeDef>("Outside").len(), 2);
+    let with_unknown = [ids[0], 9999];
+    assert!(lib
+        .move_all_shelved::<LinetypeDef>(&with_unknown, "")
+        .is_err());
+    assert!(lib
+        .delete_all_shelved::<LinetypeDef>(&with_unknown, NOW)
+        .is_err());
+    assert_eq!(lib.shelved_in::<LinetypeDef>("Outside").len(), 2);
+
+    let names = ["FENCE".to_owned(), "hidden2".to_owned()];
+    lib.set_shelved_favourites::<LinetypeDef>(&names, true)
+        .unwrap();
+    assert_eq!(lib.favourites_of::<LinetypeDef>(), ["fence", "hidden2"]);
+
+    lib.delete_all_shelved::<LinetypeDef>(&ids, NOW).unwrap();
+    assert!(lib.live::<LinetypeDef>().is_empty());
+    let names = lib.restore_all_shelved::<LinetypeDef>(&ids).unwrap();
+    assert_eq!(names.len(), 2);
+    assert_eq!(lib.shelved_in::<LinetypeDef>("Outside").len(), 2);
+}

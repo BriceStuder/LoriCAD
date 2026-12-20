@@ -41,6 +41,9 @@ impl AppState {
         let context = Context::default()
             .with(Arc::clone(self.defaults()))
             .with(Arc::new(self.group_selection.clone()))
+            .with(Arc::new(crate::space_unit::LayoutsInMm(
+                self.settings.layouts_in_mm,
+            )))
             .with(Arc::clone(&self.block_requests))
             .with(Arc::new(self.field_context()));
         let context = self.with_xref_context(context);

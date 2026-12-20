@@ -11,7 +11,7 @@ fn p(x: f64, y: f64) -> Point {
     Point::new(x, y)
 }
 
-fn submit_all(state: &mut AppState, answers: &[&str]) {
+pub(crate) fn submit_all(state: &mut AppState, answers: &[&str]) {
     for answer in answers {
         state.cmd_submit(answer);
         state.settle_command();

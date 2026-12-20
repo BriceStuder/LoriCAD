@@ -55,6 +55,11 @@ impl View {
         selection: &BTreeSet<EntityId>,
         hover: Option<EntityId>,
     ) {
+        let gpu_args = (painter, rect, style, document);
+        let model = slot == Slot::Model && space.is_none();
+        if model && self.paint_model_gpu(gpu_args, frozen, selection, hover) {
+            return;
+        }
         let cfg = self.cache_config;
         let wanted = cfg.wants(document.objects().len());
         let Some(token) = self.document_token.filter(|_| wanted) else {
