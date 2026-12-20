@@ -73,29 +73,39 @@ impl View {
         }
         self.tile_stores.borrow_mut().forget_slot(Slot::Model);
         let (pipeline, binding) = built.pipeline(gpu);
+        let reach = REACH_POINTS / self.camera.zoom;
+        let visible = grown(self.camera.visible_world(rect), reach);
+        let source = (document, self.shared_document.upgrade());
+        let finer = built.finer(gpu, painter.ctx(), source, self.camera.zoom, &visible);
         let Some(shown) = built.shown() else {
             return false;
         };
-        let reach = REACH_POINTS / self.camera.zoom;
-        let visible = grown(self.camera.visible_world(rect), reach);
+        let mut parts = Vec::new();
         if let Some(segments) = &shown.segments {
-            let runs = scene::visible(&shown.scene.chunks, &visible);
-            if !runs.is_empty() {
-                let view = self.uniform(painter, rect, style, shown.scene.origin);
-                let view = ViewUniform {
-                    linear_target: u32::from(pipeline.linear_target()),
-                    ..view
-                };
-                let segments = std::sync::Arc::clone(segments);
-                let draw = Draw {
-                    pipeline,
-                    binding,
-                    segments,
-                    view,
-                    runs,
-                };
-                painter.add(egui_wgpu::Callback::new_paint_callback(rect, draw));
+            let mut runs = scene::visible(&shown.scene.chunks, &visible);
+            if finer.is_none() {
+                runs.extend(scene::visible(&shown.scene.curve_chunks, &visible));
             }
+            parts.push((std::sync::Arc::clone(segments), runs));
+        }
+        if let Some(finer) = finer {
+            let all = std::iter::once(0..finer.count).collect();
+            parts.extend(finer.segments.map(|s| (s, all)));
+        }
+        parts.retain(|(_, runs)| !runs.is_empty());
+        if !parts.is_empty() {
+            let view = self.uniform(painter, rect, style, shown.scene.origin);
+            let view = ViewUniform {
+                linear_target: u32::from(pipeline.linear_target()),
+                ..view
+            };
+            let draw = Draw {
+                pipeline,
+                binding,
+                parts,
+                view,
+            };
+            painter.add(egui_wgpu::Callback::new_paint_callback(rect, draw));
         }
         let none = BTreeSet::new();
         for live in shown

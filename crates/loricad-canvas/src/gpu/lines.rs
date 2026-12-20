@@ -144,13 +144,13 @@ pub fn upload(device: &wgpu::Device, segs: &[Seg]) -> Option<wgpu::Buffer> {
     })
 }
 
-/// One frame's drawing of the lines of one view.
+/// One frame's drawing of the lines of one view: runs of segments from one
+/// buffer or more.
 pub struct Draw {
     pub pipeline: Arc<Pipeline>,
     pub binding: Arc<ViewBinding>,
-    pub segments: Arc<wgpu::Buffer>,
+    pub parts: Vec<(Arc<wgpu::Buffer>, Vec<Range<u32>>)>,
     pub view: ViewUniform,
-    pub runs: Vec<Range<u32>>,
 }
 
 impl CallbackTrait for Draw {
@@ -174,9 +174,11 @@ impl CallbackTrait for Draw {
     ) {
         pass.set_pipeline(&self.pipeline.pipeline);
         pass.set_bind_group(0, &self.binding.group, &[]);
-        pass.set_vertex_buffer(0, self.segments.slice(..));
-        for run in &self.runs {
-            pass.draw(0..4, run.clone());
+        for (segments, runs) in &self.parts {
+            pass.set_vertex_buffer(0, segments.slice(..));
+            for run in runs {
+                pass.draw(0..4, run.clone());
+            }
         }
     }
 }

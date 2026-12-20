@@ -7,8 +7,9 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use egui_wgpu::wgpu;
-use loricad_core::{Document, LayerId};
+use loricad_core::{Bounds, Document, LayerId};
 
+use super::detail::{Detail, Finer};
 use super::lines::{self, Pipeline, ViewBinding};
 use super::scene::{self, Scene};
 use super::Gpu;
@@ -24,6 +25,8 @@ pub(crate) type Key = ((u64, u64), Vec<LayerId>);
 pub(crate) struct Shown {
     pub scene: Scene,
     pub segments: Option<Arc<wgpu::Buffer>>,
+    /// Its curves flattened again for the zoom (`detail.rs`).
+    detail: Detail,
 }
 
 #[derive(Default)]
@@ -80,7 +83,30 @@ impl Built {
 
     fn show(&mut self, gpu: &Gpu, key: Key, scene: Scene) {
         let segments = lines::upload(&gpu.render.device, &scene.segs).map(Arc::new);
-        self.shown = Some((key, Shown { scene, segments }));
+        let detail = Detail::default();
+        self.shown = Some((
+            key,
+            Shown {
+                scene,
+                segments,
+                detail,
+            },
+        ));
+    }
+
+    /// The shown scene's curves flattened for a camera of `zoom` showing
+    /// `visible`, if they are to be drawn in place of the scene's own.
+    pub fn finer(
+        &mut self,
+        gpu: &Gpu,
+        ctx: &egui::Context,
+        (document, shared): (&Document, Option<Arc<Document>>),
+        zoom: f64,
+        visible: &Bounds,
+    ) -> Option<Finer> {
+        let (_, shown) = self.shown.as_mut()?;
+        let from = (&shown.scene, document, shared);
+        shown.detail.update(gpu, ctx, from, zoom, visible)
     }
 
     /// The scene drawn now, if one is built.
