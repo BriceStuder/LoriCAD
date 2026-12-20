@@ -2,7 +2,7 @@
 //! Lengths and angles are read in the drawing's units, and coordinates and
 //! direction angles in its custom coordinate system; a `*` after any `@` or
 //! `#` reads the point in world coordinates instead (`*10,20`, `@*5<0`).
-use loricad_core::units::{format_angle, format_point, parse_angle, parse_length_in};
+use loricad_core::units::{format_angle, format_point, format_turn, parse_angle, parse_length_in};
 use loricad_core::{Ccs, Document, Point, Units};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -60,6 +60,12 @@ impl Reading {
     /// An amount to turn by as it is shown.
     pub fn show_turn(&self, angle: f64) -> String {
         format_angle(&self.units, angle + self.units.from_display_angle(0.0))
+    }
+
+    /// An angle an array fills or steps by, as it is shown: a full turn
+    /// stays 360 and a clockwise one keeps its sign.
+    pub fn show_extent(&self, angle: f64) -> String {
+        format_turn(&self.units, angle + self.units.from_display_angle(0.0))
     }
 
     /// A world point as it is shown: its coordinates in the system.
