@@ -16,7 +16,7 @@ use loricad_ui::key;
 /// in the drawing does not take parts out of the picture.
 pub fn block_picture(doc: &Document, id: BlockId) -> Option<loricad_canvas::preview::Preview> {
     let block = doc.block(id)?;
-    let mut copy = doc.clone();
+    let mut copy = doc.without_objects();
     for layer in doc.layers() {
         copy.replace_layer(shown(layer));
     }
@@ -24,8 +24,6 @@ pub fn block_picture(doc: &Document, id: BlockId) -> Option<loricad_canvas::prev
     // The picture is of model space: with a layout shown, the parts would go
     // to its sheet and the picture come out blank.
     copy.set_active_layout(None);
-    let ids: Vec<_> = copy.objects().iter().map(|o| o.id).collect();
-    copy.remove_many(&ids);
     for part in &block.entities {
         copy.add_with(part.entity.clone(), part.attrs.clone());
     }

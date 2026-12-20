@@ -269,7 +269,20 @@ impl Document {
         std::mem::replace(&mut self.block_editor_dynamic, schema)
     }
 
-    /// A copy of everything but the objects, which can be many.
+    /// The drawing with nothing drawn in it: its layers, styles, blocks and
+    /// external references. Its cost does not grow with the number of
+    /// objects, unlike a clone emptied afterwards. For a picture of something
+    /// other than the drawing itself, such as a block.
+    pub fn without_objects(&self) -> Document {
+        Document {
+            blocks: self.blocks.clone(),
+            xrefs: self.xrefs.clone(),
+            ..self.clone_tables()
+        }
+    }
+
+    /// A copy of the tables, without the objects (which can be many) nor the
+    /// external references and their blocks.
     fn clone_tables(&self) -> Document {
         Document {
             objects: Vec::new(),
