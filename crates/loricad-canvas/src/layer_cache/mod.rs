@@ -28,6 +28,7 @@ mod ahead;
 mod bitmap;
 mod capture;
 mod covered;
+mod hold;
 mod key;
 mod piece;
 mod raster;
@@ -77,10 +78,25 @@ pub enum CacheMode {
 /// notches of a wheel turned quickly, so tiles are not made between each.
 pub const DEFAULT_SETTLE_MS: u32 = 50;
 
+/// What a zoom shows while the tiles of its new picture are made.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ZoomShow {
+    /// The view stays as it was (picture, pointer and picks alike) until every
+    /// tile on screen of the new one is made, then changes in one frame.
+    #[default]
+    WhenReady,
+    /// The view changes at once, the old picture scaled until the new tiles
+    /// are made, then faded into them.
+    AtOnce,
+}
+
 /// How the tiles behave; set by the app from its settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CacheConfig {
     pub mode: CacheMode,
+    /// What a zoom shows while its tiles are made.
+    pub zoom: ZoomShow,
     /// Bytes of tiles that may be kept.
     pub memory_limit: usize,
     /// Milliseconds the view stands still before new tiles are started.
@@ -91,6 +107,7 @@ impl Default for CacheConfig {
     fn default() -> Self {
         Self {
             mode: CacheMode::default(),
+            zoom: ZoomShow::default(),
             memory_limit: DEFAULT_MEMORY_LIMIT,
             settle_ms: DEFAULT_SETTLE_MS,
         }

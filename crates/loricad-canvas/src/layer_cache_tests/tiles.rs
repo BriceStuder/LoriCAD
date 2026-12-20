@@ -10,16 +10,19 @@ use loricad_core::dirty::Dirty;
 
 use super::*;
 
-fn tiles_config() -> CacheConfig {
+pub(super) fn tiles_config() -> CacheConfig {
     CacheConfig {
         mode: CacheMode::On,
         // No wait before tiles are made, so a test need not sleep.
         settle_ms: 0,
+        // These tests set the camera and look at the picture before the new
+        // tiles are made: the old one, moved (`zoom_hold.rs` tests the wait).
+        zoom: crate::layer_cache::ZoomShow::AtOnce,
         ..CacheConfig::default()
     }
 }
 
-fn rig() -> Rig {
+pub(super) fn rig() -> Rig {
     let mut rig = Rig::new(CacheMode::On, Some((1, 0)));
     rig.view.set_cache_config(tiles_config());
     rig.view.set_edits((1, 0), Dirty::default());

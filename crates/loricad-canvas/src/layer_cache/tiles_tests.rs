@@ -9,7 +9,7 @@ use super::key::{Inputs, LayerKey};
 use super::tiles::*;
 use crate::camera::Camera;
 
-fn key(token: (u64, u64), canvas: Rect, _camera: &Camera) -> LayerKey {
+pub(super) fn key(token: (u64, u64), canvas: Rect, _camera: &Camera) -> LayerKey {
     LayerKey::new(Inputs {
         token,
         space: None,
@@ -37,7 +37,7 @@ fn camera() -> Camera {
     }
 }
 
-fn entry(token: (u64, u64)) -> Entry {
+pub(super) fn entry(token: (u64, u64)) -> Entry {
     Entry {
         image: None,
         ids: Arc::from([]),

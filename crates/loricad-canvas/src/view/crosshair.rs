@@ -220,7 +220,7 @@ impl View {
         let (scroll, pinch) = (super::wheel::raw_scroll_y(ui), ui.input(|i| i.zoom_delta()));
         let factor = f64::from((scroll * self.wheel_rate()).exp() * pinch);
         if (factor - 1.0).abs() > 1e-9 {
-            self.camera.zoom_at(pos, rect, factor);
+            self.zoom_by(pos, rect, factor);
             self.zoom_guess.learn(factor);
         }
     }

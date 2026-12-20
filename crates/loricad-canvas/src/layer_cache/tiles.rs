@@ -167,6 +167,9 @@ pub(crate) struct TileStore {
     pub rebuilding: Option<u8>,
     /// The drawing the tiles were last judged against (see `keep_clean`).
     pub seen: Option<(u64, u64)>,
+    /// A zoom is waiting for its picture (see `hold.rs`): the picture shown is
+    /// kept even when the new one was made ahead.
+    pub holding: bool,
 }
 
 impl TileStore {
@@ -209,7 +212,7 @@ impl TileStore {
             .iter()
             .all(|c| made.entry(*c).is_some_and(|e| e.token == key.token()));
         self.begin(made);
-        if whole {
+        if whole && !self.holding {
             self.previous = None;
         }
     }
