@@ -1,6 +1,6 @@
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
-use loricad_core::{Attributes, Document, Entity, EntityId};
+use loricad_core::{Attributes, Document, Entity, EntityId, PathMove};
 
 use crate::{Action, AddCopies, AddEntity, Changes, ModifyEntities, RemoveEntities};
 
@@ -29,6 +29,12 @@ impl Action for Batch {
 
     fn changes(&self) -> Changes {
         Changes::merged(self.actions.iter().map(|a| a.changes()))
+    }
+
+    fn move_reference_paths(&mut self, moved: &PathMove) {
+        for action in &mut self.actions {
+            action.move_reference_paths(moved);
+        }
     }
 }
 

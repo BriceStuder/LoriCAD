@@ -147,7 +147,8 @@ pub use dimension::{Arrow, DimKind, DimStyle, DimText, Dimension};
 pub use document::table_styles::{style_key as table_style_key, TableStyle};
 pub use document::{
     Absorbed, BlockClash, BlockNameClash, BringError, Brought, Document, EntityId,
-    LibraryPlacement, LinetypeUse, Object, Placed, Placement, SpatialStats, TransferWarning,
+    LibraryPlacement, LinetypeUse, Object, PathMove, Placed, Placement, SpatialStats,
+    TransferWarning,
 };
 pub use ellipse::{Ellipse, EllipseError};
 pub use entity_kind::EntityKind;

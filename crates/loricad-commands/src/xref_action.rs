@@ -1,6 +1,6 @@
 //! Undoable changes to the external-reference table and `VISRETAIN`.
 
-use loricad_core::{Document, XrefDef};
+use loricad_core::{Document, PathMove, XrefDef};
 
 use crate::{Action, Changes};
 
@@ -41,6 +41,12 @@ impl Action for SetXrefs {
 
     fn changes(&self) -> Changes {
         Changes::xrefs()
+    }
+
+    fn move_reference_paths(&mut self, moved: &PathMove) {
+        for xref in &mut self.xrefs {
+            xref.move_path(moved);
+        }
     }
 }
 

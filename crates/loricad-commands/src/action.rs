@@ -1,4 +1,4 @@
-use loricad_core::{Attributes, Document, Entity, EntityId, LayoutId, Object};
+use loricad_core::{Attributes, Document, Entity, EntityId, LayoutId, Object, PathMove};
 
 use crate::Changes;
 
@@ -14,6 +14,10 @@ pub trait Action {
     /// What the last `apply` changed. It stays valid after `revert`, so undo
     /// can report the same change inverted.
     fn changes(&self) -> Changes;
+    /// The drawing moved to another folder: pass each saved reference path
+    /// this action keeps through `moved`, so that undoing or redoing it does
+    /// not bring back a path that leads nowhere from there.
+    fn move_reference_paths(&mut self, _moved: &PathMove) {}
 }
 
 impl Action for Box<dyn Action> {
@@ -28,6 +32,9 @@ impl Action for Box<dyn Action> {
     }
     fn changes(&self) -> Changes {
         (**self).changes()
+    }
+    fn move_reference_paths(&mut self, moved: &PathMove) {
+        (**self).move_reference_paths(moved);
     }
 }
 

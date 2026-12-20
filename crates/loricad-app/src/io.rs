@@ -34,6 +34,8 @@ pub enum Done {
         /// Where the history stood when the copy was taken, so edits made
         /// while the file was being written still count as unsaved.
         position: u64,
+        /// The reference paths changed for a new folder, if it has one.
+        moved: Option<crate::reference_paths::MovedPaths>,
         result: Result<(Vec<String>, Arc<DrawingLock>), FileError>,
     },
     Exported {
@@ -41,6 +43,8 @@ pub enum Done {
         result: Result<Vec<String>, FileError>,
         /// Open the file in the system's viewer once it is written.
         view: bool,
+        /// What changed in the copy for its folder (`reference_paths.rs`).
+        moved: Vec<loricad_commands::Wording>,
     },
     /// A sheet handed to a printer (or refused by it).
     Printed {

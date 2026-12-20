@@ -209,6 +209,7 @@ mod raster_manage;
 mod recent;
 mod recovery;
 mod rect_memory;
+mod reference_paths;
 mod reveal;
 mod ribbon_def;
 mod ribbon_overlay;

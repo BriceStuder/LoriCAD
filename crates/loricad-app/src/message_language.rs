@@ -160,6 +160,7 @@ mod tests {
         "field_dialog_cmd",
         "field_prompt",
         "file_io",
+        "reference_paths",
         "files",
         "hatch_cmd",
         "hatch_edit",

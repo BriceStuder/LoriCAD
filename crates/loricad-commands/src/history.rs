@@ -1,4 +1,4 @@
-use loricad_core::Document;
+use loricad_core::{Document, PathMove};
 
 use crate::{Action, Changes};
 
@@ -97,6 +97,14 @@ impl History {
         };
         self.undo_stack.push(entry);
         Some(step)
+    }
+
+    /// Pass the reference paths every step keeps, to undo or to redo, through
+    /// `moved`. No step is added and the position stays.
+    pub(crate) fn move_reference_paths(&mut self, moved: &PathMove) {
+        for entry in self.undo_stack.iter_mut().chain(&mut self.redo_stack) {
+            entry.action.move_reference_paths(moved);
+        }
     }
 
     /// Identifies where the history stands: the same value comes back when

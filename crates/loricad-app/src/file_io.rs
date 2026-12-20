@@ -12,8 +12,9 @@ use std::time::Duration;
 use loricad_core::plot::PlotSpace;
 
 use crate::drawing_access::{self, Access, DrawingLock};
-use crate::files::{display_name, same_file};
+use crate::files::display_name;
 use crate::io::Done;
+use crate::reference_paths::{move_copy, MovedPaths};
 use crate::state::AppState;
 use loricad_commands::Wording;
 use loricad_ui::key;
@@ -100,16 +101,22 @@ impl AppState {
                 uid,
                 path,
                 position,
+                moved,
                 result,
             } => {
                 let report = result
                     .as_ref()
                     .map(|(notes, _)| notes.clone())
                     .map_err(ToString::to_string);
-                self.finish_save(uid, &path, position, result);
+                self.finish_save(uid, &path, position, moved, result);
                 self.automation.file_ops.saved(uid, report);
             }
-            Done::Exported { path, result, view } => {
+            Done::Exported {
+                path,
+                result,
+                view,
+                moved,
+            } => {
                 let report = result
                     .as_ref()
                     .map(Clone::clone)
@@ -117,7 +124,7 @@ impl AppState {
                 if view && result.is_ok() {
                     self.command_dialogs.plots_to_view.push(path.clone());
                 }
-                self.finish_export(&path, result);
+                self.finish_export(&path, moved, result);
                 self.automation.file_ops.exported(&path, report);
             }
             Done::Printed { printer, result } => self.finish_print(&printer, result),
@@ -181,7 +188,8 @@ impl AppState {
         let doc = &self.docs[index];
         let (uid, position) = (doc.uid, doc.drawing().history().position());
         let lock = doc.lock_for_save(path);
-        let copy = doc.drawing().document().clone();
+        let host = doc.moved_to(path);
+        let mut copy = doc.drawing().document().clone();
         self.opens.saving.push(uid);
         self.set_message(Wording::new(
             key!("Saving %{name}..."),
@@ -190,6 +198,7 @@ impl AppState {
         let path = path.to_owned();
         let previews = self.previews.clone();
         Some(self.submit_cancellable(move |cancelled| {
+            let moved = move_copy(host, &mut copy);
             let result = drawing_access::save(lock, &path, &copy, cancelled);
             // What was written is what the picture shows.
             if let (Some(previews), Ok(_)) = (&previews, &result) {
@@ -200,6 +209,7 @@ impl AppState {
                 uid,
                 path,
                 position,
+                moved,
             }
         }))
     }
@@ -209,6 +219,7 @@ impl AppState {
         uid: u64,
         path: &Path,
         position: u64,
+        moved: Option<MovedPaths>,
         result: Result<(Vec<String>, Arc<DrawingLock>), loricad_files::FileError>,
     ) {
         self.opens.saving.retain(|&u| u != uid);
@@ -238,6 +249,9 @@ impl AppState {
             doc.file_access = Some(Access::Writable(lock));
             doc.recovery_origin = None;
             doc.title.clone_from(&title);
+            if let Some(moved) = &moved {
+                doc.follow_move(moved);
+            }
             // What was written is the drawing as it was when the copy was
             // taken; anything done since still counts as unsaved.
             doc.drawing_mut().mark_saved_at(position);
@@ -247,47 +261,15 @@ impl AppState {
         }
         self.recent.add(path);
         self.tell(Wording::new(key!("Saved %{name}"), &[("name", &title)]));
+        for note in moved.into_iter().flat_map(|m| m.notes) {
+            self.cmdline.say(note);
+        }
         for note in notes {
             self.cmdline.say(note);
         }
         if asked {
             self.next_pending();
         }
-    }
-
-    /// Write a copy of the active drawing as DXF, for other CAD programs.
-    /// The drawing itself stays as it is: still unsaved if it was, and still
-    /// tied to its own file.
-    pub fn export_dxf(&mut self) -> bool {
-        if self.docs[self.active].lcblock.is_some() {
-            return self.export_lcblock_dxf();
-        }
-        let doc = &self.docs[self.active];
-        let suggested = format!("{}.dxf", doc.title);
-        let directory = self.folder_for_dialogs(doc.path.as_deref());
-        let Some(chosen) = self.picker.save(
-            "Export DXF",
-            &suggested,
-            directory.as_deref(),
-            loricad_files::dxf_filter(),
-        ) else {
-            return false;
-        };
-        let path = if loricad_files::format_for(&chosen).is_some_and(|f| f.extensions() == ["dxf"])
-        {
-            chosen
-        } else {
-            chosen.with_extension("dxf")
-        };
-        // A drawing shown from above has lost its heights: exporting over the
-        // file it came from would lose them there too.
-        let doc = &self.docs[self.active];
-        if doc.flattened_on_open > 0 && doc.source_path().is_some_and(|p| same_file(p, &path)) {
-            self.opens.export_over = Some((doc.uid, path));
-            return false;
-        }
-        self.begin_export(&path);
-        true
     }
 
     // ---- export ----
@@ -298,16 +280,21 @@ impl AppState {
     /// Export drawing `index`; returns the worker's job id.
     pub(crate) fn begin_export_of(&mut self, index: usize, path: &Path) -> u64 {
         let lock = self.docs[index].lock_for_save(path);
-        let copy = self.docs[index].drawing().document().clone();
+        let host = self.docs[index].moved_to(path);
+        let mut copy = self.docs[index].drawing().document().clone();
         self.set_message(Wording::new(
             key!("Exporting %{name}..."),
             &[("name", &display_name(path))],
         ));
         let path = path.to_owned();
-        self.submit_cancellable(move |cancelled| Done::Exported {
-            result: drawing_access::save(lock, &path, &copy, cancelled).map(|(notes, _)| notes),
-            path,
-            view: false,
+        self.submit_cancellable(move |cancelled| {
+            let moved = move_copy(host, &mut copy);
+            Done::Exported {
+                result: drawing_access::save(lock, &path, &copy, cancelled).map(|(notes, _)| notes),
+                path,
+                view: false,
+                moved: moved.map(|m| m.notes).unwrap_or_default(),
+            }
         })
     }
 
@@ -353,12 +340,14 @@ impl AppState {
             ),
             path,
             view,
+            moved: Vec::new(),
         })
     }
 
     fn finish_export(
         &mut self,
         path: &Path,
+        moved: Vec<Wording>,
         result: Result<Vec<String>, loricad_files::FileError>,
     ) {
         match result {
@@ -367,6 +356,9 @@ impl AppState {
                     key!("Exported %{name}"),
                     &[("name", &path.display().to_string())],
                 ));
+                for note in moved {
+                    self.cmdline.say(note);
+                }
                 for note in notes {
                     self.cmdline.say(note);
                 }
