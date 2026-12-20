@@ -2,14 +2,13 @@
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 
 use loricad_core::{
-    Attributes, BlockDef, Document, Entity, EntityId, Layer, LayerId, LayoutId, LinetypeId,
-    Lineweight, Object,
+    Attributes, Document, Entity, EntityId, Layer, LayerId, LayoutId, LinetypeId, Lineweight,
+    Object,
 };
 
-use super::block::{load_blocks_with, Blocks};
+use super::block::{load_blocks, Blocks};
 use super::entity::{from_point, invalid};
 use super::layout::{into_layouts, LayoutDto};
 use super::{attr_from_dto, text, Color, DrawingDto};
@@ -58,7 +57,7 @@ impl DrawingDto {
     /// How many objects are built between looks at `cancelled`.
     const CANCEL_CHECK_EVERY: usize = 1024;
 
-    pub(super) fn into_document(self, cancelled: &AtomicBool) -> Result<Document, FileError> {
+    pub(super) fn into_document(mut self, cancelled: &AtomicBool) -> Result<Document, FileError> {
         let mut document = Document::default();
         document.begin_bulk_load();
 
@@ -108,39 +107,19 @@ impl DrawingDto {
         self.modify_settings.load(&mut document);
         self.rasters.load(&mut document)?;
         self.ccs.load(&mut document)?;
-        // Local definitions first: a root's snapshot inserts them, and they
-        // are not host blocks.
-        let mut local_map: Blocks = Blocks::new();
-        let mut local_blocks: Vec<Vec<Arc<BlockDef>>> = Vec::new();
-        for xref in &self.xrefs {
-            let locals = load_blocks_with(
-                xref.local_blocks(),
-                &dim_styles.pool,
-                |l| layer_ids.contains(&l),
-                false,
-                &Blocks::new(),
-            )?;
-            for block in &locals {
-                if local_map.insert(block.id.0, block.clone()).is_some() {
-                    return invalid(format!(
-                        "block {} belongs to two external references",
-                        block.id.0
-                    ));
-                }
+        // What a reference shows is read from its source, never from here: an
+        // earlier build saved a copy, which may be out of date.
+        let roots: HashSet<u64> = self.xrefs.iter().map(|xref| xref.root()).collect();
+        for block in &mut self.blocks {
+            if roots.contains(&block.id()) {
+                block.clear();
             }
-            local_blocks.push(locals);
         }
-        let blocks = load_blocks_with(
-            &self.blocks,
-            &dim_styles.pool,
-            |l| layer_ids.contains(&l),
-            true,
-            &local_map,
-        )?;
+        let blocks = load_blocks(&self.blocks, &dim_styles.pool, |l| layer_ids.contains(&l))?;
         let by_id: Blocks = blocks.iter().map(|b| (b.id.0, b.clone())).collect();
         let mut records = Vec::with_capacity(self.xrefs.len());
-        for (xref, locals) in self.xrefs.into_iter().zip(local_blocks) {
-            records.push(xref.into_record(&by_id, locals)?);
+        for xref in self.xrefs {
+            records.push(xref.into_record(&by_id)?);
         }
         for block in blocks {
             document.push_block(block);

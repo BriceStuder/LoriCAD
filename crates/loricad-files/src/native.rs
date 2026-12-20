@@ -372,17 +372,12 @@ impl DrawingDto {
             .collect::<Result<_, FileError>>()?;
         let (next_object_id, next_layer_id) = document.next_ids();
         let next_layout_id = document.next_layout_id();
-        let known = xref::known_blocks(document);
         let blocks = document
             .blocks()
             .iter()
-            .map(|b| BlockDto::from_block_in(b, &mut styles, &known))
+            .map(|b| BlockDto::from_block(&xref::written(document, b), &mut styles))
             .collect::<Result<_, FileError>>()?;
-        let xrefs = document
-            .xrefs()
-            .iter()
-            .map(|x| xref::XrefDto::of(x, &known, &mut styles))
-            .collect::<Result<Vec<_>, _>>()?;
+        let xrefs = document.xrefs().iter().map(xref::XrefDto::of).collect();
         let (table_styles, current_table_style) = table_styles::of(document);
         Ok(Self {
             next_object_id,
@@ -1988,64 +1983,65 @@ mod tests {
     }
 
     #[test]
-    fn an_xref_snapshot_round_trips_with_its_local_blocks_and_metadata() {
+    fn a_reference_is_saved_without_what_was_read_from_its_source() {
         let document = xref_drawing();
         assert_eq!(document.validate(), Ok(()));
         let read = NativeFormat
             .read(&NativeFormat.write(&document).unwrap().bytes)
             .unwrap()
             .document;
-        assert_eq!(read, document);
-        assert_eq!(read.xrefs().len(), 1);
-        assert_eq!(read.xrefs()[0].kind, loricad_core::XrefKind::Overlay);
+        assert_eq!(read.validate(), Ok(()));
+        assert_eq!(read.len(), 1, "its insert");
+        let (saved, xref) = (&document.xrefs()[0], &read.xrefs()[0]);
+        let root = read.block(xref.block).unwrap();
+        assert!(root.entities.is_empty(), "no copy of the source");
+        assert_eq!(root.name, "base");
+        assert!(xref.blocks.is_empty() && xref.report == Default::default());
+        assert!(xref.never_loaded(), "to be read as the drawing opens");
+        assert_eq!(
+            (&xref.path, xref.path_type, xref.kind, xref.unloaded),
+            (&saved.path, saved.path_type, saved.kind, saved.unloaded)
+        );
+        assert_eq!(xref.layers, saved.layers);
         assert!(!read.visretain());
         assert_eq!(read.insert_base(), Point::new(1.5, -2.0));
-        assert_eq!(read.xrefs()[0].blocks.len(), 1);
-        let clip = read.xrefs()[0]
-            .clip
-            .as_ref()
-            .expect("the clip boundary came back");
-        assert!(clip.enabled);
-        assert_eq!(clip.boundary[2], Point::new(4.0, 2.0));
+        assert_eq!(xref.clip, saved.clip, "the clip boundary came back");
         assert_eq!(read.xclip_frame(), 0);
-        let nested = &read.xrefs()[0].report.nested;
-        assert_eq!(nested.len(), 2);
-        assert_eq!(nested[1].parent, Some(0));
-        assert!(!nested[1].loaded);
     }
 
     #[test]
-    fn a_nested_reference_naming_a_later_parent_is_read_as_a_top_one() {
+    fn the_copy_an_earlier_build_saved_is_not_read() {
         let document = xref_drawing();
         let bytes = NativeFormat.write(&document).unwrap().bytes;
         let mut value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-        value["drawing"]["xrefs"][0]["report"]["nested"][0]["parent"] = serde_json::json!(1);
+        // Its root held the source's objects, one of them an insert of a
+        // block kept on the record.
+        value["drawing"]["blocks"][0]["objects"] = serde_json::json!([{
+            "id": 0, "layer": 0, "color": "by_layer", "linetype": "by_layer",
+            "lineweight": "by_layer",
+            "entity": {"type": "insert", "block": 1, "insertion": [3.0, 0.0],
+                "scale": [1.0, 1.0], "rotation": 0.0}
+        }]);
+        value["drawing"]["xrefs"][0]["stamp"] = serde_json::json!({"length": 120});
+        value["drawing"]["xrefs"][0]["blocks"] = serde_json::json!([]);
         let read = NativeFormat
             .read(&serde_json::to_vec(&value).unwrap())
             .unwrap()
             .document;
-        assert_eq!(read.xrefs()[0].report.nested[0].parent, None);
+        let xref = &read.xrefs()[0];
+        assert!(xref.never_loaded());
+        assert!(read.block(xref.block).unwrap().entities.is_empty());
     }
 
     #[test]
-    fn a_saved_reference_needs_its_root_and_its_local_blocks() {
+    fn a_saved_reference_needs_its_root() {
         use serde_json::json;
 
         let document = xref_drawing();
         let bytes = NativeFormat.write(&document).unwrap().bytes;
-        let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-
-        let mut missing_root = value.clone();
+        let mut missing_root: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         missing_root["drawing"]["xrefs"][0]["block"] = json!(99);
         let text = serde_json::to_vec(&missing_root).unwrap();
-        assert!(matches!(
-            NativeFormat.read(&text),
-            Err(FileError::Invalid(_))
-        ));
-
-        let mut missing_local = value;
-        missing_local["drawing"]["xrefs"][0]["blocks"] = json!([]);
-        let text = serde_json::to_vec(&missing_local).unwrap();
         assert!(matches!(
             NativeFormat.read(&text),
             Err(FileError::Invalid(_))

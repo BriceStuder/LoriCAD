@@ -210,6 +210,12 @@ impl Doc {
             .or_else(|| self.file_access.as_ref().map(Access::path))
     }
 
+    /// The file its relative reference paths start from: its own or, for a
+    /// recovered drawing not saved again yet, the one it came from.
+    pub(crate) fn references_from(&self) -> Option<&Path> {
+        self.source_path().or(self.recovery_origin.as_deref())
+    }
+
     pub(crate) fn is_read_only(&self) -> bool {
         self.file_access
             .as_ref()

@@ -20,11 +20,12 @@ impl AppState {
     /// The folder of the active drawing, for resolving a relative xref path:
     /// where it is saved or, for a drawing imported from a file it will not
     /// save over (a DWG, a DXF that lost something), where that file is, as
-    /// its references were saved relative to it. `None` for a new drawing.
+    /// its references were saved relative to it, or the file a recovered one
+    /// came from. `None` for a new drawing.
     pub(crate) fn xref_host_dir(&self) -> Option<String> {
         self.docs
             .get(self.active)?
-            .source_path()?
+            .references_from()?
             .parent()
             .map(|dir| dir.to_string_lossy().into_owned())
     }
@@ -54,7 +55,7 @@ impl AppState {
             let host = doc.session.document().clone();
             let mut planned = request.clone();
             planned.host_path = doc
-                .source_path()
+                .references_from()
                 .map(|path| path.to_string_lossy().into_owned());
             let key = request.clone();
             let id = self

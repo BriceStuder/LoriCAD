@@ -212,6 +212,11 @@ impl View {
         self.request(Request::Window(a, b));
     }
 
+    /// Whether a zoom asked for has still to be made, on the next frame.
+    pub fn zoom_requested(&self) -> bool {
+        self.request.is_some()
+    }
+
     /// A zoom for the next frame; it is a step of its own for ZOOM Previous.
     pub(super) fn request(&mut self, request: Request) {
         self.previous.new_step();

@@ -129,7 +129,8 @@ impl AppState {
                 block,
                 revision,
                 reply,
-            } => self.finish_xref_open(uid, block, revision, *reply),
+                missing,
+            } => self.finish_xref_open(uid, block, revision, *reply, missing),
             Done::Finished => {}
         }
     }

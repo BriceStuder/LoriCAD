@@ -21,7 +21,8 @@ pub(super) enum Health {
     NotLoaded,
     Unreferenced,
     NotFound,
-    ShowingSaved,
+    /// Read, but its file has gone since.
+    FileGone,
     Changed,
     Unresolved,
 }
@@ -34,7 +35,7 @@ impl Health {
             Self::NotLoaded => key!("Not loaded"),
             Self::Unreferenced => key!("Unreferenced"),
             Self::NotFound => key!("Not Found"),
-            Self::ShowingSaved => key!("Not Found — showing saved copy"),
+            Self::FileGone => key!("Not Found — showing what was last read"),
             Self::Changed => key!("Changed on disk"),
             Self::Unresolved => key!("Unresolved"),
         }
@@ -295,7 +296,7 @@ fn health(
     }
     let Some(meta) = meta else {
         return if xref.stamp.is_some() && !root_empty {
-            Health::ShowingSaved
+            Health::FileGone
         } else {
             Health::NotFound
         };

@@ -32,6 +32,8 @@ pub struct FileOpens {
     pub(crate) export_over: Option<(u64, PathBuf)>,
     /// The external references read as their drawing opens (`xref_open.rs`).
     pub(crate) xrefs: crate::xref_open::XrefOpenLoads,
+    /// Those that could not be read, for the user to be told.
+    pub(crate) missing: Vec<crate::xref_missing::MissingXrefs>,
 }
 
 /// What an opened drawing's unit calls for: a `MEASUREMENT` that was put
