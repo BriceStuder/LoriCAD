@@ -68,6 +68,7 @@ pub enum Done {
         block: loricad_core::BlockId,
         revision: u64,
         reply: Box<loricad_commands::Reply>,
+        missing: Vec<crate::xref_missing::MissingXref>,
     },
     /// Nothing to report (a recovery copy was removed).
     Finished,

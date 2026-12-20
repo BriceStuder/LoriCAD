@@ -48,10 +48,7 @@ fn health_follows_the_record_the_inserts_and_the_source() {
         Health::Loaded
     );
     assert_eq!(health(&fresh, true, true, false, None), Health::Unresolved);
-    assert_eq!(
-        health(&fresh, false, true, true, None),
-        Health::ShowingSaved
-    );
+    assert_eq!(health(&fresh, false, true, true, None), Health::FileGone);
     assert_eq!(health(&fresh, true, true, true, None), Health::NotFound);
     assert_eq!(
         health(&fresh, false, false, true, Some(&meta)),

@@ -64,13 +64,7 @@ fn is_zero(n: &u8) -> bool {
 }
 
 impl BlockDto {
-    /// `from_block`, with `known` naming the blocks its inserts may refer to
-    /// that are not in the block table (an xref's local definitions).
-    pub(super) fn from_block_in(
-        block: &BlockDef,
-        styles: &mut StylePool,
-        known: &Blocks,
-    ) -> Result<Self, FileError> {
+    pub(super) fn from_block(block: &BlockDef, styles: &mut StylePool) -> Result<Self, FileError> {
         let objects = block
             .entities
             .iter()
@@ -82,7 +76,7 @@ impl BlockDto {
                     linetype: attr_to_dto(&e.attrs.linetype, |id| id.0),
                     lineweight: attr_to_dto(&e.attrs.lineweight, |w| w.0),
                     scale: super::linetype::ScaleDto::of(&e.attrs),
-                    entity: EntityDto::from_entity_in(&e.entity, styles, known)?,
+                    entity: EntityDto::from_entity(&e.entity, styles)?,
                 })
             })
             .collect::<Result<_, FileError>>()?;
@@ -104,6 +98,17 @@ impl BlockDto {
         })
     }
 
+    pub(super) fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// Leave out the block's objects: an external reference's are read from
+    /// its source.
+    pub(super) fn clear(&mut self) {
+        self.objects.clear();
+        self.dynamic = None;
+    }
+
     /// The ids of the block's objects: as written, or (a block with no
     /// schema, in a file that has none) their order. Never a mixture.
     fn object_ids(&self) -> Result<Vec<BlockObjectId>, FileError> {
@@ -119,32 +124,18 @@ impl BlockDto {
     }
 }
 
-/// `load_blocks`, with the host table's name rules (`strict_names` false for
-/// an xref's local definitions, whose names may contain `|`), and `known`
-/// naming definitions outside `dtos` that an insert may still refer to.
-pub(super) fn load_blocks_with(
+/// The block table's definitions, in the file's order.
+pub(super) fn load_blocks(
     dtos: &[BlockDto],
     dim_styles: &[DimStyle],
     layer_ok: impl Fn(u64) -> bool,
-    strict_names: bool,
-    known: &Blocks,
 ) -> Result<Vec<Arc<BlockDef>>, FileError> {
     let mut by_id = HashMap::new();
     for dto in dtos {
         if by_id.insert(dto.id, dto).is_some() {
             return invalid(format!("block {} appears twice", dto.id));
         }
-        if known.contains_key(&dto.id) {
-            return invalid(format!("block {} appears twice", dto.id));
-        }
-        let bad = if strict_names {
-            block_name_problem(&dto.name)
-        } else if dto.name.trim().is_empty() || dto.name.chars().count() > 255 {
-            Some("a block name must be 1 to 255 characters")
-        } else {
-            None
-        };
-        if let Some(why) = bad {
+        if let Some(why) = block_name_problem(&dto.name) {
             return invalid(format!("block \"{}\": {why}", dto.name));
         }
     }
@@ -153,7 +144,7 @@ pub(super) fn load_blocks_with(
     let mut sizes = HashMap::new();
     for dto in dtos {
         resolve(
-            dto.id, &by_id, &layer_ok, dim_styles, &mut done, &mut path, &mut sizes, known,
+            dto.id, &by_id, &layer_ok, dim_styles, &mut done, &mut path, &mut sizes,
         )?;
     }
     Ok(dtos
@@ -162,9 +153,6 @@ pub(super) fn load_blocks_with(
         .collect())
 }
 
-// A block's resolution threads the file's lookup, the blocks read so far and
-// the outsider map; splitting it would only move the same state around.
-#[allow(clippy::too_many_arguments)]
 fn resolve(
     id: u64,
     by_id: &HashMap<u64, &BlockDto>,
@@ -173,12 +161,8 @@ fn resolve(
     done: &mut Blocks,
     path: &mut Vec<u64>,
     sizes: &mut HashMap<BlockId, usize>,
-    known: &Blocks,
 ) -> Result<Arc<BlockDef>, FileError> {
     if let Some(block) = done.get(&id) {
-        return Ok(block.clone());
-    }
-    if let Some(block) = known.get(&id) {
         return Ok(block.clone());
     }
     let Some(dto) = by_id.get(&id) else {
@@ -196,10 +180,8 @@ fn resolve(
     for object in &dto.objects {
         if let EntityDto::Insert { block, .. } = &object.entity {
             if by_id.contains_key(block) {
-                resolve(
-                    *block, by_id, layer_ok, dim_styles, done, path, sizes, known,
-                )?;
-            } else if !known.contains_key(block) {
+                resolve(*block, by_id, layer_ok, dim_styles, done, path, sizes)?;
+            } else {
                 return invalid(format!(
                     "block \"{}\" inserts block {block}, which does not exist",
                     dto.name
@@ -209,8 +191,6 @@ fn resolve(
     }
     path.pop();
     let mut entities = Vec::with_capacity(dto.objects.len());
-    let mut resolved = known.clone();
-    resolved.extend(done.iter().map(|(id, block)| (*id, block.clone())));
     let object_ids = dto.object_ids()?;
     let unique: HashSet<BlockObjectId> = object_ids.iter().copied().collect();
     if unique.len() != object_ids.len() {
@@ -245,7 +225,7 @@ fn resolve(
         object.scale.apply(&mut attrs);
         entities.push(BlockEntity::new(
             object_id,
-            object.entity.to_entity(&resolved, dim_styles)?,
+            object.entity.to_entity(done, dim_styles)?,
             attrs,
         ));
     }

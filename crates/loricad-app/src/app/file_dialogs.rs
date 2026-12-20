@@ -217,6 +217,80 @@ impl LoriCADApp {
         }
     }
 
+    /// Lists the external references that could not be read as their drawing
+    /// opened. Escape and the close button mean Close.
+    pub(super) fn missing_xrefs_dialog(&mut self, ctx: &egui::Context) {
+        let theme = &self.theme;
+        let Some(missing) = self.state.missing_xrefs() else {
+            return;
+        };
+        let mut open = true;
+        let mut answer = None;
+        widgets::dialog(
+            ctx,
+            theme,
+            &t!("Missing external references"),
+            &mut open,
+            480.0,
+            |ui| {
+                ui.label(t!(
+                    "These external references of \"%{name}\" could not be read, so they are not shown:",
+                    name = missing.drawing
+                ));
+                ui.add_space(8.0);
+                egui::ScrollArea::vertical()
+                    .max_height(220.0)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        for row in &missing.rows {
+                            let state = if row.unreadable {
+                                t!("The file cannot be read")
+                            } else {
+                                t!("Not Found")
+                            };
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(format!("{} — {state}", row.name)).strong(),
+                                )
+                                .wrap(),
+                            );
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(&row.path).color(theme.colors.text_weak),
+                                )
+                                .wrap(),
+                            );
+                            ui.add_space(6.0);
+                        }
+                    });
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if widgets::primary_button(
+                            ui,
+                            theme,
+                            &t!("Open the External References palette"),
+                        )
+                        .clicked()
+                        {
+                            answer = Some(true);
+                        }
+                        if widgets::secondary_button(ui, theme, &t!("Close")).clicked() {
+                            answer = Some(false);
+                        }
+                    });
+                });
+            },
+        );
+        if !open {
+            answer = answer.or(Some(false));
+        }
+        if let Some(palette) = answer {
+            self.state.answer_missing_xrefs(palette);
+            ctx.request_repaint();
+        }
+    }
+
     /// Asks what to do with a drawing's unsaved changes: Save, Don't Save or
     /// Cancel. Escape and the close button mean Cancel.
     pub(super) fn confirm_dialog(&mut self, ctx: &egui::Context) {
