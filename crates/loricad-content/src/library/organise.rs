@@ -57,14 +57,21 @@ impl Library {
     /// Puts a block in `folder` (`""` for the top level), making the folder if
     /// it is new.
     pub fn move_block(&mut self, id: BlockUuid, to: &str) -> Result<(), LibraryError> {
+        self.move_blocks(&[id], to)
+    }
+
+    /// Puts several blocks in folder `to`, all of them or (on an error) none.
+    pub fn move_blocks(&mut self, ids: &[BlockUuid], to: &str) -> Result<(), LibraryError> {
         folder::check_path(to, folder::MAX_LIBRARY_DEPTH)?;
         self.edit(false, |tx, _| {
-            let changed = tx.execute(
-                "UPDATE blocks SET folder = ?2 WHERE id = ?1",
-                params![id.to_string(), to],
-            )?;
-            if changed == 0 {
-                return Err(LibraryError::NotFound);
+            for id in ids {
+                let changed = tx.execute(
+                    "UPDATE blocks SET folder = ?2 WHERE id = ?1",
+                    params![id.to_string(), to],
+                )?;
+                if changed == 0 {
+                    return Err(LibraryError::NotFound);
+                }
             }
             add_folder(tx, to)
         })
@@ -136,21 +143,29 @@ impl Library {
     }
 
     pub fn set_favourite(&mut self, id: BlockUuid, favourite: bool) -> Result<(), LibraryError> {
-        if self.block(id).is_none() {
+        self.set_favourites(&[id], favourite)
+    }
+
+    /// Makes several blocks favourites, or not. One that is a favourite
+    /// already keeps its place among them.
+    pub fn set_favourites(
+        &mut self,
+        ids: &[BlockUuid],
+        favourite: bool,
+    ) -> Result<(), LibraryError> {
+        if ids.iter().any(|id| self.block(*id).is_none()) {
             return Err(LibraryError::NotFound);
         }
+        let sql = if favourite {
+            "UPDATE blocks SET favourite = \
+             (SELECT coalesce(max(favourite), 0) + 1 FROM blocks) \
+             WHERE id = ?1 AND favourite = 0"
+        } else {
+            "UPDATE blocks SET favourite = 0 WHERE id = ?1"
+        };
         self.edit(false, |tx, _| {
-            if favourite {
-                tx.execute(
-                    "UPDATE blocks SET favourite = \
-                     (SELECT coalesce(max(favourite), 0) + 1 FROM blocks) WHERE id = ?1",
-                    params![id.to_string()],
-                )?;
-            } else {
-                tx.execute(
-                    "UPDATE blocks SET favourite = 0 WHERE id = ?1",
-                    params![id.to_string()],
-                )?;
+            for id in ids {
+                tx.execute(sql, params![id.to_string()])?;
             }
             Ok(())
         })

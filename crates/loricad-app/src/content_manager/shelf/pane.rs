@@ -13,9 +13,9 @@ use super::super::chrome;
 use super::super::contents::{tile, Picture};
 use super::super::list::{empty_state, list_header, list_row, list_widths};
 use super::super::{View, Window};
-use super::drawing::add_button;
-use super::tree::{drop_target, Dragged};
-use super::{Chosen, Item, ShelfAction, ShelfEditing, ShelfKind, ShelfPlace, ShelfSnap};
+use super::menu::interactions;
+use super::tree::drop_target;
+use super::{Item, ShelfAction, ShelfEditing, ShelfKind, ShelfPlace, ShelfSnap};
 
 impl Window {
     pub(in crate::content_manager) fn shelf_contents<K: ShelfKind>(
@@ -80,7 +80,10 @@ impl Window {
             empty_state(ui, theme, narrowed, place.empty_text(&K::WORDS));
             return;
         }
-        let chosen = K::state_ref(self).chosen.clone();
+        let choice = K::state_ref(self).choice(snap);
+        if let Some((lead, picks)) = choice.all(self.all_asked) {
+            actions.push(K::act(ShelfAction::Pick(lead, picks)));
+        }
         let open = |path: &String| Action::Go(K::wrap(ShelfPlace::Mine(path.clone())));
         let view = if K::PICTURES { self.view } else { View::List };
         match view {
@@ -101,12 +104,12 @@ impl Window {
                         } else {
                             name.to_owned()
                         };
-                        let on = chosen.as_ref() == Some(&item.chosen);
+                        let on = choice.has(&item.chosen);
                         let paint = |p: &egui::Painter, r: egui::Rect, c: egui::Color32| {
                             K::paint(p, r, &item.def, c, false)
                         };
                         let response = tile(ui, theme, &label, on, Picture::Painted(&paint));
-                        interactions::<K>(&response, item, actions);
+                        interactions::<K>(&response, item, snap, &choice, actions);
                     }
                 });
             }
@@ -125,7 +128,7 @@ impl Window {
                     }
                 }
                 for item in &snap.items {
-                    let on = chosen.as_ref() == Some(&item.chosen);
+                    let on = choice.has(&item.chosen);
                     let unit = if K::UNITS {
                         unit_name(K::metric(&item.def))
                     } else {
@@ -134,7 +137,7 @@ impl Window {
                     let icon = item.favourite.then_some(icons::CONTENT_FAVOURITE);
                     let cells = [item.def.name(), &unit, item.def.description()];
                     let response = list_row(ui, theme, widths, on, cells, icon);
-                    interactions::<K>(&response, item, actions);
+                    interactions::<K>(&response, item, snap, &choice, actions);
                 }
             }
         }
@@ -179,62 +182,6 @@ impl Window {
     }
 }
 
-/// Click to choose, double-click to use, drag a library definition to a
-/// folder, right-click for the menu.
-fn interactions<K: ShelfKind>(
-    response: &egui::Response,
-    item: &Item<K::Def>,
-    actions: &mut Vec<Action>,
-) {
-    let name = item.def.name().to_owned();
-    if response.clicked() {
-        actions.push(K::act(ShelfAction::Choose(Some(item.chosen.clone()))));
-    }
-    if response.double_clicked() {
-        match item.chosen {
-            Chosen::Trashed(_) => {}
-            Chosen::Drawing(_) => actions.push(K::act(ShelfAction::InDrawing(name.clone()))),
-            _ => actions.push(K::act(ShelfAction::Use(name.clone(), false))),
-        }
-    }
-    if let Chosen::Library(id) = item.chosen {
-        if response.drag_started() {
-            response.dnd_set_drag_payload(Dragged::<K>::new(id));
-        }
-    }
-    response.context_menu(|ui| {
-        if let Chosen::Trashed(id) = item.chosen {
-            if ui.button(t!("Restore")).clicked() {
-                actions.push(K::act(ShelfAction::Restore(id)));
-                ui.close();
-            }
-            return;
-        }
-        if let Chosen::Drawing(_) = item.chosen {
-            if add_button::<K>(ui, item, actions) {
-                ui.close();
-            }
-            return;
-        }
-        if use_and_favourite::<K>(ui, item, actions) {
-            ui.close();
-        }
-        if let Chosen::Library(id) = item.chosen {
-            if ui.button(t!("Rename")).clicked() {
-                actions.push(K::act(ShelfAction::Choose(Some(item.chosen.clone()))));
-                let text = name.clone();
-                let editing = ShelfEditing::Rename { id, text };
-                actions.push(K::act(ShelfAction::Edit(Some(editing))));
-                ui.close();
-            }
-            if ui.button(t!("Delete")).clicked() {
-                actions.push(K::act(ShelfAction::Delete(id)));
-                ui.close();
-            }
-        }
-    });
-}
-
 /// The button that does what a double-click does, and the one that makes
 /// the definition a favourite or not; true when one was clicked.
 pub(super) fn use_and_favourite<K: ShelfKind>(
@@ -253,7 +200,7 @@ pub(super) fn use_and_favourite<K: ShelfKind>(
         t!("Add to Favourites")
     };
     if ui.button(favourite).clicked() {
-        actions.push(K::act(ShelfAction::Favourite(name, !item.favourite)));
+        actions.push(K::act(ShelfAction::Favourite(vec![name], !item.favourite)));
         return true;
     }
     false

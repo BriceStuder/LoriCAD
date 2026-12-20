@@ -48,10 +48,47 @@ pub(super) fn trash_row(
     })
 }
 
+/// Puts one Trash item back in the folder it was in.
+fn restore_row(
+    tx: &Transaction,
+    record: &TrashRecord,
+    if_taken: NameTaken,
+    now: u64,
+) -> Result<Captured, LibraryError> {
+    let trash = record.id;
+    let data: Vec<u8> = tx.query_row(
+        "SELECT data FROM trash WHERE id = ?1",
+        params![trash as i64],
+        |r| r.get(0),
+    )?;
+    let file = BlockFile::read(&data).map_err(|e| {
+        LibraryError::Corrupt(format!("the Trash item {trash} cannot be read: {e}"))
+    })?;
+    let added = add_file(tx, file, &record.folder, if_taken, now)?;
+    add_folder(tx, &record.folder)?;
+    tx.execute("DELETE FROM trash WHERE id = ?1", params![trash as i64])?;
+    Ok(Captured {
+        id: added.id,
+        name: added.name,
+        replaced: added.replaced,
+        warnings: Vec::new(),
+    })
+}
+
 impl Library {
     /// Moves a block to the Trash.
     pub fn delete_block(&mut self, id: BlockUuid, now: u64) -> Result<(), LibraryError> {
-        self.edit(true, |tx, _| trash_row(tx, id, now).map(|_| ()))
+        self.delete_blocks(&[id], now)
+    }
+
+    /// Moves several blocks to the Trash, all of them or (on an error) none.
+    pub fn delete_blocks(&mut self, ids: &[BlockUuid], now: u64) -> Result<(), LibraryError> {
+        self.edit(true, |tx, _| {
+            for id in ids {
+                trash_row(tx, *id, now)?;
+            }
+            Ok(())
+        })
     }
 
     /// Moves every block in a folder, and in the folders inside it, to the
@@ -82,30 +119,25 @@ impl Library {
         if_taken: NameTaken,
         now: u64,
     ) -> Result<Captured, LibraryError> {
+        let mut done = self.restore_all(&[trash], if_taken, now)?;
+        done.pop().ok_or(LibraryError::NotFound)
+    }
+
+    /// Puts several Trash items back, all of them or (on an error) none.
+    pub fn restore_all(
+        &mut self,
+        items: &[u64],
+        if_taken: NameTaken,
+        now: u64,
+    ) -> Result<Vec<Captured>, LibraryError> {
         self.edit(true, |tx, index| {
-            let record = index
-                .trash
-                .iter()
-                .find(|t| t.id == trash)
-                .cloned()
-                .ok_or(LibraryError::NotFound)?;
-            let data: Vec<u8> = tx.query_row(
-                "SELECT data FROM trash WHERE id = ?1",
-                params![trash as i64],
-                |r| r.get(0),
-            )?;
-            let file = BlockFile::read(&data).map_err(|e| {
-                LibraryError::Corrupt(format!("the Trash item {trash} cannot be read: {e}"))
-            })?;
-            let added = add_file(tx, file, &record.folder, if_taken, now)?;
-            add_folder(tx, &record.folder)?;
-            tx.execute("DELETE FROM trash WHERE id = ?1", params![trash as i64])?;
-            Ok(Captured {
-                id: added.id,
-                name: added.name,
-                replaced: added.replaced,
-                warnings: Vec::new(),
-            })
+            let mut done = Vec::with_capacity(items.len());
+            for id in items {
+                let mut trash = index.trash.iter();
+                let record = trash.find(|t| t.id == *id).ok_or(LibraryError::NotFound)?;
+                done.push(restore_row(tx, record, if_taken, now)?);
+            }
+            Ok(done)
         })
     }
 

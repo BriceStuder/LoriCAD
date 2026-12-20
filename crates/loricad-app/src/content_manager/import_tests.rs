@@ -132,7 +132,7 @@ fn filters_narrow_the_listing_and_clear() {
         .library
         .with(|l| l.blocks()[0].id)
         .expect("a block");
-    apply(&mut win, &state, vec![Action::Favourite(id, true)]);
+    apply(&mut win, &state, vec![Action::Favourite(vec![id], true)]);
     assert_eq!(snapshot(&win).shown.len(), 1);
 
     let units = snapshot(&win).units;
@@ -224,7 +224,7 @@ fn a_search_narrows_the_place_it_is_typed_in() {
         .library
         .with(|l| l.blocks()[0].id)
         .expect("a block");
-    apply(&mut win, &state, vec![Action::Favourite(id, true)]);
+    apply(&mut win, &state, vec![Action::Favourite(vec![id], true)]);
     win.open_on(Place::Favourites);
     win.search = "bo".to_owned();
     assert_eq!(snapshot(&win).shown.len(), 1);
@@ -232,7 +232,7 @@ fn a_search_narrows_the_place_it_is_typed_in() {
     assert!(snapshot(&win).shown.is_empty());
 
     // The Trash by name, and its count in the tree is not narrowed.
-    apply(&mut win, &state, vec![Action::Delete(id)]);
+    apply(&mut win, &state, vec![Action::Delete(vec![id])]);
     win.open_on(Place::Trash);
     win.search = "zz".to_owned();
     let none = snapshot(&win);

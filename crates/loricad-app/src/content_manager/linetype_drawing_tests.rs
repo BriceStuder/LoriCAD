@@ -247,3 +247,17 @@ fn a_double_click_in_this_drawing_says_it_is_there_already() {
     assert!(asked.is_empty());
     assert!(win.status.contains("NEW"), "{}", win.status);
 }
+
+#[test]
+fn several_linetypes_are_added_together_and_only_taken_names_ask() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let state = drawing(dir.path());
+    let mut win = Window::default();
+    win.open_on(Place::Linetypes(ShelfPlace::Drawing));
+    let names = ["CENTER", "MINE", "NEW", "ODD"].map(str::to_owned).to_vec();
+    apply(&mut win, &state, act(ShelfAction::AddAllFromDrawing(names)));
+    assert_eq!(library_names(&state), ["MINE", "NEW", "ODD"]);
+    let asked = [("CENTER".to_owned(), true), ("ODD".to_owned(), false)];
+    assert_eq!(win.linetypes.waiting, asked);
+    frame(&mut win, &state);
+}

@@ -175,6 +175,20 @@ fn a_pattern_of_the_drawing_is_added_and_a_taken_name_asks() {
 }
 
 #[test]
+fn several_patterns_are_added_together_and_only_a_taken_name_asks() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let state = drawing(dir.path());
+    let mut win = Window::default();
+    win.open_on(Place::Patterns(PatternPlace::Drawing));
+    let names = ["ANSI31", "BRICK", "MYPAT"].map(str::to_owned).to_vec();
+    let add = PatternAction::AddAllFromDrawing(names);
+    apply(&mut win, &state, act(add));
+    assert_eq!(library_names(&state), ["BRICK", "MYPAT"]);
+    assert_eq!(win.patterns.waiting, [("BRICK".to_owned(), false)]);
+    assert!(win.status.contains("MYPAT"), "{}", win.status);
+}
+
+#[test]
 fn a_built_in_name_with_other_lines_is_kept_under_a_new_name() {
     let dir = tempfile::tempdir().expect("temp dir");
     let mut state = app_with_library(dir.path());

@@ -70,7 +70,7 @@ fn every_linetype_place_and_view_draws_without_trouble() {
     let id = library
         .with(|l| l.live::<LinetypeDef>()[0].id)
         .expect("a linetype");
-    let favourite = ShelfAction::Favourite("HIDDEN2".into(), true);
+    let favourite = ShelfAction::Favourite(vec!["HIDDEN2".into()], true);
     apply(&mut win, &state, act(favourite));
     for view in [View::Grid, View::List] {
         win.view = view;
@@ -87,11 +87,11 @@ fn every_linetype_place_and_view_draws_without_trouble() {
     }
     win.linetypes.offer = Some("FENCE".into());
     assert!(frame(&mut win, &state).is_empty());
-    apply(&mut win, &state, act(ShelfAction::Delete(id)));
+    apply(&mut win, &state, act(ShelfAction::Delete(vec![id])));
     win.open_on(Place::Linetypes(ShelfPlace::Trash));
     win.linetypes.chosen = Some(Chosen::Trashed(id));
     frame(&mut win, &state);
-    apply(&mut win, &state, act(ShelfAction::Restore(id)));
+    apply(&mut win, &state, act(ShelfAction::Restore(vec![id])));
     assert!(fence(&state).is_some());
 }
 

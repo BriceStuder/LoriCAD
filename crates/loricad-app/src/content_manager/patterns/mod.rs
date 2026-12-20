@@ -13,11 +13,13 @@ use loricad_core::hatch::{builtin, PatternDef};
 use loricad_ui::key;
 use rust_i18n::t;
 
+use super::picks::Picks;
 use super::Env;
 
 mod drawing;
 mod import;
 mod import_window;
+mod menu;
 mod pane;
 mod run;
 pub(super) mod tree;
@@ -25,6 +27,9 @@ pub(super) mod tree;
 pub use drawing::{selected_pattern_names, Drawn};
 pub use import::PatternDraft;
 pub use run::PatternAction;
+
+/// A pattern the user picked, told apart as the shelf's definitions are.
+pub use super::shelf::Chosen;
 
 /// Where in the patterns' part of the tree the window is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,17 +71,6 @@ impl PatternPlace {
     }
 }
 
-/// A pattern the user picked.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Chosen {
-    Library(i64),
-    /// A built-in pattern, by name.
-    BuiltIn(String),
-    Trashed(i64),
-    /// A pattern of the open drawing, by name.
-    Drawing(String),
-}
-
 /// A name being typed.
 #[derive(Clone, Debug)]
 pub enum PatternEditing {
@@ -88,7 +82,10 @@ pub enum PatternEditing {
 /// What the window keeps of patterns between frames.
 #[derive(Default)]
 pub struct PatternState {
+    /// The one the details show.
     pub chosen: Option<Chosen>,
+    /// The ones chosen with it.
+    pub picks: Picks<Chosen>,
     pub editing: Option<PatternEditing>,
     pub import: Option<PatternDraft>,
     /// The description being typed, and the pattern it is for.

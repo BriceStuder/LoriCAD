@@ -63,7 +63,7 @@ fn a_drawing_style_goes_to_the_library_and_every_place_draws_as_a_list() {
     apply(
         &mut win,
         &state,
-        act(ShelfAction::Favourite("Plans".into(), true)),
+        act(ShelfAction::Favourite(vec!["Plans".into()], true)),
     );
     // Thumbnails asked for: a text style is still shown as a list.
     win.view = View::Grid;
@@ -77,7 +77,7 @@ fn a_drawing_style_goes_to_the_library_and_every_place_draws_as_a_list() {
         win.text_styles.chosen = Some(chosen);
         assert!(frame(&mut win, &state).is_empty());
     }
-    apply(&mut win, &state, act(ShelfAction::Delete(id)));
+    apply(&mut win, &state, act(ShelfAction::Delete(vec![id])));
     win.open_on(Place::TextStyles(ShelfPlace::Trash));
     win.text_styles.chosen = Some(Chosen::Trashed(id));
     assert!(frame(&mut win, &state).is_empty());
