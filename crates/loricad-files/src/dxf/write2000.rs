@@ -23,6 +23,7 @@ mod encode;
 mod entities;
 mod groups;
 mod hatch;
+mod image;
 mod insert;
 mod leader;
 mod mleader;
@@ -94,6 +95,7 @@ struct Ids {
     /// The handles of each clipped reference's insert, extension dictionary,
     /// `ACAD_FILTER` dictionary and `SPATIAL_FILTER`.
     clips: Vec<(loricad_core::EntityId, clip::ClipHandles)>,
+    images: image::ImageHandles,
     outlines: outlines::OutlineHandles,
     groups: groups::GroupHandles,
 }
@@ -168,6 +170,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
         blocks: HashMap::new(),
         arrows: Default::default(),
         clips: Vec::new(),
+        images: image::ImageHandles::new(document, &mut h),
         outlines: Default::default(),
         groups: Default::default(),
     };
@@ -221,6 +224,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
             clips: ids.clips.len(),
             arc_lengths,
             jogged_radii,
+            images: ids.images.counts(),
         },
     );
 

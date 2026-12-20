@@ -23,6 +23,14 @@ pub(super) fn notes(document: &Document) -> Vec<String> {
         .objects()
         .iter()
         .any(|o| matches!(o.entity, Entity::Table(_)));
+    let images: Vec<&loricad_core::ImageEntity> = document
+        .objects()
+        .iter()
+        .filter_map(|o| match &o.entity {
+            Entity::Image(image) => Some(&**image),
+            _ => None,
+        })
+        .collect();
     let why = match (document.layouts().is_empty(), has(false), has(true)) {
         (true, false, false) if tables && !hatches => {
             "Written as DXF 2000 so that tables are kept (DXF R12 has none)."
@@ -41,6 +49,9 @@ pub(super) fn notes(document: &Document) -> Vec<String> {
             "Written as DXF 2000 so that ellipses and splines are kept (DXF R12 has neither)."
         }
         (true, false, true) => "Written as DXF 2000 so that splines are kept (DXF R12 has none).",
+        (true, false, false) if !images.is_empty() => {
+            "Written as DXF 2000 so that images are kept (DXF R12 has none)."
+        }
         _ => "Written as DXF 2000 so that ellipses are kept (DXF R12 has none).",
     };
     let mut notes = vec![
@@ -63,6 +74,19 @@ pub(super) fn notes(document: &Document) -> Vec<String> {
         notes.push(
             "Hatches were written without the objects they follow (not associative).".to_owned(),
         );
+    }
+    if !images.is_empty() {
+        notes.push(
+            "Images were written by the path of their file: keep the picture files with the drawing."
+                .to_owned(),
+        );
+    }
+    let cleaned = images.iter().filter(|image| !image.ops.is_empty()).count();
+    if cleaned > 0 {
+        notes.push(format!(
+            "The clean-up steps of {} (IMAGECLEAN) were not written: the picture shows as its file is.",
+            crate::plural(cleaned as u64, "image")
+        ));
     }
     if !document.xrefs().is_empty() {
         notes.push(format!(

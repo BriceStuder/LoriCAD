@@ -34,6 +34,7 @@ impl GroupHandles {
                         .copied()
                         .or_else(|| ids.clip_handles(id).map(|clip| clip.insert))
                         .or_else(|| ids.outlines.objects.get(&id).map(|o| o.0))
+                        .or_else(|| ids.images.entity(id))
                         .unwrap_or_else(|| h.next())
                 });
             }

@@ -225,3 +225,36 @@ fn the_marker_is_ascii_on_one_line() {
     assert!(text.is_ascii());
     assert_eq!(text, "caf\\u00e9 \\ud83d\\udd27\nx");
 }
+
+#[test]
+fn a_picture_is_left_out_of_the_block_and_said_so() {
+    let mut doc = Document::default();
+    let def = doc.allocate_raster_def_id();
+    doc.push_raster_def(loricad_core::RasterImageDef {
+        id: def,
+        name: "logo".into(),
+        path: "logo.png".into(),
+        size_px: (10, 20),
+        pixel_size: (1.0, 1.0),
+        loaded: true,
+        resolution_units: loricad_core::RasterResolutionUnits::None,
+    });
+    let p = Point::new;
+    let image =
+        loricad_core::ImageEntity::new(def, p(0.0, 0.0), p(1.0, 0.0), p(0.0, 1.0), (10, 20));
+    doc.add(Entity::Image(Box::new(image.expect("an image"))));
+    doc.add(Entity::Line {
+        start: p(0.0, 0.0),
+        end: p(5.0, 0.0),
+    });
+    let bytes = DxfFormat.write(&doc).expect("a DXF").bytes;
+    let DxfBlock::One { file, warnings } = BlockFile::from_dxf(&bytes, "Title").expect("read")
+    else {
+        unreachable!("expected one block")
+    };
+    assert_eq!(file.definition().expect("the block").entities.len(), 1);
+    assert_eq!(
+        warnings,
+        ["Skipped 1 image: a block cannot hold a raster image."]
+    );
+}

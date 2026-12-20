@@ -41,6 +41,15 @@ impl Filters {
             .filter_map(move |(handle, entries)| Some((handle.as_str(), entry(entries, name)?)))
     }
 
+    /// The names the dictionary called `name` gives its objects, by handle.
+    pub(super) fn names_in(&self, name: &str) -> HashMap<String, String> {
+        self.entries_named(name)
+            .filter_map(|(_, target)| self.dictionaries.get(target))
+            .flatten()
+            .map(|(name, handle)| (handle.clone(), name.clone()))
+            .collect()
+    }
+
     /// How many `SPATIAL_FILTER` objects the file held.
     pub(super) fn count(&self) -> usize {
         self.spatial.len()
