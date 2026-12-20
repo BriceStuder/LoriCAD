@@ -26,9 +26,11 @@ pub(in crate::app) struct Placed {
 }
 
 mod margins;
+mod paper_unit;
 mod scale_offset;
 mod stored;
 
+pub(in crate::app) use paper_unit::PaperUnit;
 pub(in crate::app) use stored::{shade_box, style_box};
 
 /// What can be edited, for the setup being edited.
@@ -45,6 +47,7 @@ pub(in crate::app) fn left_column(
     theme: &loricad_ui::Theme,
     draft: &mut PageDraft,
     placed: Option<Placed>,
+    in_mm: bool,
 ) {
     widgets::group_box(ui, theme, &t!("Printer/plotter"), |ui| {
         let shown = if draft.plot.device_name == "none_device" {
@@ -79,7 +82,7 @@ pub(in crate::app) fn left_column(
     paper_box(ui, theme, draft);
     ui.add_space(6.0);
     let file = [DEVICE_PDF, DEVICE_SVG].contains(&draft.plot.device_name.as_str());
-    plot_box(ui, theme, draft, None, file, placed);
+    plot_box(ui, theme, draft, None, file, (placed, in_mm));
 }
 
 /// Page Setup's right column: what is stored but not applied yet, and the options.
@@ -169,6 +172,7 @@ pub(in crate::app) fn paper_box(
     widgets::group_box(ui, theme, &t!("Paper"), |ui| {
         let custom = is_custom(draft);
         let landscape = draft.width >= draft.height;
+        let unit = PaperUnit::of(&draft.plot);
         let current = if custom {
             CUSTOM
         } else {
@@ -192,15 +196,15 @@ pub(in crate::app) fn paper_box(
                 }
             });
             if custom {
-                widgets::number_field_width(ui, theme, &mut draft.width, "", 1.0, 64.0);
+                unit.field(ui, theme, &mut draft.width, false, 1.0, 64.0);
                 ui.label("×");
-                widgets::number_field_width(ui, theme, &mut draft.height, "mm", 1.0, 74.0);
+                unit.field(ui, theme, &mut draft.height, true, 1.0, 74.0);
             } else {
                 // As the page is read: 297 × 210 for landscape A4, even when
                 // the paper feeds portrait and the plot is turned on it.
                 let (width, height, _) = draft.page_as_read();
                 ui.label(
-                    egui::RichText::new(format!("{width:.0} × {height:.0} mm"))
+                    egui::RichText::new(unit.size_text(width, height))
                         .color(theme.colors.text_weak),
                 );
             }
@@ -250,14 +254,15 @@ fn orientation_row(ui: &mut egui::Ui, draft: &mut PageDraft) {
 /// With `pick`, a Window area gets a Pick button that sets it to true.
 /// For a `file` device (PDF, SVG) the margins can be changed; a printer's
 /// are only shown. `placed` is where the plot puts the drawing, shown in the
-/// offset and scale fields that Center and Fit turn off.
+/// offset and scale fields that Center and Fit turn off. `in_mm` is the
+/// setting "Layouts always in mm".
 pub(in crate::app) fn plot_box(
     ui: &mut egui::Ui,
     theme: &loricad_ui::Theme,
     draft: &mut PageDraft,
     pick: Option<&mut bool>,
     file: bool,
-    placed: Option<Placed>,
+    (placed, in_mm): (Option<Placed>, bool),
 ) {
     widgets::group_box(ui, theme, &t!("Plot"), |ui| {
         let controls = controls_of(draft);
@@ -295,9 +300,7 @@ pub(in crate::app) fn plot_box(
                         ui.end_row();
                     }
                 }
-                widgets::field_label(ui, theme, &t!("Scale"));
-                scale_offset::scale_row(ui, theme, draft, &controls, placed);
-                ui.end_row();
+                scale_offset::scale_rows(ui, theme, draft, &controls, (placed, in_mm));
                 widgets::field_label(ui, theme, &tr_in(key!("plot: Offset")));
                 scale_offset::offset_row(ui, theme, draft, &controls, placed);
                 ui.end_row();
@@ -306,16 +309,8 @@ pub(in crate::app) fn plot_box(
                     ui.end_row();
                 }
             });
-        let (.., m) = draft.page_as_read();
-        if !file && m.iter().any(|v| *v != 0.0) {
-            let mm = |v: f64| format!("{v:.1}");
-            ui.small(t!(
-                "Printable margins L %{l}, B %{b}, R %{r}, T %{t} mm",
-                l = mm(m[0]),
-                b = mm(m[1]),
-                r = mm(m[2]),
-                t = mm(m[3])
-            ));
+        if !file {
+            margins::printer_margins(ui, draft);
         }
     });
 }
@@ -408,6 +403,7 @@ mod tests {
             height,
             plot,
             kept_scale: (1.0, 1.0),
+            own_scale: false,
         }
     }
 

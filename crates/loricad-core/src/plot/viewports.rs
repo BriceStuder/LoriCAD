@@ -11,31 +11,30 @@ pub(super) fn add_viewports(
     layout: &crate::Layout,
 ) -> Result<(), PlotError> {
     let viewports = document.viewports(layout.id);
+    let tolerance = TOLERANCE_MM / layout.plot.paper_unit_mm();
     for (_, vp) in viewports.into_iter().filter(|(_, v)| v.on && v.is_valid()) {
         match document.viewport_window(layout.id, vp) {
             (window, Some(outline)) => {
                 // Its border is the outline's object, a sheet object.
                 let mut part = sheet.empty_like();
-                add_viewport(&mut part, document, &window)?;
+                add_viewport(&mut part, document, &window, tolerance)?;
                 clipped::append_cut(sheet, part, &outline);
             }
-            (_, None) => add_viewport(sheet, document, vp)?,
+            (_, None) => add_viewport(sheet, document, vp, tolerance)?,
         }
     }
     Ok(())
 }
 
-/// What one viewport shows of model space, cut to its rectangle.
+/// What one viewport shows of model space, cut to its rectangle. `tolerance`
+/// is in the sheet's units.
 fn add_viewport(
     sheet: &mut PlotSheet,
     document: &Document,
     vp: &crate::Viewport,
+    tolerance: f64,
 ) -> Result<(), PlotError> {
-    let (frame, shown, tolerance) = (
-        vp.paper_bounds(),
-        vp.model_bounds(),
-        TOLERANCE_MM / vp.scale,
-    );
+    let (frame, shown, tolerance) = (vp.paper_bounds(), vp.model_bounds(), tolerance / vp.scale);
     let plotted = |layer| !vp.is_frozen(layer) && document.plots(layer);
     let objects = document
         .visible_in(None)

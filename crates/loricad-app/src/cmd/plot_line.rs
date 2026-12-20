@@ -7,10 +7,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use loricad_commands::{Answer, Cancelled, Editor, Options};
-use loricad_core::plot_input::{parse_offset, parse_scale, scale_text};
+use loricad_core::plot_input::parse_offset;
 use loricad_core::{
     plot_settings::{flags, DEVICE_PDF, DEVICE_SVG},
-    PaperUnits, PlotArea, PlotRotation, PlotSettings, PAPER_SIZES,
+    PlotArea, PlotRotation, PlotSettings, PAPER_SIZES,
 };
 
 use loricad_core::plot::PlotSpace;
@@ -18,6 +18,7 @@ use loricad_ui::key;
 
 use crate::layouts::PageDraft;
 use crate::plot_line_said::*;
+use crate::plot_line_scale::{ask_fit, ask_paper_units, ask_scale};
 use crate::plot_state::PlotFormat;
 use crate::print_backend::{PrintBackend, Printer, PrinterId};
 
@@ -49,6 +50,7 @@ pub struct Setup {
     pub title: String,
     pub last_device: String,
     pub dpi: u32,
+    pub layouts_in_mm: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,7 +125,7 @@ pub fn parse_paper(text: &str, landscape: bool) -> Option<(String, f64, f64)> {
     })
 }
 
-fn yes_no(ed: &Editor, message: &str, default: bool) -> Result<bool, Cancelled> {
+pub(crate) fn yes_no(ed: &Editor, message: &str, default: bool) -> Result<bool, Cancelled> {
     let options = Options::<String>::new(message)
         .keyword("Yes", "Y")
         .keyword("No", "N")
@@ -138,7 +140,7 @@ fn text(ed: &Editor, message: &str, default: &str) -> Result<String, Cancelled> 
 
 /// A line of text or the one option `keyword` (label, key), which can then be
 /// clicked as well as typed; the option comes back as its label.
-fn text_or(
+pub(crate) fn text_or(
     ed: &Editor,
     message: &str,
     default: &str,
@@ -155,7 +157,7 @@ fn text_or(
     })
 }
 
-fn set_flag(plot: &mut PlotSettings, flag: u16, on: bool) {
+pub(crate) fn set_flag(plot: &mut PlotSettings, flag: u16, on: bool) {
     if on {
         plot.flags |= flag;
     } else {
@@ -172,8 +174,10 @@ fn set_upside_down(plot: &mut PlotSettings, upside: bool) {
     };
 }
 
-/// The page setup questions of a detailed -PLOT, applied to `draft`.
-fn detailed(ed: &Editor, draft: &mut PageDraft) -> Result<(), Cancelled> {
+/// The page setup questions of a detailed -PLOT, applied to `draft`. With
+/// `in_mm` (the setting "Layouts always in mm") a layout's paper unit and
+/// scale are not asked, unless it has its own.
+fn detailed(ed: &Editor, draft: &mut PageDraft, in_mm: bool) -> Result<(), Cancelled> {
     loop {
         let landscape = draft.width >= draft.height;
         let current = draft.plot.canonical_media_name.clone();
@@ -193,14 +197,10 @@ fn detailed(ed: &Editor, draft: &mut PageDraft) -> Result<(), Cancelled> {
             refuse(ed, NOT_A_PAPER, &answer);
         }
     }
-    let units = Options::<String>::new(key!("Enter paper units"))
-        .keyword("Inches", "I")
-        .keyword("Millimeters", "M")
-        .default("Millimeters".to_owned());
-    draft.plot.paper_units = match ed.ask_keyword(units)?.as_deref() {
-        Some("Inches") => PaperUnits::Inches,
-        _ => PaperUnits::Millimeters,
-    };
+    let asked = !in_mm || draft.own_scale;
+    if asked {
+        ask_paper_units(ed, draft)?;
+    }
     let quarter = matches!(
         draft.plot.rotation,
         PlotRotation::CounterClockwise90 | PlotRotation::Clockwise90
@@ -226,7 +226,12 @@ fn detailed(ed: &Editor, draft: &mut PageDraft) -> Result<(), Cancelled> {
         yes_no(ed, key!("Plot upside down?"), upside)?,
     );
     area(ed, draft)?;
-    scale_and_offset(ed, draft)?;
+    if asked {
+        ask_scale(ed, draft)?;
+    } else {
+        ask_fit(ed, draft)?;
+    }
+    offset(ed, draft)?;
     ed.say(key!("Plot styles are not applied yet: the layout's style table and plot-style options are left as they are."));
     let plot = &mut draft.plot;
     let lineweights = yes_no(
@@ -285,33 +290,15 @@ fn area(ed: &Editor, draft: &mut PageDraft) -> Result<(), Cancelled> {
     }
 }
 
-fn scale_and_offset(ed: &Editor, draft: &mut PageDraft) -> Result<(), Cancelled> {
+fn offset(ed: &Editor, draft: &mut PageDraft) -> Result<(), Cancelled> {
+    // Asked in the paper unit, kept in mm; Enter keeps it to the last digit.
+    let (mm, now) = (draft.plot.paper_unit_mm(), draft.plot.origin_mm);
+    let part = |v: f64| match mm {
+        1.0 => v,
+        _ => (v / mm * 1e4).round() / 1e4,
+    };
     loop {
-        let shown = scale_text(&draft.plot.scale);
-        let answer = text_or(
-            ed,
-            key!("Enter plot scale (plotted millimeters=drawing units)"),
-            &shown,
-            Some(("Fit", "F")),
-        )?;
-        match parse_scale(&answer) {
-            Some(scale) => {
-                let fit = matches!(
-                    scale,
-                    loricad_core::PlotScale::Standard {
-                        kind: loricad_core::StandardScale::Fit,
-                        ..
-                    }
-                );
-                set_flag(&mut draft.plot, flags::USE_STANDARD_SCALE, fit);
-                draft.plot.scale = scale;
-                break;
-            }
-            None => refuse(ed, NOT_A_SCALE, &answer),
-        }
-    }
-    loop {
-        let shown = format!("{},{}", draft.plot.origin_mm.x, draft.plot.origin_mm.y);
+        let shown = format!("{},{}", part(now.x), part(now.y));
         let answer = text_or(
             ed,
             key!("Enter plot offset (x,y)"),
@@ -325,7 +312,10 @@ fn scale_and_offset(ed: &Editor, draft: &mut PageDraft) -> Result<(), Cancelled>
         match parse_offset(&answer) {
             Some(offset) => {
                 set_flag(&mut draft.plot, flags::PLOT_CENTERED, false);
-                draft.plot.origin_mm = offset;
+                if answer != shown {
+                    let (x, y) = (offset.x * mm, offset.y * mm);
+                    draft.plot.origin_mm = loricad_core::Point::new(x, y);
+                }
                 return Ok(());
             }
             None => refuse(ed, NOT_AN_OFFSET, &answer),
@@ -392,7 +382,7 @@ pub fn plot_prompt(ed: &mut Editor, setup: Setup) -> Result<(), Cancelled> {
     };
     draft.plot.device_name = device.name();
     if detail {
-        detailed(ed, &mut draft)?;
+        detailed(ed, &mut draft, setup.layouts_in_mm)?;
     }
     draft.plot.paper_width_mm = draft.width;
     draft.plot.paper_height_mm = draft.height;

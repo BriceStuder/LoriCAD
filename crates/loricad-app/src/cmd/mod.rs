@@ -79,6 +79,7 @@ pub(crate) mod pedit_join;
 pub(crate) mod pedit_vertex;
 pub(crate) mod plot_line;
 pub(crate) mod plot_line_said;
+pub(crate) mod plot_line_scale;
 pub(crate) mod point_cmd;
 pub(crate) mod polygon_cmd;
 pub(crate) mod polyline_arc;

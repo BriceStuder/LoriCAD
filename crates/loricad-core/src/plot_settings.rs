@@ -141,7 +141,50 @@ pub struct PlotSettings {
     pub paper_image_origin_mm: Point,
 }
 
+impl PlotScale {
+    /// A unit of the sheet is a unit of the paper.
+    pub const ONE_TO_ONE: PlotScale = PlotScale::Standard {
+        kind: StandardScale::Ratio(16),
+        value: 1.0,
+    };
+
+    /// Paper units per drawing unit; none when fitted, which depends on what
+    /// is plotted.
+    pub fn ratio(&self) -> Option<f64> {
+        match *self {
+            Self::Standard {
+                kind: StandardScale::Fit,
+                ..
+            } => None,
+            Self::Standard { value, .. } => Some(value),
+            Self::Custom {
+                paper_units,
+                drawing_units,
+            } => Some(paper_units / drawing_units),
+        }
+    }
+}
+
 impl PlotSettings {
+    /// The length of one paper unit in millimetres.
+    pub fn paper_unit_mm(&self) -> f64 {
+        match self.paper_units {
+            PaperUnits::Inches => 25.4,
+            PaperUnits::Millimeters | PaperUnits::Pixels => 1.0,
+        }
+    }
+
+    /// Whether a layout is drawn in millimetres and plotted 1:1, or an area
+    /// of it fitted to the paper: the setups a sheet needs when nothing is
+    /// asked about its scale.
+    pub fn is_plain_sheet(&self) -> bool {
+        self.paper_units == PaperUnits::Millimeters
+            && match self.scale.ratio() {
+                Some(ratio) => ratio == 1.0,
+                None => self.area != PlotArea::Layout,
+            }
+    }
+
     /// The settings LoriCAD used before they were stored explicitly.
     pub fn for_layout(width: f64, height: f64) -> Self {
         Self {
@@ -153,10 +196,7 @@ impl PlotSettings {
             margins_mm: [0.0; 4],
             origin_mm: Point::new(0.0, 0.0),
             area: PlotArea::Layout,
-            scale: PlotScale::Standard {
-                kind: StandardScale::Ratio(16),
-                value: 1.0,
-            },
+            scale: PlotScale::ONE_TO_ONE,
             rotation: PlotRotation::Degrees0,
             flags: flags::USE_STANDARD_SCALE
                 | flags::PLOT_PLOT_STYLES
@@ -258,6 +298,27 @@ mod tests {
             settings.scale,
             PlotScale::Standard { value: 1.0, .. }
         ));
+    }
+
+    #[test]
+    fn a_plain_sheet_is_in_millimetres_at_1_to_1_or_an_area_fitted() {
+        let mut s = PlotSettings::for_layout(297.0, 210.0);
+        assert!(s.is_plain_sheet());
+        s.paper_units = PaperUnits::Inches;
+        assert!(!s.is_plain_sheet());
+        s = PlotSettings::for_layout(297.0, 210.0);
+        s.scale = PlotScale::Custom {
+            paper_units: 1000.0,
+            drawing_units: 1.0,
+        };
+        assert!(!s.is_plain_sheet(), "a sheet drawn in metres");
+        s.scale = PlotScale::Standard {
+            kind: StandardScale::Fit,
+            value: 1.0,
+        };
+        assert!(!s.is_plain_sheet(), "a layout area cannot be fitted");
+        s.area = PlotArea::Extents;
+        assert!(s.is_plain_sheet());
     }
 
     #[test]

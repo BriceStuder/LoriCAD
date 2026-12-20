@@ -185,6 +185,7 @@ mod tests {
         "overkill_line",
         "plot_job",
         "plot_line",
+        "plot_line_scale",
         "plot_pick",
         "plot_run",
         "plot_state",

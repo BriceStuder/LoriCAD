@@ -59,7 +59,8 @@ pub(super) fn apply(mut sheet: PlotSheet, settings: &PlotSettings) -> Result<Plo
                 let points: Vec<_> = path.points.iter().copied().map(map).collect();
                 let mut width = if exact { path.width } else { 0.0 };
                 if settings.flags & flags::SCALE_LINEWEIGHTS != 0 {
-                    width *= factor;
+                    // Against 1:1, where an inch of sheet is 25.4 mm of paper.
+                    width *= factor / settings.paper_unit_mm();
                 }
                 for (points, closed) in clip_polyline(&points, path.closed, &paper) {
                     placed.paths.push(PlotPath {
@@ -171,6 +172,7 @@ fn unrotate(settings: &PlotSettings, p: Point) -> Point {
 fn identity_layout(settings: &PlotSettings, sheet: &PlotSheet) -> bool {
     matches!(settings.area, PlotArea::Layout)
         && matches!(settings.scale, PlotScale::Standard { value, .. } if value == 1.0)
+        && settings.paper_unit_mm() == 1.0
         && settings.paper_width_mm == sheet.width
         && settings.paper_height_mm == sheet.height
         && settings.rotation == PlotRotation::Degrees0
@@ -262,28 +264,14 @@ pub(super) fn plan_scale(settings: &PlotSettings, source: &Bounds) -> f64 {
 }
 
 fn scale_factor(settings: &PlotSettings, source: &Bounds, printable: &Bounds) -> f64 {
-    match settings.scale {
-        PlotScale::Standard {
-            kind: crate::StandardScale::Fit,
-            ..
-        } => {
+    match settings.scale.ratio() {
+        // The paper side of the ratio is in the setup's paper units.
+        Some(ratio) => ratio * settings.paper_unit_mm(),
+        None => {
             let source_width = (source.max.x - source.min.x).max(f64::EPSILON);
             let source_height = (source.max.y - source.min.y).max(f64::EPSILON);
             ((printable.max.x - printable.min.x) / source_width)
                 .min((printable.max.y - printable.min.y) / source_height)
-        }
-        PlotScale::Standard { value, .. } => value,
-        PlotScale::Custom {
-            paper_units,
-            drawing_units,
-        } => {
-            // The paper side of the ratio is in the setup's paper units.
-            let to_mm = if settings.paper_units == crate::PaperUnits::Inches {
-                25.4
-            } else {
-                1.0
-            };
-            paper_units * to_mm / drawing_units
         }
     }
 }
@@ -440,5 +428,23 @@ mod tests {
         assert_eq!(apply(sheet(), &settings), Err(PlotError::UnsupportedArea));
         settings.area = PlotArea::View("Front".into());
         assert_eq!(apply(sheet(), &settings), Err(PlotError::UnsupportedArea));
+    }
+
+    #[test]
+    fn a_sheet_in_inches_plots_an_inch_to_a_unit_at_1_to_1() {
+        // As AutoCAD saves an imperial layout: a standard 1:1, in inches.
+        let mut settings = PlotSettings::for_layout(279.4, 215.9);
+        settings.paper_units = crate::PaperUnits::Inches;
+        let mut drawn = sheet();
+        drawn.paths[0].points = vec![Point::new(0.0, 0.0), Point::new(11.0, 8.5)];
+        let plotted = apply(drawn.clone(), &settings).unwrap();
+        let end = plotted.paths[0].points[1];
+        assert!((end.x - 279.4).abs() < 1e-9 && (end.y - 215.9).abs() < 1e-9);
+        settings.flags |= flags::SCALE_LINEWEIGHTS;
+        let plotted = apply(drawn, &settings).unwrap();
+        assert!(
+            (plotted.paths[0].width - 0.25).abs() < 1e-12,
+            "1:1 keeps it"
+        );
     }
 }

@@ -20,6 +20,7 @@ impl AppState {
             title: doc.title.clone(),
             last_device: self.settings.plot_device.clone(),
             dpi: self.settings.plot_dpi,
+            layouts_in_mm: self.settings.layouts_in_mm,
         };
         self.start_command("-PLOT", move |ed| plot_prompt(ed, setup));
     }
@@ -137,6 +138,7 @@ mod tests {
     #[test]
     fn an_area_that_cannot_be_plotted_is_told_and_asked_again() {
         let mut run = run_in_layout();
+        run.state.settings.layouts_in_mm = false;
         run.state.start_plot_line();
         for reply in ["Yes", "", "PDF", "A3", "", "Landscape", "", "Display"] {
             answer(&mut run.state, reply);
@@ -206,6 +208,7 @@ mod tests {
     #[test]
     fn fit_and_center_are_options_that_can_be_clicked() {
         let mut run = run_in_layout();
+        run.state.settings.layouts_in_mm = false;
         let file = run.dir.join("fit.pdf");
         run.state.start_plot_line();
         for reply in ["Yes", "", "PDF", "A3", "", "Landscape", "", "Extents"] {
@@ -241,6 +244,7 @@ mod tests {
     #[test]
     fn a_detailed_plot_with_save_changes_writes_the_setup_in_one_undo_step() {
         let mut run = run_in_layout();
+        run.state.settings.layouts_in_mm = false;
         let file = run.dir.join("d.pdf");
         run.state.start_plot_line();
         let replies = [
@@ -275,6 +279,46 @@ mod tests {
             run.state.session().document().layouts()[0].plot.area,
             loricad_core::PlotArea::Layout
         );
+        let _ = std::fs::remove_dir_all(&run.dir);
+    }
+
+    #[test]
+    fn a_layout_always_in_mm_is_asked_neither_its_unit_nor_its_scale() {
+        for (area, next) in [("Layout", "plot offset"), ("Extents", "Fit the plot")] {
+            let mut run = run_in_layout();
+            run.state.start_plot_line();
+            for reply in ["Yes", "", "PDF", "A3", "Landscape", "", area] {
+                answer(&mut run.state, reply);
+            }
+            let prompt = run.state.runner_prompt().unwrap().plain();
+            assert!(prompt.contains(next), "{area}: {prompt}");
+            run.state.cancel_command();
+            let _ = std::fs::remove_dir_all(&run.dir);
+        }
+    }
+
+    #[test]
+    fn a_layout_drawn_in_inches_is_still_asked_its_unit_and_keeps_it() {
+        let mut run = run_in_layout();
+        let mut draft = crate::layouts::PageDraft::of(
+            run.state.session().document(),
+            loricad_core::plot::PlotSpace::Layout(run.state.space().layout().unwrap()),
+        )
+        .unwrap();
+        draft.plot.paper_units = loricad_core::PaperUnits::Inches;
+        run.state.set_page_setup(&draft).unwrap();
+        run.state.start_plot_line();
+        for reply in ["Yes", "", "PDF", "A3"] {
+            answer(&mut run.state, reply);
+        }
+        let prompt = run.state.runner_prompt().unwrap().plain();
+        assert!(prompt.contains("paper units"), "{prompt}");
+        for reply in ["", "Landscape", "", "Layout"] {
+            answer(&mut run.state, reply);
+        }
+        let prompt = run.state.runner_prompt().unwrap().plain();
+        assert!(prompt.contains("plotted inches"), "{prompt}");
+        run.state.cancel_command();
         let _ = std::fs::remove_dir_all(&run.dir);
     }
 }
