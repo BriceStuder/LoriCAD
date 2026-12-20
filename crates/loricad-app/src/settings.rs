@@ -589,6 +589,7 @@ mod tests {
                 drawing_cache: loricad_canvas::CacheMode::Off,
                 memory_limit_mb: 1024,
                 settle_delay_ms: 250,
+                zoom_show: loricad_canvas::ZoomShow::AtOnce,
                 show_frame_time: true,
             },
             language: Some("tr".into()),

@@ -5,7 +5,7 @@
 
 use eframe::egui;
 use loricad_canvas::layer_cache::{AUTO_MIN_OBJECTS, DEFAULT_MEMORY_LIMIT, DEFAULT_SETTLE_MS};
-use loricad_canvas::{CacheConfig, CacheMode};
+use loricad_canvas::{CacheConfig, CacheMode, ZoomShow};
 use loricad_ui::{widgets, Theme};
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +27,8 @@ pub struct PerformanceSettings {
     pub memory_limit_mb: u32,
     /// How long the view stands still after a zoom before new tiles are started.
     pub settle_delay_ms: u32,
+    /// What a zoom shows while its new tiles are made.
+    pub zoom_show: ZoomShow,
     /// Show the frame time and cache use over the canvas.
     pub show_frame_time: bool,
 }
@@ -37,6 +39,7 @@ impl Default for PerformanceSettings {
             drawing_cache: CacheMode::default(),
             memory_limit_mb: (DEFAULT_MEMORY_LIMIT >> 20) as u32,
             settle_delay_ms: DEFAULT_SETTLE_MS,
+            zoom_show: ZoomShow::default(),
             show_frame_time: false,
         }
     }
@@ -47,6 +50,7 @@ impl PerformanceSettings {
     pub fn cache_config(&self) -> CacheConfig {
         CacheConfig {
             mode: self.drawing_cache,
+            zoom: self.zoom_show,
             memory_limit: (self.memory_limit_mb as usize) << 20,
             settle_ms: self.settle_delay_ms,
         }
@@ -141,7 +145,23 @@ fn motion_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
         hint(
             ui,
             theme,
-            &t!("A large drawing is drawn in tiles made on several threads. A pan or an edit makes only the tiles it touches; after a zoom the old picture, moved, shows until the new tiles are ready."),
+            &t!("A large drawing is drawn in tiles made on several threads. A pan or an edit makes only the tiles it touches; a zoom makes them all again."),
+        );
+        ui.add_space(4.0);
+        ui.radio_value(
+            &mut p.zoom_show,
+            ZoomShow::WhenReady,
+            t!("Show the zoom when its picture is ready"),
+        );
+        ui.radio_value(
+            &mut p.zoom_show,
+            ZoomShow::AtOnce,
+            t!("Show the zoom at once, stretching the old picture"),
+        );
+        hint(
+            ui,
+            theme,
+            &t!("When ready, the view waits for the new picture and changes in one step, with no flicker; at once, it follows the wheel and sharpens a moment later."),
         );
         ui.add_space(6.0);
         let (least, most) = SETTLE_MS_RANGE;
@@ -207,6 +227,7 @@ mod tests {
                 drawing_cache: CacheMode::Off,
                 memory_limit_mb: 1024,
                 settle_delay_ms: 250,
+                zoom_show: ZoomShow::AtOnce,
                 show_frame_time: true,
             },
             ..Settings::default()

@@ -68,6 +68,7 @@ mod twist;
 mod wheel;
 mod xref_paint;
 mod zoom_ahead;
+mod zoom_hold;
 pub use text_mask::paint_mask;
 pub use text_paint::paint_text;
 mod reference_context;
@@ -79,10 +80,8 @@ pub use layout::Space;
 pub use raster_paint::{ImageKey, ImageSlot, ImageSlots};
 pub use select_gesture::{PickMode, SelectionOptions};
 use types::Request;
-pub use types::{
-    CanvasOutput, CanvasStyle, Click, Crosshair, Ghost, GhostStyle, GridSettings, PointPrompt,
-    PointerSizes, RegionSelect, SchemaHandle,
-};
+pub use types::{CanvasOutput, CanvasStyle, Click, Crosshair, Ghost, GhostStyle, GridSettings};
+pub use types::{PointPrompt, PointerSizes, RegionSelect, SchemaHandle};
 
 /// Per-drawing view state.
 #[derive(Default)]
@@ -138,10 +137,9 @@ pub struct View {
     snap_acquire: acquire::Acquire,
     /// Grips picked with Shift, waiting for one of them to be pressed.
     warm: Vec<GripHit>,
-    /// A grip was pressed, or a prompt's point placed, and the button is
-    /// still down: its release is not a click on the drawing, and moving is
-    /// not a box selection. A command that ends on that press has stopped
-    /// prompting by the release, which would otherwise select what is there.
+    /// A grip was pressed, or a prompt's point placed, and the button is still
+    /// down: its release is not a click and moving is not a box selection (a
+    /// command ended by that press would otherwise select what is there).
     press_taken: bool,
     /// Last point given by a click or typed entry (origin of relative ones).
     last_point: Option<Point>,
@@ -187,9 +185,10 @@ pub struct View {
     /// The selection as the tile jobs hold it, with its hash.
     selected_set:
         std::cell::RefCell<Option<(u64, std::sync::Arc<std::collections::BTreeSet<EntityId>>)>>,
-    /// Where the pointer is and how far a wheel notch zooms, to make the next
-    /// zoom's tiles beforehand.
+    /// The wheel as known, to make the next zoom's tiles beforehand.
     zoom_guess: zoom_ahead::Guess,
+    /// A zoom waiting for its picture (see `zoom_hold.rs`).
+    zoom_hold: zoom_hold::Hold,
 }
 
 impl View {
@@ -234,6 +233,7 @@ impl View {
         if !in_layout {
             self.wheel_zoom(ui, rect, response.hovered(), pointer);
         }
+        self.land_zoom(ui.ctx(), rect, document);
         self.note_view(ui.input(|i| i.time));
 
         let tolerance = self.sizes.pick / self.camera.zoom;

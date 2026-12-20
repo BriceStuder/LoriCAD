@@ -287,3 +287,4 @@ fn clearing_the_tiles_makes_them_again() {
 mod coverage;
 mod layouts;
 mod tiles;
+mod zoom_hold;
