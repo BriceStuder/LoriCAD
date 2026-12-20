@@ -83,7 +83,7 @@ fn every_pattern_place_and_view_draws_without_trouble() {
     apply(
         &mut win,
         &state,
-        act(PatternAction::Favourite("ANSI31".into(), true)),
+        act(PatternAction::Favourite(vec!["ANSI31".into()], true)),
     );
     for view in [View::Grid, View::List] {
         win.view = view;
@@ -98,11 +98,11 @@ fn every_pattern_place_and_view_draws_without_trouble() {
             assert!(frame(&mut win, &state).is_empty());
         }
     }
-    apply(&mut win, &state, act(PatternAction::Delete(id)));
+    apply(&mut win, &state, act(PatternAction::Delete(vec![id])));
     win.open_on(Place::Patterns(PatternPlace::Trash));
     win.patterns.chosen = Some(Chosen::Trashed(id));
     frame(&mut win, &state);
-    apply(&mut win, &state, act(PatternAction::Restore(id)));
+    apply(&mut win, &state, act(PatternAction::Restore(vec![id])));
     assert!(pattern_def(&state.defaults().library, "BRICK").is_some());
 }
 
@@ -159,7 +159,7 @@ fn a_pattern_is_renamed_described_and_moved_to_a_folder() {
     apply(
         &mut win,
         &state,
-        act(PatternAction::Move(id, "Masonry".into())),
+        act(PatternAction::Move(vec![id], "Masonry".into())),
     );
     let wall = state
         .defaults()

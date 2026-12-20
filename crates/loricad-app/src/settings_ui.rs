@@ -193,6 +193,8 @@ fn drafting_left(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     });
     ui.add_space(6.0);
     ortho(ui, theme, draft);
+    ui.add_space(6.0);
+    crate::layout_options::group(ui, theme, draft);
 }
 
 fn drafting_right(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {

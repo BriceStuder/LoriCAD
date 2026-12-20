@@ -33,7 +33,7 @@ impl View {
         if let Some(twist) = self.twist_by_drag(ui, response, rect.center()) {
             self.camera.set_twist(twist);
         } else if response.dragged_by(PointerButton::Middle) {
-            self.camera.pan_by_pixels(response.drag_delta());
+            self.pan_pixels(response.drag_delta());
         } else {
             self.pan_through_editor(ui, rect);
         }

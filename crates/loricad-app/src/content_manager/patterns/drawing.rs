@@ -19,6 +19,7 @@ use rust_i18n::t;
 
 use super::super::actions::Action;
 use super::super::import::ImportTaken;
+use super::super::picks::added_text;
 use super::super::{Env, Window};
 use super::pane::{hatch_with, unit_name};
 use super::{Chosen, Item, PatternAction};
@@ -180,7 +181,9 @@ pub(super) fn menu(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
 
 /// What came of adding one pattern.
 enum Added {
-    Said(String),
+    Done(String),
+    /// Not added, and why.
+    Left(String),
     /// The name is taken: ask (`true` when it is a built-in one's).
     Ask(bool),
 }
@@ -272,30 +275,31 @@ impl Window {
     /// Adds the drawing's patterns `names` to My patterns, saying how it
     /// went; a name that is taken waits for the user's answer.
     pub fn add_drawing_patterns(&mut self, names: &[String], env: &Env) {
-        let mut said = Vec::new();
+        let (mut done, mut left) = (Vec::new(), Vec::new());
         for name in names {
             if self.patterns.waiting.iter().any(|(n, _)| n == name) {
                 continue;
             }
             match self.add_drawn(env, name, None) {
-                Added::Said(s) => said.push(s),
+                Added::Done(s) => done.push(s),
+                Added::Left(s) => left.push(s),
                 Added::Ask(built_in) => self.patterns.waiting.push((name.clone(), built_in)),
             }
         }
-        self.status = said.join(" ");
+        self.status = added_text(done, left);
     }
 
     /// Answers the question about `name` with `how`.
     pub(super) fn answer_waiting(&mut self, env: &Env, name: &str, how: ImportTaken) {
         self.patterns.waiting.retain(|(n, _)| n != name);
-        if let Added::Said(s) = self.add_drawn(env, name, Some(how)) {
+        if let Added::Done(s) | Added::Left(s) = self.add_drawn(env, name, Some(how)) {
             self.status = s;
         }
     }
 
     fn add_drawn(&mut self, env: &Env, name: &str, how: Option<ImportTaken>) -> Added {
         let Some(def) = used_pattern(env.document, name) else {
-            return Added::Said(t!("This drawing has no pattern \"%{name}\".", name = name).into());
+            return Added::Left(t!("This drawing has no pattern \"%{name}\".", name = name).into());
         };
         let result = env.library.with(|lib| -> Result<Added, LibraryError> {
             let (kin, description) = kin_of(&def, Some(lib));
@@ -305,11 +309,11 @@ impl Window {
                         "\"%{name}\" is the built-in pattern: nothing to add.",
                         name = name
                     );
-                    return Ok(Added::Said(s.into()));
+                    return Ok(Added::Left(s.into()));
                 }
                 (Kin::Library { same: true }, _) => {
                     let s = t!("\"%{name}\" is in the library already.", name = name);
-                    return Ok(Added::Said(s.into()));
+                    return Ok(Added::Left(s.into()));
                 }
                 (Kin::BuiltIn { .. }, None) => return Ok(Added::Ask(true)),
                 (Kin::Library { .. }, None) => return Ok(Added::Ask(false)),
@@ -323,19 +327,17 @@ impl Window {
                 how.policy(),
                 now(),
             )?;
-            Ok(Added::Said(
-                match (report.added.first(), report.skipped.first()) {
-                    (Some(added), _) => {
-                        t!("\"%{name}\" added to My patterns.", name = added).into_owned()
-                    }
-                    (None, Some((_, why))) => format!("{name}: {why}"),
-                    (None, None) => String::new(),
-                },
-            ))
+            Ok(match (report.added.first(), report.skipped.first()) {
+                (Some(added), _) => {
+                    Added::Done(t!("\"%{name}\" added to My patterns.", name = added).into())
+                }
+                (None, Some((_, why))) => Added::Left(format!("{name}: {why}")),
+                (None, None) => Added::Left(String::new()),
+            })
         });
         match result {
             Ok(Ok(added)) => added,
-            Ok(Err(error)) | Err(error) => Added::Said(crate::content_library::error_text(&error)),
+            Ok(Err(error)) | Err(error) => Added::Left(crate::content_library::error_text(&error)),
         }
     }
 }

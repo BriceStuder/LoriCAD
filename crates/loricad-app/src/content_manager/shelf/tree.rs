@@ -14,12 +14,12 @@ use super::super::chrome;
 use super::super::Place;
 use super::{ShelfAction, ShelfEditing, ShelfKind, ShelfPlace, ShelfSnap};
 
-/// What is dragged when a library definition of kind `K` is: its id.
-pub struct Dragged<K>(pub i64, PhantomData<fn() -> K>);
+/// What is dragged when library definitions of kind `K` are: their ids.
+pub struct Dragged<K>(pub Vec<i64>, PhantomData<fn() -> K>);
 
 impl<K> Dragged<K> {
-    pub fn new(id: i64) -> Self {
-        Self(id, PhantomData)
+    pub fn new(ids: Vec<i64>) -> Self {
+        Self(ids, PhantomData)
     }
 }
 
@@ -126,8 +126,8 @@ fn folder_node<K: ShelfKind>(
         });
 }
 
-/// A definition dragged from the contents and dropped on a folder (in the
-/// tree or among the contents) moves there.
+/// Definitions dragged from the contents and dropped on a folder (in the
+/// tree or among the contents) move there.
 pub(super) fn drop_target<K: ShelfKind>(
     ui: &egui::Ui,
     theme: &Theme,
@@ -144,7 +144,8 @@ pub(super) fn drop_target<K: ShelfKind>(
         );
     }
     if let Some(dropped) = response.dnd_release_payload::<Dragged<K>>() {
-        actions.push(K::act(ShelfAction::Move(dropped.0, path.to_owned())));
+        let ids = dropped.0.clone();
+        actions.push(K::act(ShelfAction::Move(ids, path.to_owned())));
     }
 }
 

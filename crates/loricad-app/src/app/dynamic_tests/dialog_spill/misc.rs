@@ -54,6 +54,26 @@ fn the_unsaved_changes_question_keeps_to_its_width() {
 }
 
 #[test]
+fn the_missing_references_keep_to_their_width() {
+    let mut app = app();
+    let uid = app.state.docs[0].uid;
+    let row = |name: &str, unreadable| crate::xref_missing::MissingXref {
+        name: name.to_owned(),
+        path: "..\\a folder with quite a long name\\".repeat(6) + name + ".dwg",
+        unreadable,
+    };
+    app.state
+        .opens
+        .missing
+        .push(crate::xref_missing::MissingXrefs {
+            uid,
+            drawing: "A site plan with a rather long name.lcad".to_owned(),
+            rows: vec![row("building", false), row("heating", true)],
+        });
+    keeps_to_its_width(&mut app, "Missing external references");
+}
+
+#[test]
 fn the_large_drawing_question_keeps_to_its_width() {
     let mut app = app();
     app.state.opens.large.push(crate::large_file::LargeOpen {

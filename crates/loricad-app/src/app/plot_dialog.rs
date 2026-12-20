@@ -82,6 +82,7 @@ impl LoriCADApp {
         let texture = preview_texture(ctx, &dialog);
         let mut zoom = std::mem::take(&mut self.state.command_dialogs.plot_zoom);
         let speed = self.state.settings.zoom_speed as f32 / 100.0;
+        let in_mm = self.state.settings.layouts_in_mm;
         let (mut open, mut action) = (true, None);
         let body_height = (ctx.content_rect().height() - 190.0).max(240.0);
         widgets::dialog(ctx, theme, &t!("Plot"), &mut open, WIDTH, |ui| {
@@ -101,7 +102,7 @@ impl LoriCADApp {
                             let placed = dialog.preview.as_ref().and_then(|p| p.placed);
                             let placed = placed.map(|(origin, scale)| Placed { origin, scale });
                             let draft = &mut dialog.draft;
-                            plot_box(ui, theme, draft, Some(&mut pick), file, placed);
+                            plot_box(ui, theme, draft, Some(&mut pick), file, (placed, in_mm));
                             if pick {
                                 action = Some(Action::PickWindow);
                             }

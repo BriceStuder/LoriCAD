@@ -336,6 +336,7 @@ impl PanelViewer<'_> {
         doc.view
             .set_shared_document(std::sync::Arc::downgrade(&shared));
         doc.view.set_cache_config(perf.cache_config());
+        doc.view.set_gpu(crate::graphics::gpu(), perf.renderer);
         doc.view.set_crosshair(crosshair);
         doc.view.set_zoom_speed(zoom_speed);
         doc.view

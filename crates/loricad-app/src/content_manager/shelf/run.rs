@@ -4,14 +4,18 @@
 use loricad_content::blocks_payload::folder;
 use loricad_content::library::{Library, LibraryError};
 
+use super::super::picks::{moved_text, restored_text, trashed_text, Picks};
 use super::super::{Env, Request, Window};
 use super::{fill, Chosen, ShelfEditing, ShelfKind, ShelfPlace};
 use crate::content_library::now;
+use loricad_ui::i18n::tr;
 use rust_i18n::t;
 
 #[derive(Clone, Debug)]
 pub enum ShelfAction {
     Choose(Option<Chosen>),
+    /// Choose several: the one the details show, and all of them.
+    Pick(Option<Chosen>, Picks<Chosen>),
     /// Do with the definition of this name what a double-click does; the
     /// flag says the user agreed to replace the drawing's own.
     Use(String, bool),
@@ -22,17 +26,19 @@ pub enum ShelfAction {
     /// Add the drawing's definition of this name to the top of My ...; with
     /// what to do if the name is taken, once the user has said.
     AddFromDrawing(String, Option<super::super::import::ImportTaken>),
+    /// Add several of the drawing's definitions, by name.
+    AddAllFromDrawing(Vec<String>),
     /// Leave out the first definition waiting to be added.
     DropWaiting,
     Edit(Option<ShelfEditing>),
     Rename(i64, String),
     Describe(i64, String),
     SetMetric(i64, bool),
-    /// Make a definition, built-in or not, a favourite or not, by name.
-    Favourite(String, bool),
-    Move(i64, String),
-    Delete(i64),
-    Restore(i64),
+    /// Make definitions, built-in or not, favourites or not, by name.
+    Favourite(Vec<String>, bool),
+    Move(Vec<i64>, String),
+    Delete(Vec<i64>),
+    Restore(Vec<i64>),
     EmptyTrash,
     NewFolder(String),
     RenameFolder(String, String),
@@ -54,15 +60,8 @@ impl Window {
     ) -> Option<Request> {
         let state = K::state(self);
         match action {
-            ShelfAction::Choose(chosen) => {
-                if state.chosen != chosen {
-                    if matches!(state.editing, Some(ShelfEditing::Rename { .. })) {
-                        state.editing = None;
-                    }
-                    state.description = None;
-                }
-                state.chosen = chosen;
-            }
+            ShelfAction::Choose(chosen) => state.pick(chosen, Picks::default()),
+            ShelfAction::Pick(chosen, picks) => state.pick(chosen, picks),
             ShelfAction::Use(name, replace) => {
                 state.offer = None;
                 return Some(K::use_it(name, replace));
@@ -72,7 +71,10 @@ impl Window {
                 self.status = t!("The drawing already has \"%{name}\".", name = name).into();
             }
             ShelfAction::AddFromDrawing(name, how) => {
-                self.add_shelf_from_drawing::<K>(env, &name, how)
+                self.add_shelf_from_drawing::<K>(env, &[name], how)
+            }
+            ShelfAction::AddAllFromDrawing(names) => {
+                self.add_shelf_from_drawing::<K>(env, &names, None)
             }
             ShelfAction::DropWaiting => {
                 if !state.waiting.is_empty() {
@@ -118,29 +120,32 @@ impl Window {
                 lib.set_shelved_metric::<D<K>>(id, metric)?;
                 String::new()
             }
-            ShelfAction::Favourite(name, on) => {
-                lib.set_shelved_favourite::<D<K>>(&name, on)?;
+            ShelfAction::Favourite(names, on) => {
+                lib.set_shelved_favourites::<D<K>>(&names, on)?;
                 String::new()
             }
-            ShelfAction::Move(id, to) => {
-                lib.move_shelved::<D<K>>(id, &to)?;
-                if to.is_empty() {
-                    fill(K::WORDS.moved_to_mine, &[])
-                } else {
-                    t!("Moved to %{folder}.", folder = to).into_owned()
+            ShelfAction::Move(ids, to) => {
+                lib.move_all_shelved::<D<K>>(&ids, &to)?;
+                if ids.len() > 1 {
+                    state.pick(None, Picks::default());
                 }
+                let one = fill(K::WORDS.moved_to_mine, &[]);
+                moved_text(ids.len(), &to, &tr(K::WORDS.mine), one)
             }
-            ShelfAction::Delete(id) => {
-                let name = lib.shelved::<D<K>>(id).map(|p| p.name().to_owned());
-                lib.delete_shelved::<D<K>>(id, now())?;
-                state.chosen = None;
-                let name = name.unwrap_or_default();
-                t!("\"%{name}\" moved to the Trash.", name = name).into_owned()
+            ShelfAction::Delete(ids) => {
+                let first = ids.first().and_then(|id| lib.shelved::<D<K>>(*id));
+                lib.delete_all_shelved::<D<K>>(&ids, now())?;
+                state.pick(None, Picks::default());
+                trashed_text(ids.len(), first.as_ref().map_or("", |p| p.name()))
             }
-            ShelfAction::Restore(id) => {
-                let name = lib.restore_shelved::<D<K>>(id)?;
-                state.chosen = Some(Chosen::Library(id));
-                t!("\"%{name}\" restored.", name = name).into_owned()
+            ShelfAction::Restore(ids) => {
+                let names = lib.restore_all_shelved::<D<K>>(&ids)?;
+                let one = match ids.as_slice() {
+                    [id] => Some(Chosen::Library(*id)),
+                    _ => None,
+                };
+                state.pick(one, Picks::default());
+                restored_text(names.len(), names.first().map_or("", String::as_str))
             }
             ShelfAction::EmptyTrash => {
                 let n = lib.empty_shelved_trash::<D<K>>()?;

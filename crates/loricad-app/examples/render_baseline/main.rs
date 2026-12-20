@@ -7,6 +7,7 @@
 //!   cargo run --release -p loricad-app --example render_baseline
 //!   cargo run --release -p loricad-app --example render_baseline -- drawing.dxf other.dwg
 //!   ... -- --settle=20   (20 ms wait before a new zoom's tiles)
+//!   ... -- --zoom=at-once (show a zoom at once, the old picture stretched)
 //!
 //! Files given as arguments are measured too, and their entity kinds and
 //! polyline vertex counts are listed. Anything unreadable is skipped.
@@ -17,7 +18,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Event, Pos2, RawInput, Rect, Vec2};
-use loricad_canvas::{CacheConfig, CacheMode, CanvasStyle, GridSettings, SnapModes, View};
+use loricad_canvas::{
+    CacheConfig, CacheMode, CanvasStyle, GridSettings, SnapModes, View, ZoomShow,
+};
 use loricad_core::{Document, Entity, EntityId, Point};
 use loricad_files::{DwgFormat, DxfFormat, FileFormat};
 
@@ -44,11 +47,12 @@ struct Rig {
 }
 
 impl Rig {
-    fn new(settle_ms: u32) -> Self {
+    fn new(settle_ms: u32, zoom: ZoomShow) -> Self {
         let mut view = View::default();
         view.set_cache_config(CacheConfig {
             mode: CacheMode::On,
             settle_ms,
+            zoom,
             ..CacheConfig::default()
         });
         view.set_document_token(Some((1, 0)));
@@ -143,9 +147,9 @@ fn cell((settle, worst): (Option<f64>, f64)) -> String {
 }
 
 /// One row of the table for `doc`.
-fn measure(name: &str, doc: Document, settle_ms: u32) {
+fn measure(name: &str, doc: Document, (settle_ms, zoom): (u32, ZoomShow)) {
     let mut doc = Arc::new(doc);
-    let mut rig = Rig::new(settle_ms);
+    let mut rig = Rig::new(settle_ms, zoom);
     rig.view.set_shared_document(Arc::downgrade(&doc));
     let first = rig.frame(&doc);
     let first_settle = rig.settle(&doc);
@@ -163,10 +167,14 @@ fn measure(name: &str, doc: Document, settle_ms: u32) {
         .collect();
     let pan_settle = rig.settle(&doc);
 
-    // Wheel zoom: six notches out, one every 20 ms as a wheel turns.
+    // Wheel zoom: six notches out, one every 20 ms as a wheel turns, about
+    // the middle of the screen, as the wheel zooms (it may wait for its
+    // picture: the settle time is then when the view takes the zoom).
+    let middle = Pos2::new(SCREEN.x / 2.0, SCREEN.y / 2.0);
+    let screen = Rect::from_min_size(Pos2::ZERO, SCREEN);
     let zoom: Vec<f64> = (0..6)
         .map(|_| {
-            rig.view.camera.zoom *= 0.8;
+            rig.view.zoom_by(middle, screen, 0.8);
             let took = rig.frame(&doc);
             std::thread::sleep(Duration::from_millis(20));
             took
@@ -284,9 +292,13 @@ fn main() {
     let settle_ms = std::env::args()
         .find_map(|a| a.strip_prefix("--settle=").and_then(|v| v.parse().ok()))
         .unwrap_or(CacheConfig::default().settle_ms);
+    let zoom = match std::env::args().any(|a| a == "--zoom=at-once") {
+        true => ZoomShow::AtOnce,
+        false => ZoomShow::WhenReady,
+    };
     for arg in std::env::args()
         .skip(1)
-        .filter(|a| !a.starts_with("--settle="))
+        .filter(|a| !a.starts_with("--settle=") && !a.starts_with("--zoom="))
     {
         match read(Path::new(&arg)) {
             Some(doc) => scenes.push((arg, doc)),
@@ -297,7 +309,7 @@ fn main() {
         let short = Path::new(name)
             .file_name()
             .map_or_else(|| name.clone(), |f| f.to_string_lossy().into_owned());
-        measure(&short, doc.clone(), settle_ms);
+        measure(&short, doc.clone(), (settle_ms, zoom));
     }
     println!();
     for (name, doc) in &scenes {

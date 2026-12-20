@@ -23,7 +23,7 @@ const LINEWEIGHT_PX_PER_MM: f32 = 6.0;
 const THINNEST_LINE_PX: f32 = 1.0;
 
 /// How wide a line of this lineweight is drawn.
-pub(super) fn lineweight_px(weight: loricad_core::Lineweight) -> f32 {
+pub(crate) fn lineweight_px(weight: loricad_core::Lineweight) -> f32 {
     (weight.mm() * LINEWEIGHT_PX_PER_MM).max(THINNEST_LINE_PX)
 }
 
@@ -235,7 +235,8 @@ impl View {
             kept.of(self.document_token, document, object)
         });
         if let Some(pieces) = pieces.flatten() {
-            self.paint_insert_pieces(painter, rect, style, document, (*id, &pieces), frozen);
+            let only = None;
+            self.paint_insert_pieces(painter, rect, style, document, (*id, &pieces), frozen, only);
             return;
         }
         // A selected or hovered reference is stroked from the same kept

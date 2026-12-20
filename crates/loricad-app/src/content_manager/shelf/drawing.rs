@@ -16,6 +16,7 @@ use rust_i18n::t;
 
 use super::super::actions::Action;
 use super::super::import::ImportTaken;
+use super::super::picks::added_text;
 use super::super::{Env, Window};
 use super::pane::unit_name;
 use super::{fill, find_built_in, Chosen, Item, ShelfAction, ShelfKind};
@@ -131,7 +132,9 @@ pub(super) fn add_button<K: ShelfKind>(
 
 /// What came of adding one definition.
 enum Added {
-    Said(String),
+    Done(String),
+    /// Not added, and why.
+    Left(String),
     /// The name is taken: ask (`true` when it is a built-in one's).
     Ask(bool),
 }
@@ -209,23 +212,24 @@ impl Window {
         true
     }
 
-    /// Adds the drawing's definition `name` to the top of My ..., saying how
-    /// it went; with `how` unset a taken name waits for the user's answer.
+    /// Adds the drawing's definitions `names` to the top of My ..., saying
+    /// how it went; with `how` unset a taken name waits for the user's answer.
     pub(super) fn add_shelf_from_drawing<K: ShelfKind>(
         &mut self,
         env: &Env,
-        name: &str,
+        names: &[String],
         how: Option<ImportTaken>,
     ) {
-        let state = K::state(self);
-        state.waiting.retain(|(n, _)| n != name);
-        match self.add_shelf_drawn::<K>(env, name, how) {
-            Added::Said(said) => self.status = said,
-            Added::Ask(built_in) => {
-                K::state(self).waiting.push((name.to_owned(), built_in));
-                self.status.clear();
+        let (mut done, mut left) = (Vec::new(), Vec::new());
+        for name in names {
+            K::state(self).waiting.retain(|(n, _)| n != name);
+            match self.add_shelf_drawn::<K>(env, name, how) {
+                Added::Done(said) => done.push(said),
+                Added::Left(said) => left.push(said),
+                Added::Ask(built_in) => K::state(self).waiting.push((name.clone(), built_in)),
             }
         }
+        self.status = added_text(done, left);
     }
 
     fn add_shelf_drawn<K: ShelfKind>(
@@ -236,20 +240,20 @@ impl Window {
     ) -> Added {
         let words = &K::WORDS;
         let Some((def, _)) = drawn::<K>(env.document, name) else {
-            return Added::Said(fill(words.not_in_drawing, &[("name", name)]));
+            return Added::Left(fill(words.not_in_drawing, &[("name", name)]));
         };
         if let Some(why) = K::not_storable(&def) {
-            return Added::Said(format!("{name}: {why}"));
+            return Added::Left(format!("{name}: {why}"));
         }
         let result = env.library.with(|lib| -> Result<Added, LibraryError> {
             let (kin, description) = kin_of::<K>(&def, Some(lib));
             let how = match (kin, how) {
                 (Kin::BuiltIn { same: true }, _) => {
-                    return Ok(Added::Said(fill(words.nothing_to_add, &[("name", name)])));
+                    return Ok(Added::Left(fill(words.nothing_to_add, &[("name", name)])));
                 }
                 (Kin::Library { same: true }, _) => {
                     let s = t!("\"%{name}\" is in the library already.", name = name);
-                    return Ok(Added::Said(s.into()));
+                    return Ok(Added::Left(s.into()));
                 }
                 (Kin::BuiltIn { .. }, None) => return Ok(Added::Ask(true)),
                 (Kin::Library { .. }, None) => return Ok(Added::Ask(false)),
@@ -261,17 +265,15 @@ impl Window {
             let metric = K::metric(&def);
             let one = std::slice::from_ref(&def);
             let report = lib.add_shelved(one, "", metric, how.policy(), now())?;
-            Ok(Added::Said(
-                match (report.added.first(), report.skipped.first()) {
-                    (Some(added), _) => fill(words.added, &[("name", added)]),
-                    (None, Some((_, why))) => format!("{name}: {why}"),
-                    (None, None) => String::new(),
-                },
-            ))
+            Ok(match (report.added.first(), report.skipped.first()) {
+                (Some(added), _) => Added::Done(fill(words.added, &[("name", added)])),
+                (None, Some((_, why))) => Added::Left(format!("{name}: {why}")),
+                (None, None) => Added::Left(String::new()),
+            })
         });
         match result {
             Ok(Ok(added)) => added,
-            Ok(Err(error)) | Err(error) => Added::Said(crate::content_library::error_text(&error)),
+            Ok(Err(error)) | Err(error) => Added::Left(crate::content_library::error_text(&error)),
         }
     }
 }

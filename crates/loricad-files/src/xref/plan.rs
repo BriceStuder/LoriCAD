@@ -8,9 +8,8 @@ use std::sync::Arc;
 
 use loricad_core::block::block_name_problem;
 use loricad_core::{
-    BlockDef, BlockId, Document, InsertUnits, Layer, LayerId, LinetypeId, LinetypeTable, TextStyle,
-    TextStyleId, TextStylePlan, XrefDef, XrefKind, XrefLayer, XrefLoadRequest, XrefPlan,
-    XrefReport,
+    BlockDef, BlockId, Document, Layer, LayerId, LinetypeId, LinetypeTable, TextStyle, TextStyleId,
+    TextStylePlan, XrefDef, XrefKind, XrefLayer, XrefLoadRequest, XrefPlan, XrefReport,
 };
 
 use super::error::XrefPlanError;
@@ -175,7 +174,6 @@ pub fn plan_xref(
         changed_layers,
         text_styles,
         linetypes,
-        unit_factor: InsertUnits::ratio(source.units().insert, host.units().insert),
     })
 }
 
@@ -443,7 +441,7 @@ mod tests {
         assert_eq!(plan.xref.kind, XrefKind::Attach);
         assert!(!plan.xref.unloaded);
         assert_eq!(host.layers().len(), 1, "the host is untouched");
-        assert_eq!(plan.unit_factor, 1.0);
+        assert_eq!(plan.root.unit, source().units().insert);
     }
 
     #[test]

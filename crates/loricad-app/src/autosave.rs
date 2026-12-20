@@ -134,6 +134,8 @@ impl AppState {
                     let doc = self.install_document(item.title.clone(), session);
                     doc.recovery_origin.clone_from(&item.original);
                     doc.show_as_saved();
+                    let uid = doc.uid;
+                    self.load_xrefs_at_open(uid);
                     recovered += 1;
                 }
                 Err(error) => {

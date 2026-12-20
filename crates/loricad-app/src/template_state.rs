@@ -59,6 +59,8 @@ impl AppState {
         self.next_doc_number += 1;
         let doc = self.install_document(title, Session::with_document(document));
         doc.view.request_zoom_extents();
+        let uid = doc.uid;
+        self.load_xrefs_at_open(uid);
     }
 
     /// Ask where, and write a copy of the active drawing there as a template

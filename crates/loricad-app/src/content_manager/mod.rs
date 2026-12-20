@@ -28,6 +28,7 @@ mod filter;
 mod import;
 mod import_folder;
 mod import_window;
+mod keys;
 mod kinds;
 mod linetype_drawing;
 mod linetypes;
@@ -35,6 +36,7 @@ mod list;
 mod mleader_styles;
 mod name_edit;
 pub(crate) mod patterns;
+mod picks;
 mod request;
 pub(crate) mod shelf;
 mod snapshot;
@@ -125,12 +127,19 @@ pub struct Window {
     forward: Vec<Place>,
     search: String,
     view: View,
+    /// The item the details show.
     selected: Selected,
+    /// The blocks chosen with it.
+    picks: picks::Picks<Selected>,
+    /// The last click was in the window, so Ctrl+A is for it.
+    has_keys: bool,
+    /// Ctrl+A was pressed: every item shown is chosen in this frame.
+    all_asked: bool,
     editing: Option<Editing>,
     status: String,
-    /// A block of the drawing whose name the library already has, waiting
-    /// for the user to say what to do.
-    taken: Option<String>,
+    /// Blocks of the drawing whose names the library already has: the first
+    /// waits for the user to say what to do.
+    taken: Vec<String>,
     thumbs: thumbnails::Thumbnails,
     details: details::Buffers,
     filter: filter::Filter,
@@ -272,6 +281,7 @@ impl Window {
     /// Opens the window on `place`.
     pub fn open_on(&mut self, place: Place) {
         self.open = true;
+        self.has_keys = true;
         self.go(place);
     }
 
@@ -281,9 +291,9 @@ impl Window {
             self.back.push(from);
             self.forward.clear();
         }
-        self.selected = Selected::Nothing;
+        self.choose(Selected::Nothing, picks::Picks::default());
         self.editing = None;
-        self.patterns.chosen = None;
+        self.patterns.pick_nothing();
         self.patterns.editing = None;
         self.leave_shelves();
     }
@@ -305,7 +315,7 @@ impl Window {
             .stroke(egui::Stroke::new(1.0_f32, c.border))
             .corner_radius(egui::CornerRadius::same(theme.radius + 3))
             .shadow(ctx.global_style().visuals.window_shadow);
-        egui::Window::new(t!("Content Manager"))
+        let shown = egui::Window::new(t!("Content Manager"))
             .id(egui::Id::unique("content_manager_window"))
             .open(&mut open)
             .frame(frame)
@@ -315,6 +325,10 @@ impl Window {
             .collapsible(false)
             .show(ctx, |ui| self.ui(ui, theme, env, &snapshot, &mut actions));
         self.open = open;
+        self.all_asked = false;
+        if let Some(shown) = shown {
+            self.note_click(ctx, shown.response.layer_id);
+        }
         let asked = self.show_block_import(ctx, theme, env);
         actions.extend(asked);
         let asked = self.show_pattern_import(ctx, theme, env);
@@ -343,7 +357,7 @@ impl Window {
         let shelves = kinds::Shelves::take(self, env);
         let shelves = shelves.as_ref();
         egui::Panel::top("cm_toolbar").show(ui, |ui| {
-            self.toolbar(ui, theme, &snap.units, shelves, actions);
+            self.toolbar(ui, theme, snap, shelves, actions);
         });
         egui::Panel::top("cm_tabs").show(ui, |ui| self.tab_row(ui, theme, actions));
         egui::Panel::bottom("cm_status").show(ui, |ui| {
@@ -373,5 +387,7 @@ impl Window {
 
 #[cfg(test)]
 mod import_tests;
+#[cfg(test)]
+mod multi_tests;
 #[cfg(test)]
 mod tests;

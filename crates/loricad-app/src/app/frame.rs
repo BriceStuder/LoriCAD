@@ -57,6 +57,7 @@ impl eframe::App for LoriCADApp {
             }
         }
         self.export_over_dialog(ctx);
+        self.missing_xrefs_dialog(ctx);
         self.block_close_dialog(ctx);
         self.block_save_as_dialog(ctx);
         self.consent_dialog(ctx);

@@ -65,7 +65,7 @@ impl View {
                     .is_none_or(|l| l.order == egui::Order::Background)
         };
         if origin.is_some_and(over_drawing) {
-            self.camera.pan_by_pixels(delta);
+            self.pan_pixels(delta);
         }
     }
     /// Make the canvas collect a point for a running command (`Some`), or
@@ -210,6 +210,11 @@ impl View {
     /// sheet, or the model through the active viewport.
     pub fn request_zoom_window(&mut self, a: Point, b: Point) {
         self.request(Request::Window(a, b));
+    }
+
+    /// Whether a zoom asked for has still to be made, on the next frame.
+    pub fn zoom_requested(&self) -> bool {
+        self.request.is_some()
     }
 
     /// A zoom for the next frame; it is a step of its own for ZOOM Previous.

@@ -64,7 +64,8 @@ fn open(state: &mut AppState, path: &std::path::Path) -> Result<(), String> {
         |n| n.to_string_lossy().into_owned(),
     );
     let session = loricad_commands::Session::with_document(loaded.document);
-    state.install_document(title, session);
+    let uid = state.install_document(title, session).uid;
+    state.load_xrefs_at_open(uid);
     Ok(())
 }
 

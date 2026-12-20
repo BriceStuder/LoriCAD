@@ -66,11 +66,11 @@ use cmd::{
     layer_isolate, layer_state_cmd, layer_switch, layout_cmd, leader_cmd, lengthen,
     library_add_cmd, library_insert_cmd, line_modes, match_props, measure_cmd, mleader_align_cmd,
     mleader_cmd, mleader_edit_cmd, modify, mtext, offset, overkill_cmd, overkill_line, pedit_cmd,
-    pedit_curve, pedit_join, pedit_vertex, plot_line, plot_line_said, point_cmd, polygon_cmd,
-    polyline_arc, polyline_cmd, purge_cmd, purge_line, rect_variants, rectangle, scale_rotate,
-    single_line_text_cmd, spell_cmd, spell_scope, spline_cmd, stretch, table_cmd, table_edit_cmd,
-    table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames, vpclip_cmd, xbind_cmd,
-    xclip_cmd, xline_cmd, xref_apply,
+    pedit_curve, pedit_join, pedit_vertex, plot_line, plot_line_said, plot_line_scale, point_cmd,
+    polygon_cmd, polyline_arc, polyline_cmd, purge_cmd, purge_line, rect_variants, rectangle,
+    scale_rotate, single_line_text_cmd, space_unit, spell_cmd, spell_scope, spline_cmd, stretch,
+    table_cmd, table_edit_cmd, table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames,
+    vpclip_cmd, xbind_cmd, xclip_cmd, xline_cmd, xref_apply,
 };
 mod array_commands;
 mod array_grip_menu;
@@ -113,6 +113,7 @@ mod files;
 mod find_replace;
 mod find_replace_edit;
 mod frame_readout;
+mod graphics;
 mod grips;
 mod hatch_choices;
 mod hatch_gallery;
@@ -148,6 +149,7 @@ mod layer_selection;
 mod layer_state_ops;
 mod layers;
 mod layers_ui;
+mod layout_options;
 mod layout_reorder;
 mod layout_tabs;
 mod layouts;
@@ -209,6 +211,8 @@ mod raster_manage;
 mod recent;
 mod recovery;
 mod rect_memory;
+mod renderer;
+mod renderer_settings;
 mod reveal;
 mod ribbon_def;
 mod ribbon_overlay;
@@ -272,6 +276,7 @@ mod window_memory;
 mod xref_cmd;
 mod xref_defaults;
 mod xref_load;
+mod xref_missing;
 mod xref_open;
 mod xref_source;
 mod zoom_cmd;
@@ -290,17 +295,10 @@ fn app_icon() -> Option<egui::IconData> {
     })
 }
 
-/// How many samples per pixel the window asks for, best first. Filled glyph
-/// meshes have no feathered edge of their own, so 4 smooths them; but some
-/// graphics setups offer no such configuration (software rendering on a recent
-/// Mesa, a few virtual machines and remote desktops), and without a fallback
-/// the program would not open at all. 0 draws the same picture with harder
-/// edges.
-const MULTISAMPLES: [u16; 2] = [4, 0];
-
-/// Builds the application once the window and its OpenGL context exist.
-fn app_creator() -> eframe::AppCreator<'static> {
-    Box::new(|cc| {
+/// Builds the application once the window and its renderer exist.
+fn app_creator(samples: u16) -> eframe::AppCreator<'static> {
+    Box::new(move |cc| {
+        graphics::keep(cc.wgpu_render_state.clone(), samples);
         let mut settings = settings::Settings::load(cc.storage);
         // On a Wayland desktop the setting is the XWayland choice, which is
         // kept outside the storage (`session.rs`).
@@ -326,12 +324,6 @@ fn app_creator() -> eframe::AppCreator<'static> {
             theme, settings, defaults, dock, recent, updates, open,
         )))
     })
-}
-
-/// Whether `error` is the graphics system having no configuration like the one
-/// asked for, which a plainer request may still get.
-fn is_no_matching_config(error: &eframe::Error) -> bool {
-    matches!(error, eframe::Error::NoGlutinConfigs(..))
 }
 
 /// Start the event loop on X11 (XWayland) rather than Wayland when `x11`
@@ -369,34 +361,21 @@ fn main() -> eframe::Result {
     }
     let x11 = session::choose();
     let mut result = Ok(());
-    for samples in MULTISAMPLES {
+    for attempt in renderer::attempts() {
         let options = eframe::NativeOptions {
             viewport: viewport.clone(),
             // window_memory keeps the restore size that eframe loses when maximised.
             persist_window: false,
-            multisampling: samples,
+            renderer: eframe::Renderer::Wgpu,
+            multisampling: attempt.multisampling,
+            wgpu_options: renderer::wgpu_options(attempt),
             event_loop_builder: on_x11(x11),
             ..Default::default()
         };
-        result = eframe::run_native(profile::name(), options, app_creator());
-        if !result.as_ref().is_err_and(is_no_matching_config) {
+        result = eframe::run_native(profile::name(), options, app_creator(attempt.multisampling));
+        if !result.as_ref().is_err_and(renderer::is_refused) {
             break;
         }
     }
     result
-}
-
-#[cfg(test)]
-mod tests {
-    use super::MULTISAMPLES;
-
-    #[test]
-    fn the_window_asks_for_smooth_edges_first_and_can_settle_for_none() {
-        assert_eq!(MULTISAMPLES.first(), Some(&4));
-        assert_eq!(
-            MULTISAMPLES.last(),
-            Some(&0),
-            "without a plain last choice the program would not open on a graphics setup that has no multisampled configuration"
-        );
-    }
 }

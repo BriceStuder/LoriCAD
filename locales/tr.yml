@@ -843,7 +843,7 @@
 "Plot lineweights": "Çizgi kalınlıklarını yazdır"
 "Plot style tables are not applied yet.": "Yazdırma stili tabloları henüz uygulanmıyor."
 "Portrait": "Dikey"
-"Printable margins L %{l}, B %{b}, R %{r}, T %{t} mm": "Yazdırılabilir alan kenar boşlukları Sol %{l}, Alt %{b}, Sağ %{r}, Üst %{t} mm"
+"Printable margins L %{l}, B %{b}, R %{r}, T %{t} %{unit}": "Yazdırılabilir alan kenar boşlukları Sol %{l}, Alt %{b}, Sağ %{r}, Üst %{t} %{unit}"
 "Scale lineweights": "Çizgi kalınlıklarını ölçekle"
 "System printers are chosen in the Plot dialog.": "Sistem yazıcıları Yazdır penceresinden seçilir."
 "There are no hidden lines to remove in 2D.": "2B çizimlerde kaldırılacak gizli çizgi bulunmaz."

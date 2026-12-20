@@ -56,7 +56,7 @@ impl PanelViewer<'_> {
             None => {
                 let built = {
                     let doc = &self.state.docs[self.state.active];
-                    let host_dir = doc.source_path().and_then(Path::parent);
+                    let host_dir = doc.references_from().and_then(Path::parent);
                     Cache {
                         uid,
                         revision,

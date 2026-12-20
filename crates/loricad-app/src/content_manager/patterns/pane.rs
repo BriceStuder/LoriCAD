@@ -9,8 +9,10 @@ use super::super::actions::Action;
 use super::super::contents::{tile, Picture};
 use super::super::list::{empty_state, list_header, list_row, list_widths};
 use super::super::name_edit::{name_line, NameEdit};
+use super::super::picks::batch_details;
 use super::super::{View, Window};
-use super::tree::{drop_target, DraggedPattern};
+use super::menu::{batch_action, interactions, is_favourite};
+use super::tree::drop_target;
 use super::{Chosen, Item, PatternAction, PatternEditing, PatternPlace, PatternSnap};
 use crate::hatch_thumbs::paint_def;
 
@@ -74,7 +76,10 @@ impl Window {
             empty_state(ui, theme, narrowed, text);
             return;
         }
-        let chosen = self.patterns.chosen.clone();
+        let choice = self.patterns.choice(snap);
+        if let Some((lead, picks)) = choice.all(self.all_asked) {
+            actions.push(act(PatternAction::Pick(lead, picks)));
+        }
         match self.view {
             View::Grid => {
                 ui.horizontal_wrapped(|ui| {
@@ -94,10 +99,10 @@ impl Window {
                         } else {
                             item.def.name.clone()
                         };
-                        let on = chosen.as_ref() == Some(&item.chosen);
+                        let on = choice.has(&item.chosen);
                         let response =
                             tile(ui, theme, &label, on, Picture::Hatch(&item.def, false));
-                        interactions(&response, item, actions);
+                        interactions(&response, item, snap, &choice, actions);
                     }
                 });
             }
@@ -127,12 +132,12 @@ impl Window {
                     }
                 }
                 for item in &snap.items {
-                    let on = chosen.as_ref() == Some(&item.chosen);
+                    let on = choice.has(&item.chosen);
                     let unit = unit_name(item.def.metric);
                     let icon = item.favourite.then_some(icons::CONTENT_FAVOURITE);
                     let cells = [item.def.name.as_str(), &unit, &item.def.description];
                     let response = list_row(ui, theme, widths, on, cells, icon);
-                    interactions(&response, item, actions);
+                    interactions(&response, item, snap, &choice, actions);
                 }
             }
         }
@@ -182,6 +187,12 @@ impl Window {
         actions: &mut Vec<Action>,
     ) {
         ui.add_space(4.0);
+        let choice = self.patterns.choice(snap);
+        if choice.several() {
+            let asked = batch_details(ui, theme, choice.chosen(), |c| is_favourite(snap, c));
+            actions.extend(asked.map(|what| batch_action(what, snap)));
+            return;
+        }
         let Some(item) = &snap.chosen else {
             ui.weak(t!(
                 "Choose a pattern to see its details. Double-click a pattern to hatch with it."
@@ -241,7 +252,7 @@ impl Window {
                 ui.horizontal(|ui| {
                     hatch_and_favourite(ui, item, actions);
                     if ui.button(t!("Delete")).clicked() {
-                        actions.push(act(PatternAction::Delete(id)));
+                        actions.push(act(PatternAction::Delete(vec![id])));
                     }
                 });
             }
@@ -266,7 +277,7 @@ impl Window {
                 ui.strong(&name);
                 ui.label(&item.def.description);
                 if ui.button(t!("Restore")).clicked() {
-                    actions.push(act(PatternAction::Restore(*id)));
+                    actions.push(act(PatternAction::Restore(vec![*id])));
                 }
             }
         }
@@ -298,69 +309,6 @@ impl Window {
     }
 }
 
-/// Click to choose, double-click to hatch, drag a library pattern to a
-/// folder, right-click for the menu.
-fn interactions(response: &egui::Response, item: &Item, actions: &mut Vec<Action>) {
-    if response.clicked() {
-        actions.push(act(PatternAction::Choose(Some(item.chosen.clone()))));
-    }
-    let trashed = matches!(item.chosen, Chosen::Trashed(_));
-    if response.double_clicked() && !trashed {
-        actions.push(act(hatch_with(item)));
-    }
-    if let Chosen::Library(id) = item.chosen {
-        if response.drag_started() {
-            response.dnd_set_drag_payload(DraggedPattern(id));
-        }
-    }
-    response.context_menu(|ui| {
-        match item.chosen {
-            Chosen::Trashed(id) => {
-                if ui.button(t!("Restore")).clicked() {
-                    actions.push(act(PatternAction::Restore(id)));
-                    ui.close();
-                }
-                return;
-            }
-            Chosen::Drawing(_) => {
-                super::drawing::menu(ui, item, actions);
-                return;
-            }
-            Chosen::Library(_) | Chosen::BuiltIn(_) => {}
-        }
-        if ui.button(t!("Hatch with it")).clicked() {
-            actions.push(act(PatternAction::Hatch(item.def.name.clone())));
-            ui.close();
-        }
-        let favourite = if item.favourite {
-            t!("Remove from Favourites")
-        } else {
-            t!("Add to Favourites")
-        };
-        if ui.button(favourite).clicked() {
-            actions.push(act(PatternAction::Favourite(
-                item.def.name.clone(),
-                !item.favourite,
-            )));
-            ui.close();
-        }
-        if let Chosen::Library(id) = item.chosen {
-            if ui.button(t!("Rename")).clicked() {
-                actions.push(act(PatternAction::Choose(Some(item.chosen.clone()))));
-                actions.push(act(PatternAction::Edit(Some(PatternEditing::Rename {
-                    id,
-                    text: item.def.name.clone(),
-                }))));
-                ui.close();
-            }
-            if ui.button(t!("Delete")).clicked() {
-                actions.push(act(PatternAction::Delete(id)));
-                ui.close();
-            }
-        }
-    });
-}
-
 /// What hatching with `item` asks for: a pattern of the drawing is taken
 /// with its own lines.
 pub(super) fn hatch_with(item: &Item) -> PatternAction {
@@ -381,7 +329,7 @@ fn hatch_and_favourite(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>
     };
     if ui.button(favourite).clicked() {
         actions.push(act(PatternAction::Favourite(
-            item.def.name.clone(),
+            vec![item.def.name.clone()],
             !item.favourite,
         )));
     }

@@ -12,9 +12,7 @@ use loricad_commands::{
 };
 use loricad_content::library::BlockInfo;
 use loricad_core::block::FieldText;
-use loricad_core::{
-    BlockClash, BlockDef, BlockId, BlockNameClash, Document, InsertUnits, LibraryPlacement,
-};
+use loricad_core::{BlockClash, BlockDef, BlockId, BlockNameClash, Document, LibraryPlacement};
 use loricad_ui::key;
 
 use crate::attribute_prompt::ask_values;
@@ -187,8 +185,7 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
     };
     let choices = settle_all(ed, &source, clashes)?;
 
-    let from = def.unit;
-    let units = ed.read(move |doc| InsertUnits::ratio(from, doc.units().insert))?;
+    let units = crate::space_unit::block_ratio(ed, &def)?;
     let (at, scale, rotation) = ask_placement(ed, &def, units)?;
     let asked = ask_values(ed, &def, (scale.0 * units, scale.1 * units), rotation)?;
     let numbering = asked.numbering;

@@ -1,5 +1,5 @@
-//! The Files page of Settings: the folders the app uses, autosave, plot
-//! margins and the file types card.
+//! The Files page of Settings: the folders the app uses, autosave and
+//! the file types card.
 
 use eframe::egui;
 use loricad_ui::{widgets, Theme};
@@ -121,22 +121,6 @@ pub(crate) fn files(
             egui::RichText::new(t!(
                 "If the app closes unexpectedly, you are offered these copies at the next start."
             ))
-            .size(theme.font_size_small)
-            .color(theme.colors.text_weak),
-        );
-    });
-    ui.add_space(6.0);
-    widgets::group_box(ui, theme, &t!("Plot"), |ui| {
-        ui.horizontal(|ui| {
-            widgets::field_label(ui, theme, &t!("Default margins"));
-            let margin = &mut draft.plot_margins_mm;
-            widgets::number_field_width(ui, theme, margin, "mm", 0.1, 80.0);
-            *margin = margin.clamp(0.0, 100.0);
-        });
-        ui.label(
-            egui::RichText::new(
-                t!("For PDF and SVG plots of a new drawing, and of a drawing whose printer is not on this computer."),
-            )
             .size(theme.font_size_small)
             .color(theme.colors.text_weak),
         );

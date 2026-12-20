@@ -10,7 +10,9 @@ use rust_i18n::t;
 
 use super::super::actions::Action;
 use super::super::name_edit::{name_line, NameEdit};
+use super::super::picks::batch_details;
 use super::super::Window;
+use super::menu::{batch_action, is_favourite};
 use super::pane::{unit_name, use_and_favourite};
 use super::{Chosen, Item, ShelfAction, ShelfEditing, ShelfKind, ShelfSnap};
 
@@ -23,6 +25,12 @@ impl Window {
         actions: &mut Vec<Action>,
     ) {
         ui.add_space(4.0);
+        let choice = K::state_ref(self).choice(snap);
+        if choice.several() {
+            let asked = batch_details(ui, theme, choice.chosen(), |c| is_favourite(snap, c));
+            actions.extend(asked.map(|what| batch_action::<K>(what, snap)));
+            return;
+        }
         let Some(item) = &snap.chosen else {
             ui.weak(tr(K::WORDS.details_hint));
             return;
@@ -85,7 +93,7 @@ impl Window {
                 ui.horizontal(|ui| {
                     use_and_favourite::<K>(ui, item, actions);
                     if ui.button(t!("Delete")).clicked() {
-                        actions.push(K::act(ShelfAction::Delete(id)));
+                        actions.push(K::act(ShelfAction::Delete(vec![id])));
                     }
                 });
             }
@@ -107,7 +115,7 @@ impl Window {
                 ui.strong(&name);
                 ui.label(item.def.description());
                 if ui.button(t!("Restore")).clicked() {
-                    actions.push(K::act(ShelfAction::Restore(*id)));
+                    actions.push(K::act(ShelfAction::Restore(vec![*id])));
                 }
             }
         }

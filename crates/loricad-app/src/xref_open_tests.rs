@@ -135,7 +135,7 @@ fn a_reference_whose_file_is_missing_is_said_and_left_as_it_was() {
     let dir = Scratch::new("missing");
     host(&dir.path("plan.dxf"), &[("gone", "gone.dxf", false)]);
 
-    let state = open(&dir.path("plan.dxf"));
+    let mut state = open(&dir.path("plan.dxf"));
     let (gone, objects) = record(&state, "gone");
     assert!(gone.never_loaded() && objects == 0);
     assert!(
@@ -143,11 +143,100 @@ fn a_reference_whose_file_is_missing_is_said_and_left_as_it_was() {
             .cmdline
             .log
             .iter()
-            .any(|l| l.starts_with("External reference \"gone\" was not loaded")),
+            .any(|l| l == "External reference \"gone\" was not found: gone.dxf"),
         "{:?}",
         state.cmdline.log
     );
     assert!(!state.docs[state.active].is_modified());
+
+    let uid = state.docs[state.active].uid;
+    let missing = state.missing_xrefs().expect("a window lists it");
+    assert_eq!(missing.uid, uid);
+    let listed = MissingXref {
+        name: "gone".to_owned(),
+        path: "gone.dxf".to_owned(),
+        unreadable: false,
+    };
+    assert_eq!(missing.rows, [listed]);
+    assert!(!state.modal_open(), "commands need not wait for it");
+    state.answer_missing_xrefs(true);
+    assert!(state.missing_xrefs().is_none(), "said once");
+    assert_eq!(
+        state.layout_request,
+        Some(crate::dock::LayoutRequest::Show(
+            crate::dock::PanelTab::Xrefs
+        ))
+    );
+}
+
+#[test]
+fn a_native_drawing_shows_its_source_as_it_is_now_and_nothing_once_it_is_gone() {
+    let dir = Scratch::new("native");
+    source(&dir.path("base.dxf"));
+    host(&dir.path("plan.dxf"), &[("base", "base.dxf", false)]);
+    let state = open(&dir.path("plan.dxf"));
+    let plan = dir.path("plan.lcad");
+    write_dxf(state.docs[state.active].session.document(), &plan);
+
+    // The source gains a line while the drawing is closed.
+    let mut doc = Document::default();
+    for y in [0.0, 5.0] {
+        doc.add(Entity::Line {
+            start: Point::new(0.0, y),
+            end: Point::new(10.0, y),
+        });
+    }
+    write_dxf(&doc, &dir.path("base.dxf"));
+    let mut state = open(&plan);
+    let (base, objects) = record(&state, "base");
+    assert!(base.is_loaded() && objects == 2, "read again: {objects}");
+    assert!(!state.docs[state.active].is_modified());
+    assert!(state.missing_xrefs().is_none());
+
+    drop(state); // it holds the drawing open
+    std::fs::rename(dir.path("base.dxf"), dir.path("renamed.dxf")).unwrap();
+    let mut state = open(&plan);
+    let (base, objects) = record(&state, "base");
+    assert!(base.never_loaded() && objects == 0, "no old copy is shown");
+    assert_eq!(state.missing_xrefs().map(|m| m.rows.len()), Some(1));
+}
+
+#[test]
+fn a_file_missing_inside_a_source_is_listed_under_it() {
+    let dir = Scratch::new("nested");
+    host(&dir.path("site.dxf"), &[("floors", "floors.dxf", false)]);
+    host(&dir.path("plan.dxf"), &[("site", "site.dxf", false)]);
+    let mut state = open(&dir.path("plan.dxf"));
+    assert!(record(&state, "site").0.is_loaded());
+    let rows = &state.missing_xrefs().expect("listed").rows;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, "site|floors");
+}
+
+#[test]
+fn the_whole_drawing_is_shown_once_read_unless_the_user_moved_the_view() {
+    let dir = Scratch::new("view");
+    source(&dir.path("base.dxf"));
+    host(&dir.path("plan.dxf"), &[("base", "base.dxf", false)]);
+    for moved in [false, true] {
+        let mut state = open(&dir.path("plan.dxf"));
+        let doc = &mut state.docs[state.active];
+        // As after a frame, which makes the zoom asked for.
+        doc.view = View::default();
+        let shown = doc.view.camera;
+        if moved {
+            doc.view.camera.zoom *= 2.0;
+        }
+        let uid = doc.uid;
+        state.end_xref_open(OpenLoad {
+            uid,
+            read: true,
+            shown: Some(shown),
+            ..Default::default()
+        });
+        let view = &state.docs[state.active].view;
+        assert_eq!(view.zoom_requested(), !moved);
+    }
 }
 
 #[test]
@@ -170,12 +259,19 @@ fn a_read_planned_before_an_edit_is_planned_again() {
             id: u64::MAX,
             block,
         }),
+        ..Default::default()
     });
     state.add_entity(Entity::Line {
         start: Point::new(0.0, 5.0),
         end: Point::new(5.0, 5.0),
     });
-    state.finish_xref_open(uid, block, opened, Reply::XrefFailed("stale".to_owned()));
+    state.finish_xref_open(
+        uid,
+        block,
+        opened,
+        Reply::XrefFailed("stale".to_owned()),
+        Vec::new(),
+    );
     assert!(
         !state.cmdline.log.iter().any(|l| l.contains("stale")),
         "a stale result is not used"

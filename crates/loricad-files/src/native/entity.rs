@@ -155,16 +155,6 @@ fn unit_direction(p: PointDto) -> Result<Point, FileError> {
 
 impl EntityDto {
     pub(super) fn from_entity(entity: &Entity, styles: &mut StylePool) -> Result<Self, FileError> {
-        Self::from_entity_in(entity, styles, &Blocks::new())
-    }
-
-    /// `from_entity`, with `known` naming blocks an insert may refer to that
-    /// are not in the host block table.
-    pub(super) fn from_entity_in(
-        entity: &Entity,
-        styles: &mut StylePool,
-        known: &Blocks,
-    ) -> Result<Self, FileError> {
         let dto = match entity {
             Entity::Point { at } => EntityDto::Point { at: point(*at) },
             Entity::Xline { origin, direction } => EntityDto::Xline {
@@ -254,7 +244,7 @@ impl EntityDto {
             },
         };
         // Refuse to write what could not be read back.
-        dto.to_entity(known, styles.styles())?;
+        dto.to_entity(&Blocks::new(), styles.styles())?;
         Ok(dto)
     }
 
