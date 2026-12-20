@@ -39,6 +39,9 @@ pub enum ArrayProp {
     /// Whether the items of a path array are divided over the path rather
     /// than measured along it.
     Divide,
+    /// Whether the items of a path array fill the path's whole length, their
+    /// count following it.
+    FillPath,
 }
 
 /// The value of a property.
@@ -74,7 +77,7 @@ pub fn props(shape: &ArrayShape) -> &'static [ArrayProp] {
     match shape {
         ArrayShape::Rectangular { .. } => &[Columns, ColumnSpacing, Rows, RowSpacing],
         ArrayShape::Polar { .. } => &[Items, Between, Fill, Rows, RowSpacing, Rotate],
-        ArrayShape::Path { .. } => &[Items, Between, Rows, RowSpacing, Align, Divide],
+        ArrayShape::Path { .. } => &[Items, Between, Rows, RowSpacing, Align, Divide, FillPath],
     }
 }
 
@@ -89,6 +92,15 @@ pub fn value(shape: &ArrayShape, prop: ArrayProp, path: Option<&Path>) -> Option
         (ArrayShape::Rectangular { column_spacing, .. }, P::ColumnSpacing) => {
             Distance(column_spacing)
         }
+        (
+            ArrayShape::Path {
+                spacing,
+                divide: false,
+                fill_path: true,
+                ..
+            },
+            P::Items,
+        ) if path.is_some() => Count(path.map_or(1, |p| p.items_fitting(spacing))),
         (ArrayShape::Polar { items, .. } | ArrayShape::Path { items, .. }, P::Items) => {
             Count(items)
         }
@@ -121,6 +133,7 @@ pub fn value(shape: &ArrayShape, prop: ArrayProp, path: Option<&Path>) -> Option
         }),
         (ArrayShape::Path { align, .. }, P::Align) => Flag(align),
         (ArrayShape::Path { divide, .. }, P::Divide) => Flag(divide),
+        (ArrayShape::Path { fill_path, .. }, P::FillPath) => Flag(fill_path),
         _ => return None,
     })
 }
@@ -216,6 +229,17 @@ pub fn with(
             *divide = false;
         }
         (ArrayShape::Path { align, .. }, P::Align, Flag(on)) => *align = on,
+        (
+            ArrayShape::Path {
+                fill_path, divide, ..
+            },
+            P::FillPath,
+            Flag(on),
+        ) => {
+            *fill_path = on;
+            // Divide spreads a fixed count; filling measures.
+            *divide = *divide && !on;
+        }
         (
             ArrayShape::Path {
                 spacing,
@@ -321,6 +345,20 @@ mod tests {
         assert_eq!(with(&ring(), P::Fill, Angle(7.0), None), None);
         let s = with(&ring(), P::Rotate, Flag(false), None).unwrap();
         assert_eq!(value(&s, P::Rotate, None), Some(Flag(false)));
+    }
+
+    #[test]
+    fn fill_entire_path_is_a_switch_and_shows_the_count_that_fits() {
+        let line = line();
+        let on = with(&along(), P::FillPath, Flag(true), Some(&line)).unwrap();
+        assert_eq!(value(&on, P::FillPath, None), Some(Flag(true)));
+        let ArrayShape::Path { spacing, .. } = on else {
+            panic!()
+        };
+        let fit = line.items_fitting(spacing);
+        assert_eq!(value(&on, P::Items, Some(&line)), Some(Count(fit)));
+        let off = with(&on, P::FillPath, Flag(false), None).unwrap();
+        assert_eq!(value(&off, P::FillPath, None), Some(Flag(false)));
     }
 
     #[test]

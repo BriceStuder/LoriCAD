@@ -67,6 +67,9 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
         type_bar(ui, theme, &t!("No selection"), &[], None);
         return None;
     }
+    if let Some(array) = crate::array_rows::body(ui, theme, state, selected) {
+        return array;
+    }
     let mut counts = std::collections::BTreeMap::new();
     for o in selected {
         *counts.entry(o.entity.kind()).or_insert(0usize) += 1;
