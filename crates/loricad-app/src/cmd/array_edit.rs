@@ -238,6 +238,27 @@ mod tests {
     }
 
     #[test]
+    fn a_keyword_typed_at_the_grip_prompt_through_dynamic_input_is_taken() {
+        let mut state = arrayed();
+        let doc = state.session().document();
+        let (gone, kept) = (doc.arrays()[0].items[1], doc.arrays()[0].items[2]);
+        state.perform(loricad_commands::RemoveEntities::new(vec![gone]));
+        state.start_command("ARRAYEDIT", array_edit);
+        state.settle_command();
+        state.answer_object(p(0.0, 0.0), Some(kept), false);
+        state.settle_command();
+        // As the field submits it: typed in X, with the pointer over the canvas.
+        let input = &mut state.docs[state.active].dynamic_input;
+        input.cursor = Some(p(12.0, 8.0));
+        input.begin(crate::dynamic_input::Field::X);
+        input.draft = "RESet".into();
+        state.commit_dynamic_input();
+        state.settle_command();
+        reply(&mut state, &[Reply::Enter]);
+        assert_eq!(ids(&state).len(), 6, "Reset brought the erased item back");
+    }
+
+    #[test]
     fn ctrl_click_picks_one_item_and_erasing_it_is_remembered_by_the_array() {
         let registry = crate::commands::build_registry();
         let mut state = arrayed();

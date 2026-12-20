@@ -3,7 +3,7 @@
 //! point they were turned into (which goes back to the command as `#x,y`).
 use loricad_commands::{Prompt, Wants};
 
-use super::{field_text, DynamicInputState, Field};
+use super::{field_text, parse_field, DynamicInputState, Field};
 use crate::coordinates::Reading;
 use crate::dynamic_settings::DynamicInputSettings;
 
@@ -36,7 +36,20 @@ impl DynamicInputState {
                 None => field_text(field, *value, &reading.units),
             })
         };
-        match self.active? {
+        // Text that is not a number (a keyword typed in a number's field) goes
+        // back as typed, with nothing of the pointer added to it.
+        let active = self.active?;
+        let numeric = !matches!(
+            active,
+            Field::Coordinate | Field::Number | Field::Text | Field::Keyword
+        );
+        if numeric
+            && !self.draft.trim().is_empty()
+            && parse_field(active, &self.draft, reading).is_none()
+        {
+            return None;
+        }
+        match active {
             Field::X | Field::Y => {
                 given(Field::X).or(given(Field::Y))?;
                 // The one not given is the pointer's, as the field showed it.
@@ -122,6 +135,20 @@ mod tests {
             &shown(true, &[(Field::X, "10"), (Field::Y, "20")]),
             ": @10,20",
         );
+        // A keyword typed in a field is shown as typed.
+        let mut state = AppState::new();
+        state.start_command("Line", crate::draw::draw_line);
+        state.settle_command();
+        state.answer_dynamic("100,200").unwrap();
+        state.settle_command();
+        let ask = state.waiting().unwrap().clone();
+        let settings = state.settings.dynamic_input.clone();
+        let reading = state.reading();
+        let input = &mut state.docs[0].dynamic_input;
+        input.cursor = Some(Point::new(130.0, 240.0));
+        input.begin(Field::X);
+        input.draft = "Undo".into();
+        assert_eq!(input.echo(&ask, &settings, reading), None);
         // The pointer gives the field not typed, as the field showed it.
         let x_only = shown(true, &[(Field::X, "10")]);
         assert!(
