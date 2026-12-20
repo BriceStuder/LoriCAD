@@ -17,12 +17,14 @@ use loricad_core::Document;
 use loricad_ui::i18n::tr;
 
 use super::actions::Action;
+use super::picks::Picks;
 use super::{Env, Place, Request, Window};
 
 mod details;
 mod drawing;
 pub(super) mod import;
 mod import_window;
+mod menu;
 mod pane;
 mod run;
 pub(super) mod tree;
@@ -139,7 +141,7 @@ impl ShelfPlace {
     }
 }
 
-/// A definition the user picked.
+/// A definition the user picked (a hatch pattern too).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Chosen {
     Library(i64),
@@ -160,7 +162,10 @@ pub enum ShelfEditing {
 
 /// What the window keeps of a kind between frames.
 pub struct ShelfState<D> {
+    /// The one the details show.
     pub chosen: Option<Chosen>,
+    /// The ones chosen with it.
+    pub picks: Picks<Chosen>,
     pub editing: Option<ShelfEditing>,
     pub import: Option<Draft<D>>,
     /// The description being typed, and the definition it is for.
@@ -179,6 +184,7 @@ impl<D> ShelfState<D> {
     /// Forgets what was chosen, typed or asked, on going to another place.
     pub fn leave(&mut self) {
         self.chosen = None;
+        self.picks = Picks::default();
         self.editing = None;
         self.offer = None;
     }
@@ -188,6 +194,7 @@ impl<D> Default for ShelfState<D> {
     fn default() -> Self {
         Self {
             chosen: None,
+            picks: Picks::default(),
             editing: None,
             import: None,
             description: None,

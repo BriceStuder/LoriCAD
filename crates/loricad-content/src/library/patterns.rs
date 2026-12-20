@@ -173,9 +173,23 @@ impl Library {
         self.move_shelved::<PatternDef>(id, to)
     }
 
+    /// Puts several patterns in folder `to`, all or (on an error) none; the
+    /// calls below on several patterns do the same.
+    pub fn move_patterns(&mut self, ids: &[i64], to: &str) -> Result<(), LibraryError> {
+        self.move_all_shelved::<PatternDef>(ids, to)
+    }
+
     /// Makes `name` (a built-in or a library pattern) a favourite or not.
     pub fn set_pattern_favourite(&mut self, name: &str, on: bool) -> Result<(), LibraryError> {
         self.set_shelved_favourite::<PatternDef>(name, on)
+    }
+
+    pub fn set_pattern_favourites(
+        &mut self,
+        names: &[String],
+        on: bool,
+    ) -> Result<(), LibraryError> {
+        self.set_shelved_favourites::<PatternDef>(names, on)
     }
 
     /// Notes that `name` (a built-in or a library pattern) was just used to
@@ -189,10 +203,19 @@ impl Library {
         self.delete_shelved::<PatternDef>(id, now)
     }
 
+    pub fn delete_patterns(&mut self, ids: &[i64], now: u64) -> Result<(), LibraryError> {
+        self.delete_all_shelved::<PatternDef>(ids, now)
+    }
+
     /// Puts a pattern of the Trash back in its folder, under a new name when
     /// a live pattern has taken its own. Returns the name it has.
     pub fn restore_pattern(&mut self, id: i64) -> Result<String, LibraryError> {
         self.restore_shelved::<PatternDef>(id)
+    }
+
+    /// Returns the names the patterns have.
+    pub fn restore_patterns(&mut self, ids: &[i64]) -> Result<Vec<String>, LibraryError> {
+        self.restore_all_shelved::<PatternDef>(ids)
     }
 
     /// Removes the patterns of the Trash for good; returns how many.

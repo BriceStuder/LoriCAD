@@ -149,13 +149,24 @@ impl Library {
     }
 
     pub fn move_shelved<D: Stored>(&mut self, id: i64, to: &str) -> Result<(), LibraryError> {
+        self.move_all_shelved::<D>(&[id], to)
+    }
+
+    /// Puts several definitions in folder `to`, all or (on an error) none.
+    pub fn move_all_shelved<D: Stored>(
+        &mut self,
+        ids: &[i64],
+        to: &str,
+    ) -> Result<(), LibraryError> {
         folder::check_path(to, folder::MAX_LIBRARY_DEPTH)?;
-        self.shelved::<D>(id).ok_or(LibraryError::NotFound)?;
+        if ids.iter().any(|id| self.shelved::<D>(*id).is_none()) {
+            return Err(LibraryError::NotFound);
+        }
+        let sql = format!("UPDATE {} SET folder = ?2 WHERE id = ?1", D::KIND.items);
         self.edit(false, |tx, _| {
-            tx.execute(
-                &format!("UPDATE {} SET folder = ?2 WHERE id = ?1", D::KIND.items),
-                params![id, to],
-            )?;
+            for id in ids {
+                tx.execute(&sql, params![id, to])?;
+            }
             add_folder::<D>(tx, to)
         })
     }
@@ -166,18 +177,29 @@ impl Library {
         name: &str,
         on: bool,
     ) -> Result<(), LibraryError> {
-        let k = key(name);
-        if on && !D::is_built_in(name) && self.find_live::<D>(name).is_none() {
+        self.set_shelved_favourites::<D>(&[name.to_owned()], on)
+    }
+
+    /// Makes several names favourites, or not, all or (on an error) none.
+    pub fn set_shelved_favourites<D: Stored>(
+        &mut self,
+        names: &[String],
+        on: bool,
+    ) -> Result<(), LibraryError> {
+        let known = |n: &String| D::is_built_in(n) || self.find_live::<D>(n).is_some();
+        if on && !names.iter().all(known) {
             return Err(LibraryError::NotFound);
         }
         let table = D::KIND.favourites;
+        let sql = if on {
+            format!("INSERT OR IGNORE INTO {table} (name_key) VALUES (?1)")
+        } else {
+            format!("DELETE FROM {table} WHERE name_key = ?1")
+        };
         self.edit(false, |tx, _| {
-            let sql = if on {
-                format!("INSERT OR IGNORE INTO {table} (name_key) VALUES (?1)")
-            } else {
-                format!("DELETE FROM {table} WHERE name_key = ?1")
-            };
-            tx.execute(&sql, params![k])?;
+            for name in names {
+                tx.execute(&sql, params![key(name)])?;
+            }
             Ok(())
         })
     }
@@ -210,37 +232,54 @@ impl Library {
 
     /// Sends a live definition to the Trash.
     pub fn delete_shelved<D: Stored>(&mut self, id: i64, now: u64) -> Result<(), LibraryError> {
-        let p = self
-            .live::<D>()
-            .iter()
-            .find(|p| p.id == id)
-            .cloned()
-            .ok_or(LibraryError::NotFound)?;
-        self.edit(false, |tx, _| {
-            trash::<D>(tx, p.id, p.definition.name(), now)
+        self.delete_all_shelved::<D>(&[id], now)
+    }
+
+    /// Sends several live definitions to the Trash, all or (on an error)
+    /// none.
+    pub fn delete_all_shelved<D: Stored>(
+        &mut self,
+        ids: &[i64],
+        now: u64,
+    ) -> Result<(), LibraryError> {
+        self.edit(false, |tx, index| {
+            for id in ids {
+                let mut live = D::shelf(index).live.iter();
+                let p = live.find(|p| p.id == *id).ok_or(LibraryError::NotFound)?;
+                trash::<D>(tx, p.id, p.definition.name(), now)?;
+            }
+            Ok(())
         })
     }
 
     /// Puts a definition of the Trash back in its folder, under a new name
     /// when a live one has taken its own. Returns the name it has.
     pub fn restore_shelved<D: Stored>(&mut self, id: i64) -> Result<String, LibraryError> {
-        let p = D::shelf(&self.index)
-            .trash
-            .iter()
-            .find(|p| p.id == id)
-            .cloned()
-            .ok_or(LibraryError::NotFound)?;
-        self.edit(false, |tx, _| {
-            let name = free_name::<D>(tx, p.definition.name())?;
-            let mut def = p.definition.clone();
-            def.set_name(name.clone());
-            write(tx, id, &def)?;
-            tx.execute(
-                &format!("UPDATE {} SET deleted = 0 WHERE id = ?1", D::KIND.items),
-                params![id],
-            )?;
-            add_folder::<D>(tx, &p.folder)?;
-            Ok(name)
+        let names = self.restore_all_shelved::<D>(&[id])?;
+        names.into_iter().next().ok_or(LibraryError::NotFound)
+    }
+
+    /// Puts several definitions of the Trash back, all or (on an error)
+    /// none. Returns the names they have.
+    pub fn restore_all_shelved<D: Stored>(
+        &mut self,
+        ids: &[i64],
+    ) -> Result<Vec<String>, LibraryError> {
+        let sql = format!("UPDATE {} SET deleted = 0 WHERE id = ?1", D::KIND.items);
+        self.edit(false, |tx, index| {
+            let mut names = Vec::with_capacity(ids.len());
+            for id in ids {
+                let mut gone = D::shelf(index).trash.iter();
+                let p = gone.find(|p| p.id == *id).ok_or(LibraryError::NotFound)?;
+                let name = free_name::<D>(tx, p.definition.name())?;
+                let mut def = p.definition.clone();
+                def.set_name(name.clone());
+                write(tx, *id, &def)?;
+                tx.execute(&sql, params![id])?;
+                add_folder::<D>(tx, &p.folder)?;
+                names.push(name);
+            }
+            Ok(names)
         })
     }
 

@@ -6,9 +6,10 @@ use loricad_content::library::{
     CaptureRequest, DimStyles, Library, LibraryError, MLeaderStyles, NameTaken, TableStyles,
     TextStyles,
 };
-use loricad_core::BlockId;
+use loricad_core::{BlockId, Document};
 
 use super::patterns::PatternPlace;
+use super::picks::{added_text, moved_text, restored_text, trashed_text, Picks};
 use super::shelf::ShelfPlace;
 use super::{Editing, Env, Place, Request, Selected, Window};
 use crate::content_library::now;
@@ -29,6 +30,8 @@ pub enum Action {
     Forward,
     Up,
     Select(Selected),
+    /// Choose several: the one the details show, and all of them.
+    Pick(Selected, Picks<Selected>),
     Insert(BlockUuid),
     /// Insert a block of the open drawing, by name (INSERT).
     InsertDrawing(String),
@@ -41,6 +44,8 @@ pub enum Action {
     RunImport,
     CancelImport,
     AddFromDrawing(String, Taken),
+    /// Add several blocks of the drawing, by name.
+    AddAllFromDrawing(Vec<String>),
     DropOffer,
     Edit(Option<Editing>),
     RenameBlock(BlockUuid, String),
@@ -50,13 +55,13 @@ pub enum Action {
     SetDrawingBlockUnit(BlockId, loricad_core::InsertUnits),
     SetDescription(BlockUuid, String),
     SetTags(BlockUuid, Vec<String>),
-    Move(BlockUuid, String),
-    Favourite(BlockUuid, bool),
-    Delete(BlockUuid),
+    Move(Vec<BlockUuid>, String),
+    Favourite(Vec<BlockUuid>, bool),
+    Delete(Vec<BlockUuid>),
     NewFolder(String),
     RenameFolder(String, String),
     DeleteFolder(String),
-    Restore(u64),
+    Restore(Vec<u64>),
     EmptyTrash,
     /// Something done to a hatch pattern.
     Pattern(super::patterns::PatternAction),
@@ -83,14 +88,14 @@ impl Window {
                     if let Some(previous) = self.back.pop() {
                         let here = std::mem::replace(&mut self.place, previous);
                         self.forward.push(here);
-                        self.selected = Selected::Nothing;
+                        self.choose(Selected::Nothing, Picks::default());
                     }
                 }
                 Action::Forward => {
                     if let Some(next) = self.forward.pop() {
                         let here = std::mem::replace(&mut self.place, next);
                         self.back.push(here);
-                        self.selected = Selected::Nothing;
+                        self.choose(Selected::Nothing, Picks::default());
                     }
                 }
                 Action::Up => match &self.place {
@@ -127,17 +132,8 @@ impl Window {
                 Action::TableStyle(action) => {
                     requests.extend(self.shelf_action::<TableStyles>(action, env))
                 }
-                Action::Select(selected) => {
-                    // A block's name field belongs to the block it was opened on.
-                    let renaming = matches!(
-                        self.editing,
-                        Some(Editing::RenameBlock { .. } | Editing::RenameDrawingBlock { .. })
-                    );
-                    if renaming && selected != self.selected {
-                        self.editing = None;
-                    }
-                    self.selected = selected;
-                }
+                Action::Select(selected) => self.choose(selected, Picks::default()),
+                Action::Pick(selected, picks) => self.choose(selected, picks),
                 Action::Insert(id) => requests.push(Request::Insert(id)),
                 Action::InsertDrawing(name) => requests.push(Request::InsertDrawingBlock(name)),
                 Action::AddObjects => requests.push(Request::AddObjects),
@@ -152,12 +148,30 @@ impl Window {
                 }
                 Action::RunImport => self.run_import(env),
                 Action::CancelImport => self.import = None,
-                Action::DropOffer => self.taken = None,
+                Action::DropOffer => {
+                    if !self.taken.is_empty() {
+                        self.taken.remove(0);
+                    }
+                }
                 Action::Edit(editing) => self.editing = editing,
                 other => self.change_library(other, env),
             }
         }
         requests
+    }
+
+    /// Makes `selected` the item the details show, with `picks` the others
+    /// chosen. A block's name field belongs to the block it was opened on.
+    pub(super) fn choose(&mut self, selected: Selected, picks: Picks<Selected>) {
+        let renaming = matches!(
+            self.editing,
+            Some(Editing::RenameBlock { .. } | Editing::RenameDrawingBlock { .. })
+        );
+        if renaming && (selected != self.selected || picks.many()) {
+            self.editing = None;
+        }
+        self.selected = selected;
+        self.picks = picks;
     }
 
     /// The actions that change what the library holds. A failure is said in
@@ -176,7 +190,11 @@ impl Window {
         action: Action,
         env: &Env,
     ) -> Result<String, LibraryError> {
-        self.taken = None;
+        // Any other change drops the questions about taken names.
+        match &action {
+            Action::AddFromDrawing(name, _) => self.taken.retain(|n| n != name),
+            _ => self.taken.clear(),
+        }
         Ok(match action {
             Action::RenameBlock(id, name) => {
                 lib.rename_block(id, &name)?;
@@ -191,23 +209,23 @@ impl Window {
                 lib.set_tags(id, tags)?;
                 t!("Tags saved.").into_owned()
             }
-            Action::Move(id, to) => {
-                lib.move_block(id, &to)?;
-                if to.is_empty() {
-                    t!("Moved to My blocks.").into_owned()
-                } else {
-                    t!("Moved to %{folder}.", folder = to).into_owned()
+            Action::Move(ids, to) => {
+                lib.move_blocks(&ids, &to)?;
+                if ids.len() > 1 {
+                    self.choose(Selected::Nothing, Picks::default());
                 }
+                let one = t!("Moved to My blocks.").into_owned();
+                moved_text(ids.len(), &to, &t!("My blocks"), one)
             }
-            Action::Favourite(id, on) => {
-                lib.set_favourite(id, on)?;
+            Action::Favourite(ids, on) => {
+                lib.set_favourites(&ids, on)?;
                 String::new()
             }
-            Action::Delete(id) => {
-                let name = lib.block(id).map(|b| b.name).unwrap_or_default();
-                lib.delete_block(id, now())?;
-                self.selected = Selected::Nothing;
-                t!("\"%{name}\" moved to the Trash.", name = name).into_owned()
+            Action::Delete(ids) => {
+                let first = ids.first().and_then(|id| lib.block(*id));
+                lib.delete_blocks(&ids, now())?;
+                self.choose(Selected::Nothing, Picks::default());
+                trashed_text(ids.len(), first.as_ref().map_or("", |b| b.name.as_str()))
             }
             Action::NewFolder(path) => {
                 lib.create_folder(&path)?;
@@ -234,10 +252,14 @@ impl Window {
                 self.selected = Selected::Nothing;
                 t!("Folder %{path} moved to the Trash.", path = path).into_owned()
             }
-            Action::Restore(id) => {
-                let done = lib.restore(id, NameTaken::KeepBoth, now())?;
-                self.selected = Selected::Block(done.id);
-                t!("\"%{name}\" restored.", name = done.name).into_owned()
+            Action::Restore(ids) => {
+                let done = lib.restore_all(&ids, NameTaken::KeepBoth, now())?;
+                let one = match done.as_slice() {
+                    [one] => Selected::Block(one.id),
+                    _ => Selected::Nothing,
+                };
+                self.choose(one, Picks::default());
+                restored_text(done.len(), done.first().map_or("", |d| d.name.as_str()))
             }
             Action::EmptyTrash => {
                 let n = lib.empty_trash()?;
@@ -248,22 +270,42 @@ impl Window {
                     t!("%{count} items removed for good.", count = n).into_owned()
                 }
             }
-            Action::AddFromDrawing(name, how) => self.add_from_drawing(lib, env, &name, how)?,
+            Action::AddFromDrawing(name, how) => {
+                let source = env.document.extract(&[]);
+                let added = self.add_from_drawing(lib, (env, &source), &name, how)?;
+                added.unwrap_or_default()
+            }
+            Action::AddAllFromDrawing(names) => {
+                let source = env.document.extract(&[]);
+                let (mut done, mut left) = (Vec::new(), Vec::new());
+                for name in &names {
+                    match self.add_from_drawing(lib, (env, &source), name, Taken::Cancel) {
+                        Ok(added) => done.extend(added),
+                        Err(error) => {
+                            let why = crate::content_library::error_text(&error);
+                            left.push(format!("{name}: {why}"));
+                        }
+                    }
+                }
+                added_text(done, left)
+            }
             _ => String::new(),
         })
     }
 
+    /// Adds block `name` of the drawing, of which `source` is a copy to take
+    /// it from. Returns what to say, or `None` when the name is taken and the
+    /// user is asked first.
     fn add_from_drawing(
         &mut self,
         lib: &mut Library,
-        env: &Env,
+        (env, source): (&Env, &Document),
         name: &str,
         how: Taken,
-    ) -> Result<String, LibraryError> {
+    ) -> Result<Option<String>, LibraryError> {
         let Some(block) = env.document.block_named(name) else {
             return Err(LibraryError::NotFound);
         };
-        let source = env.document.extract(&[]);
         let request = CaptureRequest {
             if_name_taken: match how {
                 Taken::Cancel => NameTaken::Cancel,
@@ -272,11 +314,14 @@ impl Window {
             },
             ..CaptureRequest::default()
         };
-        match lib.capture(&source, block.id, &request, now()) {
-            Ok(done) => Ok(t!("\"%{name}\" added to the library.", name = done.name).into_owned()),
+        match lib.capture(source, block.id, &request, now()) {
+            Ok(done) => {
+                let said = t!("\"%{name}\" added to the library.", name = done.name);
+                Ok(Some(said.into_owned()))
+            }
             Err(LibraryError::NameTaken(_)) => {
-                self.taken = Some(name.to_owned());
-                Ok(String::new())
+                self.taken.push(name.to_owned());
+                Ok(None)
             }
             Err(other) => Err(other),
         }

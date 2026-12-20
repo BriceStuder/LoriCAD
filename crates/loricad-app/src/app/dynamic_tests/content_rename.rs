@@ -120,6 +120,28 @@ fn escape_closes_the_list_of_units_without_cancelling_in_the_drawing() {
     assert!(!app.state.command_dialogs.content.typing_a_name());
 }
 
+#[test]
+fn ctrl_a_in_the_content_manager_selects_nothing_in_the_drawing() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (mut app, ctx) = renaming(dir.path());
+    app.state.docs[0].selection.clear();
+    app.state.command_dialogs.content.show_drawing_block("Box");
+    frame_with_windows(&mut app, &ctx, Vec::new(), 0.04);
+    frame_with_windows(&mut app, &ctx, Vec::new(), 0.05);
+    let press = Event::Key {
+        key: Key::A,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    };
+    frame_with_windows(&mut app, &ctx, vec![press.clone()], 0.06);
+    assert!(app.state.docs[0].selection.is_empty());
+    app.state.command_dialogs.content.open = false;
+    frame_with_windows(&mut app, &ctx, vec![press], 0.08);
+    assert!(!app.state.docs[0].selection.is_empty());
+}
+
 /// An app with the Content Manager naming a new folder in My blocks.
 fn naming_a_folder(dir: &std::path::Path) -> (LoriCADApp, egui::Context) {
     let mut app = app();

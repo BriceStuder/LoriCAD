@@ -192,7 +192,7 @@ fn blocks_are_renamed_moved_favourited_and_deleted_and_restored() {
         &state,
         vec![
             Action::NewFolder("Boxes".into()),
-            Action::Move(id, "Boxes".into()),
+            Action::Move(vec![id], "Boxes".into()),
         ],
     );
     let folder = state
@@ -201,7 +201,7 @@ fn blocks_are_renamed_moved_favourited_and_deleted_and_restored() {
         .with(|l| l.block(id).map(|b| b.folder))
         .expect("opens");
     assert_eq!(folder, Some("Boxes".into()));
-    apply(&mut win, &state, vec![Action::Favourite(id, true)]);
+    apply(&mut win, &state, vec![Action::Favourite(vec![id], true)]);
     assert_eq!(
         state
             .defaults()
@@ -211,7 +211,7 @@ fn blocks_are_renamed_moved_favourited_and_deleted_and_restored() {
         1
     );
 
-    apply(&mut win, &state, vec![Action::Delete(id)]);
+    apply(&mut win, &state, vec![Action::Delete(vec![id])]);
     assert!(names(&state).is_empty());
     assert!(win.status.contains("Trash"), "{}", win.status);
     let item = state
@@ -219,7 +219,7 @@ fn blocks_are_renamed_moved_favourited_and_deleted_and_restored() {
         .library
         .with(|l| l.trash_items()[0].id)
         .expect("an item");
-    apply(&mut win, &state, vec![Action::Restore(item)]);
+    apply(&mut win, &state, vec![Action::Restore(vec![item])]);
     assert_eq!(names(&state), ["Crate"]);
     assert_eq!(win.selected, Selected::Block(id));
 }
@@ -274,7 +274,7 @@ fn a_block_of_the_drawing_is_added_and_a_taken_name_offers_a_choice() {
         &state,
         vec![Action::AddFromDrawing("Box".into(), Taken::Cancel)],
     );
-    assert_eq!(win.taken.as_deref(), Some("Box"));
+    assert_eq!(win.taken, ["Box"]);
     assert_eq!(names(&state), ["Box"]);
 
     apply(
@@ -282,7 +282,7 @@ fn a_block_of_the_drawing_is_added_and_a_taken_name_offers_a_choice() {
         &state,
         vec![Action::AddFromDrawing("Box".into(), Taken::KeepBoth)],
     );
-    assert!(win.taken.is_none());
+    assert!(win.taken.is_empty());
     assert_eq!(names(&state), ["Box", "Box_2"]);
 
     apply(
@@ -293,7 +293,7 @@ fn a_block_of_the_drawing_is_added_and_a_taken_name_offers_a_choice() {
             Action::DropOffer,
         ],
     );
-    assert!(win.taken.is_none());
+    assert!(win.taken.is_empty());
     apply(
         &mut win,
         &state,
@@ -404,7 +404,7 @@ fn inserting_a_block_of_the_drawing_asks_the_app_and_adds_nothing_to_the_library
     let requests = apply(&mut win, &state, vec![Action::InsertDrawing("Box".into())]);
     assert_eq!(requests, vec![Request::InsertDrawingBlock("Box".into())]);
     assert_eq!(names(&state), before);
-    assert!(win.taken.is_none());
+    assert!(win.taken.is_empty());
 }
 
 #[test]
