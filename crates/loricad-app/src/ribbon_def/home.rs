@@ -219,7 +219,7 @@ fn block() -> Panel {
                     "Edit Attributes",
                     vec![
                         item("block.attedit", "Single", icons::BLOCK_ATTEDIT),
-                        item("block.eattedit", "Multiple", icons::BLOCK_EATTEDIT),
+                        item("block.attedit_line", "Multiple", icons::BLOCK_EATTEDIT),
                     ],
                 ))],
             ]),
@@ -377,7 +377,6 @@ mod tests {
         "draw.gradient",
         "modify.blend",
         "annotate.mleader_collect",
-        "block.eattedit",
         "inquiry.volume",
         "tools.quickcalc",
     ];
