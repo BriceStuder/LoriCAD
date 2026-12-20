@@ -137,7 +137,7 @@ fn number_field(
         }
         PropValue::Angle(a) => {
             let step = reading.turn("1").unwrap_or(1f64.to_radians());
-            let show = |v: f64| reading.show_turn(v);
+            let show = |v: f64| reading.show_extent(v);
             let read = |text: &str| reading.turn(text);
             number(ui, rect, id, a, step, &show, &read).map(PropValue::Angle)
         }

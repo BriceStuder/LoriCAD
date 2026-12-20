@@ -49,20 +49,46 @@ pub fn format_point(units: &Units, point: Point) -> String {
 /// write it, counted from the base angle in the angle direction: `45`,
 /// `45d30'15"`, `50g`, `0.7854r` or `N 45d E`.
 pub fn format_angle(units: &Units, angle: f64) -> String {
+    write_angle(units, angle, false)
+}
+
+/// An amount of turn (the angle a polar array fills, which may be a full
+/// turn or run clockwise) as the drawing's units write it: unlike
+/// [`format_angle`] a full turn stays `360` and `-90` stays `-90`. Formats
+/// that have no such thing (degrees-minutes-seconds, surveyor's) write it as
+/// a direction.
+pub fn format_turn(units: &Units, angle: f64) -> String {
+    write_angle(units, angle, true)
+}
+
+fn write_angle(units: &Units, angle: f64, amount: bool) -> String {
     if !angle.is_finite() {
         return angle.to_string();
     }
     let precision = units.angle_precision.min(MAX_PRECISION);
     let p = usize::from(precision);
+    let raw = units.to_display_angle(angle);
     // Adding 0.0 turns a negative zero into a plain one.
-    let shown = units.to_display_angle(angle).rem_euclid(TAU) + 0.0;
+    let shown = raw.rem_euclid(TAU) + 0.0;
+    // An amount is not wrapped into one turn: nothing to wrap, so no limit.
+    let pick = |turn: f64| match amount {
+        true => (raw + 0.0, f64::INFINITY),
+        false => (shown, turn),
+    };
     match units.angle {
-        AngleFormat::DecimalDegrees => wrapped(shown.to_degrees(), 360.0, p),
+        AngleFormat::DecimalDegrees => {
+            let (v, limit) = pick(360.0);
+            wrapped(v.to_degrees(), limit, p)
+        }
         AngleFormat::DegreesMinutesSeconds => dms(shown.to_degrees(), precision),
         AngleFormat::Gradians => {
-            format!("{}g", wrapped(shown.to_degrees() * 400.0 / 360.0, 400.0, p))
+            let (v, limit) = pick(400.0);
+            format!("{}g", wrapped(v.to_degrees() * 400.0 / 360.0, limit, p))
         }
-        AngleFormat::Radians => format!("{}r", wrapped(shown, TAU, p)),
+        AngleFormat::Radians => {
+            let (v, limit) = pick(TAU);
+            format!("{}r", wrapped(v, limit, p))
+        }
         AngleFormat::Surveyor => bearing(shown.to_degrees(), precision),
     }
 }
@@ -161,7 +187,7 @@ fn gcd(a: u64, b: u64) -> u64 {
     }
 }
 
-/// `value` with `p` decimals, written as 0 when rounding reaches a full turn.
+/// `value` with `p` decimals, written as 0 when rounding reaches `turn`.
 fn wrapped(value: f64, turn: f64, p: usize) -> String {
     let scale = 10f64.powi(p as i32);
     let rounded = (value * scale).round() / scale;
@@ -394,5 +420,23 @@ mod tests {
     fn points_are_written_x_then_y() {
         let units = length(LengthFormat::Decimal, 1);
         assert_eq!(format_point(&units, Point::new(1.0, -2.25)), "1.0,-2.2");
+    }
+
+    #[test]
+    fn an_amount_of_turn_keeps_a_full_turn_and_its_sign() {
+        use std::f64::consts::{FRAC_PI_2, TAU};
+        let units = Units::default();
+        assert_eq!(format_turn(&units, TAU), "360");
+        assert_eq!(format_turn(&units, -FRAC_PI_2), "-90");
+        assert_eq!(format_turn(&units, FRAC_PI_2), "90");
+        // A direction still wraps.
+        assert_eq!(format_angle(&units, TAU), "0");
+        assert_eq!(format_angle(&units, -FRAC_PI_2), "270");
+        let radians = Units {
+            angle: AngleFormat::Radians,
+            angle_precision: 2,
+            ..Units::default()
+        };
+        assert_eq!(format_turn(&radians, TAU), "6.28r");
     }
 }
