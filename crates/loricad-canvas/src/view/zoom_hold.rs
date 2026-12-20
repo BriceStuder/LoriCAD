@@ -50,7 +50,7 @@ fn same_turn(a: &Camera, b: &Camera) -> bool {
 
 impl View {
     /// Zoom about `pos` by `factor`: the camera shown, or while a zoom waits,
-    /// the camera it waits for (see [`land_zoom`](Self::land_zoom)).
+    /// the camera it waits for (see `land_zoom`).
     pub fn zoom_by(&mut self, pos: Pos2, rect: Rect, factor: f64) {
         match &mut self.zoom_hold.pending {
             Some(pending) => pending.to.zoom_at(pos, rect, factor),
