@@ -6,6 +6,7 @@
 //! backup, chosen by [`Renderer`].
 
 mod built;
+mod detail;
 mod lines;
 pub(crate) mod scene;
 
@@ -64,5 +65,7 @@ impl Gpu {
     }
 }
 
+#[cfg(test)]
+mod detail_tests;
 #[cfg(test)]
 mod tests;

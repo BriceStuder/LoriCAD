@@ -3,6 +3,9 @@
 //! references) as straight segments, sorted into a grid of chunks so a frame
 //! draws only the chunks on screen. What the GPU does not draw yet (text,
 //! fills, dashes, dimensions and the rest) is listed to be painted live.
+//! Curves are kept apart from straight lines, and listed, so that far zoomed
+//! in the ones near the view can be flattened again more finely
+//! ([`detail`], drawn by `detail.rs`) in place of the scene's own.
 //! Pure: no GPU here, so it is built on a thread and tested.
 
 use std::ops::Range;
@@ -50,13 +53,31 @@ pub struct Live {
     pub bounds: Bounds,
 }
 
+/// An object (or a piece of a block reference) with a curve in it, which
+/// is flattened again when zoomed in far enough.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Curve {
+    pub id: EntityId,
+    /// Its place in `Document::insert_pieces`, for a piece of a block.
+    pub piece: Option<usize>,
+    pub bounds: Bounds,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
+    /// The straight segments, then the curves' segments.
     pub segs: Vec<Seg>,
+    /// The chunks of the straight segments.
     pub chunks: Vec<Chunk>,
+    /// The chunks of the curves' segments (which follow the straight ones).
+    pub curve_chunks: Vec<Chunk>,
     /// Every segment's start is relative to this point.
     pub origin: Point,
     pub live: Vec<Live>,
+    /// The objects with curves, in drawing order.
+    pub curves: Vec<Curve>,
+    /// How far in drawing units a flattened curve may stray from the true one.
+    pub tolerance: f64,
 }
 
 /// Chunks across and down.
@@ -80,22 +101,58 @@ pub fn build(document: &Document, frozen: &[LayerId]) -> Scene {
         (bounds.min.x + bounds.max.x) * 0.5,
         (bounds.min.y + bounds.max.y) * 0.5,
     );
-    let mut b = Builder {
-        document,
-        tolerance: (size * TOLERANCE_OF_SIZE).max(1e-9),
-        origin,
-        segs: Vec::new(),
-        live: Vec::new(),
-    };
+    let tolerance = (size * TOLERANCE_OF_SIZE).max(1e-9);
+    let mut b = Builder::new(document, origin, tolerance, true);
     for object in document.visible_in_rect(None, frozen, bounds) {
         b.object(object, frozen);
     }
-    let (segs, chunks) = chunked(b.segs, &bounds, origin);
+    let (mut segs, chunks) = chunked(b.segs, &bounds, origin, 0);
+    let (curve_segs, curve_chunks) = chunked(b.curve_segs, &bounds, origin, segs.len());
+    segs.extend(curve_segs);
     Scene {
         segs,
         chunks,
+        curve_chunks,
         origin,
         live: b.live,
+        curves: b.curves,
+        tolerance,
+    }
+}
+
+/// The segments of `curves` flattened within `tolerance`, in the scene's
+/// coordinates (`origin`). What has gone from the drawing since is skipped.
+pub fn detail(document: &Document, curves: &[Curve], origin: Point, tolerance: f64) -> Vec<Seg> {
+    let mut b = Builder::new(document, origin, tolerance, false);
+    let mut block: Option<(EntityId, Vec<Object>)> = None;
+    for curve in curves {
+        let Some(object) = document.object(curve.id) else {
+            continue;
+        };
+        let Some(index) = curve.piece else {
+            b.geometry(object, (curve.id, None));
+            continue;
+        };
+        if block.as_ref().is_none_or(|(id, _)| *id != curve.id) {
+            let pieces = document.insert_pieces(object).unwrap_or_default();
+            block = Some((curve.id, pieces));
+        }
+        if let Some(piece) = block.as_ref().and_then(|(_, p)| p.get(index)) {
+            b.geometry(piece, (curve.id, Some(index)));
+        }
+    }
+    b.segs
+}
+
+/// Whether flattening changes the shape: an arc, circle, ellipse or spline,
+/// or a polyline with a bulge.
+fn is_curved(entity: &Entity) -> bool {
+    match entity {
+        Entity::Polyline { bulges, .. } => bulges.iter().any(|b| *b != 0.0),
+        entity => matches!(
+            entity,
+            Entity::Circle { .. } | Entity::Arc { .. } | Entity::Ellipse(_) | Entity::Spline(_)
+        ),
     }
 }
 
@@ -103,7 +160,11 @@ struct Builder<'a> {
     document: &'a Document,
     tolerance: f64,
     origin: Point,
+    /// Whether curves go to `curve_segs` and are listed in `curves`.
+    apart: bool,
     segs: Vec<Seg>,
+    curve_segs: Vec<Seg>,
+    curves: Vec<Curve>,
     live: Vec<Live>,
 }
 
@@ -116,7 +177,20 @@ struct Look {
     pick: f32,
 }
 
-impl Builder<'_> {
+impl<'a> Builder<'a> {
+    fn new(document: &'a Document, origin: Point, tolerance: f64, apart: bool) -> Self {
+        Builder {
+            document,
+            tolerance,
+            origin,
+            apart,
+            segs: Vec::new(),
+            curve_segs: Vec::new(),
+            curves: Vec::new(),
+            live: Vec::new(),
+        }
+    }
+
     fn object(&mut self, object: &Object, frozen: &[LayerId]) {
         let bounds = object.bounds();
         if let Entity::Insert(_) = object.entity {
@@ -126,8 +200,7 @@ impl Builder<'_> {
                 if frozen.contains(&piece.attrs.layer) {
                     continue;
                 }
-                let key = crate::view::insert_paint::piece_key(object.id, index);
-                if !self.geometry(piece, key) {
+                if !self.geometry(piece, (object.id, Some(index))) {
                     left.push(index);
                 }
             }
@@ -139,15 +212,16 @@ impl Builder<'_> {
         }
         // A dashed object waits for the shader's linetypes (step 3).
         let dashed = self.document.dash_pattern(object).is_some();
-        if dashed || !self.geometry(object, object.id.0) {
+        if dashed || !self.geometry(object, (object.id, None)) {
             let (id, pieces) = (object.id, None);
             self.live.push(Live { id, pieces, bounds });
         }
     }
 
-    /// The segments of a plain line-like object; false, adding nothing, for
+    /// The segments of a plain line-like object (`of`: the object, or the
+    /// block reference and the piece's place); false, adding nothing, for
     /// any other kind.
-    fn geometry(&mut self, object: &Object, key: u64) -> bool {
+    fn geometry(&mut self, object: &Object, of: (EntityId, Option<usize>)) -> bool {
         let drawn = match &object.entity {
             Entity::Polyline { widths, .. } => !width::has_widths(widths),
             entity => matches!(
@@ -163,8 +237,18 @@ impl Builder<'_> {
         if !drawn {
             return false;
         }
-        let Ok(Some(outlines)) = curve_outlines(&object.entity, self.tolerance, false) else {
-            return false;
+        // A curve too detailed at this tolerance is flattened more coarsely.
+        let mut tolerance = self.tolerance;
+        let outlines = loop {
+            match curve_outlines(&object.entity, tolerance, false) {
+                Ok(Some(outlines)) => break outlines,
+                Err(_) if tolerance < self.tolerance * 1e6 => tolerance *= 16.0,
+                _ => return false,
+            }
+        };
+        let key = match of {
+            (id, Some(index)) => crate::view::insert_paint::piece_key(id, index),
+            (id, None) => id.0,
         };
         let bounds = object.bounds();
         let size = (bounds.max.x - bounds.min.x).max(bounds.max.y - bounds.min.y);
@@ -177,20 +261,30 @@ impl Builder<'_> {
             size: size as f32,
             pick: crate::view::insert_paint::unit_hash(key) as f32,
         };
+        let curved = self.apart && is_curved(&object.entity);
+        if curved {
+            let (id, piece) = of;
+            self.curves.push(Curve { id, piece, bounds });
+        }
+        let to = if curved {
+            &mut self.curve_segs
+        } else {
+            &mut self.segs
+        };
         for (points, closed) in outlines {
-            self.path(&points, closed, look);
+            path(to, &points, closed, self.origin, look);
         }
         true
     }
+}
 
-    fn path(&mut self, points: &[Point], closed: bool, look: Look) {
-        let back = (closed && points.len() > 2)
-            .then(|| points.last().zip(points.first()))
-            .flatten();
-        let pairs = points.windows(2).map(|w| (&w[0], &w[1]));
-        for (a, b) in pairs.chain(back) {
-            self.segs.push(segment(*a, *b, self.origin, look));
-        }
+fn path(to: &mut Vec<Seg>, points: &[Point], closed: bool, origin: Point, look: Look) {
+    let back = (closed && points.len() > 2)
+        .then(|| points.last().zip(points.first()))
+        .flatten();
+    let pairs = points.windows(2).map(|w| (&w[0], &w[1]));
+    for (a, b) in pairs.chain(back) {
+        to.push(segment(*a, *b, origin, look));
     }
 }
 
@@ -222,8 +316,9 @@ fn ends(s: &Seg, origin: Point) -> (Point, Point) {
     (Point::new(x, y), end)
 }
 
-/// Sort the segments by the chunk their middle is in.
-fn chunked(segs: Vec<Seg>, bounds: &Bounds, origin: Point) -> (Vec<Seg>, Vec<Chunk>) {
+/// Sort the segments by the chunk their middle is in; the chunks' runs
+/// start at `first`, where these segments will be in the buffer.
+fn chunked(segs: Vec<Seg>, bounds: &Bounds, origin: Point, first: usize) -> (Vec<Seg>, Vec<Chunk>) {
     let size = [
         (bounds.max.x - bounds.min.x).max(1e-9),
         (bounds.max.y - bounds.min.y).max(1e-9),
@@ -243,6 +338,7 @@ fn chunked(segs: Vec<Seg>, bounds: &Bounds, origin: Point) -> (Vec<Seg>, Vec<Chu
         let (a, b) = ends(s, origin);
         let reach = Bounds::from_points(a, b);
         let same = i > 0 && keyed[i - 1].0 == *key;
+        let i = i + first;
         match chunks.last_mut() {
             Some(c) if same => {
                 c.range.end += 1;
