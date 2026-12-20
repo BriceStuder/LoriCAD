@@ -6,12 +6,14 @@
 //! backup, chosen by [`Renderer`].
 
 mod built;
+mod chunks;
+mod dashes;
 mod detail;
 mod lines;
 pub(crate) mod scene;
 
 pub(crate) use built::Built;
-pub(crate) use lines::{Draw, ViewUniform};
+pub(crate) use lines::{Draw, Runs, ViewUniform};
 
 use egui_wgpu::wgpu;
 
@@ -65,6 +67,8 @@ impl Gpu {
     }
 }
 
+#[cfg(test)]
+mod dash_tests;
 #[cfg(test)]
 mod detail_tests;
 #[cfg(test)]

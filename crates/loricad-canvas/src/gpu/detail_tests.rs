@@ -61,14 +61,17 @@ fn curves_are_kept_apart_from_straight_lines() {
         let runs = scene::visible(chunks, &all);
         runs.iter().map(|r| r.end - r.start).sum()
     };
-    let straight = count(&scene.chunks);
+    let straight = count(&scene.plain.chunks);
     assert_eq!(
         straight,
         1 + 2,
         "the line and the plain polyline; a bulged one is a curve whole"
     );
-    assert_eq!(count(&scene.curve_chunks) as usize, scene.segs.len() - 3);
-    let first_curve = scene.curve_chunks.iter().map(|c| c.range.start).min();
+    assert_eq!(
+        count(&scene.plain.curve_chunks) as usize,
+        scene.plain.segs.len() - 3
+    );
+    let first_curve = scene.plain.curve_chunks.iter().map(|c| c.range.start).min();
     assert_eq!(
         first_curve,
         Some(straight),
@@ -81,15 +84,21 @@ fn a_curve_flattened_again_keeps_within_the_finer_tolerance() {
     let (center, radius) = (p(0.0, 0.0), 1000.0);
     let doc = Document::from_entities([Entity::Circle { center, radius }]);
     let scene = scene::build(&doc, &[]);
-    let coarse = scene.segs.len();
+    let coarse = scene.plain.segs.len();
     let worst = |segs: &[Seg]| {
         segs.iter()
             .map(|s| sag(&scene, s, center, radius))
             .fold(0.0, f64::max)
     };
-    assert!(worst(&scene.segs) <= scene.tolerance * 1.01);
+    assert!(worst(&scene.plain.segs) <= scene.tolerance * 1.01);
     let tolerance = scene.tolerance / 100.0;
-    let finer = scene::detail(&doc, &scene.curves, scene.origin, tolerance);
+    let finer = scene::detail(
+        &doc,
+        &scene.curves,
+        (scene.origin, &scene.patterns),
+        tolerance,
+    )
+    .0;
     assert!(
         finer.len() > coarse * 5,
         "{} segments, from {coarse}",
@@ -125,8 +134,8 @@ fn a_curve_inside_a_block_is_flattened_again_where_the_block_puts_it() {
     let scene = scene::build(&doc, &[]);
     let refs: Vec<_> = scene.curves.iter().map(|c| (c.id, c.piece)).collect();
     assert_eq!(refs, [(id, Some(0))]);
-    let finer = scene::detail(&doc, &scene.curves, scene.origin, 1e-4);
-    assert!(finer.len() > scene.segs.len());
+    let finer = scene::detail(&doc, &scene.curves, (scene.origin, &scene.patterns), 1e-4).0;
+    assert!(finer.len() > scene.plain.segs.len());
     for s in &finer {
         assert!(
             sag(&scene, s, p(100.0, 0.0), 5.0).abs() < 1e-3,
@@ -144,7 +153,11 @@ fn a_curve_gone_from_the_drawing_is_skipped() {
     });
     let scene = scene::build(&doc, &[]);
     doc.remove(id);
-    assert!(scene::detail(&doc, &scene.curves, scene.origin, 1e-3).is_empty());
+    assert!(
+        scene::detail(&doc, &scene.curves, (scene.origin, &scene.patterns), 1e-3)
+            .0
+            .is_empty()
+    );
 }
 
 #[test]

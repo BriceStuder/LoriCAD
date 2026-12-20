@@ -13,6 +13,7 @@ use std::sync::Arc;
 use egui_wgpu::wgpu;
 use loricad_core::{Bounds, Document, Point};
 
+use super::dashes::DashSeg;
 use super::lines;
 use super::scene::{self, Curve, Scene, Seg};
 use super::Gpu;
@@ -37,21 +38,25 @@ struct Want {
 
 struct Made {
     want: Want,
-    segments: Option<Arc<wgpu::Buffer>>,
-    count: u32,
+    finer: Finer,
 }
+
+/// What the thread sends back: the solid and the dashed segments.
+type Segments = (Vec<Seg>, Vec<DashSeg>);
 
 /// The finer curves of one scene.
 #[derive(Default)]
 pub(crate) struct Detail {
     shown: Option<Made>,
-    building: Option<(Want, Receiver<Vec<Seg>>)>,
+    building: Option<(Want, Receiver<Segments>)>,
 }
 
-/// What to draw in place of the scene's curves.
+/// What to draw in place of the scene's curves: buffers of solid and of
+/// dashed segments, each with its count.
+#[derive(Clone)]
 pub(crate) struct Finer {
-    pub segments: Option<Arc<wgpu::Buffer>>,
-    pub count: u32,
+    pub plain: Option<(Arc<wgpu::Buffer>, u32)>,
+    pub dashed: Option<(Arc<wgpu::Buffer>, u32)>,
 }
 
 impl Detail {
@@ -73,7 +78,7 @@ impl Detail {
         }
         if let Some((want, rx)) = self.building.take() {
             match rx.try_recv() {
-                Ok(segs) => self.show(gpu, want, &segs),
+                Ok(segs) => self.show(gpu, want, segs),
                 Err(TryRecvError::Empty) => self.building = Some((want, rx)),
                 Err(TryRecvError::Disconnected) => {}
             }
@@ -91,10 +96,7 @@ impl Detail {
             self.make(gpu, ctx, want, (scene, document, shared));
         }
         let made = self.shown.as_ref()?;
-        fits(made, SAG_POINTS * MAKESHIFT).then(|| Finer {
-            segments: made.segments.clone(),
-            count: made.count,
-        })
+        fits(made, SAG_POINTS * MAKESHIFT).then(|| made.finer.clone())
     }
 
     fn make(
@@ -108,7 +110,7 @@ impl Detail {
             .filter(|c| c.bounds.intersects(&want.region))
             .cloned()
             .collect();
-        let origin = scene.origin;
+        let from = (scene.origin, scene.patterns.clone());
         match shared {
             Some(shared) if curves.len() > MAKE_HERE_UP_TO => {
                 let (tx, rx) = channel();
@@ -116,7 +118,9 @@ impl Detail {
                 let spawned = std::thread::Builder::new()
                     .name("loricad-gpu-curves".into())
                     .spawn(move || {
-                        let segs = scene::detail(&shared, &curves, origin, want.tolerance);
+                        let (origin, patterns) = (from.0, &from.1);
+                        let segs =
+                            scene::detail(&shared, &curves, (origin, patterns), want.tolerance);
                         let _ = tx.send(segs);
                         ctx.request_repaint();
                     });
@@ -125,20 +129,20 @@ impl Detail {
                 }
             }
             _ => {
-                let segs = scene::detail(document, &curves, origin, want.tolerance);
-                self.show(gpu, want, &segs);
+                let at = (from.0, &from.1);
+                let segs = scene::detail(document, &curves, at, want.tolerance);
+                self.show(gpu, want, segs);
             }
         }
     }
 
-    fn show(&mut self, gpu: &Gpu, want: Want, segs: &[Seg]) {
-        let segments = lines::upload(&gpu.render.device, segs).map(Arc::new);
-        let count = u32::try_from(segs.len()).unwrap_or(u32::MAX);
-        self.shown = Some(Made {
-            want,
-            segments,
-            count,
-        });
+    fn show(&mut self, gpu: &Gpu, want: Want, (plain, dashed): Segments) {
+        let device = &gpu.render.device;
+        let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+        let plain = lines::upload(device, &plain).map(|b| (Arc::new(b), count(plain.len())));
+        let dashed = lines::upload(device, &dashed).map(|b| (Arc::new(b), count(dashed.len())));
+        let finer = Finer { plain, dashed };
+        self.shown = Some(Made { want, finer });
     }
 }
 
