@@ -151,6 +151,9 @@ pub struct Settings {
     /// The margin on every side of a PDF or SVG plot of a new drawing, or of
     /// a drawing whose printer is not on this computer (the Files page).
     pub plot_margins_mm: f64,
+    /// Layouts are in millimetres and plotted 1:1, so their plot scale and
+    /// paper unit are not shown; off, they are, as in AutoCAD.
+    pub layouts_in_mm: bool,
     /// The scales offered for layout viewports (`1:50`).
     pub viewport_scales: Vec<String>,
     /// The experimental MCP automation endpoint is on. Off by default.
@@ -226,6 +229,7 @@ impl Default for Settings {
             plot_dpi: 300,
             plot_view_when_done: true,
             plot_margins_mm: 5.0,
+            layouts_in_mm: true,
             viewport_scales: crate::viewport_scale::stock(),
             automation_enabled: false,
             automation_roots: Vec::new(),
@@ -576,6 +580,7 @@ mod tests {
             plot_dpi: 600,
             plot_view_when_done: false,
             plot_margins_mm: 2.5,
+            layouts_in_mm: false,
             viewport_scales: vec!["1:75".into()],
             automation_enabled: true,
             automation_roots: vec!["/tmp/a".into(), "C:\\Plans".into()],
