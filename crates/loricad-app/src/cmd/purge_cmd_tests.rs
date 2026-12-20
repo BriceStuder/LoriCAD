@@ -253,6 +253,25 @@ fn a_block_picture_shows_parts_on_a_layer_switched_off_or_frozen() {
     }
 }
 
+#[test]
+fn a_block_picture_is_the_same_while_a_layout_is_shown() {
+    let mut state = AppState::new();
+    state.add_entity(line(0.0, 5.0));
+    state.select_all();
+    state.start_command("BLOCK", crate::block_cmd::define_block);
+    state.settle_command();
+    answer(&mut state, &["Tick", "0,0"]);
+    let mut doc = state.session().document().clone();
+    let id = doc.blocks()[0].id;
+    doc.set_active_layout(None);
+    let in_model = block_picture(&doc, id).map(|p| p.rgba);
+    let blank = loricad_canvas::preview::blank().rgba;
+    assert!(in_model.as_ref().is_some_and(|p| *p != blank));
+    doc.set_active_layout(Some(loricad_core::LayoutId(1)));
+    // Not `assert_eq!`: a failure would print every pixel.
+    assert!(block_picture(&doc, id).map(|p| p.rgba) == in_model);
+}
+
 /// A drawing with the reference "plan", inserted nowhere, whose layer
 /// "plan|Murs" holds its one line.
 fn unreferenced_xref(state: &mut AppState) {
