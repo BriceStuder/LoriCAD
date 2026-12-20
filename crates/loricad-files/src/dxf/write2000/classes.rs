@@ -16,6 +16,8 @@ pub(super) struct Counts {
     pub clips: usize,
     pub arc_lengths: usize,
     pub jogged_radii: usize,
+    /// Image definitions, and the images that show them.
+    pub images: (usize, usize),
 }
 
 /// The section. Files from 2004 on say how many objects each class has
@@ -108,6 +110,23 @@ pub(super) fn section(version: Version, counts: &Counts) -> Out {
             all.push((name, class, "ObjectDBX Classes", 1025, count, 1));
         }
     }
+    let (definitions, images) = counts.images;
+    if definitions > 0 {
+        for (name, class, flags, count, entity) in [
+            ("RASTERVARIABLES", "AcDbRasterVariables", 0, 1, 0),
+            ("IMAGEDEF", "AcDbRasterImageDef", 0, definitions, 0),
+            (
+                "IMAGEDEF_REACTOR",
+                "AcDbRasterImageDefReactor",
+                1,
+                images,
+                0,
+            ),
+            ("IMAGE", "AcDbRasterImage", 2175, images, 1),
+        ] {
+            all.push((name, class, "ISM", flags, count, entity));
+        }
+    }
     for (name, class, app, flags, count, entity) in all {
         classes.pair(0, "CLASS");
         classes.pair(1, name);
@@ -139,6 +158,7 @@ mod tests {
             clips: 0,
             arc_lengths: 0,
             jogged_radii: 0,
+            images: (0, 0),
         };
         for (version, expected) in [
             (Version::R2000, 0),

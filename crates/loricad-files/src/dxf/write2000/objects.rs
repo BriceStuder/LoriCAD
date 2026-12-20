@@ -37,10 +37,9 @@ pub(super) fn write_objects(
             out.pair(350, hex(*target));
         }
     };
-    let mut entries = vec![
-        ("ACAD_GROUP".to_owned(), groups),
-        ("ACAD_LAYOUT".to_owned(), layout_dict),
-    ];
+    let mut entries = vec![("ACAD_GROUP".to_owned(), groups)];
+    entries.extend(ids.images.entries());
+    entries.push(("ACAD_LAYOUT".to_owned(), layout_dict));
     if let Some(tree) = ids.groups.tree {
         entries.push((crate::dxf::GROUP_TREE_KEY.to_owned(), tree));
     }
@@ -123,6 +122,7 @@ pub(super) fn write_objects(
     if !ids.table_styles.is_empty() {
         super::table_style::write(out, ids, document, root)?;
     }
+    super::image::objects(out, ids, document, root)?;
     for (id, handles) in &ids.clips {
         let Some(object) = document.object(*id) else {
             continue;

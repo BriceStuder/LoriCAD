@@ -168,6 +168,7 @@ pub(super) fn entity_head(
                         .copied()
                         .or_else(|| ids.clip_handles(id).map(|handles| handles.insert))
                         .or_else(|| ids.outlines.objects.get(&id).map(|o| o.0))
+                        .or_else(|| ids.images.entity(id))
                         .or_else(|| ids.outlines.viewports.get(&id).map(|v| v.0))
                 })
                 .flatten()
@@ -368,12 +369,9 @@ pub(super) fn write_object(
             head(out, h, "VIEWPORT");
             write_viewport(out, ids, document, object, v)?;
         }
-        Entity::Image(_) => {
-            // DXF image writing is a later milestone; refuse rather than drop
-            // the image silently.
-            return Err(FileError::Unsupported(
-                "writing raster images to DXF is not built yet".into(),
-            ));
+        Entity::Image(i) => {
+            head(out, h, "IMAGE");
+            super::image::entity(out, ids, document, (object.id, i))?;
         }
     }
     Ok(())

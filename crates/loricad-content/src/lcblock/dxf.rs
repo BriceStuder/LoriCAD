@@ -11,7 +11,7 @@
 //! offered one by one, by the importer that already does that.
 
 use loricad_core::block::block_name_problem;
-use loricad_core::BlockDef;
+use loricad_core::{BlockDef, Entity};
 use loricad_files::{DxfFormat, FileFormat};
 use serde_json::{json, Value};
 
@@ -96,12 +96,18 @@ impl BlockFile {
         let objects: Vec<_> = document
             .objects()
             .iter()
-            .filter(|o| o.layout.is_none())
+            .filter(|o| o.layout.is_none() && !is_image(&o.entity))
             .cloned()
             .collect();
         if objects.is_empty() {
             return Ok(None);
         }
+        // A block cannot hold a picture: the rest of the file still comes in.
+        let images = document
+            .objects()
+            .iter()
+            .filter(|o| o.layout.is_none() && is_image(&o.entity))
+            .count();
         let marker = marker.and_then(read_marker);
         let wanted = match &marker {
             Some(m) => m.name.clone(),
@@ -125,8 +131,18 @@ impl BlockFile {
             None => file,
         };
         warnings.splice(0..0, read_warnings);
+        if images > 0 {
+            warnings.push(format!(
+                "Skipped {}: a block cannot hold a raster image.",
+                loricad_core::plural(images, "image")
+            ));
+        }
         Ok(Some((file, warnings)))
     }
+}
+
+fn is_image(entity: &Entity) -> bool {
+    matches!(entity, Entity::Image(_))
 }
 
 /// A block name made from a file's name: characters a block name cannot hold

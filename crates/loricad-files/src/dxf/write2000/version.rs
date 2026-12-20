@@ -16,10 +16,12 @@ impl Version {
     /// The oldest version that holds the drawing. Multileaders, tables and
     /// gradients need AutoCAD 2007's file, and so do arc length and jogged
     /// radius dimensions, which came with AutoCAD 2006; a clip frame is a short (0/1/2)
-    /// only from R2010. (AutoCAD keeps a gradient beside a solid hatch in
+    /// only from R2010, and so is an inverted image clip. (AutoCAD keeps a gradient beside a solid hatch in
     /// R2000, but shows only the solid hatch when it opens its own file.)
     pub(super) fn of(document: &Document) -> Self {
-        if document.xrefs().iter().any(|xref| xref.clip.is_some()) {
+        if document.xrefs().iter().any(|xref| xref.clip.is_some())
+            || super::image::any_inverted(document)
+        {
             Self::R2010
         } else if super::mleader::has_any(document)
             || super::table::count(document) > 0

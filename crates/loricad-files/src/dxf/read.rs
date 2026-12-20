@@ -26,6 +26,7 @@ mod hatch;
 mod hatch_sources;
 #[cfg(test)]
 mod hatch_tests;
+mod image;
 mod infinite;
 mod layer;
 mod layouts;
@@ -209,6 +210,7 @@ struct Importer {
     clipped: usize,
     /// The clip boundaries the OBJECTS section holds, by handle.
     clips: clips::Filters,
+    images: image::Defs,
     /// Inserts whose extension dictionary may name a clip boundary.
     clip_inserts: Vec<(loricad_core::EntityId, String)>,
 }
@@ -321,6 +323,7 @@ impl Importer {
             "ELLIPSE" => self.ellipse(record),
             "SPLINE" => self.spline(record),
             "HATCH" => self.hatch(record),
+            "IMAGE" => self.image(record),
             "MTEXT" => self.mtext(record),
             "TEXT" => self.text(record),
             "LEADER" => self.leader(record),
@@ -365,6 +368,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
     }
     let mut importer = Importer::new();
     importer.clips = clips::scan(&records);
+    importer.scan_images(&records);
     importer.scan_mtext_round_trip(&records);
     importer.scan_gradients(&records);
     let mut spaces = layouts::Spaces::scan(&records, &mut importer.document);
