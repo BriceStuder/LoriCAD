@@ -90,6 +90,7 @@ pub(crate) mod rect_variants;
 pub(crate) mod rectangle;
 pub(crate) mod scale_rotate;
 pub(crate) mod single_line_text_cmd;
+pub(crate) mod space_unit;
 pub(crate) mod spell_cmd;
 pub(crate) mod spell_scope;
 pub(crate) mod spline_cmd;

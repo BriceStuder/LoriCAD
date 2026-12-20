@@ -3,7 +3,7 @@
 
 use loricad_commands::{Answer, Cancelled, Editor, Options, Wording};
 use loricad_content::library::{CaptureRequest, LibraryError, NameTaken};
-use loricad_core::{BlockDef, BlockId, Document, EntityId, Point};
+use loricad_core::{BlockDef, BlockId, Document, EntityId, InsertUnits, Point};
 use loricad_ui::key;
 
 use crate::block_cmd::{ask_block_name, list_blocks, NameAnswer};
@@ -73,7 +73,8 @@ fn from_objects(ed: &mut Editor, chosen: Vec<EntityId>) -> Result<Option<Source>
         return Ok(None);
     }
     let base = ed.get_point(key!("Specify insertion base point"))?;
-    let made = ed.read(move |doc| scratch_block(doc, &chosen, &name, base))?;
+    let unit = crate::space_unit::current(ed)?;
+    let made = ed.read(move |doc| scratch_block(doc, &chosen, &name, base, unit))?;
     match made {
         Ok(source) => Ok(Some(source)),
         Err(why) => {
@@ -88,11 +89,12 @@ fn scratch_block(
     chosen: &[EntityId],
     name: &str,
     base: Point,
+    unit: InsertUnits,
 ) -> Result<Source, String> {
     let mut scratch = doc.extract(chosen);
     let id = scratch.allocate_block_id();
     let mut def = BlockDef::from_objects(id, name, base, scratch.objects());
-    def.unit = doc.units().insert;
+    def.unit = unit;
     let change = scratch.redefined_blocks(def).map_err(str::to_owned)?;
     scratch.set_blocks(change.blocks);
     Ok((scratch, id))

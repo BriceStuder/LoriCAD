@@ -6,7 +6,7 @@
 use std::sync::{Arc, Mutex};
 
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions};
-use loricad_core::{BlockDef, InsertUnits, Point};
+use loricad_core::{BlockDef, Point};
 use loricad_ui::key;
 use serde::{Deserialize, Serialize};
 
@@ -157,7 +157,7 @@ pub fn again(live: &LiveOptions) -> bool {
     now(live).repeat
 }
 
-/// The ratio of the block's unit to the drawing's, and the angle of the
+/// The ratio of the block's unit to that of the space drawn in, and the angle of the
 /// coordinate system's X axis.
 #[derive(Clone, Copy)]
 pub struct Ratio {
@@ -166,8 +166,7 @@ pub struct Ratio {
 }
 
 pub fn units_of(ed: &Editor, block: &BlockDef) -> Result<Ratio, Cancelled> {
-    let from = block.unit;
-    let units = ed.read(move |doc| InsertUnits::ratio(from, doc.units().insert))?;
+    let units = crate::space_unit::block_ratio(ed, block)?;
     // Level with the coordinate system's X axis, then turned by the palette's angle.
     let level = ed.read(|doc| doc.ccs().angle)?;
     Ok(Ratio { units, level })
