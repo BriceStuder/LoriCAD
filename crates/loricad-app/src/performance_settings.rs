@@ -5,7 +5,7 @@
 
 use eframe::egui;
 use loricad_canvas::layer_cache::{AUTO_MIN_OBJECTS, DEFAULT_MEMORY_LIMIT, DEFAULT_SETTLE_MS};
-use loricad_canvas::{CacheConfig, CacheMode, ZoomShow};
+use loricad_canvas::{CacheConfig, CacheMode, Renderer, ZoomShow};
 use loricad_ui::{widgets, Theme};
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +21,8 @@ pub const SETTLE_MS_RANGE: (u32, u32) = (0, 500);
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PerformanceSettings {
+    /// What draws the drawing: tiles, the GPU, or the GPU on real hardware.
+    pub renderer: Renderer,
     /// Whether the picture of the drawing is kept between frames.
     pub drawing_cache: CacheMode,
     /// The most the kept picture of one drawing may take.
@@ -36,6 +38,7 @@ pub struct PerformanceSettings {
 impl Default for PerformanceSettings {
     fn default() -> Self {
         Self {
+            renderer: Renderer::default(),
             drawing_cache: CacheMode::default(),
             memory_limit_mb: (DEFAULT_MEMORY_LIMIT >> 20) as u32,
             settle_delay_ms: DEFAULT_SETTLE_MS,
@@ -65,7 +68,7 @@ impl PerformanceSettings {
     }
 }
 
-fn hint(ui: &mut egui::Ui, theme: &Theme, text: &str) {
+pub(crate) fn hint(ui: &mut egui::Ui, theme: &Theme, text: &str) {
     ui.label(
         egui::RichText::new(text)
             .size(theme.font_size_small)
@@ -140,6 +143,8 @@ fn cache_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
 }
 
 fn motion_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
+    crate::renderer_settings::group(ui, theme, &mut draft.performance.renderer);
+    ui.add_space(6.0);
     let p = &mut draft.performance;
     widgets::group_box(ui, theme, &t!("While zooming"), |ui| {
         hint(
@@ -229,6 +234,7 @@ mod tests {
                 settle_delay_ms: 250,
                 zoom_show: ZoomShow::AtOnce,
                 show_frame_time: true,
+                renderer: loricad_canvas::Renderer::Automatic,
             },
             ..Settings::default()
         };

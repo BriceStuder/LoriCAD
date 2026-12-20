@@ -591,6 +591,7 @@ mod tests {
                 settle_delay_ms: 250,
                 zoom_show: loricad_canvas::ZoomShow::AtOnce,
                 show_frame_time: true,
+                renderer: loricad_canvas::Renderer::Gpu,
             },
             language: Some("tr".into()),
             command_aliases: [

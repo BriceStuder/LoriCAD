@@ -1,0 +1,68 @@
+//! Drawing the model tab on the GPU, step 1 of "Plan: GPU drawing" in
+//! `docs/parking_lot.md`: the lines are a scene of segments kept on the GPU
+//! (`scene.rs`), drawn every frame at that frame's camera (`lines.rs`), so a
+//! zoom or a pan shows the drawing on the next frame. What the GPU does not
+//! draw yet is painted live (`view/gpu_paint.rs`). The tiles stay as the
+//! backup, chosen by [`Renderer`].
+
+mod built;
+mod lines;
+pub(crate) mod scene;
+
+pub(crate) use built::Built;
+pub(crate) use lines::{Draw, ViewUniform};
+
+use egui_wgpu::wgpu;
+
+/// What draws the drawing: the user's choice (Settings > Performance).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Renderer {
+    /// Tiles made on the CPU and kept (`layer_cache`): works on any machine.
+    #[default]
+    Tiles,
+    /// The GPU, every frame.
+    Gpu,
+    /// The GPU on real graphics hardware, the tiles on software graphics.
+    Automatic,
+}
+
+impl Renderer {
+    /// Whether the GPU draws, on the graphics `gpu` gives (none: the tiles).
+    pub fn uses_gpu(self, gpu: Option<&Gpu>) -> bool {
+        match (self, gpu) {
+            (_, None) | (Renderer::Tiles, _) => false,
+            (Renderer::Gpu, Some(_)) => true,
+            (Renderer::Automatic, Some(g)) => !g.is_software(),
+        }
+    }
+}
+
+/// The graphics the window is drawn with, as the app got them from eframe.
+#[derive(Clone)]
+pub struct Gpu {
+    pub(crate) render: egui_wgpu::RenderState,
+    /// Samples per pixel of the window's render pass.
+    pub(crate) samples: u32,
+}
+
+impl Gpu {
+    pub fn new(render: egui_wgpu::RenderState, samples: u32) -> Self {
+        Self { render, samples }
+    }
+
+    /// Whether the graphics are imitated on the CPU (Microsoft Basic Render
+    /// Driver, llvmpipe), where the tiles are the faster.
+    pub fn is_software(&self) -> bool {
+        self.render.adapter.get_info().device_type == wgpu::DeviceType::Cpu
+    }
+
+    /// The adapter's name and backend, for the settings page.
+    pub fn describe(&self) -> String {
+        let info = self.render.adapter.get_info();
+        format!("{} ({:?})", info.name, info.backend)
+    }
+}
+
+#[cfg(test)]
+mod tests;

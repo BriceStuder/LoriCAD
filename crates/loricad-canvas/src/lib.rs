@@ -4,6 +4,7 @@
 mod camera;
 #[cfg(test)]
 mod dynamic_tests;
+pub mod gpu;
 mod grid;
 mod grips;
 mod hatch_cache;
@@ -25,6 +26,7 @@ mod snap_axis;
 mod view;
 
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
+pub use gpu::{Gpu, Renderer};
 pub use grid::{grid_step, line_indices};
 pub use grips::{array_grips, grip_at, gripped, keep_selected, press_grip, GripHit};
 pub use hatch_cache::HatchCache;

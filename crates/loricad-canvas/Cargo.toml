@@ -10,6 +10,11 @@ workspace = true
 
 [dependencies]
 egui = "0.38"
+egui-wgpu = "0.38"
+bytemuck = { version = "1", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 loricad-core.workspace = true
 lyon_tessellation = "1"
+
+[dev-dependencies]
+pollster = "0.4"

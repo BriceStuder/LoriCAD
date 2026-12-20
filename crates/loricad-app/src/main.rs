@@ -113,6 +113,7 @@ mod files;
 mod find_replace;
 mod find_replace_edit;
 mod frame_readout;
+mod graphics;
 mod grips;
 mod hatch_choices;
 mod hatch_gallery;
@@ -210,6 +211,7 @@ mod recent;
 mod recovery;
 mod rect_memory;
 mod renderer;
+mod renderer_settings;
 mod reveal;
 mod ribbon_def;
 mod ribbon_overlay;
@@ -292,8 +294,9 @@ fn app_icon() -> Option<egui::IconData> {
 }
 
 /// Builds the application once the window and its renderer exist.
-fn app_creator() -> eframe::AppCreator<'static> {
-    Box::new(|cc| {
+fn app_creator(samples: u16) -> eframe::AppCreator<'static> {
+    Box::new(move |cc| {
+        graphics::keep(cc.wgpu_render_state.clone(), samples);
         let mut settings = settings::Settings::load(cc.storage);
         // On a Wayland desktop the setting is the XWayland choice, which is
         // kept outside the storage (`session.rs`).
@@ -367,7 +370,7 @@ fn main() -> eframe::Result {
             event_loop_builder: on_x11(x11),
             ..Default::default()
         };
-        result = eframe::run_native(profile::name(), options, app_creator());
+        result = eframe::run_native(profile::name(), options, app_creator(attempt.multisampling));
         if !result.as_ref().is_err_and(renderer::is_refused) {
             break;
         }

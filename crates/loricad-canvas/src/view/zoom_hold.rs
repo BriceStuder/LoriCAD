@@ -86,6 +86,8 @@ impl View {
     fn waits_for_tiles(&self, document: &Document) -> Option<(u64, u64)> {
         let config = self.cache_config;
         let waits = self.space == Space::Model && config.zoom == ZoomShow::WhenReady;
+        // The GPU draws every frame at its own camera: nothing to wait for.
+        let waits = waits && !self.gpu_draws();
         let wanted = config.wants(document.objects().len());
         self.document_token.filter(|_| waits && wanted)
     }

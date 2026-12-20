@@ -65,6 +65,11 @@ impl TileStores {
         self.stores.get_mut(&place).map(|(s, _)| s)
     }
 
+    /// Let go of every store of `slot` (the GPU draws it now).
+    pub fn forget_slot(&mut self, slot: Slot) {
+        self.stores.retain(|p, _| p.slot != slot);
+    }
+
     /// Let go of the highlight tiles of `slot`: nothing large is selected.
     pub fn forget_selected(&mut self, slot: Slot) {
         self.stores
