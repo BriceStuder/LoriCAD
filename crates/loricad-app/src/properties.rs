@@ -96,6 +96,9 @@ pub enum Field {
     LandingGap,
     ContentKind,
     Frame,
+    /// Text's own Backwards and Upside down flags (DXF group 71).
+    Backward,
+    UpsideDown,
     /// A table's row and column counts and its text height.
     Rows,
     Columns,
@@ -243,6 +246,7 @@ pub fn value(entity: &Entity, field: Field) -> f64 {
             Field::Y1 => d.text.position.y,
             Field::Angle => d.text.rotation.to_degrees(),
             Field::Height => d.text.height,
+            Field::Backward | Field::UpsideDown => text::flag(d.text.generation_flags, field),
             _ => f64::NAN,
         },
         Entity::Insert(i) => match field {
@@ -266,6 +270,7 @@ pub fn value(entity: &Entity, field: Field) -> f64 {
             Field::Y1 => t.placement.position.y,
             Field::Angle => t.placement.rotation.to_degrees(),
             Field::Height => t.placement.height,
+            Field::Backward | Field::UpsideDown => text::flag(t.placement.generation_flags, field),
             _ => f64::NAN,
         },
         Entity::Xline { origin, direction } | Entity::Ray { origin, direction } => {
@@ -419,6 +424,9 @@ pub fn with_value(entity: &Entity, field: Field, new: f64) -> Option<Entity> {
             Field::Y1 => d.text.position.y = new,
             Field::Angle => d.text.rotation = arc::normalize(new.to_radians()),
             Field::Height if positive => d.text.height = new,
+            Field::Backward | Field::UpsideDown => {
+                d.text.generation_flags = text::with_flag(d.text.generation_flags, field, new)
+            }
             _ => return None,
         },
         Entity::Text(t) => text::with_value(t, field, new, positive)?,

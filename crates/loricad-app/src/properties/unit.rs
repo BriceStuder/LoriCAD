@@ -82,6 +82,7 @@ impl Field {
             Field::Locked | Field::Shown | Field::Clipped => Unit::Flag,
             Field::ViewScale => Unit::Ratio,
             Field::Double | Field::Associative | Field::Dogleg | Field::Frame => Unit::Flag,
+            Field::Backward | Field::UpsideDown => Unit::Flag,
             Field::LeaderType => Unit::LeaderType,
             Field::Arrowhead => Unit::Arrowhead,
             Field::ContentKind => Unit::Content,
