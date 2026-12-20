@@ -103,7 +103,7 @@ pub fn define_block(ed: &mut Editor) -> Result<(), Cancelled> {
         chosen,
         action: ObjectsAction::Convert,
         description: String::new(),
-        unit: ed.read(|doc| doc.units().insert)?,
+        unit: crate::space_unit::current(ed)?,
     };
     make_block(ed, made)?;
     Ok(())
