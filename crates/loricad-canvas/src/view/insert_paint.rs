@@ -27,7 +27,7 @@ pub(super) fn strength(size_px: f64, key: u64) -> Option<f32> {
 }
 
 /// A number from 0 up to 1 that depends only on `key` (splitmix64).
-fn unit_hash(key: u64) -> f64 {
+pub(crate) fn unit_hash(key: u64) -> f64 {
     let mut z = key.wrapping_add(0x9E37_79B9_7F4A_7C15);
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
@@ -36,7 +36,7 @@ fn unit_hash(key: u64) -> f64 {
 }
 
 /// The key of piece `index` of the block reference `id`.
-pub(super) fn piece_key(id: EntityId, index: usize) -> u64 {
+pub(crate) fn piece_key(id: EntityId, index: usize) -> u64 {
     id.0.wrapping_mul(0x1_0000_01B3)
         .wrapping_add(index as u64 + 1)
 }
@@ -44,7 +44,9 @@ pub(super) fn piece_key(id: EntityId, index: usize) -> u64 {
 impl View {
     /// Paint the pieces of a block reference that is neither selected nor
     /// hovered (those are drawn whole in the highlight colour). Pieces on
-    /// layers frozen in this viewport are left out.
+    /// layers frozen in this viewport are left out, and with `only` (sorted
+    /// places among the pieces) every piece it does not name.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn paint_insert_pieces(
         &self,
         painter: &egui::Painter,
@@ -53,12 +55,14 @@ impl View {
         document: &Document,
         (id, pieces): (EntityId, &[loricad_core::Object]),
         frozen: &[LayerId],
+        only: Option<&[usize]>,
     ) {
         let visible = self.visible_in(rect);
+        let named = |i: &usize| only.is_none_or(|o| o.binary_search(i).is_ok());
         for (index, piece) in pieces
             .iter()
             .enumerate()
-            .filter(|(_, p)| !frozen.contains(&p.attrs.layer))
+            .filter(|(i, p)| named(i) && !frozen.contains(&p.attrs.layer))
         {
             let point = matches!(piece.entity, Entity::Point { .. });
             let key = piece_key(id, index);
