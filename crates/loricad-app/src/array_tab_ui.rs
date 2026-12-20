@@ -21,18 +21,18 @@ use crate::ribbon_def::array::{
 use crate::state::AppState;
 
 /// A whole number of at least 1, as a count is typed.
-fn count(text: &str) -> Option<f64> {
+pub(crate) fn count(text: &str) -> Option<f64> {
     let value: f64 = text.trim().parse().ok()?;
     (value.fract() == 0.0 && (1.0..=MAX_ITEMS as f64).contains(&value)).then_some(value)
 }
 
 /// A distance, which may be negative (rows below, a column to the left).
-fn distance(text: &str) -> Option<f64> {
+pub(crate) fn distance(text: &str) -> Option<f64> {
     let value: f64 = text.trim().replace(',', ".").parse().ok()?;
     value.is_finite().then_some(value)
 }
 
-fn name(prop: ArrayProp) -> std::borrow::Cow<'static, str> {
+pub(crate) fn name(prop: ArrayProp) -> std::borrow::Cow<'static, str> {
     match prop {
         ArrayProp::Columns => t!("Columns"),
         ArrayProp::Items => t!("Items"),
@@ -42,6 +42,7 @@ fn name(prop: ArrayProp) -> std::borrow::Cow<'static, str> {
         ArrayProp::Rotate => t!("Rotate Items"),
         ArrayProp::Align => t!("Align Items"),
         ArrayProp::Divide => t!("Divide"),
+        ArrayProp::FillPath => t!("Fill entire path"),
     }
 }
 

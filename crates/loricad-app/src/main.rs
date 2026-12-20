@@ -74,6 +74,7 @@ use cmd::{
 };
 mod array_commands;
 mod array_grip_menu;
+mod array_rows;
 mod array_tab;
 mod array_tab_actions;
 mod array_tab_ui;

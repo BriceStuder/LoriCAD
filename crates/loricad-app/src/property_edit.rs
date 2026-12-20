@@ -52,6 +52,8 @@ pub enum Edit {
     ViewportScale(crate::viewport_scale::ScaleEdit),
     /// Show the External References palette with this xref selected.
     ShowXref(loricad_core::BlockId),
+    /// A property of the selected array, as the Array tab sets it.
+    Array(crate::array_tab::ArrayTabEdit),
     /// The pattern, by name, the selected hatches are to have.
     HatchPattern {
         name: String,
@@ -82,6 +84,7 @@ impl AppState {
             Edit::Block { block, kind } => self.replace_block(block, kind),
             Edit::ViewportScale(edit) => self.apply_scale_edit(edit),
             Edit::HatchPattern { name, kind } => self.set_hatch_pattern(&name, kind),
+            Edit::Array(edit) => self.array_tab(edit),
             Edit::ShowXref(_) => {
                 self.layout_request = Some(crate::dock::LayoutRequest::Show(
                     crate::dock::PanelTab::Xrefs,
