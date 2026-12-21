@@ -11,7 +11,9 @@ mod chunks;
 mod dashes;
 mod detail;
 mod fills;
+mod glyphs;
 mod lines;
+mod pipelines;
 pub(crate) mod scene;
 
 pub(crate) use built::Built;
@@ -88,3 +90,5 @@ mod detail_tests;
 mod fill_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod text_tests;

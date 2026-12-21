@@ -10,6 +10,8 @@ use egui_wgpu::{wgpu, CallbackResources, CallbackTrait, ScreenDescriptor};
 
 use super::dashes::{DashSeg, MOST_PATTERNS, ROWS_PER_PATTERN};
 use super::fills::FillVertex;
+use super::glyphs::{PenVertex, Placement, Run};
+use super::pipelines::{buffer, uniform_layout, Kind, Maker, Role};
 use super::scene::Seg;
 
 /// What the shader is told each frame (`View` in `lines.wgsl`; 96 bytes).
@@ -32,73 +34,19 @@ pub struct ViewUniform {
     pub background: [f32; 4],
 }
 
-/// The pipelines (solid and dashed), made once for a device, target and
-/// sample count.
+/// The pipelines (solid, dashed, fills and the two kinds of glyph), made
+/// once for a device, target and sample count.
 pub struct Pipeline {
     pipeline: wgpu::RenderPipeline,
     dashed: wgpu::RenderPipeline,
     fills: wgpu::RenderPipeline,
+    glyphs: wgpu::RenderPipeline,
+    pens: wgpu::RenderPipeline,
     /// Only with a depth buffer.
     reset: Option<wgpu::RenderPipeline>,
     layout: wgpu::BindGroupLayout,
     patterns_layout: wgpu::BindGroupLayout,
     linear_target: bool,
-}
-
-/// What differs between the pipelines.
-struct Kind<'a> {
-    entry: (&'a str, &'a str),
-    stride: usize,
-    attributes: &'a [wgpu::VertexAttribute],
-    layouts: &'a [Option<&'a wgpu::BindGroupLayout>],
-    role: Role,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Role {
-    /// A strip of four corners for each instance.
-    Line,
-    /// Triangles of vertices.
-    Fill,
-    /// The view's rectangle, putting the depth back to the far end (no
-    /// colour), so another view drawn before it in the pass cannot hide it.
-    Reset,
-}
-
-/// How a kind meets the depth of the drawing order in a pass with `format`
-/// for depth: fills write it and are hidden by later fills, lines are only
-/// hidden by later fills. Without a depth buffer everything is drawn in the
-/// order given (fills, then lines).
-fn depth_of(format: Option<wgpu::TextureFormat>, role: Role) -> Option<wgpu::DepthStencilState> {
-    use wgpu::CompareFunction::{Always, Less, LessEqual};
-    let (write, compare) = match role {
-        Role::Line => (false, LessEqual),
-        Role::Fill => (true, Less),
-        Role::Reset => (true, Always),
-    };
-    format.map(|format| wgpu::DepthStencilState {
-        format,
-        depth_write_enabled: Some(write),
-        depth_compare: Some(compare),
-        stencil: wgpu::StencilState::default(),
-        bias: wgpu::DepthBiasState::default(),
-    })
-}
-
-fn uniform_layout(device: &wgpu::Device, label: &str) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some(label),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        }],
-    })
 }
 
 impl Pipeline {
@@ -110,99 +58,80 @@ impl Pipeline {
     ) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("loricad lines"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("lines.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                concat!(include_str!("lines.wgsl"), include_str!("glyphs.wgsl")).into(),
+            ),
         });
         let layout = uniform_layout(device, "loricad lines view");
         let patterns_layout = uniform_layout(device, "loricad lines patterns");
-        let make = |kind: Kind<'_>| {
-            let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                label: Some("loricad lines"),
-                bind_group_layouts: kind.layouts,
-                immediate_size: 0,
-            });
-            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("loricad lines"),
-                layout: Some(&pipeline_layout),
-                vertex: wgpu::VertexState {
-                    module: &shader,
-                    entry_point: Some(kind.entry.0),
-                    compilation_options: Default::default(),
-                    buffers: &[
-                        (kind.role != Role::Reset).then_some(wgpu::VertexBufferLayout {
-                            array_stride: kind.stride as u64,
-                            step_mode: match kind.role {
-                                Role::Line => wgpu::VertexStepMode::Instance,
-                                _ => wgpu::VertexStepMode::Vertex,
-                            },
-                            attributes: kind.attributes,
-                        }),
-                    ],
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &shader,
-                    entry_point: Some(kind.entry.1),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format,
-                        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                        write_mask: match kind.role {
-                            Role::Reset => wgpu::ColorWrites::empty(),
-                            _ => wgpu::ColorWrites::ALL,
-                        },
-                    })],
-                }),
-                primitive: wgpu::PrimitiveState {
-                    topology: match kind.role {
-                        Role::Fill => wgpu::PrimitiveTopology::TriangleList,
-                        _ => wgpu::PrimitiveTopology::TriangleStrip,
-                    },
-                    ..Default::default()
-                },
-                depth_stencil: depth_of(depth, kind.role),
-                multisample: wgpu::MultisampleState {
-                    count: samples.max(1),
-                    ..Default::default()
-                },
-                multiview_mask: None,
-                cache: None,
-            })
+        let maker = Maker {
+            device,
+            shader,
+            format,
+            samples,
+            depth,
         };
+        let make = |kind: Kind<'_>| maker.make(kind);
+        let seg = wgpu::vertex_attr_array![
+            0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Unorm8x4,
+            4 => Float32, 5 => Float32, 6 => Float32, 7 => Uint32
+        ];
         let pipeline = make(Kind {
             entry: ("vs", "fs"),
-            stride: std::mem::size_of::<Seg>(),
-            attributes: &wgpu::vertex_attr_array![
-                0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Unorm8x4,
-                4 => Float32, 5 => Float32, 6 => Float32, 7 => Uint32
-            ],
+            buffers: &[buffer::<Seg>(true, &seg)],
             layouts: &[Some(&layout)],
             role: Role::Line,
         });
+        let dash = wgpu::vertex_attr_array![
+            0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Unorm8x4,
+            4 => Float32, 5 => Float32, 6 => Float32, 7 => Uint32,
+            8 => Float32, 9 => Float32x2, 10 => Float32x2, 11 => Uint32
+        ];
         let dashed = make(Kind {
             entry: ("vs_dashed", "fs_dashed"),
-            stride: std::mem::size_of::<DashSeg>(),
-            attributes: &wgpu::vertex_attr_array![
-                0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Unorm8x4,
-                4 => Float32, 5 => Float32, 6 => Float32, 7 => Uint32,
-                8 => Float32, 9 => Float32x2, 10 => Float32x2, 11 => Uint32
-            ],
+            buffers: &[buffer::<DashSeg>(true, &dash)],
             layouts: &[Some(&layout), Some(&patterns_layout)],
             role: Role::Line,
         });
+        let fill = wgpu::vertex_attr_array![
+            0 => Float32x2, 1 => Float32x2, 2 => Unorm8x4,
+            3 => Float32, 4 => Float32, 5 => Uint32
+        ];
         let fills = make(Kind {
             entry: ("vs_fill", "fs_fill"),
-            stride: std::mem::size_of::<FillVertex>(),
-            attributes: &wgpu::vertex_attr_array![
-                0 => Float32x2, 1 => Float32x2, 2 => Unorm8x4,
-                3 => Float32, 4 => Float32, 5 => Uint32
-            ],
+            buffers: &[buffer::<FillVertex>(false, &fill)],
             layouts: &[Some(&layout)],
             role: Role::Fill,
+        });
+        let placement = wgpu::vertex_attr_array![
+            3 => Float32x2, 4 => Float32x2, 5 => Float32x2, 6 => Float32x2,
+            7 => Unorm8x4, 8 => Float32, 9 => Float32, 10 => Uint32,
+            11 => Float32, 12 => Float32
+        ];
+        let outline = wgpu::vertex_attr_array![0 => Float32x2];
+        let glyphs = make(Kind {
+            entry: ("vs_glyph", "fs_fill"),
+            buffers: &[
+                buffer::<[f32; 2]>(false, &outline),
+                buffer::<Placement>(true, &placement),
+            ],
+            layouts: &[Some(&layout)],
+            role: Role::Glyph,
+        });
+        let pen = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32];
+        let pens = make(Kind {
+            entry: ("vs_pen", "fs_pen"),
+            buffers: &[
+                buffer::<PenVertex>(false, &pen),
+                buffer::<Placement>(true, &placement),
+            ],
+            layouts: &[Some(&layout)],
+            role: Role::Glyph,
         });
         let reset = depth.map(|_| {
             make(Kind {
                 entry: ("vs_reset", "fs_reset"),
-                stride: 0,
-                attributes: &[],
+                buffers: &[],
                 layouts: &[],
                 role: Role::Reset,
             })
@@ -211,6 +140,8 @@ impl Pipeline {
             pipeline,
             dashed,
             fills,
+            glyphs,
+            pens,
             reset,
             layout,
             patterns_layout,
@@ -290,7 +221,18 @@ pub struct Draw {
     pub fills: Runs,
     pub parts: Runs,
     pub dashed: Option<(Runs, Arc<wgpu::BindGroup>)>,
+    pub text: Option<TextDraw>,
     pub view: ViewUniform,
+}
+
+/// A scene's text on the GPU: its glyph shapes, outlines and pens, and the
+/// glyphs that place them, a run of them for each shape.
+#[derive(Clone)]
+pub struct TextDraw {
+    pub outlines: Option<Arc<wgpu::Buffer>>,
+    pub pens: Option<Arc<wgpu::Buffer>>,
+    pub placements: Arc<wgpu::Buffer>,
+    pub runs: Arc<Vec<Run>>,
 }
 
 impl CallbackTrait for Draw {
@@ -342,6 +284,29 @@ impl Draw {
             pass.set_bind_group(0, &self.binding.group, &[]);
             pass.set_bind_group(1, &**patterns, &[]);
             draw_runs(pass, parts);
+        }
+        if let Some(text) = &self.text {
+            self.record_text(pass, text);
+        }
+    }
+
+    /// The glyphs, over the lines: outlines, then pens.
+    fn record_text(&self, pass: &mut wgpu::RenderPass<'_>, text: &TextDraw) {
+        let kinds = [
+            (&self.pipeline.glyphs, &text.outlines, false),
+            (&self.pipeline.pens, &text.pens, true),
+        ];
+        for (pipeline, shapes, pen) in kinds {
+            let Some(shapes) = shapes else {
+                continue;
+            };
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &self.binding.group, &[]);
+            pass.set_vertex_buffer(0, shapes.slice(..));
+            pass.set_vertex_buffer(1, text.placements.slice(..));
+            for run in text.runs.iter().filter(|r| r.pen == pen) {
+                pass.draw(run.vertices.clone(), run.instances.clone());
+            }
         }
     }
 }

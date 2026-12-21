@@ -125,3 +125,20 @@ fn degenerate_strokes_make_nothing_and_nothing_is_not_finite() {
         }
     }
 }
+
+#[test]
+fn the_centre_lines_run_from_each_start_to_each_end_and_keep_the_weights() {
+    let font = lc_roman().unwrap();
+    for g in ('!'..='~').filter_map(|c| font.glyph_of(c)) {
+        let lines = centre_lines(g, 1.0);
+        assert_eq!(lines.len(), g.strokes.len(), "{}", g.ch);
+        for ((weight, points), s) in lines.iter().zip(&g.strokes) {
+            assert_eq!(*weight, s.weight);
+            assert_eq!(points.first(), Some(&s.start));
+            if let Some(Segment::Line(p) | Segment::Cubic(_, _, p)) = s.segments.last() {
+                let last = points.last().unwrap();
+                assert!((last.0 - p.0).abs() < 1e-9 && (last.1 - p.1).abs() < 1e-9);
+            }
+        }
+    }
+}

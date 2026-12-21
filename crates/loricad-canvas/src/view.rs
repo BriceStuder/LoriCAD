@@ -52,7 +52,7 @@ mod snap_marker;
 mod sweep;
 mod table_paint;
 mod text_mask;
-mod text_paint;
+pub(crate) mod text_paint;
 #[cfg(test)]
 mod text_paint_tests;
 pub(crate) mod text_raster;
