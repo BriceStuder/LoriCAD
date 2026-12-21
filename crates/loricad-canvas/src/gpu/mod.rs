@@ -30,11 +30,12 @@ use egui_wgpu::wgpu;
 #[serde(rename_all = "snake_case")]
 pub enum Renderer {
     /// Tiles made on the CPU and kept (`layer_cache`): works on any machine.
-    #[default]
     Tiles,
     /// The GPU, every frame.
     Gpu,
-    /// The GPU on real graphics hardware, the tiles on software graphics.
+    /// The GPU on real graphics hardware, the tiles on software graphics or
+    /// when the window has no graphics the drawing can use.
+    #[default]
     Automatic,
 }
 

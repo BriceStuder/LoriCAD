@@ -83,46 +83,23 @@ pub fn page(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     });
 }
 
+/// A note under a group that only the tiles use, while the GPU draws.
+fn tiles_only(ui: &mut egui::Ui, theme: &Theme, on_gpu: bool) {
+    if on_gpu {
+        hint(
+            ui,
+            theme,
+            &t!("The GPU draws the drawing: this applies only when the tiles do."),
+        );
+    }
+}
+
 fn cache_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     let p = &mut draft.performance;
+    let on_gpu = crate::renderer_settings::draws_on_gpu(p.renderer);
     widgets::group_box(ui, theme, &t!("Drawing cache"), |ui| {
-        hint(
-            ui,
-            theme,
-            &t!("Keeps the picture of your drawing between frames, so moving the pointer, hovering and selecting stay quick in large drawings. It uses memory."),
-        );
-        ui.add_space(4.0);
-        let automatic = t!(
-            "Automatic: for drawings of %{count} objects or more",
-            count = AUTO_MIN_OBJECTS
-        );
-        ui.radio_value(&mut p.drawing_cache, CacheMode::Automatic, automatic);
-        ui.radio_value(&mut p.drawing_cache, CacheMode::On, t!("Always on"));
-        ui.radio_value(
-            &mut p.drawing_cache,
-            CacheMode::Off,
-            t!("Off: paint the drawing afresh every frame"),
-        );
-        hint(
-            ui,
-            theme,
-            &t!("Turn it off if a drawing ever looks wrong, and tell us what you saw."),
-        );
-        ui.add_space(6.0);
-        let (min, max) = MEMORY_LIMIT_MB_RANGE;
-        ui.horizontal(|ui| {
-            ui.label(t!("Memory limit"));
-            ui.add(
-                egui::Slider::new(&mut p.memory_limit_mb, min..=max)
-                    .logarithmic(true)
-                    .suffix(" MB"),
-            );
-        });
-        hint(
-            ui,
-            theme,
-            &t!("The most the kept picture of one drawing may take. A drawing that needs more is painted without it."),
-        );
+        tiles_only(ui, theme, on_gpu);
+        ui.add_enabled_ui(!on_gpu, |ui| cache_group(ui, theme, p));
     });
     ui.add_space(6.0);
     widgets::group_box(ui, theme, &t!("Diagnostics"), |ui| {
@@ -142,44 +119,90 @@ fn cache_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     }
 }
 
+fn cache_group(ui: &mut egui::Ui, theme: &Theme, p: &mut PerformanceSettings) {
+    hint(
+        ui,
+        theme,
+        &t!("Keeps the picture of your drawing between frames, so moving the pointer, hovering and selecting stay quick in large drawings. It uses memory."),
+    );
+    ui.add_space(4.0);
+    let automatic = t!(
+        "Automatic: for drawings of %{count} objects or more",
+        count = AUTO_MIN_OBJECTS
+    );
+    ui.radio_value(&mut p.drawing_cache, CacheMode::Automatic, automatic);
+    ui.radio_value(&mut p.drawing_cache, CacheMode::On, t!("Always on"));
+    ui.radio_value(
+        &mut p.drawing_cache,
+        CacheMode::Off,
+        t!("Off: paint the drawing afresh every frame"),
+    );
+    hint(
+        ui,
+        theme,
+        &t!("Turn it off if a drawing ever looks wrong, and tell us what you saw."),
+    );
+    ui.add_space(6.0);
+    let (min, max) = MEMORY_LIMIT_MB_RANGE;
+    ui.horizontal(|ui| {
+        ui.label(t!("Memory limit"));
+        ui.add(
+            egui::Slider::new(&mut p.memory_limit_mb, min..=max)
+                .logarithmic(true)
+                .suffix(" MB"),
+        );
+    });
+    hint(
+        ui,
+        theme,
+        &t!("The most the kept picture of one drawing may take. A drawing that needs more is painted without it."),
+    );
+}
+
 fn motion_column(ui: &mut egui::Ui, theme: &Theme, draft: &mut Settings) {
     crate::renderer_settings::group(ui, theme, &mut draft.performance.renderer);
     ui.add_space(6.0);
     let p = &mut draft.performance;
+    let on_gpu = crate::renderer_settings::draws_on_gpu(p.renderer);
     widgets::group_box(ui, theme, &t!("While zooming"), |ui| {
-        hint(
-            ui,
-            theme,
-            &t!("A large drawing is drawn in tiles made on several threads. A pan or an edit makes only the tiles it touches; a zoom makes them all again."),
-        );
-        ui.add_space(4.0);
-        ui.radio_value(
-            &mut p.zoom_show,
-            ZoomShow::WhenReady,
-            t!("Show the zoom when its picture is ready"),
-        );
-        ui.radio_value(
-            &mut p.zoom_show,
-            ZoomShow::AtOnce,
-            t!("Show the zoom at once, stretching the old picture"),
-        );
-        hint(
-            ui,
-            theme,
-            &t!("When ready, the view waits for the new picture and changes in one step, with no flicker; at once, it follows the wheel and sharpens a moment later."),
-        );
-        ui.add_space(6.0);
-        let (least, most) = SETTLE_MS_RANGE;
-        ui.horizontal(|ui| {
-            ui.label(t!("Settle delay"));
-            ui.add(egui::Slider::new(&mut p.settle_delay_ms, least..=most).suffix(" ms"));
-        });
-        hint(
-            ui,
-            theme,
-            &t!("How long the view must stand still after a zoom before the new tiles are started, so that a quick turn of the wheel makes them once."),
-        );
+        tiles_only(ui, theme, on_gpu);
+        ui.add_enabled_ui(!on_gpu, |ui| zoom_group(ui, theme, p));
     });
+}
+
+fn zoom_group(ui: &mut egui::Ui, theme: &Theme, p: &mut PerformanceSettings) {
+    hint(
+        ui,
+        theme,
+        &t!("A large drawing is drawn in tiles made on several threads. A pan or an edit makes only the tiles it touches; a zoom makes them all again."),
+    );
+    ui.add_space(4.0);
+    ui.radio_value(
+        &mut p.zoom_show,
+        ZoomShow::WhenReady,
+        t!("Show the zoom when its picture is ready"),
+    );
+    ui.radio_value(
+        &mut p.zoom_show,
+        ZoomShow::AtOnce,
+        t!("Show the zoom at once, stretching the old picture"),
+    );
+    hint(
+        ui,
+        theme,
+        &t!("When ready, the view waits for the new picture and changes in one step, with no flicker; at once, it follows the wheel and sharpens a moment later."),
+    );
+    ui.add_space(6.0);
+    let (least, most) = SETTLE_MS_RANGE;
+    ui.horizontal(|ui| {
+        ui.label(t!("Settle delay"));
+        ui.add(egui::Slider::new(&mut p.settle_delay_ms, least..=most).suffix(" ms"));
+    });
+    hint(
+        ui,
+        theme,
+        &t!("How long the view must stand still after a zoom before the new tiles are started, so that a quick turn of the wheel makes them once."),
+    );
 }
 
 #[cfg(test)]
