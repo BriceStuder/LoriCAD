@@ -124,9 +124,6 @@ fn all() -> Vec<Command<AppState>> {
             s.save_active_as();
         })
         .key("Ctrl+Shift+S"),
-        cmd("file.export_dxf", key!("Export DXF"), |s| {
-            s.export_dxf();
-        }),
         cmd("file.save_template", "Save as Template", |s| {
             s.save_as_template();
         }),

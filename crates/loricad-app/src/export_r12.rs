@@ -1,6 +1,7 @@
 //! Export DXF R12: a copy of the drawing for old software and machines that
 //! read nothing newer. It is a command of its own rather than a type in the
-//! file dialog, which returns only a path: both types end in `.dxf`.
+//! file dialog, which returns only a path: both types end in `.dxf`. Export
+//! DXF, the ordinary export, is registered here beside it.
 
 use loricad_commands::{Command, Wording};
 use loricad_core::EntityKind;
@@ -15,6 +16,9 @@ pub fn commands() -> Vec<Command<AppState>> {
         s.export_dxf_r12();
     };
     vec![
+        Command::new("file.export_dxf", key!("Export DXF"), |s| {
+            s.export_dxf();
+        }),
         Command::new("file.export_dxf_r12", key!("Export DXF R12"), run)
             .when(|s| s.has_drawings() && s.docs[s.active].lcblock.is_none()),
     ]
