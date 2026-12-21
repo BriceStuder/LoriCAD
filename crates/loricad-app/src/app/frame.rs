@@ -20,6 +20,7 @@ impl eframe::App for LoriCADApp {
             self.io_waker_set = true;
         }
         self.poll_io();
+        self.watch_graphics(frame);
         self.state.report_picker_problem();
         self.tick_updates(ctx);
         self.state.pump_command();
@@ -82,6 +83,12 @@ impl eframe::App for LoriCADApp {
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.save_profile(storage);
+    }
+}
+
+impl LoriCADApp {
+    fn save_profile(&mut self, storage: &mut dyn eframe::Storage) {
         self.state.settings.save(storage);
         self.updates.save(storage);
         self.state.defaults().save(storage);
@@ -89,5 +96,34 @@ impl eframe::App for LoriCADApp {
         self.detached.save(storage);
         self.state.recent.save(storage);
         crate::window_memory::save(storage);
+    }
+
+    /// Act on what the graphics device reported (`graphics_failure.rs`): an
+    /// error is said once, while the tiles take over; a lost device keeps
+    /// the drawings with changes for recovery, offers a restart and ends the
+    /// run, leaving the recovery folder for the next start.
+    fn watch_graphics(&mut self, frame: &mut eframe::Frame) {
+        let Some(health) = crate::graphics::health() else {
+            return;
+        };
+        if health.lost() {
+            if let Some(error) = health.take_error() {
+                crate::graphics_failure::log(&error);
+            }
+            let kept = self.state.keep_for_recovery_now();
+            if let Some(storage) = frame.storage_mut() {
+                self.save_profile(storage);
+                storage.flush();
+            }
+            let message = crate::graphics_failure::lost_message(&kept);
+            if crate::graphics_failure::ask_restart(&message) {
+                let _ = crate::graphics_failure::restart();
+            }
+            // Without running destructors, so the recovery folder stays.
+            std::process::exit(1);
+        }
+        if let Some(error) = health.take_error() {
+            self.state.report_gpu_error(&error);
+        }
     }
 }
