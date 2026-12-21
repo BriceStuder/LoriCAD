@@ -175,7 +175,7 @@ fn drawing() -> Document {
 fn the_table_survives_r12_and_r2000() {
     let original = drawing();
     for bytes in [
-        write::write(&original).unwrap().bytes,
+        write::write_r12(&original).unwrap().bytes,
         write2000::write(&original).unwrap().bytes,
     ] {
         let back = read(&bytes).unwrap().document;

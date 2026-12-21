@@ -89,6 +89,7 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("TEMPLATE", "SAVEASTEMPLATE", "file.save_template"),
     ("EXPORT", "EXPORT", "file.export_dxf"),
     ("DXFOUT", "EXPORT", "file.export_dxf"),
+    ("EXPORTR12", "EXPORTR12", "file.export_dxf_r12"),
     ("EXIT", "EXIT", "file.exit"),
     ("QUIT", "EXIT", "file.exit"),
     ("CLOSE", "CLOSE", "file.close"),

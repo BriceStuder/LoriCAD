@@ -1,21 +1,26 @@
-//! Writing DXF as R12 (AC1009): the oldest version every CAD program still
-//! opens, with no handles or object tables to get subtly wrong. The price is
-//! what R12 cannot hold: lineweights, and colours beyond the 255 AutoCAD
-//! indexes (the nearest index is written). The notes returned say so.
+//! Writing DXF as R12 (AC1009), for old software and machines that read
+//! nothing newer. It is only ever an export the user asked for (`R12Format`);
+//! every other DXF is R2000 or later (`write2000.rs`). Something drawn that
+//! R12 has no place for is refused (`limits.rs`); the rest is left out or
+//! approximated, and the notes returned say so.
 
 use std::collections::BTreeSet;
 use std::fmt::Display;
 
-use loricad_core::{
-    arc, Attr, Color, Document, Entity, InsertUnits, Layer, LayerId, Lineweight, Point,
-};
+use loricad_core::{arc, Attr, Color, Document, Entity, Layer, LayerId, Lineweight, Point};
 
 use super::{caret::encode, units::header as units_header};
 use crate::{Encoded, FileError};
 use loricad_core::aci::{aci_rgb, nearest_aci};
 
+/// What R12 cannot hold, and what it loses.
+mod limits;
 /// How names are written.
 mod name;
+/// Names R12 allows.
+mod r12_names;
+
+pub use limits::{r12_refusals, R12Refusal};
 
 pub(super) struct Out {
     pub(super) text: String,
@@ -100,62 +105,16 @@ pub(super) fn finite(value: f64) -> Result<f64, FileError> {
     }
 }
 
-/// Whether R12 allows `name` for a table entry: letters, digits, `$`, `-`
-/// and `_` only. AutoCAD refuses others ("Improper table entry name"); R2000
-/// allows spaces and, as `\U+XXXX`, any character.
-fn r12_name(name: &str) -> bool {
-    name.chars()
-        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '$' | '-' | '_'))
-}
-
-/// Whether the drawing needs R2000: R12 has one unnamed paper space, so
-/// layouts need it, and R12 has no ellipse, spline, hatch or multiline text (AutoCAD turns
-/// them into lines, arcs and polylines when saving that far back, which we
-/// do not guess at), nor the APPID table a Model-tab freeze needs, nor plot flags,
-/// nor a turned Model view (the active VPORT record holds its twist), nor
-/// `$INSUNITS` (the drawing's unit, which its `$MEASUREMENT` follows).
-fn needs_r2000(document: &Document) -> bool {
-    !document.layouts().is_empty()
-        || !document.groups().is_empty()
-        || document.units().insert != InsertUnits::UNITLESS
-        || document.model_twist() != 0.0
-        || super::model_freeze::any(document.layers())
-        || !document.blocks().is_empty()
-        || document.layers().iter().any(|l| !r12_name(&l.name))
-        || document.layers().iter().any(Layer::no_plot)
-        || document.text_styles().iter().any(|s| !r12_name(&s.name))
-        || super::linetypes::table_names(document).any(|n| !r12_name(&n))
-        || document.objects().iter().any(|o| {
-            matches!(
-                o.entity,
-                Entity::Ellipse(_)
-                    | Entity::Spline(_)
-                    | Entity::Hatch(_)
-                    | Entity::MText(_)
-                    | Entity::Text(_)
-                    | Entity::Dimension(_)
-                    | Entity::MLeader(_)
-                    | Entity::Leader(_)
-                    | Entity::Table(_)
-                    | Entity::Insert(_)
-                    | Entity::AttributeDefinition(_)
-                    | Entity::Xline { .. }
-                    | Entity::Ray { .. }
-                    | Entity::Image(_)
-            )
-        })
-}
-
-pub fn write(document: &Document) -> Result<Encoded, FileError> {
-    if needs_r2000(document) {
-        super::write2000::write(document)
-    } else {
-        write_r12(document)
+/// The drawing as R12. One with anything drawn that R12 cannot hold is
+/// refused, never approximated.
+pub(super) fn write_r12(original: &Document) -> Result<Encoded, FileError> {
+    if !r12_refusals(original).is_empty() {
+        return Err(FileError::Unsupported(
+            "DXF R12 cannot hold everything in this drawing; export it as DXF".into(),
+        ));
     }
-}
-
-/// The drawing as R12. An ellipse or spline is refused, never approximated.
-pub(super) fn write_r12(document: &Document) -> Result<Encoded, FileError> {
+    let (named, renamed) = r12_names::allowed(original);
+    let document = &*named;
     let mut out = Out::new();
     let mut approximated = false;
     let mut lineweights = false;
@@ -271,44 +230,15 @@ pub(super) fn write_r12(document: &Document) -> Result<Encoded, FileError> {
             | Entity::Insert(_)
             | Entity::AttributeDefinition(_)
             | Entity::Table(_)
-            | Entity::MLeader(_) => return Err(unexploded()),
-            Entity::Leader(_) => {
-                return Err(FileError::Unsupported(
-                    "R12 DXF cannot hold leaders; this drawing needs R2000".into(),
-                ))
-            }
-            // `needs_r2000` sends these to the R2000 writer.
-            Entity::Ellipse(_) => {
-                return Err(FileError::Unsupported(
-                    "R12 DXF cannot hold ellipses; this drawing needs R2000".into(),
-                ))
-            }
-            Entity::Spline(_) => {
-                return Err(FileError::Unsupported(
-                    "R12 DXF cannot hold splines; this drawing needs R2000".into(),
-                ))
-            }
-            Entity::Hatch(_) => {
-                return Err(FileError::Unsupported(
-                    "R12 DXF cannot hold hatches; this drawing needs R2000".into(),
-                ))
-            }
-            Entity::Image(_) => {
-                return Err(FileError::Unsupported(
-                    "R12 DXF cannot hold raster images; this drawing needs R2000".into(),
-                ))
-            }
-            Entity::Viewport(_) => {
-                return Err(FileError::Unsupported(
-                    "R12 DXF cannot hold layout viewports; this drawing needs R2000".into(),
-                ))
-            }
-            Entity::Xline { .. } | Entity::Ray { .. } => {
-                return Err(FileError::Unsupported(
-                    "R12 DXF cannot hold construction lines or rays; this drawing needs R2000"
-                        .into(),
-                ))
-            }
+            | Entity::MLeader(_)
+            | Entity::Leader(_)
+            | Entity::Ellipse(_)
+            | Entity::Spline(_)
+            | Entity::Hatch(_)
+            | Entity::Image(_)
+            | Entity::Viewport(_)
+            | Entity::Xline { .. }
+            | Entity::Ray { .. } => return Err(unexploded()),
             Entity::Point { at } => {
                 out.pair(0, "POINT");
                 common(&mut out)?;
@@ -392,18 +322,7 @@ pub(super) fn write_r12(document: &Document) -> Result<Encoded, FileError> {
     {
         notes.push("Rectangles were written as closed polylines.".to_owned());
     }
-    if document.units().insert != InsertUnits::UNITLESS {
-        notes.push(
-            "The insertion units are not part of this DXF version and were left out.".to_owned(),
-        );
-    }
-
-    if document.model_plot() != &loricad_core::PlotSettings::for_model() {
-        notes.push(
-            "The Model tab's plot settings are not part of this DXF version and were left out."
-                .to_owned(),
-        );
-    }
+    notes.extend(limits::notes(document, renamed));
     Ok(Encoded {
         bytes: latin1(&out.text),
         notes,
@@ -450,9 +369,10 @@ fn polyline(
 
 #[cfg(test)]
 mod tests {
-    use loricad_core::{Attributes, Entity};
+    use loricad_core::{Attributes, Entity, InsertUnits};
 
     use super::super::read::read;
+    use super::write_r12 as write;
     use super::*;
 
     fn p(x: f64, y: f64) -> Point {
@@ -625,8 +545,7 @@ mod tests {
             insert: InsertUnits::from_code(1).unwrap(),
         };
         document.set_units(units);
-        // `write` takes R2000 for a drawing with a unit; R12 drops the unit.
-        let encoded = write_r12(&document).unwrap();
+        let encoded = write(&document).unwrap();
         assert!(encoded.notes.iter().any(|n| n.contains("insertion units")));
         let back = *read(&encoded.bytes).unwrap().document.units();
         assert_eq!(back.insert, InsertUnits::UNITLESS, "R12 cannot hold it");
@@ -665,11 +584,8 @@ mod tests {
         let mut document = Document::default();
         let id = document.allocate_layer_id();
         document.push_layer(Layer::new(id, "Café <x>"));
-        let bytes = write(&document).unwrap().bytes;
-        // R12 allows only letters, digits, $, - and _ in names, so a name
-        // with a space or an accent is written as R2000, with the accent as
-        // \U+00E9 whatever code page the reader assumes.
-        assert!(bytes.windows(6).any(|w| w == b"AC1015"), "R2000");
+        let bytes = super::super::write2000::write(&document).unwrap().bytes;
+        // The accent is \U+00E9, whatever code page the reader assumes.
         assert!(bytes.iter().all(u8::is_ascii), "ASCII only");
         assert!(String::from_utf8_lossy(&bytes).contains(r"Caf\U+00E9"));
         let back = read(&bytes).unwrap().document;

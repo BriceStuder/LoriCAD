@@ -128,7 +128,7 @@ fn a_complete_dxf_opens_in_its_own_format() {
         json!({"path": area.arg("approved/in.dxf")}),
     );
     assert_eq!(status["state"], "succeeded", "{status}");
-    assert_eq!(state.session().document().len(), 2);
+    assert_eq!(state.session().document().model_objects().count(), 2);
     assert!(!state.session().is_modified());
     // The runner's temp folder can be spelled short (RUNNER~1) or long.
     let opened = state.docs[0]

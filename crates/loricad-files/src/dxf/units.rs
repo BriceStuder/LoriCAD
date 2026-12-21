@@ -165,8 +165,7 @@ mod tests {
                 insert: InsertUnits::from_code(code).unwrap(),
                 ..Units::default()
             });
-            // A blank drawing would otherwise go to R12, which has no INSUNITS.
-            let encoded = super::super::write::write(&document).unwrap();
+            let encoded = super::super::write2000::write(&document).unwrap();
             let text = String::from_utf8_lossy(&encoded.bytes).into_owned();
             assert!(text.contains("AC1015"));
             let measurement = format!("$MEASUREMENT\r\n 70\r\n{}\r\n", u8::from(metric));
@@ -176,8 +175,5 @@ mod tests {
             assert_eq!(loaded.document.units().metric(), metric);
             assert!(!loaded.measurement_corrected);
         }
-        let unitless = loricad_core::Document::default();
-        let encoded = super::super::write::write(&unitless).unwrap();
-        assert!(String::from_utf8_lossy(&encoded.bytes).contains("AC1009"));
     }
 }

@@ -304,13 +304,12 @@ mod tests {
             "Hello\\Pworld \u{2312}",
             notes,
         ))));
-        let (text, notes) = written(&doc);
+        let (text, _) = written(&doc);
         assert!(text.contains("AC1015") && text.contains("\r\nMTEXT\r\n"));
         assert!(text.contains("AcDbMText") && text.contains("Hello\\Pworld \\U+2312"));
         assert!(text.contains("  7\r\nNotes\r\n"));
         assert!(text.contains("  2\r\nNotes\r\n") && text.contains("  2\r\nStandard\r\n"));
         assert!(text.contains(" 41\r\n0.8\r\n"));
-        assert!(notes.iter().any(|n| n.contains("multiline text is kept")));
     }
 
     #[test]

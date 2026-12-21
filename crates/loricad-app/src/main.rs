@@ -101,6 +101,7 @@ mod dynamic_input;
 mod dynamic_rows;
 mod dynamic_settings;
 mod erase;
+mod export_r12;
 mod field_context;
 mod field_picker;
 mod field_refresh;

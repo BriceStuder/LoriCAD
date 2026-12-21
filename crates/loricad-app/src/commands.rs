@@ -70,6 +70,7 @@ pub fn build_registry() -> Registry<AppState> {
         crate::ribbon_def::own_commands(),
         crate::group_cmd::registry::commands(),
         crate::vpclip_commands::commands(),
+        crate::export_r12::commands(),
     ];
     for command in all().into_iter().chain(tables.into_iter().flatten()) {
         registry
@@ -123,7 +124,7 @@ fn all() -> Vec<Command<AppState>> {
             s.save_active_as();
         })
         .key("Ctrl+Shift+S"),
-        cmd("file.export_dxf", "Export DXF", |s| {
+        cmd("file.export_dxf", key!("Export DXF"), |s| {
             s.export_dxf();
         }),
         cmd("file.save_template", "Save as Template", |s| {

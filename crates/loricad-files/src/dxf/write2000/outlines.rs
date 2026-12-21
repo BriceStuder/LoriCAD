@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn a_clipped_viewport_names_its_outline_and_the_outline_its_viewport() {
-        let written = crate::dxf::write::write(&drawing()).unwrap();
+        let written = crate::dxf::write2000::write(&drawing()).unwrap();
         let pairs = pairs(&written.bytes);
         let viewports = all(&pairs, "VIEWPORT");
         let clipped: Vec<_> = viewports
@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn a_clipped_viewport_comes_back_with_its_outline() {
-        let written = crate::dxf::write::write(&drawing()).unwrap();
+        let written = crate::dxf::write2000::write(&drawing()).unwrap();
         let loaded = crate::dxf::read::read(&written.bytes).unwrap();
         assert!(
             loaded

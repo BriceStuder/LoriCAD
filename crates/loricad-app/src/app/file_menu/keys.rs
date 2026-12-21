@@ -104,7 +104,7 @@ pub(super) fn icon_of(id: &str) -> char {
         "file.new" => icons::FILE_MENU_NEW_DRAWING,
         "file.save_as" => icons::FILE_MENU_SAVE_AS,
         "file.save_template" => icons::HOME_TEMPLATE,
-        "file.export_dxf" => icons::FILE_MENU_EXPORT_DXF,
+        "file.export_dxf" | "file.export_dxf_r12" => icons::FILE_MENU_EXPORT_DXF,
         "file.plot" => icons::FILE_PLOT,
         "file.plot_preview" => icons::FILE_MENU_PLOT_PREVIEW,
         "layout.page_setup" => icons::FILE_MENU_PAGE_SETUP,

@@ -24,6 +24,7 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     ("file.save", Denied, FileWrite),
     ("file.save_as", Denied, FileWrite),
     ("file.export_dxf", Denied, FileWrite),
+    ("file.export_dxf_r12", Denied, FileWrite),
     ("file.save_template", Denied, FileWrite),
     ("file.plot", Denied, FileWrite),
     ("file.plot_preview", Denied, FileWrite),

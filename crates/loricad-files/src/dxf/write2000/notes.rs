@@ -2,15 +2,8 @@
 
 use loricad_core::{Document, Entity};
 
-/// Why the drawing is written as R2000, and what it could not keep.
+/// What the file could not keep as it is in the drawing.
 pub(super) fn notes(document: &Document) -> Vec<String> {
-    let has = |spline: bool| {
-        document.objects().iter().any(|o| match o.entity {
-            Entity::Spline(_) => spline,
-            Entity::Ellipse(_) => !spline,
-            _ => false,
-        })
-    };
     let hatches = document
         .objects()
         .iter()
@@ -19,10 +12,6 @@ pub(super) fn notes(document: &Document) -> Vec<String> {
         .objects()
         .iter()
         .any(|o| matches!(o.entity, Entity::MText(_) | Entity::Text(_)));
-    let tables = document
-        .objects()
-        .iter()
-        .any(|o| matches!(o.entity, Entity::Table(_)));
     let images: Vec<&loricad_core::ImageEntity> = document
         .objects()
         .iter()
@@ -31,33 +20,14 @@ pub(super) fn notes(document: &Document) -> Vec<String> {
             _ => None,
         })
         .collect();
-    let why = match (document.layouts().is_empty(), has(false), has(true)) {
-        (true, false, false) if tables && !hatches => {
-            "Written as DXF 2000 so that tables are kept (DXF R12 has none)."
-        }
-        (true, false, false) if !document.blocks().is_empty() && !texts && !hatches => {
-            "Written as DXF 2000 so that blocks are kept (DXF R12 has no BLOCK_RECORD table)."
-        }
-        (true, false, false) if texts && !hatches => {
-            "Written as DXF 2000 so that multiline text is kept (DXF R12 has none)."
-        }
-        (true, false, false) if hatches => {
-            "Written as DXF 2000 so that hatches are kept (DXF R12 has none)."
-        }
-        (false, ..) => "Written as DXF 2000 so that layouts and viewports are kept.",
-        (true, true, true) => {
-            "Written as DXF 2000 so that ellipses and splines are kept (DXF R12 has neither)."
-        }
-        (true, false, true) => "Written as DXF 2000 so that splines are kept (DXF R12 has none).",
-        (true, false, false) if !images.is_empty() => {
-            "Written as DXF 2000 so that images are kept (DXF R12 has none)."
-        }
-        _ => "Written as DXF 2000 so that ellipses are kept (DXF R12 has none).",
-    };
-    let mut notes = vec![
-        why.to_owned(),
-        "Rectangles were written as closed polylines.".to_owned(),
-    ];
+    let mut notes = Vec::new();
+    if document
+        .objects()
+        .iter()
+        .any(|o| matches!(o.entity, Entity::Rectangle { .. }))
+    {
+        notes.push("Rectangles were written as closed polylines.".to_owned());
+    }
     if texts {
         notes.push(
             "Text styles that use the bundled font were written as Arial; columns were not written."
