@@ -1,6 +1,6 @@
-//! The "Drawing renderer" group of Settings > Performance: tiles made on the
-//! CPU, or the GPU every frame ("Plan: GPU drawing" in `docs/parking_lot.md`:
-//! lines, fills and text so far, the rest still painted the old way).
+//! The "Drawing renderer" group of Settings > Performance: the GPU every
+//! frame, or tiles made on the CPU ("GPU drawing" in `docs/ARCHITECTURE.md`).
+//! Automatic, the default, uses the GPU on graphics hardware.
 
 use eframe::egui;
 use loricad_canvas::Renderer;
@@ -9,17 +9,23 @@ use rust_i18n::t;
 
 use crate::performance_settings::hint;
 
+/// Whether `renderer` draws with the GPU on this machine's graphics: then
+/// the drawing cache and the zoom settings, which are the tiles', do nothing.
+pub fn draws_on_gpu(renderer: Renderer) -> bool {
+    renderer.uses_gpu(crate::graphics::gpu().as_ref())
+}
+
 pub fn group(ui: &mut egui::Ui, theme: &Theme, renderer: &mut Renderer) {
     widgets::group_box(ui, theme, &t!("Drawing renderer"), |ui| {
         hint(
             ui,
             theme,
-            &t!("The GPU draws the drawing afresh every frame, so a zoom or a pan shows at once; so far it draws lines, fills and text, and paints the rest as before. The tiles work on any machine. Automatic uses the GPU on graphics hardware and the tiles otherwise."),
+            &t!("The GPU draws the drawing afresh every frame, so a zoom or a pan shows at once. The tiles work on any machine. Automatic uses the GPU on graphics hardware and the tiles otherwise."),
         );
         ui.add_space(4.0);
-        ui.radio_value(renderer, Renderer::Tiles, t!("Tiles (software)"));
-        ui.radio_value(renderer, Renderer::Gpu, t!("GPU (experimental)"));
         ui.radio_value(renderer, Renderer::Automatic, t!("Automatic"));
+        ui.radio_value(renderer, Renderer::Gpu, t!("GPU"));
+        ui.radio_value(renderer, Renderer::Tiles, t!("Tiles (software)"));
         let graphics = match crate::graphics::gpu() {
             Some(g) if g.is_software() => {
                 t!(

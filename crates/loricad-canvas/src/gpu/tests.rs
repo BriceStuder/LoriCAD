@@ -233,5 +233,5 @@ fn the_tiles_draw_unless_the_gpu_is_chosen_and_there() {
     for renderer in [Renderer::Tiles, Renderer::Gpu, Renderer::Automatic] {
         assert!(!renderer.uses_gpu(None), "{renderer:?} without graphics");
     }
-    assert_eq!(Renderer::default(), Renderer::Tiles, "tiles until step 8");
+    assert_eq!(Renderer::default(), Renderer::Automatic);
 }
