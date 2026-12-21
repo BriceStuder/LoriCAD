@@ -124,6 +124,7 @@ mod hatch_pattern_row;
 #[cfg(test)]
 mod hatch_pattern_tests;
 mod hatch_tab;
+mod hatch_tab_gradient;
 mod hatch_tab_ui;
 mod hatch_thumbs;
 mod home;

@@ -1,7 +1,8 @@
 //! The pattern gallery of the Hatch Creation tab: one row of pictures as
-//! wide as the ribbon leaves room for (SOLID, USER, the favourites, then the
-//! built-in patterns), the chosen one outlined, and a button at its end that
-//! opens every pattern, the library's included, in a larger list under the
+//! wide as the ribbon leaves room for (SOLID, USER, the gradients, the
+//! favourites, then the built-in patterns), the chosen one outlined, and a
+//! button at its end that opens every pattern and gradient, the library's
+//! patterns included, in a larger list under the
 //! ribbon, by group, with their names and a filter. Choosing a pattern closes
 //! the list. The Properties panel's Pattern row opens the same list.
 
@@ -11,9 +12,10 @@ use rust_i18n::t;
 
 use crate::content_library::LibraryHandle;
 use crate::hatch_choices::{entries, matches, row_order, shown, Entry, Group};
-use crate::hatch_memory::FillChoice;
+use crate::hatch_gradient::GradientMemory;
+use crate::hatch_memory::{FillChoice, Memory};
 use crate::hatch_tab::HatchTabEdit;
-use crate::hatch_thumbs;
+use crate::{hatch_tab_gradient, hatch_thumbs};
 
 /// Side of a picture in the ribbon row.
 const SWATCH: f32 = 40.0;
@@ -29,8 +31,15 @@ const DEFAULT_SIZE: egui::Vec2 = vec2(5.0 * CELL_W + 2.0 * GAP, 320.0);
 const MIN_SIZE: egui::Vec2 = vec2(2.0 * CELL_W + 2.0 * GAP, 120.0);
 const MAX_SIZE: egui::Vec2 = vec2(14.0 * CELL_W + 2.0 * GAP, 900.0);
 
-/// One picture, outlined when chosen; returns whether it was clicked.
-fn picture(ui: &mut Ui, theme: &Theme, rect: Rect, entry: &Entry, chosen: bool) -> bool {
+/// One picture, outlined when chosen; returns whether it was clicked. A
+/// gradient is drawn as `gradient` says.
+fn picture(
+    ui: &mut Ui,
+    theme: &Theme,
+    rect: Rect,
+    (entry, gradient): (&Entry, &GradientMemory),
+    chosen: bool,
+) -> bool {
     let c = &theme.colors;
     let response = ui
         .interact(
@@ -42,9 +51,12 @@ fn picture(ui: &mut Ui, theme: &Theme, rect: Rect, entry: &Entry, chosen: bool) 
     let enabled = ui.is_enabled();
     ui.painter().rect_filled(rect, 2.0, c.input_bg);
     let ink = if enabled { c.text } else { c.text_disabled };
-    match &entry.def {
-        Some(def) => hatch_thumbs::paint_def(ui.painter(), rect.shrink(3.0), def, ink, false),
-        None => hatch_thumbs::paint(ui.painter(), rect.shrink(3.0), &entry.fill, ink),
+    match (&entry.def, &entry.fill) {
+        (_, FillChoice::Gradient(kind)) => {
+            hatch_tab_gradient::paint(ui.painter(), rect.shrink(3.0), *kind, gradient)
+        }
+        (Some(def), _) => hatch_thumbs::paint_def(ui.painter(), rect.shrink(3.0), def, ink, false),
+        (None, _) => hatch_thumbs::paint(ui.painter(), rect.shrink(3.0), &entry.fill, ink),
     }
     let border = if chosen {
         Stroke::new(2.0, c.accent)
@@ -63,11 +75,12 @@ pub fn show(
     ui: &mut Ui,
     theme: &Theme,
     id: Id,
-    chosen: &FillChoice,
+    memory: &Memory,
     library: &LibraryHandle,
 ) -> Option<HatchTabEdit> {
+    let (chosen, gradient) = (&memory.fill, &memory.gradient);
     let all = entries(library);
-    let order = row_order(&all);
+    let order = row_order(&all, chosen, gradient.kind);
     let rect = ui.max_rect();
     let room = ((rect.width() - MORE_W - GAP) / (SWATCH + GAP))
         .floor()
@@ -78,7 +91,7 @@ pub fn show(
         let left = rect.left() + slot as f32 * (SWATCH + GAP);
         let place = Rect::from_min_size(pos2(left, top), vec2(SWATCH, SWATCH));
         let entry = &all[index];
-        if picture(ui, theme, place, entry, &entry.fill == chosen) {
+        if picture(ui, theme, place, (entry, gradient), &entry.fill == chosen) {
             edit = Some(HatchTabEdit::Pattern(entry.name.clone()));
         }
     }
@@ -115,7 +128,7 @@ pub fn show(
     }
     if open && ui.is_enabled() {
         let at = pos2(rect.left(), rect.bottom() + 6.0);
-        let (picked, still_open) = list(ui, theme, id, at, &all, chosen);
+        let (picked, still_open) = list(ui, theme, id, at, &all, (chosen, gradient));
         open = still_open && picked.is_none();
         edit = picked.map(HatchTabEdit::Pattern).or(edit);
     } else {
@@ -125,7 +138,8 @@ pub fn show(
     edit
 }
 
-/// The list of the patterns `all`, at `at`, under a heading per group.
+/// The list of the patterns `all`, at `at`, under a heading per group, the
+/// fill `chosen` outlined and the gradients drawn as `gradient` says.
 /// Returns the name of the pattern picked and whether the list stays open.
 pub fn list(
     ui: &mut Ui,
@@ -133,7 +147,7 @@ pub fn list(
     id: Id,
     at: egui::Pos2,
     all: &[Entry],
-    chosen: &FillChoice,
+    (chosen, gradient): (&FillChoice, &GradientMemory),
 ) -> (Option<String>, bool) {
     let c = &theme.colors;
     let filter_id = id.with("filter");
@@ -179,7 +193,8 @@ pub fn list(
                                 for row in group.chunks(per_row) {
                                     ui.horizontal(|ui| {
                                         for entry in row {
-                                            if cell(ui, theme, entry, &entry.fill == chosen) {
+                                            let is = &entry.fill == chosen;
+                                            if cell(ui, theme, (entry, gradient), is) {
                                                 picked = Some(entry.name.clone());
                                             }
                                         }
@@ -293,11 +308,12 @@ fn folded(ui: &mut Ui, theme: &Theme, group: &Group, filter: &str) -> bool {
 
 /// A picture of the list with its name under it, cut short with "…" when it
 /// is wider than the picture (the tooltip gives it whole).
-fn cell(ui: &mut Ui, theme: &Theme, entry: &Entry, chosen: bool) -> bool {
+fn cell(ui: &mut Ui, theme: &Theme, shown: (&Entry, &GradientMemory), chosen: bool) -> bool {
+    let entry = shown.0;
     let size = vec2(BIG + 3.0 * GAP, BIG + 18.0);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let picture_rect = Rect::from_min_size(rect.min + vec2(1.5 * GAP, 0.0), vec2(BIG, BIG));
-    let clicked = picture(ui, theme, picture_rect, entry, chosen);
+    let clicked = picture(ui, theme, picture_rect, shown, chosen);
     let color = if chosen {
         theme.colors.accent_text
     } else {

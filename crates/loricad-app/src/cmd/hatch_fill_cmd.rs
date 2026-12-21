@@ -14,10 +14,12 @@ use crate::hatch_memory::{FillChoice, Memory};
 
 pub(crate) const PATTERN: &str = key!("Enter a pattern name, SOLID, USER, GRADIENT, or ? to list");
 pub(crate) const GRADIENT_KIND: &str = key!("Enter a gradient kind");
-const FIRST: &str = key!("Specify the first color");
-const SECOND: &str = key!("Specify the second color");
-const ONE: &str = key!("One color");
-const TWO: &str = key!("Two colors");
+// The colour prompts and options, which the Hatch Creation tab answers too.
+pub(crate) const FIRST: &str = key!("Specify the first color");
+pub(crate) const SECOND: &str = key!("Specify the second color");
+pub(crate) const TINT: &str = key!("Specify the tint, from 0 dark to 1 light");
+pub(crate) const ONE: &str = key!("One color");
+pub(crate) const TWO: &str = key!("Two colors");
 
 /// The keywords of a gradient fill (its angle shares the pattern's word).
 pub(crate) fn gradient_keywords<T>(options: Options<T>) -> Options<T> {
@@ -139,10 +141,7 @@ fn ask_colors(ed: &Editor) -> Result<(), Cancelled> {
     let first = ask_color(ed, FIRST, g.colors[0])?;
     if answer == ONE {
         let tint = loop {
-            let tint = ed.get_number(
-                NumberOptions::new(key!("Specify the tint, from 0 dark to 1 light"))
-                    .default(g.tint),
-            )?;
+            let tint = ed.get_number(NumberOptions::new(TINT).default(g.tint))?;
             if (0.0..=1.0).contains(&tint) {
                 break tint;
             }

@@ -126,12 +126,19 @@ pub fn parse_rgb(text: &str) -> Option<[u8; 3]> {
         _ => text,
     };
     match names::parse(text, false)? {
-        Pick::Color(Color::Rgb(r, g, b)) => Some([r, g, b]),
-        Pick::Color(Color::Foreground) => {
-            let (r, g, b) = aci_rgb(7);
-            Some([r, g, b])
-        }
+        Pick::Color(c) => Some(color_rgb(c)),
         _ => None,
+    }
+}
+
+/// The colour `c` as a gradient takes it: the foreground is index 7's.
+pub fn color_rgb(c: Color) -> [u8; 3] {
+    match c {
+        Color::Rgb(r, g, b) => [r, g, b],
+        Color::Foreground => {
+            let (r, g, b) = aci_rgb(7);
+            [r, g, b]
+        }
     }
 }
 
