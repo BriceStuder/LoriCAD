@@ -23,6 +23,7 @@ pub mod attribute;
 pub mod attribute_draft;
 mod attribute_edit;
 mod attribute_lines;
+mod attribute_projection;
 mod attribute_sync;
 mod attribute_text_options;
 mod attribute_world;

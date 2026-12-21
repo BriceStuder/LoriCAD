@@ -10,16 +10,15 @@
 //! definition itself is drawn by every insert.
 //!
 //! Text is single-line, or multiline when it has a box (see
-//! [`super::attribute_lines`]). Its look comes from the style, the height
+//! `attribute_lines`). Its look comes from the style, the height
 //! and the justification; width factor and oblique angle are applied through
 //! the shared multiline-text formatter.
 
 use std::sync::Arc;
 
-use crate::block::attribute_lines::{shown_contents, AttributeLines};
+use crate::block::attribute_lines::AttributeLines;
 use crate::block::field::FieldText;
-use crate::mtext::{MText, MTextAttachment, TextMirror};
-use crate::text::escape_for_contents;
+use crate::mtext::MText;
 use crate::{Attributes, Point, TextStyleId};
 
 use super::{BlockDef, BlockEntity, Insert};
@@ -139,63 +138,6 @@ impl AttributeText {
             return Err("the text width factor must be above zero");
         }
         self.lines.map_or(Ok(()), |lines| lines.validate())
-    }
-
-    fn attachment(&self) -> MTextAttachment {
-        use MTextAttachment::*;
-        let vertical = match (self.vertical, self.lines) {
-            // Multiline text has no baseline: AutoCAD hangs it below its
-            // point.
-            (TextVertical::Baseline, Some(_)) => TextVertical::Top,
-            (vertical, _) => vertical,
-        };
-        match (vertical, self.horizontal) {
-            (TextVertical::Top, TextHorizontal::Left) => TopLeft,
-            (TextVertical::Top, TextHorizontal::Center) => TopCenter,
-            (TextVertical::Top, TextHorizontal::Right) => TopRight,
-            (TextVertical::Middle, TextHorizontal::Left) => MiddleLeft,
-            (TextVertical::Middle, TextHorizontal::Center) => MiddleCenter,
-            (TextVertical::Middle, TextHorizontal::Right) => MiddleRight,
-            (_, TextHorizontal::Left) => BottomLeft,
-            (_, TextHorizontal::Center) => BottomCenter,
-            (_, TextHorizontal::Right) => BottomRight,
-        }
-    }
-
-    /// The plain `text` (a tag) as multiline text in the block's
-    /// coordinates, which is how it is drawn, picked and measured. A
-    /// baseline-justified line is drawn from its bottom edge.
-    pub fn projection(&self, text: &str) -> MText {
-        self.projection_of_contents(&escape_for_contents(text))
-    }
-
-    /// `value` as it is drawn: plain text on one line, or the contents of a
-    /// multiline attribute.
-    pub fn value_projection(&self, value: &FieldText) -> MText {
-        match self.lines {
-            Some(_) => self.projection_of_contents(&shown_contents(value)),
-            None => self.projection(&value.display()),
-        }
-    }
-
-    fn projection_of_contents(&self, text: &str) -> MText {
-        let mut contents = String::new();
-        if (self.width_factor - 1.0).abs() > 1e-9 {
-            contents.push_str(&format!("\\W{};", self.width_factor));
-        }
-        if self.oblique.abs() > 1e-9 {
-            contents.push_str(&format!("\\Q{};", self.oblique.to_degrees()));
-        }
-        contents.push_str(text);
-        let mut m = MText::new(self.position, self.height, contents, self.style);
-        m.reference_width = self.lines.map_or(0.0, |lines| lines.width);
-        m.direction = Point::new(self.rotation.cos(), self.rotation.sin());
-        m.attachment = self.attachment();
-        m.mirror = TextMirror {
-            backward: self.generation_flags & 2 != 0,
-            upside_down: self.generation_flags & 4 != 0,
-        };
-        m
     }
 }
 
@@ -404,6 +346,9 @@ pub(crate) fn traits_of<'a>(
 
 #[cfg(test)]
 mod tests {
+    use crate::mtext::MTextAttachment;
+    use crate::text::escape_for_contents;
+
     use super::*;
 
     pub(crate) fn definition(id: u64, tag: &str, flags: u16) -> AttributeDefinition {
