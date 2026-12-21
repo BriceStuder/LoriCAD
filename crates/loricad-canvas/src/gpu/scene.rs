@@ -16,7 +16,7 @@
 //! GPU here, so it is built on a thread and tested. The objects are walked
 //! by `builder.rs`.
 
-use loricad_core::{Bounds, Document, EntityId, LayerId, Object, Point};
+use loricad_core::{Bounds, Document, EntityId, LayerId, LayoutId, Object, Point};
 
 use super::builder::{Builder, Of};
 use super::chunks::part;
@@ -127,13 +127,23 @@ const TOLERANCE_OF_SIZE: f64 = 1.0 / 64_000.0;
 /// layers in `frozen` (tests: the window here has a depth buffer).
 #[cfg(test)]
 pub fn build(document: &Document, frozen: &[LayerId]) -> Scene {
-    build_filled(document, frozen, true)
+    build_filled(document, (None, frozen), true)
 }
 
-/// As `build`, with the fills left to be painted live unless `filled` (no
-/// depth buffer to keep them in drawing order).
-pub fn build_filled(document: &Document, frozen: &[LayerId], filled: bool) -> Scene {
-    let Some(bounds) = document.bounds() else {
+/// `space` of `document` (the model, or a layout's paper space) as the GPU
+/// draws it, leaving out the layers in `frozen`, with the fills left to be
+/// painted live unless `filled` (no depth buffer to keep them in drawing
+/// order).
+pub fn build_filled(
+    document: &Document,
+    (space, frozen): (Option<LayoutId>, &[LayerId]),
+    filled: bool,
+) -> Scene {
+    let bounds = (document.visible_in(space))
+        .map(Object::bounds)
+        .filter(Bounds::is_finite)
+        .reduce(Bounds::union);
+    let Some(bounds) = bounds else {
         return Scene::default();
     };
     let size = (bounds.max.x - bounds.min.x).max(bounds.max.y - bounds.min.y);
@@ -144,7 +154,7 @@ pub fn build_filled(document: &Document, frozen: &[LayerId], filled: bool) -> Sc
     let tolerance = (size * TOLERANCE_OF_SIZE).max(1e-9);
     let mut b = Builder::new(document, (origin, tolerance), Patterns::default(), true);
     b.filled = filled;
-    for object in document.visible_in_rect(None, frozen, bounds) {
+    for object in document.visible_in_rect(space, frozen, bounds) {
         b.object(object, frozen);
     }
     Scene {

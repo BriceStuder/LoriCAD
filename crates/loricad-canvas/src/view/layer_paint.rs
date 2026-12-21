@@ -56,8 +56,7 @@ impl View {
         hover: Option<EntityId>,
     ) {
         let gpu_args = (painter, rect, style, document);
-        let model = slot == Slot::Model && space.is_none();
-        if model && self.paint_model_gpu(gpu_args, frozen, selection, hover) {
+        if self.paint_space_gpu(slot, gpu_args, (space, frozen), selection, hover) {
             return;
         }
         let cfg = self.cache_config;
