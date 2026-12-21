@@ -3,11 +3,13 @@
 //! in place. For several references it lists the tags every one of them has
 //! exactly once (a tag that repeats cannot be told apart, so the Enhanced
 //! Attribute Editor is for that), and a value they do not share reads
-//! "Varies".
+//! "Varies". A multiline value reads and is typed as at the command line,
+//! `\P` for each new line.
 
 use eframe::egui::{self, Align2, FontId, Ui};
 use loricad_commands::ModifyEntities;
 use loricad_core::block::attribute::normalized_tag;
+use loricad_core::block::{prompt_value, typed_value, AttributeReference};
 use loricad_core::{Entity, EntityKind, Insert};
 use loricad_ui::Theme;
 
@@ -40,10 +42,7 @@ fn only(insert: &Insert, tag: &str) -> Option<usize> {
 }
 
 /// The one attribute of `insert` called `tag`.
-fn reference<'a>(
-    insert: &'a Insert,
-    tag: &str,
-) -> Option<&'a loricad_core::block::AttributeReference> {
+fn reference<'a>(insert: &'a Insert, tag: &str) -> Option<&'a AttributeReference> {
     only(insert, tag).map(|i| &insert.attributes[i])
 }
 
@@ -62,13 +61,10 @@ pub fn rows(inserts: &[&Insert]) -> Vec<Row> {
             for insert in rest {
                 all.push(reference(insert, &r.tag)?);
             }
-            let shown = all[0].value.display();
+            let shown = shown(all[0]);
             Some(Row {
                 tag: r.tag.clone(),
-                value: all
-                    .iter()
-                    .all(|a| a.value.display() == shown)
-                    .then_some(shown),
+                value: all.iter().all(|a| self::shown(a) == shown).then_some(shown),
                 field: all.iter().any(|a| a.value.has_fields()),
             })
         })
@@ -80,12 +76,17 @@ pub fn rows(inserts: &[&Insert]) -> Vec<Row> {
 pub fn with_value(insert: &Insert, tag: &str, value: &str) -> Option<Insert> {
     let i = only(insert, tag)?;
     let r = &insert.attributes[i];
-    if r.value.has_fields() || r.value.display() == value {
+    if r.value.has_fields() || shown(r) == value {
         return None;
     }
     let mut out = insert.clone();
-    out.attributes[i].value = value.into();
+    out.attributes[i].value = typed_value(value, r.text.lines.is_some());
     Some(out)
+}
+
+/// The value of `r` as the row shows it.
+fn shown(r: &AttributeReference) -> String {
+    prompt_value(&r.value, r.text.lines.is_some())
 }
 
 /// The rows drawn, with the value cells editable. Returns the tag and value
@@ -197,6 +198,18 @@ mod tests {
         twice.attributes.push(twice.attributes[0].clone());
         assert_eq!(rows(&[&a, &twice]).len(), 1);
         assert!(rows(&[&twice]).iter().all(|r| r.tag != "A"));
+    }
+
+    #[test]
+    fn a_multiline_value_reads_and_is_typed_with_backslash_p() {
+        let (state, id) = attributed_insert();
+        let mut i = insert_of(&state, id);
+        i.attributes[0].text.lines = Some(loricad_core::block::AttributeLines { width: 0.0 });
+        i.attributes[0].value = "{\\fArial|b1;One}\\Ptwo".into();
+        assert_eq!(rows(&[&i])[0].value.as_deref(), Some("One\\Ptwo"));
+        assert_eq!(with_value(&i, "A", "One\\Ptwo"), None, "unchanged");
+        let out = with_value(&i, "A", "One\\Pthree").unwrap();
+        assert_eq!(out.attributes[0].value.display(), "One\\Pthree");
     }
 
     #[test]
