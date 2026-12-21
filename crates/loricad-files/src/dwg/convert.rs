@@ -570,6 +570,7 @@ mod tests {
             lock_position: true,
             field_length: 4,
             text: Box::new(attribute_text("A", 1)),
+            lines: None,
         };
         let Ok(Item::Entity(Entity::AttributeDefinition(d))) = item(&shape, &Styles::default())
         else {
@@ -599,6 +600,7 @@ mod tests {
             lock_position: false,
             field_length: 0,
             text: attribute_text(value, 0),
+            lines: None,
         };
         let shape = Shape::Insert {
             block: DwgHandle(7),

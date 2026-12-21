@@ -1,12 +1,16 @@
 //! Attributes from a DWG: an insert's attributes as references waiting for
 //! their block (`block_import` moves them into its coordinates and matches
-//! them to its definitions), and attribute definitions as entities.
+//! them to its definitions), and attribute definitions as entities. A
+//! multiline attribute's value is the contents of its embedded text, and its
+//! box gives the text its `lines`.
 
 use loricad_core::block::{
-    AttributeDefinition, AttributeDefinitionId, AttributeFlags, AttributeReference, FieldText,
+    AttributeDefinition, AttributeDefinitionId, AttributeFlags, AttributeLines, AttributeReference,
+    AttributeText, FieldText,
 };
+use loricad_core::text::percent_codes;
 use loricad_core::{Document, Entity};
-use loricad_dwg::{DwgAttribute, DwgHandle, Shape};
+use loricad_dwg::{DwgAttribute, DwgAttributeLines, DwgHandle, Shape};
 
 use super::text::{self, Styles};
 use crate::block_import::Item;
@@ -20,11 +24,12 @@ pub(super) fn definition(shape: &Shape, styles: &Styles) -> Option<Entity> {
         lock_position,
         field_length,
         text,
+        lines,
     } = shape
     else {
         return None;
     };
-    let (text, value) = text::attribute_text(text, styles)?;
+    let (text, value) = settings(text, lines.as_ref(), styles)?;
     let definition = AttributeDefinition {
         // Numbered when it is added to the document.
         id: AttributeDefinitionId(0),
@@ -41,11 +46,27 @@ pub(super) fn definition(shape: &Shape, styles: &Styles) -> Option<Entity> {
     Some(Entity::AttributeDefinition(Box::new(definition)))
 }
 
+/// The text settings and the value of an attribute; a multiline one takes
+/// its value and box from its embedded text.
+fn settings(
+    shape: &Shape,
+    lines: Option<&DwgAttributeLines>,
+    styles: &Styles,
+) -> Option<(AttributeText, String)> {
+    let (mut text, value) = text::attribute_text(shape, styles)?;
+    let Some(lines) = lines else {
+        return Some((text, value));
+    };
+    text.lines = Some(AttributeLines { width: lines.width });
+    text.validate().ok()?;
+    Some((text, percent_codes(&lines.contents, true)))
+}
+
 /// An insert's attribute as a reference with no definition yet, its text in
 /// the drawing (`block_import` moves it into the block). `None` for one that
 /// makes no attribute: a constant one (an insert holds none) or invalid text.
 pub(super) fn reference(a: &DwgAttribute, styles: &Styles) -> Option<AttributeReference> {
-    let (text, value) = text::attribute_text(&a.text, styles)?;
+    let (text, value) = settings(&a.text, a.lines.as_ref(), styles)?;
     let flags = AttributeFlags(u16::from(a.flags));
     let reference = AttributeReference {
         source: None,

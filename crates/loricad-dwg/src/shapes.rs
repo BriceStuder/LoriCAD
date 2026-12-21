@@ -13,6 +13,7 @@ use crate::report::{Degradation, ImportReport, Skipped};
 /// only poison bounds and rendering.
 pub const MAX_ABS_COORDINATE: f64 = 1e12;
 
+pub use crate::attrib_lines::DwgAttributeLines;
 pub(crate) use crate::polylines::{lwpolyline, polyline2d, polyline3d};
 
 /// A flat shape, in the drawing plane. Angles are counter-clockwise radians
@@ -28,6 +29,9 @@ pub struct DwgAttribute {
     pub lock_position: bool,
     pub field_length: u16,
     pub text: Shape,
+    /// The box and value of a multiline attribute; its `text` then holds no
+    /// value and hangs from the alignment point.
+    pub lines: Option<DwgAttributeLines>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -146,6 +150,8 @@ pub enum Shape {
         lock_position: bool,
         field_length: u16,
         text: Box<Shape>,
+        /// Multiline: the box and the default value.
+        lines: Option<DwgAttributeLines>,
     },
     /// A single line of text. `at` is where the alignment codes hang it:
     /// `horizontal` 0 left, 1 centre, 2 right and `vertical` 0 baseline,
