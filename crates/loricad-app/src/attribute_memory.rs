@@ -12,6 +12,8 @@ pub struct Memory {
     pub flags: u16,
     /// Whether the position of a new definition is locked.
     pub lock_position: bool,
+    /// Whether a new definition has multiple lines.
+    pub multiline: bool,
     /// Whether INSERT asks for the values (otherwise it uses the defaults).
     pub prompt_on_insert: bool,
     /// Whether it asks for them in a dialog (otherwise at the command line).
@@ -28,23 +30,25 @@ const DEFAULT: Memory = Memory {
     flags: 0,
     // AutoCAD's Attribute Definition dialog opens with Lock position ticked.
     lock_position: true,
+    multiline: false,
     prompt_on_insert: true,
     // AutoCAD's default since 2014.
     dialog_on_insert: true,
 };
 
-/// The bits `AFLAGS` may hold: the four modes and lock position (16).
-pub const AFLAGS_MASK: u16 = 31;
+/// The bits `AFLAGS` may hold: the four modes, lock position (16) and
+/// multiple lines (32).
+pub const AFLAGS_MASK: u16 = 63;
 
 const FLAGS_KEY: &str = "attribute_flags";
 const PROMPT_KEY: &str = "attribute_prompt";
 const DIALOG_KEY: &str = "attribute_dialog";
 
 impl Memory {
-    /// `AFLAGS` as AutoCAD numbers it: the mode bits, and 16 for a locked
-    /// position.
+    /// `AFLAGS` as AutoCAD numbers it: the mode bits, 16 for a locked
+    /// position and 32 for multiple lines.
     pub fn aflags(&self) -> u16 {
-        self.flags | if self.lock_position { 16 } else { 0 }
+        self.flags | if self.lock_position { 16 } else { 0 } | if self.multiline { 32 } else { 0 }
     }
 
     pub fn set_aflags(&mut self, value: u16) {
@@ -54,6 +58,7 @@ impl Memory {
                 | AttributeFlags::VERIFY
                 | AttributeFlags::PRESET);
         self.lock_position = value & 16 != 0;
+        self.multiline = value & 32 != 0;
     }
 }
 
@@ -116,6 +121,8 @@ mod tests {
         assert_eq!((m.flags, m.lock_position, m.aflags()), (2, true, 18));
         m.set_aflags(0);
         assert_eq!((m.flags, m.lock_position), (0, false));
+        m.set_aflags(1 | 32);
+        assert_eq!((m.flags, m.multiline, m.aflags()), (1, true, 33));
         assert!(Memory::default().lock_position, "new definitions lock");
     }
 
@@ -125,6 +132,7 @@ mod tests {
         let m = Memory {
             flags: 5,
             lock_position: true,
+            multiline: true,
             prompt_on_insert: false,
             dialog_on_insert: false,
         };

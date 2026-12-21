@@ -19,6 +19,7 @@ use loricad_commands::{
 };
 use loricad_core::block::numbering::offered_value;
 use loricad_core::block::values_draft::ValuesDraft;
+use loricad_core::block::{prompt_value, typed_value};
 use loricad_core::block::{AttributeReference, FieldText};
 use loricad_core::{BlockDef, Entity};
 
@@ -68,7 +69,7 @@ pub(crate) fn ask_values(
         if asks && !d.flags.preset() {
             loop {
                 value = ask_value(ed, d, &value)?;
-                if !d.flags.verify() || confirmed(ed, &value)? {
+                if !d.flags.verify() || confirmed(ed, &value, d.text.lines.is_some())? {
                     break;
                 }
             }
@@ -170,7 +171,8 @@ fn ask_value(
     } else {
         &d.prompt
     };
-    let shown = current.display();
+    let multiline = d.text.lines.is_some();
+    let shown = prompt_value(current, multiline);
     let options = if shown.is_empty() {
         Options::<String>::worded(key!("Enter attribute value %{name}"), &[("name", name)])
     } else {
@@ -180,15 +182,15 @@ fn ask_value(
         )
     };
     Ok(match ed.ask_string(options)? {
-        Answer::Value(text) => FieldText::Literal(text),
+        Answer::Value(text) => typed_value(&text, multiline),
         Answer::Enter | Answer::Keyword(_) => current.clone(),
     })
 }
 
-fn confirmed(ed: &Editor, value: &FieldText) -> Result<bool, Cancelled> {
+fn confirmed(ed: &Editor, value: &FieldText, multiline: bool) -> Result<bool, Cancelled> {
     let question = Options::<String>::worded(
         key!("Verify attribute value \"%{value}\": is it correct?"),
-        &[("value", &value.display())],
+        &[("value", &prompt_value(value, multiline))],
     )
     .keyword("Yes", "Y")
     .keyword("No", "N")

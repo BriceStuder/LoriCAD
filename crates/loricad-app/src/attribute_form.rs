@@ -191,7 +191,11 @@ impl Form {
             .allocate_ui(egui::vec2(width, 0.0), |ui| {
                 ui.set_min_width(width);
                 ui.add_enabled_ui(!row.constant, |ui| {
-                    field_text_edit::show(ui, theme, id, &mut row.runs, width)
+                    if row.multiline {
+                        field_text_edit::show_lines(ui, theme, id, &mut row.runs, width)
+                    } else {
+                        field_text_edit::show(ui, theme, id, &mut row.runs, width)
+                    }
                 })
                 .inner
             })

@@ -1,8 +1,9 @@
 //! The attribute list in the Attribute Editor's first tab: Tag, Prompt and
 //! Value of every attribute, the selected one picked out in grey (the accent
 //! colour is kept for the OK button). The value is typed in its own cell, and
-//! Enter goes on to the next row's; the button at the end of a row puts a
-//! data field in it. The columns are resized in the header (see
+//! Enter goes on to the next row's; a multiline value reads on one line
+//! there (each new line marked ¶) and is typed in the box under the list
+//! (`lines_box`). The button at the end of a row puts a data field in it. The columns are resized in the header (see
 //! `columns`); a row whose text is cut shows it whole on
 //! hover.
 
@@ -117,35 +118,32 @@ fn row(
     };
     text(tag, &row.tag, c.text);
     text(prompt, &row.prompt, c.text);
-    let mut chosen = response.clicked();
-    let cell = value.shrink2(egui::vec2(PAD - 4.0, 1.0));
-    let layout = egui::Layout::left_to_right(egui::Align::Center);
-    let edited = ui
-        .scope_builder(egui::UiBuilder::new().max_rect(cell).layout(layout), |ui| {
-            field_text_edit::cell(ui, theme, base.with(i), &mut row.runs)
-        })
-        .inner;
-    let edit = &edited.response;
-    if edit.has_focus() {
-        ui.painter().rect_stroke(
-            value.shrink(1.0),
-            theme.radius,
-            (1.0, c.border),
-            egui::StrokeKind::Inside,
-        );
+    let multiline = row.text.boundary_width.is_some();
+    if multiline {
+        text(value, &row.text().replace('\n', " ¶ "), c.text);
     }
-    chosen |= edit.gained_focus() || edit.clicked();
-    let mut caret = edited.caret;
-    if edit.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) && i + 1 < count {
-        // On to the next value.
-        // The Enter is spent here: left in the frame, the next row's box (drawn
-        // after this one, and focused now) would take it as its own and let go.
-        ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
-        ui.memory_mut(|m| m.request_focus(base.with(i + 1)));
-        draft.selected = i + 1;
-        draft.caret = None;
-        caret = None;
-        chosen = false;
+    let mut chosen = response.clicked();
+    let mut caret = None;
+    if !multiline {
+        let cell = value.shrink2(egui::vec2(PAD - 4.0, 1.0));
+        let layout = egui::Layout::left_to_right(egui::Align::Center);
+        let edited = ui
+            .scope_builder(egui::UiBuilder::new().max_rect(cell).layout(layout), |ui| {
+                field_text_edit::cell(ui, theme, base.with(i), &mut row.runs)
+            })
+            .inner;
+        let edit = &edited.response;
+        if edit.has_focus() {
+            ui.painter().rect_stroke(
+                value.shrink(1.0),
+                theme.radius,
+                (1.0, c.border),
+                egui::StrokeKind::Inside,
+            );
+        }
+        chosen |= edit.gained_focus() || edit.clicked();
+        caret = edited.caret;
+        chosen = next_on_enter(ui, draft, i, count, base, edit, &mut caret) && chosen;
     }
     let row = &draft.rows[i];
     let icon = loricad_ui::icon_set::Icon::new(icons::INSERT_FIELD, 14.0).button();
@@ -175,4 +173,52 @@ fn row(
         draft.caret = caret;
     }
     pressed
+}
+
+/// Enter in row `i`'s cell goes on to the next value. Returns false when it
+/// did (the row is no longer the one chosen).
+fn next_on_enter(
+    ui: &mut egui::Ui,
+    draft: &mut EditorDraft,
+    i: usize,
+    count: usize,
+    base: egui::Id,
+    edit: &egui::Response,
+    caret: &mut Option<usize>,
+) -> bool {
+    if !(edit.lost_focus()
+        && ui.input(|input| input.key_pressed(egui::Key::Enter))
+        && i + 1 < count)
+    {
+        return true;
+    }
+    // The Enter is spent here: left in the frame, the next row's box (drawn
+    // after this one, and focused now) would take it as its own and let go.
+    ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
+    ui.memory_mut(|m| m.request_focus(base.with(i + 1)));
+    draft.selected = i + 1;
+    draft.caret = None;
+    *caret = None;
+    false
+}
+
+/// The box under the list where the selected attribute's value is typed
+/// when it has multiple lines; nothing for a single-line one.
+pub(super) fn lines_box(ui: &mut egui::Ui, theme: &Theme, draft: &mut EditorDraft) {
+    let selected = draft.selected;
+    let Some(row) = draft
+        .rows
+        .get_mut(selected)
+        .filter(|r| r.text.boundary_width.is_some())
+    else {
+        return;
+    };
+    ui.add_space(6.0);
+    ui.label(t!("Value:"));
+    let id = egui::Id::unique(("attribute_editor_lines", selected));
+    let width = ui.available_width();
+    let edited = field_text_edit::show_lines(ui, theme, id, &mut row.runs, width);
+    if edited.caret.is_some() {
+        draft.caret = edited.caret;
+    }
 }

@@ -166,6 +166,7 @@ impl Importer {
             horizontal,
             vertical,
             generation_flags: (record.int(71).unwrap_or(0) & 0xFF) as u8,
+            lines: None,
         };
         text.validate().map(|()| text).map_err(|_| Problem::Damaged)
     }

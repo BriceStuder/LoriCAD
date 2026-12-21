@@ -209,7 +209,7 @@ fn build() -> Vec<SysVar<AppState>> {
         ),
         SysVar::int(
             "AFLAGS",
-            key!("Attribute modes new definitions start with: 1 invisible, 2 constant, 4 verify, 8 preset, 16 lock position"),
+            key!("Attribute modes new definitions start with: 1 invisible, 2 constant, 4 verify, 8 preset, 16 lock position, 32 multiple lines"),
             (0, i64::from(crate::attribute_memory::AFLAGS_MASK)),
             |st| Value::Int(i64::from(st.defaults().attribute.get().aflags())),
             |st, v| {

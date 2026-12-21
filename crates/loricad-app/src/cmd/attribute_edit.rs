@@ -4,7 +4,7 @@
 //! says so.
 
 use loricad_commands::{Answer, Cancelled, Editor, Options, Picked};
-use loricad_core::block::{AttributeReference, FieldText};
+use loricad_core::block::{prompt_value, typed_value, AttributeReference, FieldText};
 use loricad_core::{Entity, EntityId};
 use loricad_ui::key;
 
@@ -45,7 +45,8 @@ pub(crate) fn pick_attributed_insert(
 
 /// The new value of `r`, asked for: `None` keeps it.
 fn ask_new(ed: &Editor, r: &AttributeReference) -> Result<Option<FieldText>, Cancelled> {
-    let shown = r.value.display();
+    let multiline = r.text.lines.is_some();
+    let shown = prompt_value(&r.value, multiline);
     let options = Options::<String>::worded(
         key!("Enter new value for %{tag} <%{value}>"),
         &[("tag", &r.tag), ("value", &shown)],
@@ -68,7 +69,7 @@ fn ask_new(ed: &Editor, r: &AttributeReference) -> Result<Option<FieldText>, Can
             return Ok(None);
         }
     }
-    Ok(Some(FieldText::Literal(text)))
+    Ok(Some(typed_value(&text, multiline)))
 }
 
 pub fn edit_attributes(ed: &mut Editor) -> Result<(), Cancelled> {

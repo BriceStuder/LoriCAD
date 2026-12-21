@@ -32,6 +32,7 @@ impl AttributeText {
         AttributeText {
             position: self.position.scaled(base, factor),
             height: self.height * factor.abs(),
+            lines: self.lines.map(|lines| lines.scaled(factor)),
             ..self.clone()
         }
     }

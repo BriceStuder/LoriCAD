@@ -24,6 +24,7 @@ pub fn attdef_dialog(ed: &mut Editor) -> Result<(), Cancelled> {
         defaults.text.get().height,
         style,
     );
+    draft.multiline = modes.multiline;
     loop {
         draft = ed.ask_attribute_definition(draft)?;
         match draft.problem() {
@@ -40,6 +41,7 @@ pub fn attdef_dialog(ed: &mut Editor) -> Result<(), Cancelled> {
             .with(AttributeFlags::PRESET, draft.preset)
             .0;
         m.lock_position = draft.lock_position;
+        m.multiline = draft.multiline;
     });
     defaults.text.change(|m| m.height = draft.height);
     let at = if draft.on_screen {
