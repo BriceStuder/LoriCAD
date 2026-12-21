@@ -390,6 +390,13 @@ fn read_r2007_tail(s: &mut Streams<'_, '_>) -> Result<(), DwgError> {
     s.handles(3)?; // INTERFEREOBJVS, INTERFEREVPVS, DRAGVS
     s.bytes(1)?; // CSHADOW
     s.bds(1)?;
-
+    if s.data.remaining() > 0 {
+        // AutoCAD stops above; ACadSharp writers (Open CAD Studio) add these.
+        s.shorts(4)?;
+        s.longs(2)?;
+        s.bools(1)?;
+    }
     Ok(())
 }
+#[cfg(test)]
+mod tests;

@@ -277,7 +277,11 @@ Rules that follow:
   attribute version byte, vertex ids (VERTEX and LWPOLYLINE) and the fit points
   of hatch spline edges. AutoCAD's own 2004 save of a drawing with a dynamic
   block of a later kind stores its references as anonymous `*U` blocks, as its
-  DXF does.
+  DXF does. From R2007 AutoCAD ends the header with the R2007 variables, but
+  writers built on ACadSharp (acadrust, so Open CAD Studio) still add the four
+  unknown shorts, two longs and a bit, and AutoCAD opens their files:
+  `read_r2007_tail` reads these 77 bits when they are there, so the header's
+  data must still be used up exactly.
   AC1015 (AutoCAD 2000 to 2002) decodes objects as AC1018 does, but its file is
   flat (`loricad-dwg/src/flat.rs`): no pages, no compression and no masked
   header; the file header lists numbered section locators (address and size)
