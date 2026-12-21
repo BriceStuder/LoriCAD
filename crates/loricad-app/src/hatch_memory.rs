@@ -2,6 +2,7 @@
 //! `HPSCALE`, `HPSPACE`, `HPDOUBLE` and `HPISLANDDETECTION`: saved with the
 //! user's settings, not in the drawing. The pattern's origin is remembered
 //! too (AutoCAD's `HPORIGIN`; it is a point, so it has no variable here).
+//! The gradient settings are in `hatch_gradient.rs`.
 
 use loricad_commands::{Kind, SysVar, Value};
 use loricad_core::hatch::{
@@ -12,6 +13,7 @@ use loricad_core::{Ccs, Point};
 use loricad_ui::key;
 
 use crate::content_library::LibraryHandle;
+use crate::hatch_gradient::{kind_named, GradientMemory, KINDS};
 use crate::state::AppState;
 
 /// The definition of pattern `name` (any case): a built-in one, or one of the
@@ -47,6 +49,9 @@ pub enum FillChoice {
     /// Parallel lines of a given spacing.
     UserDefined,
     Solid,
+    /// A gradient of the kind at this index of `hatch_gradient::KINDS`, in
+    /// the remembered colours.
+    Gradient(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -67,6 +72,8 @@ pub struct Memory {
     /// drawing), drawn instead of the built-in or library pattern of its
     /// name while that name is the fill. Not saved.
     pub drawing: Option<PatternDef>,
+    /// The gradient's kind, angle and colours (`GFNAME` and the rest).
+    pub gradient: GradientMemory,
 }
 
 /// The name `HPNAME` shows for a user-defined pattern, as in AutoCAD.
@@ -84,6 +91,7 @@ impl Default for Memory {
             origin: Point::default(),
             associative: true,
             drawing: None,
+            gradient: GradientMemory::default(),
         }
     }
 }
@@ -95,6 +103,7 @@ impl Memory {
             FillChoice::Named(n) => n.clone(),
             FillChoice::UserDefined => USER_NAME.to_owned(),
             FillChoice::Solid => "SOLID".to_owned(),
+            FillChoice::Gradient(kind) => KINDS[(*kind).min(KINDS.len() - 1)].1.to_owned(),
         }
     }
 
@@ -103,6 +112,9 @@ impl Memory {
     pub fn set_fill(&mut self, fill: FillChoice) {
         if self.fill != fill {
             self.drawing = None;
+        }
+        if let FillChoice::Gradient(kind) = fill {
+            self.gradient.kind = kind;
         }
         self.fill = fill;
     }
@@ -120,6 +132,7 @@ impl Memory {
         match upper.as_str() {
             "SOLID" => Some(FillChoice::Solid),
             USER_NAME | "USER" => Some(FillChoice::UserDefined),
+            _ if upper.starts_with("GR_") => kind_named(&upper).map(FillChoice::Gradient),
             _ => builtin()
                 .find(&upper)
                 .map(|d| FillChoice::Named(d.name.to_uppercase())),
@@ -147,6 +160,12 @@ impl Memory {
         let (angle, origin) = (ccs.angle_to_world(self.angle), ccs.to_world(self.origin));
         let fill = match &self.fill {
             FillChoice::Solid => HatchFill::Solid,
+            FillChoice::Gradient(kind) => {
+                let mut gradient = self.gradient.clone();
+                gradient.kind = *kind;
+                let angle = ccs.angle_to_world(gradient.angle);
+                HatchFill::Gradient(gradient.gradient(angle))
+            }
             FillChoice::UserDefined => HatchFill::Pattern(
                 HatchPattern::user_defined(self.spacing, angle, self.double, origin)
                     .map_err(|e| e.to_string())?,
@@ -226,6 +245,7 @@ pub fn load(storage: Option<&dyn eframe::Storage>) -> Memory {
     if let Some(a) = real(KEYS[6]) {
         m.associative = a != 0.0;
     }
+    m.gradient = crate::hatch_gradient::load(storage);
     m
 }
 
@@ -243,6 +263,7 @@ pub fn save(m: &Memory, storage: &mut dyn eframe::Storage) {
     for (key, value) in KEYS.iter().zip(values) {
         storage.set_string(key, value);
     }
+    crate::hatch_gradient::save(&m.gradient, storage);
 }
 
 fn real(value: Value) -> f64 {

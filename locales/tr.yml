@@ -648,7 +648,7 @@
 "Enter degree of spline": "Spline derecesini girin"
 "Specify fit tolerance": "Uyum toleransını belirtin"
 "Enter next point": "Sonraki noktayı girin"
-"Enter a pattern name, SOLID, USER, or ? to list": "Desen adı, SOLID veya USER girin. Listelemek için ? girin."
+"Enter a pattern name, SOLID, USER, GRADIENT, or ? to list": "Desen adı, SOLID, USER veya GRADIENT girin. Listelemek için ? girin."
 "Enter island detection style": "Ada algılama stilini girin"
 "Specify a scale for the pattern": "Desen ölçeğini belirtin"
 "Specify an angle for the pattern": "Desen açısını belirtin"

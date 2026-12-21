@@ -169,6 +169,11 @@ fn properties(
             label(ui, theme, 0, &t!("Solid fill"));
             return None;
         }
+        // Its kind, colours and angle are chosen at the command line.
+        FillChoice::Gradient(_) => {
+            label(ui, theme, 0, &t!("Gradient fill"));
+            return None;
+        }
         FillChoice::Named(_) => {
             label(ui, theme, 0, &t!("Scale"));
             if let Some(v) = length(ui, 0, "scale", memory.scale) {

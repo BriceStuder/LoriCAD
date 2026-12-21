@@ -22,6 +22,8 @@ use crate::state::AppState;
 
 /// The name HATCH runs under.
 pub(crate) const HATCH: &str = "Hatch";
+/// The name GRADIENT (HATCH with a gradient fill) runs under.
+pub(crate) const GRADIENT: &str = "Gradient";
 
 /// A change made in the tab.
 #[derive(Clone, Debug, PartialEq)]
@@ -121,9 +123,10 @@ fn steps(edit: HatchTabEdit, stage: Stage) -> Vec<Step> {
 }
 
 impl AppState {
-    /// Whether the Hatch Creation tab is wanted: HATCH is running.
+    /// Whether the Hatch Creation tab is wanted: HATCH (or GRADIENT) is
+    /// running.
     pub fn hatching(&self) -> bool {
-        self.is_running(HATCH)
+        self.is_running(HATCH) || self.is_running(GRADIENT)
     }
 
     /// Where HATCH is, for the tab.

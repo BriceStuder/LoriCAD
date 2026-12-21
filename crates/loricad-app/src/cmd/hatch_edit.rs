@@ -1,5 +1,5 @@
-//! HATCHEDIT: change the pattern, scale, angle, spacing, island style or
-//! origin of a hatch with the options HATCH has, seeing the result as a
+//! HATCHEDIT: change the pattern, scale, angle, spacing, island style,
+//! origin or gradient of a hatch with the options HATCH has, seeing the result as a
 //! preview; Enter or a click applies it as one undo step. Its boundary and
 //! its association with the objects it follows are left alone (the
 //! boundary is edited through those objects).
@@ -16,6 +16,7 @@ use loricad_ui::key;
 
 use crate::defaults::{CommandDefaults, EditorDefaults};
 use crate::hatch_cmd::{adjust, check_tolerance, summary, with_keywords};
+use crate::hatch_gradient::GradientMemory;
 use crate::hatch_memory::{note_used, FillChoice, Memory};
 
 /// Puts HATCH's settings back when the command ends, however it ends.
@@ -39,8 +40,10 @@ fn settings_of(
     m.style = h.style;
     match &h.fill {
         HatchFill::Solid => m.fill = FillChoice::Solid,
-        HatchFill::Gradient(_) => {
-            return Err(key!("A gradient hatch cannot be edited here yet.").to_owned());
+        HatchFill::Gradient(g) => {
+            m.gradient = GradientMemory::of(g);
+            m.gradient.angle = ccs.angle_from_world(g.angle);
+            m.fill = FillChoice::Gradient(m.gradient.kind);
         }
         HatchFill::Pattern(p) => {
             m.angle = ccs.angle_from_world(p.angle);

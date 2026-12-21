@@ -5,12 +5,13 @@ use loricad_core::dimension::Arrow;
 use loricad_core::hatch::HatchStyle;
 use loricad_core::mleader::MLeaderLineType;
 use loricad_core::units::{format_angle, format_area, format_length, parse_angle, parse_length_in};
-use loricad_core::{AngleFormat, Document, LayoutId, Units};
+use loricad_core::{AngleFormat, Color, Document, LayoutId, Units};
 
 use loricad_ui::i18n::tr;
 use rust_i18n::t;
 
 use super::Field;
+use crate::hatch_gradient::{kind_named, packed, parse_rgb, unpacked, KINDS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unit {
@@ -29,6 +30,10 @@ pub enum Unit {
     Fill,
     /// A hatch's island style: normal, outer or ignore.
     Style,
+    /// A gradient's kind (an index into `hatch_gradient::KINDS`).
+    Gradient,
+    /// A colour packed as `0xRRGGBB` (`hatch_gradient::packed`).
+    Rgb,
     /// A multileader's leader type, arrowhead and content kind.
     LeaderType,
     Arrowhead,
@@ -53,6 +58,8 @@ impl Unit {
             | Unit::Flag
             | Unit::Fill
             | Unit::Style
+            | Unit::Gradient
+            | Unit::Rgb
             | Unit::LeaderType
             | Unit::Arrowhead
             | Unit::Content => String::new(),
@@ -89,6 +96,9 @@ impl Field {
             Field::Loops => Unit::Count,
             Field::FillKind => Unit::Fill,
             Field::HatchStyle => Unit::Style,
+            Field::GradientName => Unit::Gradient,
+            Field::Color1 | Field::Color2 => Unit::Rgb,
+            Field::Centered => Unit::Flag,
             Field::ScaleX | Field::ScaleY | Field::RadiusRatio | Field::Scale => Unit::Factor,
             _ => Unit::Length,
         }
@@ -124,6 +134,13 @@ pub fn format(units: &Units, unit: Unit, value: f64) -> String {
         Unit::Style => HatchStyle::from_code(value.round() as i64)
             .map_or("?".into(), |s| tr(s.label()))
             .into_owned(),
+        Unit::Gradient => KINDS
+            .get(value.round() as usize)
+            .map_or("?".into(), |k| tr(k.2))
+            .into_owned(),
+        Unit::Rgb => unpacked(value).map_or("?".into(), |[r, g, b]| {
+            crate::colour_ui::name(Color::Rgb(r, g, b))
+        }),
         Unit::LeaderType => MLeaderLineType::ALL
             .get(value.round() as usize)
             .map_or("?".into(), |t| tr(t.label()))
@@ -170,6 +187,10 @@ pub fn parse(units: &Units, unit: Unit, text: &str) -> Option<f64> {
                 })
                 .map(|code| code as f64),
         },
+        Unit::Gradient => kind_named(text)
+            .or_else(|| KINDS.iter().position(|k| shown_as(text, k.2)))
+            .map(|k| k as f64),
+        Unit::Rgb => parse_rgb(text).map(packed),
         Unit::LeaderType => MLeaderLineType::ALL
             .iter()
             .position(|t| t.label().eq_ignore_ascii_case(text) || shown_as(text, t.label()))
