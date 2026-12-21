@@ -3,7 +3,7 @@
 //! painted live over them, then the highlights of the selection, as the
 //! tiles have them. Until the first scene is built the tiles draw.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 
 use egui::Painter;
@@ -11,7 +11,11 @@ use loricad_core::Bounds;
 
 use super::entity_paint::Highlights;
 use super::*;
-use crate::gpu::{scene, Built, Draw, Gpu, Renderer, ViewUniform};
+use std::sync::Arc;
+
+use egui_wgpu::wgpu;
+
+use crate::gpu::{scene, Built, Draw, Gpu, Renderer, Runs, ViewUniform};
 use crate::layer_cache::Slot;
 
 /// The widest a line is drawn on either side, in points, so a chunk just off
@@ -27,6 +31,10 @@ pub(super) struct GpuView {
     gpu: Option<Gpu>,
     renderer: Renderer,
     built: RefCell<Built>,
+    /// Set while the objects the GPU does not draw are painted: the masks
+    /// behind their text are drawn by the GPU at the text's place in the
+    /// drawing order, so they are not painted again.
+    masks: Cell<bool>,
 }
 
 impl View {
@@ -45,6 +53,12 @@ impl View {
     pub(super) fn gpu_draws(&self) -> bool {
         let chosen = self.gpu.renderer.uses_gpu(self.gpu.gpu.as_ref());
         chosen && self.space == Space::Model && self.gpu.built.borrow().shown().is_some()
+    }
+
+    /// Whether the mask behind a paragraph of text is drawn by the GPU, and
+    /// is not to be painted with the text.
+    pub(super) fn gpu_draws_masks(&self) -> bool {
+        self.gpu.masks.get()
     }
 
     /// The model space's lines drawn by the GPU, with the highlights; false,
@@ -80,34 +94,41 @@ impl View {
         let Some(shown) = built.shown() else {
             return false;
         };
-        let mut parts = Vec::new();
-        if let Some(segments) = &shown.segments {
-            let mut runs = scene::visible(&shown.scene.chunks, &visible);
-            if finer.is_none() {
-                runs.extend(scene::visible(&shown.scene.curve_chunks, &visible));
+        let scene = &shown.scene;
+        let (plain_finer, dashed_finer) = match finer {
+            Some(f) => (Some(f.plain), Some(f.dashed)),
+            None => (None, None),
+        };
+        let parts = runs(&scene.plain, shown.segments.as_ref(), plain_finer, &visible);
+        let dashed = runs(&scene.dashed, shown.dashed.as_ref(), dashed_finer, &visible);
+        let mut fills = Runs::new();
+        if let Some(buffer) = &shown.fills {
+            let shown_runs = scene::visible(&scene.fills.chunks, &visible);
+            if !shown_runs.is_empty() {
+                fills.push((Arc::clone(buffer), shown_runs));
             }
-            parts.push((std::sync::Arc::clone(segments), runs));
         }
-        if let Some(finer) = finer {
-            let all = std::iter::once(0..finer.count).collect();
-            parts.extend(finer.segments.map(|s| (s, all)));
-        }
-        parts.retain(|(_, runs)| !runs.is_empty());
-        if !parts.is_empty() {
-            let view = self.uniform(painter, rect, style, shown.scene.origin);
+        if !parts.is_empty() || !dashed.is_empty() || !fills.is_empty() {
+            let view = self.uniform(painter, rect, style, scene.origin);
             let view = ViewUniform {
                 linear_target: u32::from(pipeline.linear_target()),
+                orders: scene.orders,
+                background: style.background.to_array().map(|c| f32::from(c) / 255.0),
                 ..view
             };
+            let patterns = Arc::clone(&shown.patterns);
             let draw = Draw {
                 pipeline,
                 binding,
+                fills,
                 parts,
+                dashed: (!dashed.is_empty()).then_some((dashed, patterns)),
                 view,
             };
             painter.add(egui_wgpu::Callback::new_paint_callback(rect, draw));
         }
         let none = BTreeSet::new();
+        self.gpu.masks.set(gpu.depth.is_some());
         for live in shown
             .scene
             .live
@@ -141,6 +162,7 @@ impl View {
                 }
             }
         }
+        self.gpu.masks.set(false);
         let args = (painter, rect, style, document);
         self.paint_highlights(args, None, frozen, selection, hover, Highlights::All);
         true
@@ -175,6 +197,30 @@ impl View {
             ..Default::default()
         }
     }
+}
+
+/// The runs to draw of one kind of segment: the chunks in view of the
+/// scene's buffer, the curves among them from `finer` instead when it is
+/// given (`Some(None)`: no finer curves of this kind in view).
+fn runs<S>(
+    part: &scene::Part<S>,
+    buffer: Option<&Arc<wgpu::Buffer>>,
+    finer: Option<Option<(Arc<wgpu::Buffer>, u32)>>,
+    visible: &Bounds,
+) -> Runs {
+    let mut out = Runs::new();
+    if let Some(buffer) = buffer {
+        let mut runs = scene::visible(&part.chunks, visible);
+        if finer.is_none() {
+            runs.extend(scene::visible(&part.curve_chunks, visible));
+        }
+        out.push((Arc::clone(buffer), runs));
+    }
+    if let Some(Some((buffer, count))) = finer {
+        out.push((buffer, std::iter::once(0..count).collect()));
+    }
+    out.retain(|(_, runs)| !runs.is_empty());
+    out
 }
 
 fn grown(b: Bounds, by: f64) -> Bounds {

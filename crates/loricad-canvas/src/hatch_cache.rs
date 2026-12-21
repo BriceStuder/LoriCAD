@@ -133,7 +133,7 @@ fn work(hatch: &HatchEntity, tolerance: f64, limits: &HatchLimits) -> Outcome {
     }
 }
 
-fn tessellate(done: &EvaluatedHatch) -> Option<SolidMesh> {
+pub(crate) fn tessellate(done: &EvaluatedHatch) -> Option<SolidMesh> {
     let origin = Point::new(
         (done.bounds.min.x + done.bounds.max.x) / 2.0,
         (done.bounds.min.y + done.bounds.max.y) / 2.0,

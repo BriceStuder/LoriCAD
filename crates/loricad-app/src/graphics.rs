@@ -9,10 +9,12 @@ use loricad_canvas::Gpu;
 
 static GPU: OnceLock<Gpu> = OnceLock::new();
 
-/// Keep the window's graphics, with the samples per pixel it was opened with.
-pub fn keep(render: Option<RenderState>, samples: u16) {
+/// Keep the window's graphics, with the samples per pixel and the bits of
+/// depth buffer it was opened with.
+pub fn keep(render: Option<RenderState>, samples: u16, depth: u8) {
     if let Some(render) = render {
-        let _ = GPU.set(Gpu::new(render, u32::from(samples)));
+        let depth = eframe::egui_wgpu::depth_format_from_bits(depth, 0);
+        let _ = GPU.set(Gpu::new(render, u32::from(samples), depth));
     }
 }
 
