@@ -175,7 +175,7 @@ pub(crate) fn read_text(
 
 /// The background of an MTEXT (R2004 and later): flags, then for a fill the
 /// scale, the colour and a transparency.
-fn read_background(
+pub(crate) fn read_background(
     s: &mut ObjectStreams<'_>,
     limits: &DwgLimits,
 ) -> Result<Option<(f64, Option<DwgColor>)>, DwgError> {
@@ -613,7 +613,7 @@ mod tests {
         let a = read(&attrib_streams(1, 2 | 4, true, false), false);
         assert_eq!((a.text.value.as_str(), a.tag.as_str()), ("Value", "TAG"));
         assert_eq!((a.flags, a.field_length, a.lock_position), (6, 7, true));
-        assert!(a.constant && !a.invisible && !a.multiline && a.prompt.is_empty());
+        assert!(a.constant && !a.invisible && a.lines.is_none() && a.prompt.is_empty());
         let reference = attribute(&a, false, &mut report()).unwrap();
         assert_eq!((reference.tag.as_str(), reference.flags), ("TAG", 6));
         assert!(matches!(reference.text, Shape::Text { .. }));
@@ -657,21 +657,6 @@ mod tests {
         };
         assert_eq!(at, [-5.0, 6.0]);
         assert!((rotation - (std::f64::consts::PI - 0.5)).abs() < 1e-12);
-    }
-
-    #[test]
-    fn a_multiline_attribute_is_named_not_read() {
-        let b = attrib_streams(2, 0, false, false);
-        let a = read(&b, false);
-        assert!(a.multiline);
-        assert!(matches!(
-            attribute(&a, false, &mut report()),
-            Err(Skipped::Unsupported(_))
-        ));
-        assert!(matches!(
-            definition(&a, &mut report()),
-            Err(Skipped::Unsupported(_))
-        ));
     }
 
     #[test]

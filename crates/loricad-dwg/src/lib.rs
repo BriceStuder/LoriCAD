@@ -32,6 +32,7 @@
 
 mod anonymous;
 mod attrib;
+mod attrib_lines;
 mod bit;
 mod chain;
 mod checksum;
@@ -115,7 +116,7 @@ pub use limits::DwgLimits;
 pub use lineweight::DwgLineweight;
 pub use report::{Degradation, ImportReport, Normalization, Skipped};
 pub use section_map::SectionInfo;
-pub use shapes::{DwgAttribute, Shape, MAX_ABS_COORDINATE};
+pub use shapes::{DwgAttribute, DwgAttributeLines, Shape, MAX_ABS_COORDINATE};
 pub use tables::DwgLinetypeDef;
 pub use text::DwgTextStyle;
 pub use types::{FixedType, ObjectKind};
