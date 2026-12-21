@@ -1,11 +1,13 @@
 //! The shader run for real, offscreen, where the machine has graphics (CI's
 //! Linux containers have software Vulkan or OpenGL, Windows has WARP): lines
 //! land where the camera puts them, turn with the view, and the tiniest
-//! objects are left out. Without an adapter a test says so and passes.
+//! objects are left out, and a linetype cuts a line into its dashes. Without
+//! an adapter a test says so and passes.
 
 use egui_wgpu::wgpu;
 
 use super::*;
+use crate::gpu::dashes::DashSeg;
 use crate::gpu::scene::Seg;
 
 const SIDE: u32 = 64;
@@ -59,6 +61,16 @@ fn view(twist: f32) -> ViewUniform {
 /// The red channel of each pixel after drawing `segs` through `uniform`,
 /// row by row from the top; none without graphics.
 fn draw(segs: &[Seg], uniform: ViewUniform) -> Option<Vec<u8>> {
+    render(Input::Plain(segs), uniform)
+}
+
+/// What is drawn: plain segments, or dashed ones with a table of patterns.
+enum Input<'a> {
+    Plain(&'a [Seg]),
+    Dashed(&'a [DashSeg], &'a [[f32; 4]]),
+}
+
+fn render(input: Input<'_>, uniform: ViewUniform) -> Option<Vec<u8>> {
     let Some((device, queue)) = device() else {
         eprintln!("no graphics adapter here: the GPU drawing is not tried");
         return None;
@@ -67,7 +79,13 @@ fn draw(segs: &[Seg], uniform: ViewUniform) -> Option<Vec<u8>> {
     let pipeline = Pipeline::new(&device, format, 1);
     let binding = pipeline.view_binding(&device);
     queue.write_buffer(&binding.buffer, 0, bytemuck::bytes_of(&uniform));
-    let segments = upload(&device, segs)?;
+    let (segments, count, patterns) = match input {
+        Input::Plain(segs) => (upload(&device, segs)?, segs.len(), None),
+        Input::Dashed(segs, rows) => {
+            let patterns = pipeline.patterns(&device, rows);
+            (upload(&device, segs)?, segs.len(), Some(patterns))
+        }
+    };
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d {
@@ -103,10 +121,16 @@ fn draw(segs: &[Seg], uniform: ViewUniform) -> Option<Vec<u8>> {
             })],
             ..Default::default()
         });
-        pass.set_pipeline(&pipeline.pipeline);
+        match &patterns {
+            None => pass.set_pipeline(&pipeline.pipeline),
+            Some(patterns) => {
+                pass.set_pipeline(&pipeline.dashed);
+                pass.set_bind_group(1, patterns, &[]);
+            }
+        }
         pass.set_bind_group(0, &binding.group, &[]);
         pass.set_vertex_buffer(0, segments.slice(..));
-        pass.draw(0..4, 0..segs.len() as u32);
+        pass.draw(0..4, 0..count as u32);
     }
     encoder.copy_texture_to_buffer(
         target.as_image_copy(),
@@ -185,4 +209,55 @@ fn the_tiniest_objects_are_thinned_as_the_tiles_thin_them() {
         "a picked one shows, faint: {faint}"
     );
     assert_eq!(middle(&without, 10, false), 0, "the others are left out");
+}
+
+/// A red line from -100 to 100 along the X axis with dashes and gaps 40
+/// units long, laid as `dashes::fit` lays them: dashes at -100 to -60, -20 to
+/// 20 and 60 to 100 (pixels 7 to 17, 27 to 37 and 47 to 57).
+fn dashed_line(zoom_points: f32) -> Option<Vec<u8>> {
+    use loricad_core::StrokeElement::{Dash, Gap};
+    let elements = [Dash(40.0), Gap(40.0)];
+    let fit = super::super::dashes::fit(200.0, false, &elements, 1.0)?;
+    let mut patterns = super::super::dashes::Patterns::default();
+    let pattern = patterns.index(loricad_core::LinetypeId(50), &elements)?;
+    let line = DashSeg {
+        seg: seg([-100.0, 0.0], [100.0, 0.0], 200.0, 0.0),
+        dist: 0.0,
+        lo: fit.lo as f32,
+        hi: fit.hi as f32,
+        scale: fit.scale as f32,
+        stretch: fit.stretch as f32,
+        pattern,
+    };
+    let uniform = ViewUniform {
+        zoom_points,
+        ..view(0.0)
+    };
+    render(Input::Dashed(&[line], &patterns.rows), uniform)
+}
+
+#[test]
+fn a_linetype_cuts_the_line_into_its_dashes() {
+    let Some(red) = dashed_line(0.25) else {
+        return;
+    };
+    for x in [12, 32, 52] {
+        let lit = middle(&red, x, false);
+        assert!(lit > 170, "a dash at {x}: {lit}");
+    }
+    for x in [22, 42] {
+        assert_eq!(middle(&red, x, false), 0, "a gap at {x}");
+    }
+}
+
+#[test]
+fn a_repeat_under_six_points_is_drawn_solid() {
+    // 80 units a repeat at 0.05 points a unit is 4 points.
+    let Some(red) = dashed_line(0.05) else {
+        return;
+    };
+    for x in [12, 22, 32, 42, 52] {
+        let lit = middle(&red, x, false);
+        assert!(lit > 170, "solid at {x}: {lit}");
+    }
 }

@@ -11,7 +11,11 @@ use loricad_core::Bounds;
 
 use super::entity_paint::Highlights;
 use super::*;
-use crate::gpu::{scene, Built, Draw, Gpu, Renderer, ViewUniform};
+use std::sync::Arc;
+
+use egui_wgpu::wgpu;
+
+use crate::gpu::{scene, Built, Draw, Gpu, Renderer, Runs, ViewUniform};
 use crate::layer_cache::Slot;
 
 /// The widest a line is drawn on either side, in points, so a chunk just off
@@ -80,29 +84,25 @@ impl View {
         let Some(shown) = built.shown() else {
             return false;
         };
-        let mut parts = Vec::new();
-        if let Some(segments) = &shown.segments {
-            let mut runs = scene::visible(&shown.scene.chunks, &visible);
-            if finer.is_none() {
-                runs.extend(scene::visible(&shown.scene.curve_chunks, &visible));
-            }
-            parts.push((std::sync::Arc::clone(segments), runs));
-        }
-        if let Some(finer) = finer {
-            let all = std::iter::once(0..finer.count).collect();
-            parts.extend(finer.segments.map(|s| (s, all)));
-        }
-        parts.retain(|(_, runs)| !runs.is_empty());
-        if !parts.is_empty() {
-            let view = self.uniform(painter, rect, style, shown.scene.origin);
+        let scene = &shown.scene;
+        let (plain_finer, dashed_finer) = match finer {
+            Some(f) => (Some(f.plain), Some(f.dashed)),
+            None => (None, None),
+        };
+        let parts = runs(&scene.plain, shown.segments.as_ref(), plain_finer, &visible);
+        let dashed = runs(&scene.dashed, shown.dashed.as_ref(), dashed_finer, &visible);
+        if !parts.is_empty() || !dashed.is_empty() {
+            let view = self.uniform(painter, rect, style, scene.origin);
             let view = ViewUniform {
                 linear_target: u32::from(pipeline.linear_target()),
                 ..view
             };
+            let patterns = Arc::clone(&shown.patterns);
             let draw = Draw {
                 pipeline,
                 binding,
                 parts,
+                dashed: (!dashed.is_empty()).then_some((dashed, patterns)),
                 view,
             };
             painter.add(egui_wgpu::Callback::new_paint_callback(rect, draw));
@@ -175,6 +175,30 @@ impl View {
             ..Default::default()
         }
     }
+}
+
+/// The runs to draw of one kind of segment: the chunks in view of the
+/// scene's buffer, the curves among them from `finer` instead when it is
+/// given (`Some(None)`: no finer curves of this kind in view).
+fn runs<S>(
+    part: &scene::Part<S>,
+    buffer: Option<&Arc<wgpu::Buffer>>,
+    finer: Option<Option<(Arc<wgpu::Buffer>, u32)>>,
+    visible: &Bounds,
+) -> Runs {
+    let mut out = Runs::new();
+    if let Some(buffer) = buffer {
+        let mut runs = scene::visible(&part.chunks, visible);
+        if finer.is_none() {
+            runs.extend(scene::visible(&part.curve_chunks, visible));
+        }
+        out.push((Arc::clone(buffer), runs));
+    }
+    if let Some(Some((buffer, count))) = finer {
+        out.push((buffer, std::iter::once(0..count).collect()));
+    }
+    out.retain(|(_, runs)| !runs.is_empty());
+    out
 }
 
 fn grown(b: Bounds, by: f64) -> Bounds {

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use egui_wgpu::wgpu::util::DeviceExt;
 use egui_wgpu::{wgpu, CallbackResources, CallbackTrait, ScreenDescriptor};
 
+use super::dashes::{DashSeg, MOST_PATTERNS, ROWS_PER_PATTERN};
 use super::scene::Seg;
 
 /// What the shader is told each frame (`View` in `lines.wgsl`; 80 bytes).
@@ -27,11 +28,38 @@ pub struct ViewUniform {
     pub pad: [u32; 3],
 }
 
-/// The pipeline, made once for a device, target and sample count.
+/// The pipelines (solid and dashed), made once for a device, target and
+/// sample count.
 pub struct Pipeline {
     pipeline: wgpu::RenderPipeline,
+    dashed: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
+    patterns_layout: wgpu::BindGroupLayout,
     linear_target: bool,
+}
+
+/// What differs between the two pipelines.
+struct Kind<'a> {
+    entry: (&'a str, &'a str),
+    stride: usize,
+    attributes: &'a [wgpu::VertexAttribute],
+    layouts: &'a [Option<&'a wgpu::BindGroupLayout>],
+}
+
+fn uniform_layout(device: &wgpu::Device, label: &str) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some(label),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }],
+    })
 }
 
 impl Pipeline {
@@ -40,68 +68,97 @@ impl Pipeline {
             label: Some("loricad lines"),
             source: wgpu::ShaderSource::Wgsl(include_str!("lines.wgsl").into()),
         });
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("loricad lines view"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
+        let layout = uniform_layout(device, "loricad lines view");
+        let patterns_layout = uniform_layout(device, "loricad lines patterns");
+        let make = |kind: Kind<'_>| {
+            let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("loricad lines"),
+                bind_group_layouts: kind.layouts,
+                immediate_size: 0,
+            });
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("loricad lines"),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some(kind.entry.0),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: kind.stride as u64,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: kind.attributes,
+                    })],
                 },
-                count: None,
-            }],
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(kind.entry.1),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleStrip,
+                    ..Default::default()
+                },
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState {
+                    count: samples.max(1),
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let pipeline = make(Kind {
+            entry: ("vs", "fs"),
+            stride: std::mem::size_of::<Seg>(),
+            attributes: &wgpu::vertex_attr_array![
+                0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Unorm8x4,
+                4 => Float32, 5 => Float32, 6 => Float32
+            ],
+            layouts: &[Some(&layout)],
         });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("loricad lines"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let attributes = wgpu::vertex_attr_array![
-            0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Unorm8x4,
-            4 => Float32, 5 => Float32, 6 => Float32
-        ];
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("loricad lines"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<Seg>() as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &attributes,
-                })],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleStrip,
-                ..Default::default()
-            },
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState {
-                count: samples.max(1),
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
+        let dashed = make(Kind {
+            entry: ("vs_dashed", "fs_dashed"),
+            stride: std::mem::size_of::<DashSeg>(),
+            attributes: &wgpu::vertex_attr_array![
+                0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Unorm8x4,
+                4 => Float32, 5 => Float32, 6 => Float32, 7 => Float32,
+                8 => Float32x2, 9 => Float32x2, 10 => Uint32
+            ],
+            layouts: &[Some(&layout), Some(&patterns_layout)],
         });
         Self {
             pipeline,
+            dashed,
             layout,
+            patterns_layout,
             linear_target: format.is_srgb(),
         }
+    }
+
+    /// A scene's table of patterns (`rows`, at most `MOST_PATTERNS`), bound.
+    pub fn patterns(&self, device: &wgpu::Device, rows: &[[f32; 4]]) -> wgpu::BindGroup {
+        let mut table = vec![[0.0f32; 4]; MOST_PATTERNS * ROWS_PER_PATTERN];
+        for (to, row) in table.iter_mut().zip(rows) {
+            *to = *row;
+        }
+        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("loricad lines patterns"),
+            contents: bytemuck::cast_slice(&table),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("loricad lines patterns"),
+            layout: &self.patterns_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        })
     }
 
     /// A uniform buffer and its binding, one for each view that draws.
@@ -134,7 +191,7 @@ pub struct ViewBinding {
 }
 
 /// `segs` in a vertex buffer, or none when there are none.
-pub fn upload(device: &wgpu::Device, segs: &[Seg]) -> Option<wgpu::Buffer> {
+pub fn upload<S: bytemuck::Pod>(device: &wgpu::Device, segs: &[S]) -> Option<wgpu::Buffer> {
     (!segs.is_empty()).then(|| {
         device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("loricad segments"),
@@ -144,12 +201,16 @@ pub fn upload(device: &wgpu::Device, segs: &[Seg]) -> Option<wgpu::Buffer> {
     })
 }
 
-/// One frame's drawing of the lines of one view: runs of segments from one
-/// buffer or more.
+/// Runs of segments, each from a buffer.
+pub type Runs = Vec<(Arc<wgpu::Buffer>, Vec<Range<u32>>)>;
+
+/// One frame's drawing of the lines of one view: runs of solid segments,
+/// then runs of dashed ones with the scene's patterns.
 pub struct Draw {
     pub pipeline: Arc<Pipeline>,
     pub binding: Arc<ViewBinding>,
-    pub parts: Vec<(Arc<wgpu::Buffer>, Vec<Range<u32>>)>,
+    pub parts: Runs,
+    pub dashed: Option<(Runs, Arc<wgpu::BindGroup>)>,
     pub view: ViewUniform,
 }
 
@@ -174,11 +235,21 @@ impl CallbackTrait for Draw {
     ) {
         pass.set_pipeline(&self.pipeline.pipeline);
         pass.set_bind_group(0, &self.binding.group, &[]);
-        for (segments, runs) in &self.parts {
-            pass.set_vertex_buffer(0, segments.slice(..));
-            for run in runs {
-                pass.draw(0..4, run.clone());
-            }
+        draw_runs(pass, &self.parts);
+        if let Some((parts, patterns)) = &self.dashed {
+            pass.set_pipeline(&self.pipeline.dashed);
+            pass.set_bind_group(0, &self.binding.group, &[]);
+            pass.set_bind_group(1, &**patterns, &[]);
+            draw_runs(pass, parts);
+        }
+    }
+}
+
+fn draw_runs(pass: &mut wgpu::RenderPass<'static>, parts: &Runs) {
+    for (segments, runs) in parts {
+        pass.set_vertex_buffer(0, segments.slice(..));
+        for run in runs {
+            pass.draw(0..4, run.clone());
         }
     }
 }

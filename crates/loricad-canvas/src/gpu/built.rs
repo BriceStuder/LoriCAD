@@ -25,6 +25,9 @@ pub(crate) type Key = ((u64, u64), Vec<LayerId>);
 pub(crate) struct Shown {
     pub scene: Scene,
     pub segments: Option<Arc<wgpu::Buffer>>,
+    pub dashed: Option<Arc<wgpu::Buffer>>,
+    /// Its linetypes, bound for the dashed pipeline.
+    pub patterns: Arc<wgpu::BindGroup>,
     /// Its curves flattened again for the zoom (`detail.rs`).
     detail: Detail,
 }
@@ -82,13 +85,19 @@ impl Built {
     }
 
     fn show(&mut self, gpu: &Gpu, key: Key, scene: Scene) {
-        let segments = lines::upload(&gpu.render.device, &scene.segs).map(Arc::new);
+        let device = &gpu.render.device;
+        let segments = lines::upload(device, &scene.plain.segs).map(Arc::new);
+        let dashed = lines::upload(device, &scene.dashed.segs).map(Arc::new);
+        let (pipeline, _) = self.pipeline(gpu);
+        let patterns = Arc::new(pipeline.patterns(device, &scene.patterns.rows));
         let detail = Detail::default();
         self.shown = Some((
             key,
             Shown {
                 scene,
                 segments,
+                dashed,
+                patterns,
                 detail,
             },
         ));
