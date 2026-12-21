@@ -46,18 +46,6 @@ pub struct Fills {
     pub chunks: Vec<Chunk>,
 }
 
-/// The colour of a hatch filled solid: a gradient's first stop (other
-/// gradients are not drawn yet), otherwise its own (`hatch_paint`).
-pub fn hatch_color(hatch: &HatchEntity, own: [u8; 4]) -> [u8; 4] {
-    match &hatch.fill {
-        HatchFill::Gradient(g) => g
-            .colors
-            .first()
-            .map_or(own, |(_, [r, gr, b])| [*r, *gr, *b, 255]),
-        _ => own,
-    }
-}
-
 /// The triangles of a solid hatch, or `None` when it is a pattern or cannot
 /// be worked out (then it is painted live, with its note).
 pub fn hatch_triangles(hatch: &HatchEntity, tolerance: f64) -> Option<Solid> {
@@ -66,14 +54,7 @@ pub fn hatch_triangles(hatch: &HatchEntity, tolerance: f64) -> Option<Solid> {
     }
     let evaluated = hatch.evaluate(tolerance, &HatchLimits::default()).ok()?;
     let mesh = crate::hatch_cache::tessellate(&evaluated)?;
-    let at = |i: u32| {
-        let v = mesh.vertices.get(i as usize)?;
-        let (x, y) = (f64::from(v[0]), f64::from(v[1]));
-        Some(Point::new(mesh.origin.x + x, mesh.origin.y + y))
-    };
-    let triangles = (mesh.indices.as_chunks::<3>().0.iter())
-        .map(|&[a, b, c]| Some([at(a)?, at(b)?, at(c)?]))
-        .collect::<Option<Vec<_>>>()?;
+    let triangles = crate::hatch_shade::triangles(&mesh)?;
     Some((triangles, evaluated.fill))
 }
 
@@ -103,17 +84,45 @@ pub fn add(
 ) {
     for triangle in triangles {
         for p in triangle {
-            let (hx, lx) = split(p.x - origin.x);
-            let (hy, ly) = split(p.y - origin.y);
-            to.push(FillVertex {
-                hi: [hx, hy],
-                lo: [lx, ly],
-                rgba,
-                size: look.size,
-                pick: look.pick,
-                order: look.order,
-                lit: 0,
-            });
+            to.push(vertex(p, rgba, origin, look));
+        }
+    }
+}
+
+fn vertex(p: Point, rgba: [u8; 4], origin: Point, look: Look) -> FillVertex {
+    let (hx, lx) = split(p.x - origin.x);
+    let (hy, ly) = split(p.y - origin.y);
+    FillVertex {
+        hi: [hx, hy],
+        lo: [lx, ly],
+        rgba,
+        size: look.size,
+        pick: look.pick,
+        order: look.order,
+        lit: 0,
+    }
+}
+
+/// Add a solid hatch's triangles: a gradient coloured corner by corner (on
+/// a finer mesh when it does not change evenly), otherwise in `own`.
+pub fn add_hatch(
+    to: &mut Vec<FillVertex>,
+    hatch: &HatchEntity,
+    (triangles, contours): (Vec<[Point; 3]>, &[Vec<Point>]),
+    (own, origin): ([u8; 4], Point),
+    look: Look,
+) {
+    let shaded = match &hatch.fill {
+        HatchFill::Gradient(g) => crate::hatch_shade::shade(g, contours, triangles.clone()),
+        _ => None,
+    };
+    let Some(shaded) = shaded else {
+        add(to, triangles, (own, origin), look);
+        return;
+    };
+    for (triangle, colors) in shaded.triangles.iter().zip(&shaded.colors) {
+        for (p, [r, g, b]) in triangle.iter().zip(colors) {
+            to.push(vertex(*p, [*r, *g, *b, 255], origin, look));
         }
     }
 }

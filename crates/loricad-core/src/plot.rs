@@ -283,10 +283,10 @@ pub(crate) fn add_viewed(
             .collect()
     };
     if let Entity::Hatch(h) = &object.entity {
-        if let Some(solid) = plot_hatch::fill(h, tolerance)? {
+        for (solid, own) in plot_hatch::fill(h, tolerance)?.unwrap_or_default() {
             let contours = clipped(&solid);
             if !contours.is_empty() {
-                sheet.push_fill(contours, rgb);
+                sheet.push_fill(contours, own.unwrap_or(rgb));
             }
         }
     }

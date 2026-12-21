@@ -156,8 +156,9 @@ impl<'a> Builder<'a> {
                     return false;
                 };
                 let look = self.look(object, of);
-                let colour = fills::hatch_color(hatch, look.rgba);
-                fills::add(&mut self.fills, triangles, (colour, self.origin), look);
+                let solid = (triangles, contours.as_slice());
+                let colour = (look.rgba, self.origin);
+                fills::add_hatch(&mut self.fills, hatch, solid, colour, look);
                 let outline = Look {
                     weight: OUTLINE,
                     ..look
