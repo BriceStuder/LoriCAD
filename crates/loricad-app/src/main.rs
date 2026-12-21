@@ -114,6 +114,7 @@ mod find_replace;
 mod find_replace_edit;
 mod frame_readout;
 mod graphics;
+mod graphics_failure;
 mod grips;
 mod hatch_choices;
 mod hatch_gallery;

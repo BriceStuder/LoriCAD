@@ -5,7 +5,7 @@
 use std::sync::OnceLock;
 
 use eframe::egui_wgpu::RenderState;
-use loricad_canvas::Gpu;
+use loricad_canvas::{Gpu, Health};
 
 static GPU: OnceLock<Gpu> = OnceLock::new();
 
@@ -21,4 +21,9 @@ pub fn keep(render: Option<RenderState>, samples: u16, depth: u8) {
 /// The window's graphics, if the renderer gave any.
 pub fn gpu() -> Option<Gpu> {
     GPU.get().cloned()
+}
+
+/// What has gone wrong with them (`graphics_failure.rs`).
+pub fn health() -> Option<&'static Health> {
+    GPU.get().map(Gpu::health)
 }

@@ -13,6 +13,7 @@ mod dashes;
 mod detail;
 mod fills;
 mod glyphs;
+mod health;
 mod lines;
 mod marks;
 mod pipelines;
@@ -20,6 +21,7 @@ pub(crate) mod scene;
 mod site;
 
 pub(crate) use built::{Built, Shown, Source};
+pub use health::Health;
 pub(crate) use lines::{Draw, Pipeline, Runs, ViewUniform};
 pub(crate) use site::Site;
 
@@ -44,6 +46,8 @@ impl Renderer {
     pub fn uses_gpu(self, gpu: Option<&Gpu>) -> bool {
         match (self, gpu) {
             (_, None) | (Renderer::Tiles, _) => false,
+            // After an error from the device the tiles draw, for good.
+            (_, Some(g)) if g.health.failed() => false,
             (Renderer::Gpu, Some(_)) => true,
             (Renderer::Automatic, Some(g)) => !g.is_software(),
         }
@@ -59,6 +63,8 @@ pub struct Gpu {
     /// The format of its depth buffer, if it has one: the drawing order of
     /// fills is kept there (`fills.rs`).
     pub(crate) depth: Option<wgpu::TextureFormat>,
+    /// The device's errors and loss, watched from the start.
+    health: std::sync::Arc<Health>,
 }
 
 impl Gpu {
@@ -67,11 +73,18 @@ impl Gpu {
         samples: u32,
         depth: Option<wgpu::TextureFormat>,
     ) -> Self {
+        let health = Health::watch(&render.device);
         Self {
             render,
             samples,
             depth,
+            health,
         }
+    }
+
+    /// What has gone wrong with the device (see `health.rs`).
+    pub fn health(&self) -> &Health {
+        &self.health
     }
 
     /// Whether the graphics are imitated on the CPU (Microsoft Basic Render

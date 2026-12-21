@@ -390,3 +390,6 @@ mod glyphs;
 
 #[path = "mark_render_tests.rs"]
 mod marks;
+
+#[path = "health_render_tests.rs"]
+mod health;

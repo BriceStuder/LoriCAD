@@ -120,6 +120,9 @@ impl View {
             return false;
         };
         if !self.gpu.renderer.uses_gpu(Some(gpu)) {
+            // Fallen back to the tiles after an error: let the scenes go.
+            self.gpu.scenes.borrow_mut().clear();
+            self.gpu.sites.borrow_mut().clear();
             return false;
         }
         let ctx = painter.ctx();
