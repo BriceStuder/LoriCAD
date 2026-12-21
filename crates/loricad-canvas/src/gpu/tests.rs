@@ -164,6 +164,27 @@ fn colours_and_lineweights_come_from_the_object_or_its_layer() {
 }
 
 #[test]
+fn a_layouts_sheet_is_a_scene_of_its_own() {
+    let mut doc = Document::default();
+    doc.add(line(p(0.0, 0.0), p(1000.0, 0.0)));
+    let (sheet, _) = doc.add_new_layout("Sheet", 297.0, 210.0);
+    doc.set_active_layout(Some(sheet));
+    doc.add(line(p(10.0, 10.0), p(20.0, 10.0)));
+    let lines = |space| {
+        let scene = scene::build_filled(&doc, (space, &[]), true);
+        let segs: Vec<(Point, Point)> =
+            (scene.plain.segs.iter()).map(|s| ends(&scene, s)).collect();
+        segs
+    };
+    let model = lines(None);
+    assert_eq!(model.len(), 1);
+    assert!((model[0].1.x - 1000.0).abs() < 1e-9, "the model's line");
+    let paper = lines(Some(sheet));
+    assert_eq!(paper.len(), 1, "the sheet's line (its viewport is live)");
+    assert!((paper[0].1.x - 20.0).abs() < 1e-9);
+}
+
+#[test]
 fn hidden_and_frozen_layers_are_left_out() {
     let mut doc = Document::default();
     let (off, frozen) = (doc.allocate_layer_id(), doc.allocate_layer_id());

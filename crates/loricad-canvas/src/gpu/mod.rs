@@ -17,9 +17,11 @@ mod lines;
 mod marks;
 mod pipelines;
 pub(crate) mod scene;
+mod site;
 
-pub(crate) use built::Built;
-pub(crate) use lines::{Draw, Runs, ViewUniform};
+pub(crate) use built::{Built, Shown, Source};
+pub(crate) use lines::{Draw, Pipeline, Runs, ViewUniform};
+pub(crate) use site::Site;
 
 use egui_wgpu::wgpu;
 
