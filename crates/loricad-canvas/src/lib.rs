@@ -8,6 +8,7 @@ pub mod gpu;
 mod grid;
 mod grips;
 mod hatch_cache;
+mod hatch_shade;
 mod hit;
 #[cfg(test)]
 mod indexed_tests;

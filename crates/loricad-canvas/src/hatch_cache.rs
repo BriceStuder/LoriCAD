@@ -15,7 +15,10 @@ use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use loricad_core::hatch::{EvaluatedHatch, HatchEntity, HatchError, HatchFill, HatchLimits};
+use crate::hatch_shade::Shaded;
+use loricad_core::hatch::{
+    EvaluatedHatch, HatchEntity, HatchError, HatchFill, HatchGradient, HatchLimits,
+};
 use loricad_core::{EntityId, Point};
 use lyon_tessellation::math::point;
 use lyon_tessellation::path::Path;
@@ -44,6 +47,9 @@ pub struct Worked {
     /// `None` for a solid fill.
     pub spacing: Option<f64>,
     mesh: OnceCell<Option<SolidMesh>>,
+    /// A gradient fill's gradient and its coloured triangles (boxed, as
+    /// most hatches have none).
+    gradient: Option<Box<(HatchGradient, OnceCell<Option<Shaded>>)>>,
 }
 
 impl Worked {
@@ -51,6 +57,17 @@ impl Worked {
     pub fn mesh(&self) -> Option<&SolidMesh> {
         self.mesh
             .get_or_init(|| tessellate(&self.evaluated))
+            .as_ref()
+    }
+
+    /// A gradient fill's coloured triangles, made on first use.
+    pub fn shaded(&self) -> Option<&Shaded> {
+        let (gradient, shaded) = self.gradient.as_deref()?;
+        shaded
+            .get_or_init(|| {
+                let triangles = crate::hatch_shade::triangles(self.mesh()?)?;
+                crate::hatch_shade::shade(gradient, &self.evaluated.fill, triangles)
+            })
             .as_ref()
     }
 }
@@ -125,6 +142,10 @@ fn work(hatch: &HatchEntity, tolerance: f64, limits: &HatchLimits) -> Outcome {
             evaluated,
             spacing: spacing_of(hatch),
             mesh: OnceCell::new(),
+            gradient: match &hatch.fill {
+                HatchFill::Gradient(g) => Some(Box::new((g.clone(), OnceCell::new()))),
+                _ => None,
+            },
         }),
         Err(error) => Outcome::Failed {
             error,

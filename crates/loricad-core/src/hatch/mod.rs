@@ -26,6 +26,7 @@ mod dash;
 mod error;
 mod eval;
 mod follow;
+mod gradient;
 mod graph;
 mod pattern;
 mod recover;
@@ -39,6 +40,7 @@ pub use catalog::{builtin, is_built_in, PatternCatalog, PatternDef, PatternDefLi
 pub use error::HatchError;
 pub use eval::{EvaluatedHatch, HatchLimits};
 pub use follow::{follow, Follow};
+pub use gradient::{refine, tinted, GradientKind, Shade, CURVED_SQUEEZE, MAX_REFINED};
 pub use pattern::PatternError;
 pub use topology::contour_area;
 pub use trace::{trace, TraceError, Traced};
