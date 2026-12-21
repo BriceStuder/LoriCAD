@@ -1,22 +1,27 @@
 //! The model tab as the GPU draws it: every line, arc, circle, rectangle,
-//! polyline without width, ellipse and spline (and the same inside block
-//! references) as straight segments, sorted into a grid of chunks so a frame
-//! draws only the chunks on screen. A path with a linetype is made of dashed
-//! segments (`dashes.rs`), which the shader cuts into its pattern. What the
-//! GPU does not draw yet (text, fills, dimensions and the rest) is listed to
-//! be painted live. Curves are kept apart from straight lines, and listed, so
-//! that far zoomed in the ones near the view can be flattened again more
-//! finely ([`detail`], drawn by `detail.rs`) in place of the scene's own.
-//! Pure: no GPU here, so it is built on a thread and tested.
+//! polyline, ellipse and spline (and the same inside block references) as
+//! straight segments, sorted into a grid of chunks so a frame draws only the
+//! chunks on screen. A path with a linetype is made of dashed segments
+//! (`dashes.rs`), which the shader cuts into its pattern. Solid hatches, the
+//! wide parts of polylines and the masks behind text are triangles
+//! (`fills.rs`). Everything carries its place in the drawing order, which
+//! the shader turns into depth. What the GPU does not draw yet (text,
+//! pattern hatches, dimensions and the rest) is listed to be painted live.
+//! Curves are kept apart from straight lines, and listed, so that far
+//! zoomed in the ones near the view can be flattened again more finely
+//! ([`detail`], drawn by `detail.rs`) in place of the scene's own. Pure: no
+//! GPU here, so it is built on a thread and tested. The objects are walked
+//! by `builder.rs`.
 
-use loricad_core::linetype::paths::curve_outlines;
-use loricad_core::{width, Bounds, Color, Document, Entity, EntityId, LayerId, Object, Point};
+use loricad_core::{Bounds, Document, EntityId, LayerId, Object, Point};
 
+use super::builder::{Builder, Of};
 use super::chunks::part;
 pub use super::chunks::{visible, Part};
-use super::dashes::{self, DashSeg, Patterns};
+use super::dashes::{DashSeg, Patterns};
+use super::fills::{self, Fills};
 
-/// One segment as the shader reads it (40 bytes; see `lines.wgsl`). Its start
+/// One segment as the shader reads it (44 bytes; see `lines.wgsl`). Its start
 /// is kept as two `f32`, the nearest `f32` and what that leaves out, so the
 /// shader keeps a `f64`'s precision where it subtracts the camera.
 #[repr(C)]
@@ -36,6 +41,18 @@ pub struct Seg {
     /// A number from 0 up to 1 fixed for its object, which picks the tiniest
     /// objects that are drawn (see `insert_paint::strength`).
     pub pick: f32,
+    /// Its object's place in the drawing order.
+    pub order: u32,
+}
+
+/// What a segment or a fill carries besides its shape.
+#[derive(Clone, Copy)]
+pub struct Look {
+    pub rgba: [u8; 4],
+    pub weight: f32,
+    pub size: f32,
+    pub pick: f32,
+    pub order: u32,
 }
 
 /// Something the GPU does not draw yet, painted live each frame: a whole
@@ -57,6 +74,8 @@ pub struct Curve {
     /// Its place in `Document::insert_pieces`, for a piece of a block.
     pub piece: Option<usize>,
     pub bounds: Bounds,
+    /// Its place in the drawing order.
+    pub order: u32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -65,6 +84,8 @@ pub struct Scene {
     pub plain: Part<Seg>,
     /// The segments of paths with a linetype.
     pub dashed: Part<DashSeg>,
+    /// The filled triangles.
+    pub fills: Fills,
     /// The linetypes the dashed segments name.
     pub patterns: Patterns,
     /// Every segment's start is relative to this point.
@@ -74,6 +95,8 @@ pub struct Scene {
     pub curves: Vec<Curve>,
     /// How far in drawing units a flattened curve may stray from the true one.
     pub tolerance: f64,
+    /// How many places in the drawing order were given out.
+    pub orders: u32,
 }
 
 /// The colour the shader replaces with the canvas's line colour.
@@ -84,8 +107,15 @@ pub const FOREGROUND: [u8; 4] = [0; 4];
 const TOLERANCE_OF_SIZE: f64 = 1.0 / 64_000.0;
 
 /// The model space of `document` as the GPU draws it, leaving out the
-/// layers in `frozen`.
+/// layers in `frozen` (tests: the window here has a depth buffer).
+#[cfg(test)]
 pub fn build(document: &Document, frozen: &[LayerId]) -> Scene {
+    build_filled(document, frozen, true)
+}
+
+/// As `build`, with the fills left to be painted live unless `filled` (no
+/// depth buffer to keep them in drawing order).
+pub fn build_filled(document: &Document, frozen: &[LayerId], filled: bool) -> Scene {
     let Some(bounds) = document.bounds() else {
         return Scene::default();
     };
@@ -95,18 +125,21 @@ pub fn build(document: &Document, frozen: &[LayerId]) -> Scene {
         (bounds.min.y + bounds.max.y) * 0.5,
     );
     let tolerance = (size * TOLERANCE_OF_SIZE).max(1e-9);
-    let mut b = Builder::new(document, origin, tolerance, Patterns::default(), true);
+    let mut b = Builder::new(document, (origin, tolerance), Patterns::default(), true);
+    b.filled = filled;
     for object in document.visible_in_rect(None, frozen, bounds) {
         b.object(object, frozen);
     }
     Scene {
         plain: part(b.plain.straight, b.plain.curved, &bounds, origin),
         dashed: part(b.dashed.straight, b.dashed.curved, &bounds, origin),
+        fills: fills::chunked(b.fills, &bounds, origin),
         patterns: b.patterns,
         origin,
         live: b.live,
         curves: b.curves,
         tolerance,
+        orders: b.next,
     }
 }
 
@@ -119,14 +152,19 @@ pub fn detail(
     (origin, patterns): (Point, &Patterns),
     tolerance: f64,
 ) -> (Vec<Seg>, Vec<DashSeg>) {
-    let mut b = Builder::new(document, origin, tolerance, patterns.clone(), false);
+    let mut b = Builder::new(document, (origin, tolerance), patterns.clone(), false);
     let mut block: Option<(EntityId, Vec<Object>)> = None;
     for curve in curves {
         let Some(object) = document.object(curve.id) else {
             continue;
         };
+        let of = Of {
+            id: curve.id,
+            piece: curve.piece,
+            order: curve.order,
+        };
         let Some(index) = curve.piece else {
-            b.geometry(object, (curve.id, None));
+            b.geometry(object, of);
             continue;
         };
         if block.as_ref().is_none_or(|(id, _)| *id != curve.id) {
@@ -134,212 +172,10 @@ pub fn detail(
             block = Some((curve.id, pieces));
         }
         if let Some(piece) = block.as_ref().and_then(|(_, p)| p.get(index)) {
-            b.geometry(piece, (curve.id, Some(index)));
+            b.geometry(piece, of);
         }
     }
     (b.plain.straight, b.dashed.straight)
-}
-
-/// Whether flattening changes the shape: an arc, circle, ellipse or spline,
-/// or a polyline with a bulge.
-fn is_curved(entity: &Entity) -> bool {
-    match entity {
-        Entity::Polyline { bulges, .. } => bulges.iter().any(|b| *b != 0.0),
-        entity => matches!(
-            entity,
-            Entity::Circle { .. } | Entity::Arc { .. } | Entity::Ellipse(_) | Entity::Spline(_)
-        ),
-    }
-}
-
-/// Segments of one kind as they are made: the straight ones and the curves'.
-struct Sorted<S> {
-    straight: Vec<S>,
-    curved: Vec<S>,
-}
-
-impl<S> Default for Sorted<S> {
-    fn default() -> Self {
-        Sorted {
-            straight: Vec::new(),
-            curved: Vec::new(),
-        }
-    }
-}
-
-impl<S> Sorted<S> {
-    fn to(&mut self, curved: bool) -> &mut Vec<S> {
-        if curved {
-            &mut self.curved
-        } else {
-            &mut self.straight
-        }
-    }
-}
-
-struct Builder<'a> {
-    document: &'a Document,
-    tolerance: f64,
-    origin: Point,
-    /// Whether curves are kept apart and listed in `curves`, and new
-    /// patterns are added (a scene, not a finer flattening of one).
-    whole: bool,
-    plain: Sorted<Seg>,
-    dashed: Sorted<DashSeg>,
-    patterns: Patterns,
-    curves: Vec<Curve>,
-    live: Vec<Live>,
-}
-
-/// What a segment carries besides its ends.
-#[derive(Clone, Copy)]
-pub struct Look {
-    rgba: [u8; 4],
-    weight: f32,
-    size: f32,
-    pick: f32,
-}
-
-impl<'a> Builder<'a> {
-    fn new(
-        document: &'a Document,
-        origin: Point,
-        tolerance: f64,
-        patterns: Patterns,
-        whole: bool,
-    ) -> Self {
-        Builder {
-            document,
-            tolerance,
-            origin,
-            whole,
-            plain: Sorted::default(),
-            dashed: Sorted::default(),
-            patterns,
-            curves: Vec::new(),
-            live: Vec::new(),
-        }
-    }
-
-    fn object(&mut self, object: &Object, frozen: &[LayerId]) {
-        let bounds = object.bounds();
-        if let Entity::Insert(_) = object.entity {
-            let pieces = self.document.insert_pieces(object).unwrap_or_default();
-            let mut left = Vec::new();
-            for (index, piece) in pieces.iter().enumerate() {
-                if frozen.contains(&piece.attrs.layer) {
-                    continue;
-                }
-                if !self.geometry(piece, (object.id, Some(index))) {
-                    left.push(index);
-                }
-            }
-            if !left.is_empty() {
-                let (id, pieces) = (object.id, Some(left));
-                self.live.push(Live { id, pieces, bounds });
-            }
-            return;
-        }
-        if !self.geometry(object, (object.id, None)) {
-            let (id, pieces) = (object.id, None);
-            self.live.push(Live { id, pieces, bounds });
-        }
-    }
-
-    /// The segments of a line-like object (`of`: the object, or the block
-    /// reference and the piece's place); false, adding nothing, for any
-    /// other kind, or a linetype the scene cannot hold.
-    fn geometry(&mut self, object: &Object, of: (EntityId, Option<usize>)) -> bool {
-        let drawn = match &object.entity {
-            Entity::Polyline { widths, .. } => !width::has_widths(widths),
-            entity => matches!(
-                entity,
-                Entity::Line { .. }
-                    | Entity::Circle { .. }
-                    | Entity::Arc { .. }
-                    | Entity::Rectangle { .. }
-                    | Entity::Ellipse(_)
-                    | Entity::Spline(_)
-            ),
-        };
-        if !drawn {
-            return false;
-        }
-        let linetype = self.document.linetype_of(object);
-        let pattern = match self.document.dash_pattern(object) {
-            None => None,
-            Some((elements, scale)) => {
-                let index = if self.whole {
-                    self.patterns.index(linetype, elements)
-                } else {
-                    self.patterns.known(linetype)
-                };
-                let Some(index) = index else {
-                    return false;
-                };
-                Some((elements, scale, index))
-            }
-        };
-        // A pattern restarts on each segment of a polyline unless its
-        // linetype generation is continuous (AutoCAD's PLINEGEN).
-        let per_segment = pattern.is_some() && !object.attrs.continuous_generation;
-        // A curve too detailed at this tolerance is flattened more coarsely.
-        let mut tolerance = self.tolerance;
-        let outlines = loop {
-            match curve_outlines(&object.entity, tolerance, per_segment) {
-                Ok(Some(outlines)) => break outlines,
-                Err(_) if tolerance < self.tolerance * 1e6 => tolerance *= 16.0,
-                _ => return false,
-            }
-        };
-        let look = self.look(object, of);
-        let curved = self.whole && is_curved(&object.entity);
-        if curved {
-            let (id, piece) = of;
-            let bounds = object.bounds();
-            self.curves.push(Curve { id, piece, bounds });
-        }
-        for (points, closed) in outlines {
-            let shape = (points.as_slice(), closed);
-            let fit = pattern.and_then(|(elements, scale, index)| {
-                let fit = dashes::fit(dashes::length(shape), closed, elements, scale)?;
-                Some((fit, index))
-            });
-            match fit {
-                Some(fit) => dashes::path(self.dashed.to(curved), shape, fit, self.origin, look),
-                None => path(self.plain.to(curved), shape, self.origin, look),
-            }
-        }
-        true
-    }
-
-    fn look(&self, object: &Object, of: (EntityId, Option<usize>)) -> Look {
-        let key = match of {
-            (id, Some(index)) => crate::view::insert_paint::piece_key(id, index),
-            (id, None) => id.0,
-        };
-        let bounds = object.bounds();
-        let size = (bounds.max.x - bounds.min.x).max(bounds.max.y - bounds.min.y);
-        Look {
-            rgba: match self.document.color_of(object) {
-                Color::Foreground => FOREGROUND,
-                Color::Rgb(r, g, b) => [r, g, b, 255],
-            },
-            weight: crate::view::entity_paint::lineweight_px(self.document.lineweight_of(object)),
-            size: size as f32,
-            pick: crate::view::insert_paint::unit_hash(key) as f32,
-        }
-    }
-}
-
-fn path(to: &mut Vec<Seg>, (points, closed): (&[Point], bool), origin: Point, look: Look) {
-    let back = (closed && points.len() > 2)
-        .then(|| points.last().zip(points.first()))
-        .flatten();
-    let pairs = points.windows(2).map(|w| (&w[0], &w[1]));
-    for (a, b) in pairs.chain(back) {
-        to.push(segment(*a, *b, origin, look));
-    }
 }
 
 /// `v` as the nearest `f32` and what that leaves out.
@@ -359,5 +195,6 @@ pub fn segment(a: Point, b: Point, origin: Point, look: Look) -> Seg {
         weight: look.weight,
         size: look.size,
         pick: look.pick,
+        order: look.order,
     }
 }

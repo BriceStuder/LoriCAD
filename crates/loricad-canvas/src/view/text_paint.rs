@@ -361,7 +361,9 @@ impl View {
             TextColor::Rgb(v) => Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8),
         };
         let grounds = (style.background, style.entity);
-        paint_mask(painter, &self.camera, rect, text, &layout, grounds);
+        if !self.gpu_draws_masks() {
+            paint_mask(painter, &self.camera, rect, text, &layout, grounds);
+        }
         self.fill_text(painter, rect, text, &layout, &resolve);
         if selected || hovered {
             let corners = [

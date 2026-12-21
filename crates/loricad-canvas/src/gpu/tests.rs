@@ -34,9 +34,12 @@ fn ends(scene: &scene::Scene, s: &Seg) -> (Point, Point) {
 
 #[test]
 fn the_shader_reads_the_sizes_it_is_written_for() {
-    // `lines.wgsl`: a segment is 40 bytes, the view 80 (a multiple of 16).
-    assert_eq!(std::mem::size_of::<Seg>(), 40);
-    assert_eq!(std::mem::size_of::<ViewUniform>(), 80);
+    // `lines.wgsl`: a segment is 44 bytes, a dashed one 68, a fill's vertex
+    // 36, the view 96 (a multiple of 16).
+    assert_eq!(std::mem::size_of::<Seg>(), 44);
+    assert_eq!(std::mem::size_of::<super::dashes::DashSeg>(), 68);
+    assert_eq!(std::mem::size_of::<super::fills::FillVertex>(), 36);
+    assert_eq!(std::mem::size_of::<ViewUniform>(), 96);
 }
 
 #[test]
@@ -94,17 +97,11 @@ fn a_circle_is_a_closed_ring_of_short_segments() {
 
 #[test]
 fn what_the_gpu_does_not_draw_yet_is_left_to_paint_live() {
-    let wide = Entity::Polyline {
-        points: vec![p(0.0, 8.0), p(10.0, 8.0)],
-        closed: false,
-        bulges: Vec::new(),
-        widths: vec![(1.0, 1.0), (1.0, 1.0)],
-    };
-    let doc = Document::from_entities([line(p(0.0, 0.0), p(10.0, 0.0)), text(p(0.0, 5.0)), wide]);
+    let doc = Document::from_entities([line(p(0.0, 0.0), p(10.0, 0.0)), text(p(0.0, 5.0))]);
     let scene = scene::build(&doc, &[]);
     assert_eq!(scene.plain.segs.len(), 1, "only the plain line");
     assert!(scene.live.iter().all(|l| l.pieces.is_none()));
-    assert_eq!(scene.live.len(), 2, "the text and the wide polyline");
+    assert_eq!(scene.live.len(), 1, "the text");
 }
 
 #[test]

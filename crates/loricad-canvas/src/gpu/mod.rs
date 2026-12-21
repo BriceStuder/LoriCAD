@@ -5,10 +5,12 @@
 //! draw yet is painted live (`view/gpu_paint.rs`). The tiles stay as the
 //! backup, chosen by [`Renderer`].
 
+mod builder;
 mod built;
 mod chunks;
 mod dashes;
 mod detail;
+mod fills;
 mod lines;
 pub(crate) mod scene;
 
@@ -47,11 +49,22 @@ pub struct Gpu {
     pub(crate) render: egui_wgpu::RenderState,
     /// Samples per pixel of the window's render pass.
     pub(crate) samples: u32,
+    /// The format of its depth buffer, if it has one: the drawing order of
+    /// fills is kept there (`fills.rs`).
+    pub(crate) depth: Option<wgpu::TextureFormat>,
 }
 
 impl Gpu {
-    pub fn new(render: egui_wgpu::RenderState, samples: u32) -> Self {
-        Self { render, samples }
+    pub fn new(
+        render: egui_wgpu::RenderState,
+        samples: u32,
+        depth: Option<wgpu::TextureFormat>,
+    ) -> Self {
+        Self {
+            render,
+            samples,
+            depth,
+        }
     }
 
     /// Whether the graphics are imitated on the CPU (Microsoft Basic Render
@@ -71,5 +84,7 @@ impl Gpu {
 mod dash_tests;
 #[cfg(test)]
 mod detail_tests;
+#[cfg(test)]
+mod fill_tests;
 #[cfg(test)]
 mod tests;

@@ -26,6 +26,8 @@ pub(crate) struct Shown {
     pub scene: Scene,
     pub segments: Option<Arc<wgpu::Buffer>>,
     pub dashed: Option<Arc<wgpu::Buffer>>,
+    /// Its fills, as triangles of vertices.
+    pub fills: Option<Arc<wgpu::Buffer>>,
     /// Its linetypes, bound for the dashed pipeline.
     pub patterns: Arc<wgpu::BindGroup>,
     /// Its curves flattened again for the zoom (`detail.rs`).
@@ -67,10 +69,11 @@ impl Built {
             Some(shared) if document.objects().len() > BUILD_HERE_UP_TO => {
                 let (tx, rx) = channel();
                 let (frozen, ctx) = (key.1.clone(), ctx.clone());
+                let filled = gpu.depth.is_some();
                 let spawned = std::thread::Builder::new()
                     .name("loricad-gpu-scene".into())
                     .spawn(move || {
-                        let _ = tx.send(scene::build(&shared, &frozen));
+                        let _ = tx.send(scene::build_filled(&shared, &frozen, filled));
                         ctx.request_repaint();
                     });
                 if spawned.is_ok() {
@@ -78,7 +81,7 @@ impl Built {
                 }
             }
             _ => {
-                let scene = scene::build(document, &key.1);
+                let scene = scene::build_filled(document, &key.1, gpu.depth.is_some());
                 self.show(gpu, key, scene);
             }
         }
@@ -88,6 +91,7 @@ impl Built {
         let device = &gpu.render.device;
         let segments = lines::upload(device, &scene.plain.segs).map(Arc::new);
         let dashed = lines::upload(device, &scene.dashed.segs).map(Arc::new);
+        let fills = lines::upload(device, &scene.fills.verts).map(Arc::new);
         let (pipeline, _) = self.pipeline(gpu);
         let patterns = Arc::new(pipeline.patterns(device, &scene.patterns.rows));
         let detail = Detail::default();
@@ -97,6 +101,7 @@ impl Built {
                 scene,
                 segments,
                 dashed,
+                fills,
                 patterns,
                 detail,
             },
@@ -127,7 +132,8 @@ impl Built {
     pub fn pipeline(&mut self, gpu: &Gpu) -> (Arc<Pipeline>, Arc<ViewBinding>) {
         let made = self.pipeline.get_or_insert_with(|| {
             let render = &gpu.render;
-            let pipeline = Pipeline::new(&render.device, render.target_format, gpu.samples);
+            let pipeline =
+                Pipeline::new(&render.device, render.target_format, gpu.samples, gpu.depth);
             let binding = pipeline.view_binding(&render.device);
             (Arc::new(pipeline), Arc::new(binding))
         });

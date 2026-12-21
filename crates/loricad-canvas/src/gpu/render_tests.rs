@@ -1,13 +1,17 @@
 //! The shader run for real, offscreen, where the machine has graphics (CI's
 //! Linux containers have software Vulkan or OpenGL, Windows has WARP): lines
 //! land where the camera puts them, turn with the view, and the tiniest
-//! objects are left out, and a linetype cuts a line into its dashes. Without
-//! an adapter a test says so and passes.
+//! objects are left out, a linetype cuts a line into its dashes, and fills
+//! hide what is drawn before them. Without an adapter a test says so and
+//! passes.
+
+use std::sync::Arc;
 
 use egui_wgpu::wgpu;
 
 use super::*;
 use crate::gpu::dashes::DashSeg;
+use crate::gpu::fills::FillVertex;
 use crate::gpu::scene::Seg;
 
 const SIDE: u32 = 64;
@@ -41,6 +45,7 @@ fn seg(a: [f32; 2], b: [f32; 2], size: f32, pick: f32) -> Seg {
         weight: 1.5,
         size,
         pick,
+        order: 0,
     }
 }
 
@@ -64,29 +69,25 @@ fn draw(segs: &[Seg], uniform: ViewUniform) -> Option<Vec<u8>> {
     render(Input::Plain(segs), uniform)
 }
 
-/// What is drawn: plain segments, or dashed ones with a table of patterns.
+/// What is drawn: plain segments, or dashed ones with a table of patterns,
+/// or fills and plain segments.
 enum Input<'a> {
     Plain(&'a [Seg]),
     Dashed(&'a [DashSeg], &'a [[f32; 4]]),
+    Filled(&'a [FillVertex], &'a [Seg]),
 }
 
-fn render(input: Input<'_>, uniform: ViewUniform) -> Option<Vec<u8>> {
-    let Some((device, queue)) = device() else {
-        eprintln!("no graphics adapter here: the GPU drawing is not tried");
-        return None;
-    };
-    let format = wgpu::TextureFormat::Rgba8Unorm;
-    let pipeline = Pipeline::new(&device, format, 1);
-    let binding = pipeline.view_binding(&device);
-    queue.write_buffer(&binding.buffer, 0, bytemuck::bytes_of(&uniform));
-    let (segments, count, patterns) = match input {
-        Input::Plain(segs) => (upload(&device, segs)?, segs.len(), None),
-        Input::Dashed(segs, rows) => {
-            let patterns = pipeline.patterns(&device, rows);
-            (upload(&device, segs)?, segs.len(), Some(patterns))
-        }
-    };
-    let target = device.create_texture(&wgpu::TextureDescriptor {
+/// All of a buffer as one run.
+fn whole<S: bytemuck::Pod>(device: &wgpu::Device, items: &[S]) -> Runs {
+    let count = items.len() as u32;
+    let buffer = upload(device, items).map(Arc::new);
+    buffer.map_or_else(Vec::new, |b| vec![(b, std::iter::once(0..count).collect())])
+}
+
+const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+
+fn texture(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d {
             width: SIDE,
@@ -99,7 +100,43 @@ fn render(input: Input<'_>, uniform: ViewUniform) -> Option<Vec<u8>> {
         format,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
-    });
+    })
+}
+
+/// Drawn through `Draw` as the view draws, into a target with a depth
+/// buffer cleared to the far end, as egui's pass has it.
+fn render(input: Input<'_>, uniform: ViewUniform) -> Option<Vec<u8>> {
+    let Some((device, queue)) = device() else {
+        eprintln!("no graphics adapter here: the GPU drawing is not tried");
+        return None;
+    };
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let pipeline = Arc::new(Pipeline::new(&device, format, 1, Some(DEPTH)));
+    let binding = Arc::new(pipeline.view_binding(&device));
+    queue.write_buffer(&binding.buffer, 0, bytemuck::bytes_of(&uniform));
+    let (fills, parts, dashed) = match input {
+        Input::Plain(segs) => (Vec::new(), whole(&device, segs), None),
+        Input::Dashed(segs, rows) => {
+            let patterns = Arc::new(pipeline.patterns(&device, rows));
+            (
+                Vec::new(),
+                Vec::new(),
+                Some((whole(&device, segs), patterns)),
+            )
+        }
+        Input::Filled(verts, segs) => (whole(&device, verts), whole(&device, segs), None),
+    };
+    let draw = Draw {
+        pipeline,
+        binding,
+        fills,
+        parts,
+        dashed,
+        view: uniform,
+    };
+    let target = texture(&device, format);
+    let depth = texture(&device, DEPTH);
+    let depth_view = depth.create_view(&Default::default());
     let read = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: u64::from(SIDE * SIDE * 4),
@@ -119,18 +156,17 @@ fn render(input: Input<'_>, uniform: ViewUniform) -> Option<Vec<u8>> {
                     store: wgpu::StoreOp::Store,
                 },
             })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Discard,
+                }),
+                stencil_ops: None,
+            }),
             ..Default::default()
         });
-        match &patterns {
-            None => pass.set_pipeline(&pipeline.pipeline),
-            Some(patterns) => {
-                pass.set_pipeline(&pipeline.dashed);
-                pass.set_bind_group(1, patterns, &[]);
-            }
-        }
-        pass.set_bind_group(0, &binding.group, &[]);
-        pass.set_vertex_buffer(0, segments.slice(..));
-        pass.draw(0..4, 0..count as u32);
+        draw.record(&mut pass);
     }
     encoder.copy_texture_to_buffer(
         target.as_image_copy(),
@@ -260,4 +296,70 @@ fn a_repeat_under_six_points_is_drawn_solid() {
         let lit = middle(&red, x, false);
         assert!(lit > 170, "solid at {x}: {lit}");
     }
+}
+
+/// A square fill from -`half` to `half` about the origin, of `rgba`, at
+/// `order` in the drawing order.
+fn square(half: f32, rgba: [u8; 4], order: u32) -> Vec<FillVertex> {
+    let corner = |x: f32, y: f32| FillVertex {
+        hi: [x, y],
+        lo: [0.0; 2],
+        rgba,
+        size: 2.0 * half,
+        pick: 0.0,
+        order,
+        pad: 0,
+    };
+    let (a, b) = (-half, half);
+    [(a, a), (b, a), (b, b), (a, a), (b, b), (a, b)]
+        .into_iter()
+        .map(|(x, y)| corner(x, y))
+        .collect()
+}
+
+/// A red line along the X axis and a green square over the middle, each at
+/// its place in the drawing order (`orders` of them).
+fn line_and_square(line: u32, fill: u32) -> Option<Vec<u8>> {
+    let mut red = seg([-100.0, 0.0], [100.0, 0.0], 200.0, 0.0);
+    red.order = line;
+    let green = square(40.0, [0, 255, 0, 255], fill);
+    let uniform = ViewUniform {
+        orders: 2,
+        ..view(0.0)
+    };
+    render(Input::Filled(&green, &[red]), uniform)
+}
+
+#[test]
+fn a_later_fill_hides_a_line_drawn_before_it() {
+    let Some(red) = line_and_square(0, 1) else {
+        return;
+    };
+    assert_eq!(middle(&red, 32, false), 0, "hidden under the square");
+    assert!(middle(&red, 12, false) > 170, "shown beside it");
+}
+
+#[test]
+fn a_later_line_shows_over_a_fill_drawn_before_it() {
+    let Some(red) = line_and_square(1, 0) else {
+        return;
+    };
+    assert!(middle(&red, 32, false) > 170, "over the square");
+}
+
+#[test]
+fn the_background_colour_is_the_marker_for_masks() {
+    let mask = square(40.0, super::super::fills::BACKGROUND, 1);
+    let mut line = seg([-100.0, 0.0], [100.0, 0.0], 200.0, 0.0);
+    line.order = 0;
+    let uniform = ViewUniform {
+        orders: 2,
+        background: [0.0, 0.0, 1.0, 1.0],
+        ..view(0.0)
+    };
+    let Some(red) = render(Input::Filled(&mask, &[line]), uniform) else {
+        return;
+    };
+    assert_eq!(middle(&red, 32, false), 0, "the mask hides the line");
+    assert!(middle(&red, 12, false) > 170, "beside it the line shows");
 }
