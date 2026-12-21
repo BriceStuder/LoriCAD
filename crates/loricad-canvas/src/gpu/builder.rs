@@ -49,6 +49,9 @@ pub struct Builder<'a> {
     /// Whether curves are kept apart and listed in `curves`, and new
     /// patterns are added (a scene, not a finer flattening of one).
     whole: bool,
+    /// Whether fills are drawn (the window has a depth buffer to keep them
+    /// in drawing order); otherwise they are painted live, over the lines.
+    pub filled: bool,
     pub plain: Sorted<Seg>,
     pub dashed: Sorted<DashSeg>,
     pub fills: Vec<FillVertex>,
@@ -71,6 +74,7 @@ impl<'a> Builder<'a> {
             tolerance,
             origin,
             whole,
+            filled: true,
             plain: Sorted::default(),
             dashed: Sorted::default(),
             fills: Vec::new(),
@@ -129,6 +133,7 @@ impl<'a> Builder<'a> {
     /// (a text's mask is drawn here even so).
     fn draw(&mut self, object: &Object, of: Of) -> bool {
         match &object.entity {
+            Entity::Hatch(_) if !self.filled => false,
             Entity::Hatch(hatch) => {
                 let Some(triangles) = fills::hatch_triangles(hatch, self.tolerance) else {
                     return false;
@@ -139,7 +144,9 @@ impl<'a> Builder<'a> {
                 true
             }
             Entity::MText(_) => {
-                self.mask(object, of);
+                if self.filled {
+                    self.mask(object, of);
+                }
                 false
             }
             _ => self.geometry(object, of),
@@ -186,7 +193,9 @@ impl<'a> Builder<'a> {
                 | Entity::Ellipse(_)
                 | Entity::Spline(_)
         );
-        if !drawn {
+        let wide =
+            matches!(&object.entity, Entity::Polyline { widths, .. } if width::has_widths(widths));
+        if !drawn || (wide && !self.filled) {
             return false;
         }
         let linetype = self.document.linetype_of(object);

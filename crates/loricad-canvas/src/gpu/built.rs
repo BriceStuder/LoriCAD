@@ -69,10 +69,11 @@ impl Built {
             Some(shared) if document.objects().len() > BUILD_HERE_UP_TO => {
                 let (tx, rx) = channel();
                 let (frozen, ctx) = (key.1.clone(), ctx.clone());
+                let filled = gpu.depth.is_some();
                 let spawned = std::thread::Builder::new()
                     .name("loricad-gpu-scene".into())
                     .spawn(move || {
-                        let _ = tx.send(scene::build(&shared, &frozen));
+                        let _ = tx.send(scene::build_filled(&shared, &frozen, filled));
                         ctx.request_repaint();
                     });
                 if spawned.is_ok() {
@@ -80,7 +81,7 @@ impl Built {
                 }
             }
             _ => {
-                let scene = scene::build(document, &key.1);
+                let scene = scene::build_filled(document, &key.1, gpu.depth.is_some());
                 self.show(gpu, key, scene);
             }
         }

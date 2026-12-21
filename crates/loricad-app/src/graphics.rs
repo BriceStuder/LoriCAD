@@ -9,14 +9,11 @@ use loricad_canvas::Gpu;
 
 static GPU: OnceLock<Gpu> = OnceLock::new();
 
-/// Bits of the window's depth buffer, where the GPU renderer keeps the
-/// drawing order of fills.
-pub const DEPTH_BITS: u8 = 32;
-
-/// Keep the window's graphics, with the samples per pixel it was opened with.
-pub fn keep(render: Option<RenderState>, samples: u16) {
+/// Keep the window's graphics, with the samples per pixel and the bits of
+/// depth buffer it was opened with.
+pub fn keep(render: Option<RenderState>, samples: u16, depth: u8) {
     if let Some(render) = render {
-        let depth = eframe::egui_wgpu::depth_format_from_bits(DEPTH_BITS, 0);
+        let depth = eframe::egui_wgpu::depth_format_from_bits(depth, 0);
         let _ = GPU.set(Gpu::new(render, u32::from(samples), depth));
     }
 }

@@ -107,8 +107,15 @@ pub const FOREGROUND: [u8; 4] = [0; 4];
 const TOLERANCE_OF_SIZE: f64 = 1.0 / 64_000.0;
 
 /// The model space of `document` as the GPU draws it, leaving out the
-/// layers in `frozen`.
+/// layers in `frozen` (tests: the window here has a depth buffer).
+#[cfg(test)]
 pub fn build(document: &Document, frozen: &[LayerId]) -> Scene {
+    build_filled(document, frozen, true)
+}
+
+/// As `build`, with the fills left to be painted live unless `filled` (no
+/// depth buffer to keep them in drawing order).
+pub fn build_filled(document: &Document, frozen: &[LayerId], filled: bool) -> Scene {
     let Some(bounds) = document.bounds() else {
         return Scene::default();
     };
@@ -119,6 +126,7 @@ pub fn build(document: &Document, frozen: &[LayerId]) -> Scene {
     );
     let tolerance = (size * TOLERANCE_OF_SIZE).max(1e-9);
     let mut b = Builder::new(document, (origin, tolerance), Patterns::default(), true);
+    b.filled = filled;
     for object in document.visible_in_rect(None, frozen, bounds) {
         b.object(object, frozen);
     }

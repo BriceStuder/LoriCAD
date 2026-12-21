@@ -297,9 +297,9 @@ fn app_icon() -> Option<egui::IconData> {
 }
 
 /// Builds the application once the window and its renderer exist.
-fn app_creator(samples: u16) -> eframe::AppCreator<'static> {
+fn app_creator(samples: u16, depth: u8) -> eframe::AppCreator<'static> {
     Box::new(move |cc| {
-        graphics::keep(cc.wgpu_render_state.clone(), samples);
+        graphics::keep(cc.wgpu_render_state.clone(), samples, depth);
         let mut settings = settings::Settings::load(cc.storage);
         // On a Wayland desktop the setting is the XWayland choice, which is
         // kept outside the storage (`session.rs`).
@@ -369,12 +369,16 @@ fn main() -> eframe::Result {
             persist_window: false,
             renderer: eframe::Renderer::Wgpu,
             multisampling: attempt.multisampling,
-            depth_buffer: graphics::DEPTH_BITS,
+            depth_buffer: renderer::depth_bits(attempt),
             wgpu_options: renderer::wgpu_options(attempt),
             event_loop_builder: on_x11(x11),
             ..Default::default()
         };
-        result = eframe::run_native(profile::name(), options, app_creator(attempt.multisampling));
+        result = eframe::run_native(
+            profile::name(),
+            options,
+            app_creator(attempt.multisampling, renderer::depth_bits(attempt)),
+        );
         if !result.as_ref().is_err_and(renderer::is_refused) {
             break;
         }

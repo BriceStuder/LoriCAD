@@ -135,3 +135,32 @@ fn each_object_takes_its_place_in_the_drawing_order() {
     assert_eq!(scene.plain.segs[0].order, 1, "the line now over the hatch");
     assert!(scene.fills.verts.iter().all(|v| v.order == 0));
 }
+
+#[test]
+fn without_a_depth_buffer_the_fills_are_painted_live() {
+    let wide = Entity::Polyline {
+        points: vec![p(0.0, 20.0), p(10.0, 20.0)],
+        closed: false,
+        bulges: Vec::new(),
+        widths: vec![(2.0, 2.0), (2.0, 2.0)],
+    };
+    let mut text = MText::new(p(0.0, 30.0), 2.5, "Mask", TextStyleId::STANDARD);
+    text.background = Some(MTextBackground {
+        fill: BackgroundFill::Window,
+        scale: 1.5,
+    });
+    let doc = Document::from_entities([
+        square_hatch(HatchFill::Solid),
+        wide,
+        Entity::MText(Box::new(text)),
+        line(p(0.0, 40.0), p(10.0, 40.0)),
+    ]);
+    let scene = scene::build_filled(&doc, &[], false);
+    assert!(scene.fills.verts.is_empty());
+    assert_eq!(
+        scene.live.len(),
+        3,
+        "the hatch, the wide polyline and the text"
+    );
+    assert_eq!(scene.plain.segs.len(), 1, "only the plain line");
+}

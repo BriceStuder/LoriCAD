@@ -128,7 +128,7 @@ impl View {
             painter.add(egui_wgpu::Callback::new_paint_callback(rect, draw));
         }
         let none = BTreeSet::new();
-        self.gpu.masks.set(true);
+        self.gpu.masks.set(gpu.depth.is_some());
         for live in shown
             .scene
             .live
