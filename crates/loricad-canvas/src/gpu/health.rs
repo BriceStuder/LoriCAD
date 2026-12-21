@@ -50,7 +50,11 @@ impl Health {
     /// The device is gone.
     pub(crate) fn lose(&self, message: String) {
         self.lost.store(true, Ordering::Relaxed);
-        self.fail(format!("the graphics device was lost: {message}"));
+        let said = match message.trim() {
+            "" => "the graphics device was lost".to_owned(),
+            why => format!("the graphics device was lost: {why}"),
+        };
+        self.fail(said);
     }
 
     /// Whether the device has reported an error (or was lost).

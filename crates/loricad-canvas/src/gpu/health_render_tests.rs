@@ -43,7 +43,11 @@ fn a_loss_is_also_a_failure() {
     health.fail("first".into());
     health.lose("driver reset".into());
     assert!(health.lost() && health.failed());
-    assert_eq!(health.take_error().as_deref(), Some("first"), "the first is kept");
+    assert_eq!(
+        health.take_error().as_deref(),
+        Some("first"),
+        "the first is kept"
+    );
     let lost = Health::default();
     lost.lose("driver reset".into());
     let said = lost.take_error().unwrap_or_default();

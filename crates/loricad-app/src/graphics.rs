@@ -23,7 +23,8 @@ pub fn gpu() -> Option<Gpu> {
     GPU.get().cloned()
 }
 
-/// What has gone wrong with them (`graphics_failure.rs`).
+/// What has gone wrong with them (`graphics_failure.rs`), the device
+/// looked at first so a loss is known before the frame is painted.
 pub fn health() -> Option<&'static Health> {
-    GPU.get().map(Gpu::health)
+    GPU.get().map(Gpu::check)
 }

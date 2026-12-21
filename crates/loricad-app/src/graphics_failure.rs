@@ -112,21 +112,21 @@ pub fn lost_message(kept: &Kept) -> String {
     shown.join("\n\n")
 }
 
-/// Ask whether to restart; true to start LoriCAD again.
+/// Ask whether to restart; true to start LoriCAD again. Yes and No, since
+/// buttons of its own naming are not shown on every system.
 pub fn ask_restart(message: &str) -> bool {
-    let restart = crate::message_language::shown(&Wording::new(key!("Restart LoriCAD"), &[]));
-    let close = crate::message_language::shown(&Wording::new(key!("Close"), &[]));
+    let question = Wording::new(key!("Start LoriCAD again now?"), &[]);
+    let text = format!("{message}\n\n{}", crate::message_language::shown(&question));
     let answer = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
         .set_title("LoriCAD")
-        .set_description(message)
-        .set_buttons(rfd::MessageButtons::OkCancelCustom(restart.clone(), close))
+        .set_description(text)
+        .set_buttons(rfd::MessageButtons::YesNo)
         .show();
-    match answer {
-        rfd::MessageDialogResult::Custom(chosen) => chosen == restart,
-        rfd::MessageDialogResult::Ok | rfd::MessageDialogResult::Yes => true,
-        _ => false,
-    }
+    matches!(
+        answer,
+        rfd::MessageDialogResult::Yes | rfd::MessageDialogResult::Ok
+    )
 }
 
 /// Start LoriCAD again, in the same profile, with no drawing named: the

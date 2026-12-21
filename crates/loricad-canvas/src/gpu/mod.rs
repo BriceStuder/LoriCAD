@@ -87,6 +87,16 @@ impl Gpu {
         &self.health
     }
 
+    /// Look at the device without waiting, then what has gone wrong with
+    /// it: wgpu tells of a loss only when the device is polled, and egui
+    /// polls it while painting, after the frame's logic, where painting on a
+    /// lost device panics. Called at the start of a frame, it lets the app
+    /// act on a loss before that.
+    pub fn check(&self) -> &Health {
+        let _ = self.render.device.poll(wgpu::PollType::Poll);
+        &self.health
+    }
+
     /// Whether the graphics are imitated on the CPU (Microsoft Basic Render
     /// Driver, llvmpipe), where the tiles are the faster.
     pub fn is_software(&self) -> bool {
