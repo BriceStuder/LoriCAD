@@ -165,7 +165,7 @@ fn without_a_depth_buffer_the_fills_are_painted_live() {
         Entity::MText(Box::new(text)),
         line(p(0.0, 40.0), p(10.0, 40.0)),
     ]);
-    let scene = scene::build_filled(&doc, &[], false);
+    let scene = scene::build_filled(&doc, (None, &[]), false);
     assert!(scene.fills.verts.is_empty());
     assert_eq!(
         scene.live.len(),

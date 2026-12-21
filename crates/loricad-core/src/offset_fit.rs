@@ -75,6 +75,9 @@ pub(crate) fn offset_fit(
         }
         .ok()?;
         // Between each two samples: is the curve where the true offset is?
+        // The quarter points are asked as well as the middle, since the
+        // fit can stray most away from the middle where the curve's
+        // samples are unevenly spaced; a stray halves that gap.
         let mut worse = Vec::new();
         for i in 0..us.len() {
             let next = match us.get(i + 1) {
@@ -86,9 +89,12 @@ pub(crate) fn offset_fit(
             if folds(mid) {
                 return None;
             }
-            let truth = parallel_point(at, mid, d)?;
-            if fit.distance_to(truth) > tolerance {
-                worse.push(mid);
+            for share in [0.5, 0.25, 0.75] {
+                let truth = parallel_point(at, us[i] + (next - us[i]) * share, d)?;
+                if fit.distance_to(truth) > tolerance {
+                    worse.push(mid);
+                    break;
+                }
             }
         }
         if worse.is_empty() {
@@ -328,6 +334,36 @@ mod tests {
         for i in 0..=30 {
             let q = out.point_at(a + (b - a) * f64::from(i) / 30.0);
             assert!((arc.distance_to(q) - 0.5).abs() < 1e-3, "{q:?}");
+        }
+    }
+
+    #[test]
+    fn a_spline_offset_stays_near_where_its_samples_are_uneven() {
+        // Found by the curve property tests: the fit strayed 0.012 from
+        // the true offset (twice its tolerance) a quarter of the way
+        // between two samples, where only the middle was asked.
+        let points = vec![
+            p(0.0, 0.0),
+            p(167.06178354949193, 0.0),
+            p(189.53769615332834, 0.0),
+            p(262.7456282911524, -18.42209205314414),
+            p(333.2557581164349, -62.9942686850784),
+            p(476.9565619523963, -153.8330974689502),
+        ];
+        let base = Spline::from_fit_points(points, KnotParameterization::Chord).unwrap();
+        let original = Entity::Spline(Box::new(base.clone()));
+        let d = 0.2507147601119682;
+        let Some(moved) = original.offset_spline_left(-d) else {
+            panic!("an offset")
+        };
+        let Entity::Spline(off) = &moved else {
+            unreachable!()
+        };
+        let tolerance = tolerance_for(&original, d);
+        let (a, b) = off.domain();
+        for i in 0..=2000 {
+            let q = off.point_at(a + (b - a) * f64::from(i) / 2000.0);
+            assert!((base.distance_to(q) - d).abs() < tolerance, "{q:?}");
         }
     }
 }

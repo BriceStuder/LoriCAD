@@ -1,12 +1,13 @@
-//! Painting hatches: pattern strokes, solid fills, and the boundary when a
+//! Painting hatches: pattern strokes, solid and gradient fills, and the boundary when a
 //! hatch is selected, hovered, or cannot be worked out.
 
 use egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke};
-use loricad_core::hatch::{HatchEntity, HatchFill, HatchLimits};
+use loricad_core::hatch::{HatchEntity, HatchLimits};
 use loricad_core::Point;
 
 use super::{View, HIGHLIGHT_WIDTH};
 use crate::hatch_cache::{Outcome, SolidMesh};
+use crate::hatch_shade::Shaded;
 
 /// Pattern lines closer than this on screen are not drawn one by one: the
 /// area is tinted instead.
@@ -25,19 +26,6 @@ pub(super) struct Highlight {
     pub width: f32,
 }
 
-/// The colour a solid or gradient fill is drawn in: a gradient's first stop
-/// (other gradients than flat colour are not drawn yet), otherwise the
-/// object's own colour.
-fn solid_color(hatch: &HatchEntity, own: Color32) -> Color32 {
-    match &hatch.fill {
-        HatchFill::Gradient(g) => g
-            .colors
-            .first()
-            .map_or(own, |(_, [r, gr, b])| Color32::from_rgb(*r, *gr, *b)),
-        _ => own,
-    }
-}
-
 impl View {
     fn fill_mesh(&self, painter: &Painter, rect: Rect, mesh: &SolidMesh, tint: Color32) {
         let mut out = Mesh::default();
@@ -49,6 +37,20 @@ impl View {
             out.colored_vertex(self.camera.world_to_screen(p, rect), tint);
         }
         out.indices.clone_from(&mesh.indices);
+        if !out.is_empty() {
+            painter.add(Shape::mesh(out));
+        }
+    }
+
+    fn fill_shaded(&self, painter: &Painter, rect: Rect, shaded: &Shaded) {
+        let mut out = Mesh::default();
+        for (triangle, colors) in shaded.triangles.iter().zip(&shaded.colors) {
+            for (p, [r, g, b]) in triangle.iter().zip(colors) {
+                let at = self.camera.world_to_screen(*p, rect);
+                out.colored_vertex(at, Color32::from_rgb(*r, *g, *b));
+            }
+        }
+        out.indices = (0..out.vertices.len() as u32).collect();
         if !out.is_empty() {
             painter.add(Shape::mesh(out));
         }
@@ -88,9 +90,11 @@ impl View {
             Outcome::Worked(w) => {
                 let tint = highlight.map_or(color, |h| h.edge);
                 let dense = w.spacing.is_some_and(|s| s * self.camera.zoom < DENSE_PX);
-                if hatch.is_solid() {
+                if let Some(shaded) = w.shaded() {
+                    self.fill_shaded(painter, rect, shaded);
+                } else if hatch.is_solid() {
                     if let Some(mesh) = w.mesh() {
-                        self.fill_mesh(painter, rect, mesh, solid_color(hatch, color));
+                        self.fill_mesh(painter, rect, mesh, color);
                     }
                 } else if dense {
                     if let Some(mesh) = w.mesh() {

@@ -20,6 +20,8 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("SPL", "SPLINE", "draw.spline"),
     ("H", "HATCH", "draw.hatch"),
     ("BH", "HATCH", "draw.hatch"),
+    ("GD", "GRADIENT", "draw.gradient"),
+    ("GRADIENT", "GRADIENT", "draw.gradient"),
     ("HE", "HATCHEDIT", "modify.hatchedit"),
     ("HATCHEDIT", "HATCHEDIT", "modify.hatchedit"),
     ("MT", "MTEXT", "annotate.mtext"),

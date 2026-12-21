@@ -1,0 +1,19 @@
+{
+  "rustc": "1.100.1",
+  "counts": {
+    "frame/plain-10k": 197005500,
+    "frame/dashed-10k": 640343433,
+    "frame/dimensions-2k": 531112561,
+    "frame/inserts-2k": 402808714,
+    "frame/hatches-300": 12856997,
+    "frame/hatches-first-300": 139120389,
+    "index/queries-50k": 45319584,
+    "edit/move-all-10k": 153852983,
+    "edit/erase-all-10k": 51106679,
+    "dxf/write-inserts-2k": 214174521,
+    "dxf/read-10k": 266182513,
+    "lcad/write-10k": 91164208,
+    "lcad/read-10k": 189830133,
+    "preview/plain-2k": 23470249
+  }
+}

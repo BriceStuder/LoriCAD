@@ -46,7 +46,8 @@ pub fn show(
     let memory = state.defaults().hatch.get();
     match slot {
         PATTERN_GALLERY => {
-            crate::hatch_gallery::show(ui, theme, id, &memory.fill, &state.defaults().library)
+            let library = &state.defaults().library;
+            crate::hatch_gallery::show(ui, theme, id, &memory, library)
         }
         HATCH_PROPERTIES => properties(ui, theme, id, &memory, &state.reading()),
         HATCH_OPTIONS => options(ui, theme, id, &memory),
@@ -169,6 +170,9 @@ fn properties(
             label(ui, theme, 0, &t!("Solid fill"));
             return None;
         }
+        FillChoice::Gradient(_) => {
+            edit = crate::hatch_tab_gradient::properties(ui, theme, id, &memory.gradient);
+        }
         FillChoice::Named(_) => {
             label(ui, theme, 0, &t!("Scale"));
             if let Some(v) = length(ui, 0, "scale", memory.scale) {
@@ -187,26 +191,24 @@ fn properties(
             }
         }
     }
+    // A gradient's angle is its own, kept apart from the patterns'.
+    let angle = match memory.fill {
+        FillChoice::Gradient(_) => memory.gradient.angle,
+        _ => memory.angle,
+    };
     label(ui, theme, 1, &t!("Angle"));
     let step = reading.turn("1").unwrap_or(1f64.to_radians());
     let show = |a: f64| reading.show_turn(a);
     let read = |text: &str| reading.turn(text);
-    if let Some(a) = number(
-        ui,
-        field(1),
-        id.with("angle"),
-        memory.angle,
-        step,
-        &show,
-        &read,
-    ) {
+    if let Some(a) = number(ui, field(1), id.with("angle"), angle, step, &show, &read) {
         edit = Some(HatchTabEdit::Angle(a));
     }
+    let memory_angle = angle;
     for (i, degrees) in TURNS.into_iter().enumerate() {
         let left = LABEL_W + FIELD_W + 4.0 + i as f32 * (TURN_W + 2.0);
         let rect = row_rect(ui.max_rect(), 1, left, TURN_W);
         let angle = degrees.to_radians();
-        let on = (memory.angle - angle).abs() < 1e-9;
+        let on = (memory_angle - angle).abs() < 1e-9;
         if turn_button(
             ui,
             theme,

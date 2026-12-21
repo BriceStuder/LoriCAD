@@ -1,12 +1,13 @@
-//! The model tab drawn by the GPU (see `gpu/`): the scene's lines, fills and
-//! text through a paint callback at this frame's camera, with the selection
-//! marked for the shaders to highlight (`gpu/marks.rs`); what the GPU does not
-//! draw or highlight yet, and the object under the pointer, painted live over
-//! them, as the tiles have them. Until the first scene is built the tiles
-//! draw.
+//! The drawing drawn by the GPU (see `gpu/`), in the model tab and in each
+//! viewport and sheet of a layout: the scene's lines, fills and text through
+//! a paint callback at this frame's camera, clipped as the painter is, with
+//! the selection marked for the shaders to highlight (`gpu/marks.rs`); what
+//! the GPU does not draw or highlight yet, and the object under the pointer,
+//! painted live over them, as the tiles have them. Until a place's first
+//! scene is built the tiles draw it.
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use egui::Painter;
 use loricad_core::Bounds;
@@ -17,8 +18,12 @@ use std::sync::Arc;
 
 use egui_wgpu::wgpu;
 
-use crate::gpu::{scene, Built, Draw, Gpu, Renderer, Runs, ViewUniform};
+use crate::gpu::{scene, Built, Draw, Gpu, Pipeline, Renderer, Runs, Site, Source, ViewUniform};
 use crate::layer_cache::{selection_hash, Slot};
+
+/// A scene or a place not drawn for this many passes is let go, as the
+/// tiles' stores are.
+const IDLE_PASSES: u64 = 600;
 
 /// The widest a line is drawn on either side, in points, so a chunk just off
 /// the screen whose lines reach onto it is still drawn.
@@ -32,7 +37,11 @@ const PLAIN_POINTS: f32 = 1.5;
 pub(super) struct GpuView {
     gpu: Option<Gpu>,
     renderer: Renderer,
-    built: RefCell<Built>,
+    pipeline: RefCell<Option<Arc<Pipeline>>>,
+    /// The scenes, one for each space and set of frozen layers drawn.
+    scenes: RefCell<HashMap<Source, Built>>,
+    /// What each place drawn keeps of its own.
+    sites: RefCell<HashMap<Slot, Site>>,
     /// Set while the objects the GPU does not draw are painted: the masks
     /// behind their text are drawn by the GPU at the text's place in the
     /// drawing order, so they are not painted again.
@@ -44,7 +53,8 @@ impl View {
     /// and the user's choice of renderer.
     pub fn set_gpu(&mut self, gpu: Option<Gpu>, renderer: Renderer) {
         if !renderer.uses_gpu(gpu.as_ref()) {
-            self.gpu.built.get_mut().clear();
+            self.gpu.scenes.get_mut().clear();
+            self.gpu.sites.get_mut().clear();
         }
         self.gpu.gpu = gpu;
         self.gpu.renderer = renderer;
@@ -54,7 +64,38 @@ impl View {
     /// A zoom then shows at once and nothing waits for tiles.
     pub(super) fn gpu_draws(&self) -> bool {
         let chosen = self.gpu.renderer.uses_gpu(self.gpu.gpu.as_ref());
-        chosen && self.space == Space::Model && self.gpu.built.borrow().shown().is_some()
+        chosen && self.space == Space::Model && self.gpu.sites.borrow().contains_key(&Slot::Model)
+    }
+
+    /// The pipelines, made the first time.
+    fn gpu_pipeline(&self, gpu: &Gpu) -> Arc<Pipeline> {
+        let mut kept = self.gpu.pipeline.borrow_mut();
+        let made = kept.get_or_insert_with(|| {
+            let render = &gpu.render;
+            let pipeline =
+                Pipeline::new(&render.device, render.target_format, gpu.samples, gpu.depth);
+            Arc::new(pipeline)
+        });
+        Arc::clone(made)
+    }
+
+    /// The scene of `source` as far as it is built, kept up with the
+    /// drawing; scenes no longer drawn are let go.
+    fn gpu_scene(
+        &self,
+        (gpu, pipeline): (&Gpu, &Pipeline),
+        ctx: &egui::Context,
+        (token, source): ((u64, u64), Source),
+        document: &Document,
+    ) -> Option<Arc<crate::gpu::Shown>> {
+        let pass = ctx.cumulative_pass_nr();
+        let mut scenes = self.gpu.scenes.borrow_mut();
+        scenes.retain(|_, b| pass.saturating_sub(b.used) < IDLE_PASSES);
+        let built = scenes.entry(source.clone()).or_default();
+        built.used = pass;
+        let from = (document, self.shared_document.upgrade());
+        built.update((gpu, pipeline), ctx, (token, source), from);
+        built.shown().cloned()
     }
 
     /// Whether the mask behind a paragraph of text is drawn by the GPU, and
@@ -63,13 +104,14 @@ impl View {
         self.gpu.masks.get()
     }
 
-    /// The model space's lines drawn by the GPU, with the highlights; false,
-    /// drawing nothing, when the tiles should draw them (not chosen, or no
-    /// scene built yet).
-    pub(super) fn paint_model_gpu(
+    /// The lines of `space` drawn by the GPU in `slot` through the camera,
+    /// with the highlights; false, drawing nothing, when the tiles should
+    /// draw them (not chosen, or no scene built yet).
+    pub(super) fn paint_space_gpu(
         &self,
+        slot: Slot,
         (painter, rect, style, document): (&Painter, Rect, &CanvasStyle, &Document),
-        frozen: &[LayerId],
+        (space, frozen): (Option<LayoutId>, &[LayerId]),
         selection: &BTreeSet<EntityId>,
         hover: Option<EntityId>,
     ) -> bool {
@@ -78,26 +120,36 @@ impl View {
             return false;
         };
         if !self.gpu.renderer.uses_gpu(Some(gpu)) {
+            // Fallen back to the tiles after an error: let the scenes go.
+            self.gpu.scenes.borrow_mut().clear();
+            self.gpu.sites.borrow_mut().clear();
             return false;
         }
-        let mut built = self.gpu.built.borrow_mut();
-        let key = (token, frozen.to_vec());
-        let shared = self.shared_document.upgrade();
-        built.update(gpu, painter.ctx(), key, document, shared);
-        if built.shown().is_none() {
+        let ctx = painter.ctx();
+        let pipeline = self.gpu_pipeline(gpu);
+        let source = (token, (space, frozen.to_vec()));
+        let Some(shown) = self.gpu_scene((gpu, &pipeline), ctx, source, document) else {
             return false;
-        }
-        self.tile_stores.borrow_mut().forget_slot(Slot::Model);
-        let pipeline = built.pipeline(gpu);
-        if let Some(shown) = built.shown_mut() {
-            shown.mark(gpu, (selection_hash(selection), selection));
-        }
+        };
+        self.tile_stores.borrow_mut().forget_slot(slot);
         let reach = REACH_POINTS / self.camera.zoom;
         let visible = grown(self.camera.visible_world(rect), reach);
-        let source = (document, self.shared_document.upgrade());
-        let finer = built.finer(gpu, painter.ctx(), source, self.camera.zoom, &visible);
-        let Some(shown) = built.shown() else {
-            return false;
+        let (finer, binding, highlight, live_selected) = {
+            let pass = ctx.cumulative_pass_nr();
+            let mut sites = self.gpu.sites.borrow_mut();
+            sites.retain(|_, s| pass.saturating_sub(s.used) < IDLE_PASSES);
+            let site = sites
+                .entry(slot)
+                .or_insert_with(|| Site::new(gpu, &pipeline, &shown));
+            if !site.shows(&shown) {
+                *site = Site::new(gpu, &pipeline, &shown);
+            }
+            site.used = pass;
+            site.mark(gpu, (selection_hash(selection), selection));
+            let from = (document, self.shared_document.upgrade());
+            let finer = site.finer(gpu, ctx, from, self.camera.zoom, &visible);
+            let marks = site.marks();
+            (finer, site.binding(), marks.any, marks.live.clone())
         };
         let scene = &shown.scene;
         let (plain_finer, dashed_finer) = match finer {
@@ -114,7 +166,6 @@ impl View {
             }
         }
         let text = shown.text.clone();
-        let marks = shown.marks();
         if !parts.is_empty() || !dashed.is_empty() || !fills.is_empty() || text.is_some() {
             let view = self.uniform(painter, rect, style, scene.origin);
             let hidden = self.hidden.and_then(|id| scene.owners.of(id));
@@ -127,12 +178,12 @@ impl View {
             let patterns = Arc::clone(&shown.patterns);
             let draw = Draw {
                 pipeline,
-                binding: Arc::clone(&shown.binding),
+                binding,
                 fills,
                 parts,
                 dashed: (!dashed.is_empty()).then_some((dashed, patterns)),
                 text,
-                highlight: marks.any,
+                highlight,
                 view,
             };
             painter.add(egui_wgpu::Callback::new_paint_callback(rect, draw));
@@ -177,7 +228,7 @@ impl View {
         // selection the GPU does not highlight; a circle's centre is shown.
         let args = (painter, rect, style, document);
         let hover = hover.filter(|h| !selection.contains(h));
-        self.paint_highlights(args, None, frozen, &marks.live, hover, Highlights::All);
+        self.paint_highlights(args, space, frozen, &live_selected, hover, Highlights::All);
         true
     }
 

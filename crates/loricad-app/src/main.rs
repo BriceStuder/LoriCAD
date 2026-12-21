@@ -62,8 +62,8 @@ use cmd::{
     dimension_ordinate_cmd, dimension_space_cmd, divide_cmd, donut_cmd, draw, dynamic_block_cmd,
     dynamic_block_prompts, dynamic_lookup_cmd, dynamic_parameter_cmd, dynamic_visibility_cmd,
     edges, edges_options, edges_sweep, ellipse_cmd, explode, field_cmd, field_dialog_cmd,
-    field_prompt, group_cmd, hatch_areas, hatch_cmd, hatch_edit, image_clip_cmd, join,
-    layer_isolate, layer_state_cmd, layer_switch, layout_cmd, leader_cmd, lengthen,
+    field_prompt, group_cmd, hatch_areas, hatch_cmd, hatch_edit, hatch_fill_cmd, image_clip_cmd,
+    join, layer_isolate, layer_state_cmd, layer_switch, layout_cmd, leader_cmd, lengthen,
     library_add_cmd, library_insert_cmd, line_modes, match_props, measure_cmd, mleader_align_cmd,
     mleader_cmd, mleader_edit_cmd, modify, mtext, offset, overkill_cmd, overkill_line, pedit_cmd,
     pedit_curve, pedit_join, pedit_vertex, plot_line, plot_line_said, plot_line_scale, point_cmd,
@@ -115,14 +115,17 @@ mod find_replace;
 mod find_replace_edit;
 mod frame_readout;
 mod graphics;
+mod graphics_failure;
 mod grips;
 mod hatch_choices;
 mod hatch_gallery;
+mod hatch_gradient;
 mod hatch_memory;
 mod hatch_pattern_row;
 #[cfg(test)]
 mod hatch_pattern_tests;
 mod hatch_tab;
+mod hatch_tab_gradient;
 mod hatch_tab_ui;
 mod hatch_thumbs;
 mod home;

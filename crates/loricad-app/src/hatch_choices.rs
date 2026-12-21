@@ -1,19 +1,23 @@
 //! The patterns a hatch can be given, as the Hatch Creation gallery and the
 //! Properties panel offer them (issue #324): SOLID, USER and the built-in
-//! patterns, then the library's, by folder. The gallery's row shows SOLID,
-//! USER, the favourites, then the built-in patterns; its list shows them all
-//! under a heading per group.
+//! patterns, the nine gradients, then the library's patterns, by folder. The
+//! gallery's row shows SOLID, USER, the gradients (all nine while one is the
+//! fill, otherwise the kind last used), the favourites, then the built-in
+//! patterns; its list shows them all under a heading per group.
 
 use loricad_core::hatch::{builtin, PatternDef};
 use rust_i18n::t;
 
 use crate::content_library::LibraryHandle;
+use crate::hatch_gradient::KINDS;
 use crate::hatch_memory::FillChoice;
+use loricad_ui::i18n::tr;
 
 /// Where a choice comes from, for the list's headings.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Group {
     BuiltIn,
+    Gradients,
     /// The library, in this folder (`""` for My patterns).
     Mine(String),
 }
@@ -22,6 +26,7 @@ impl Group {
     pub fn heading(&self) -> String {
         match self {
             Group::BuiltIn => t!("Built-in").into_owned(),
+            Group::Gradients => t!("Gradients").into_owned(),
             Group::Mine(path) if path.is_empty() => t!("My patterns").into_owned(),
             Group::Mine(path) => format!("{} / {}", t!("My patterns"), path.replace('/', " / ")),
         }
@@ -80,6 +85,15 @@ pub fn entries(library: &LibraryHandle) -> Vec<Entry> {
             p.description.clone(),
         )
     }));
+    all.extend(
+        KINDS
+            .iter()
+            .enumerate()
+            .map(|(kind, (_, name, word))| Entry {
+                group: Group::Gradients,
+                ..Entry::new(name, FillChoice::Gradient(kind), tr(word).into_owned())
+            }),
+    );
     let _ = library.with(|lib| {
         let mut mine: Vec<Entry> = lib
             .patterns()
@@ -95,7 +109,7 @@ pub fn entries(library: &LibraryHandle) -> Vec<Entry> {
             .collect();
         mine.sort_by_cached_key(|e| match &e.group {
             Group::Mine(f) => (f.to_lowercase(), e.name.to_lowercase()),
-            Group::BuiltIn => (String::new(), String::new()),
+            _ => (String::new(), String::new()),
         });
         all.append(&mut mine);
         for (at, name) in lib.pattern_favourites().iter().enumerate() {
@@ -107,18 +121,29 @@ pub fn entries(library: &LibraryHandle) -> Vec<Entry> {
     all
 }
 
-/// The order of the gallery's row: SOLID, USER, the favourites in the order
-/// they were made so, then the other built-in patterns. Library patterns that
-/// are not favourites are only in the list.
-pub fn row_order(entries: &[Entry]) -> Vec<usize> {
+/// The order of the gallery's row: SOLID, USER, the gradients (all nine
+/// when `chosen` is one, otherwise the one of kind `kind`, the last used),
+/// the favourites in the order they were made so, then the other built-in
+/// patterns. Library patterns that are not favourites are only in the list.
+pub fn row_order(entries: &[Entry], chosen: &FillChoice, kind: usize) -> Vec<usize> {
     let mut favourites: Vec<usize> = (0..entries.len())
         .filter(|&i| entries[i].favourite.is_some())
         .collect();
     favourites.sort_by_key(|&i| entries[i].favourite);
+    let all_gradients = matches!(chosen, FillChoice::Gradient(_));
+    let gradients = (0..entries.len()).filter(|&i| match entries[i].fill {
+        FillChoice::Gradient(k) => all_gradients || k == kind,
+        _ => false,
+    });
     let plain = |i: &usize| entries[*i].favourite.is_none() && entries[*i].group == Group::BuiltIn;
     let (first, rest): (Vec<usize>, Vec<usize>) =
         (0..entries.len()).filter(plain).partition(|&i| i < 2);
-    first.into_iter().chain(favourites).chain(rest).collect()
+    first
+        .into_iter()
+        .chain(gradients)
+        .chain(favourites)
+        .chain(rest)
+        .collect()
 }
 
 /// The indexes of `entries` the row shows when it holds `room` pictures:
@@ -163,23 +188,32 @@ mod tests {
         let all = entries(&no_library());
         assert_eq!(all[0].fill, FillChoice::Solid);
         assert_eq!(all[1].fill, FillChoice::UserDefined);
-        assert_eq!(all.len(), 2 + builtin().patterns.len());
-        assert_eq!(row_order(&all), (0..all.len()).collect::<Vec<_>>());
+        assert_eq!(all.len(), 2 + builtin().patterns.len() + 9);
+        let patterns = 2 + builtin().patterns.len();
+        assert_eq!(all[patterns].fill, FillChoice::Gradient(0));
+        assert_eq!(all[patterns].group, Group::Gradients);
+        // The row: SOLID, USER, the gradient last used, then the patterns.
+        let row = row_order(&all, &FillChoice::Solid, 3);
+        assert_eq!(row[..3], [0, 1, patterns + 3]);
+        assert_eq!(row.len(), patterns + 1);
+        // With a gradient the fill, all nine come after USER.
+        let row = row_order(&all, &FillChoice::Gradient(3), 3);
+        assert_eq!(row[2..11], (patterns..patterns + 9).collect::<Vec<_>>()[..]);
     }
 
     #[test]
     fn the_chosen_pattern_is_always_in_the_row() {
         let all = entries(&no_library());
-        let order = row_order(&all);
-        let last = all.last().map(|e| e.fill.clone()).unwrap();
+        let order = row_order(&all, &FillChoice::Solid, 0);
+        let last = all[order[order.len() - 1]].fill.clone();
         let row = shown(&all, &order, &last, 3);
         assert_eq!(row.len(), 3);
         assert_eq!(names(&all, &row)[..2], ["SOLID", "USER"]);
-        assert_eq!(row[2], all.len() - 1);
+        assert_eq!(row[2], order[order.len() - 1]);
         // Already seen: the row is left as it is.
-        assert_eq!(shown(&all, &order, &FillChoice::Solid, 3), [0, 1, 2]);
+        assert_eq!(shown(&all, &order, &FillChoice::Solid, 3), order[..3]);
         // Room for all of them.
-        assert_eq!(shown(&all, &order, &last, 100).len(), all.len());
+        assert_eq!(shown(&all, &order, &last, 100).len(), order.len());
     }
 
     #[test]
@@ -215,19 +249,19 @@ mod tests {
             })
             .unwrap();
         let all = entries(&library);
-        let built = 2 + builtin().patterns.len();
+        let built = 2 + builtin().patterns.len() + 9;
         assert_eq!(names(&all, &[built, built + 1]), ["AAA", "WALL"]);
         assert_eq!(all[built].group, Group::Mine(String::new()));
         assert_eq!(all[built + 1].group, Group::Mine("Walls".into()));
         assert!(all[built + 1].def.is_some());
-        let order = row_order(&all);
+        let order = row_order(&all, &FillChoice::Solid, 0);
         assert_eq!(
-            names(&all, &order[..4]),
-            ["SOLID", "USER", "WALL", "ANSI37"]
+            names(&all, &order[..5]),
+            ["SOLID", "USER", "GR_LINEAR", "WALL", "ANSI37"]
         );
         assert_eq!(
             order.len(),
-            built + 1,
+            built + 1 - 8,
             "AAA, not a favourite, is not in the row"
         );
         assert_eq!(

@@ -1,13 +1,17 @@
 //! The Properties rows of a hatch, in AutoCAD's words. The island style,
 //! the pattern's angle, scale (or spacing and doubling, for a user-defined
-//! pattern) and origin can be typed over; the boundary is edited with grips
-//! and the fill kind is chosen by HATCH.
+//! pattern) and origin can be typed over, and so can a gradient's kind,
+//! colours, angle and centring; the boundary is edited with grips and the
+//! fill kind is chosen by HATCH.
 
-use loricad_core::hatch::{HatchEntity, HatchFill, HatchPattern, HatchStyle, PatternType};
+use loricad_core::hatch::{
+    tinted, HatchEntity, HatchFill, HatchGradient, HatchPattern, HatchStyle, PatternType,
+};
 use loricad_core::Point;
 use loricad_ui::key;
 
 use super::{row, Field, Row, Unit};
+use crate::hatch_gradient::{kind_of, packed, unpacked, KINDS};
 
 const NAMED: &[Row] = &[
     row(Field::FillKind, key!("Fill"), Unit::Fill, false),
@@ -42,12 +46,77 @@ const FILLED: &[Row] = &[
     row(Field::Area, key!("Area"), Unit::Area, false),
 ];
 
+const GRADIENT: &[Row] = &[
+    row(Field::FillKind, key!("Fill"), Unit::Fill, false),
+    row(
+        Field::GradientName,
+        key!("Gradient name"),
+        Unit::Gradient,
+        true,
+    ),
+    row(Field::Color1, key!("Color 1"), Unit::Rgb, true),
+    row(Field::Color2, key!("Color 2"), Unit::Rgb, true),
+    row(Field::Angle, key!("Gradient angle"), Unit::Angle, true),
+    row(Field::Centered, key!("Centered"), Unit::Flag, true),
+    row(Field::HatchStyle, key!("Island style"), Unit::Style, true),
+    row(Field::Loops, key!("Boundaries"), Unit::Count, false),
+    row(Field::Associative, key!("Associative"), Unit::Flag, false),
+    row(Field::Area, key!("Area"), Unit::Area, false),
+];
+
 pub(super) fn rows(h: &HatchEntity) -> &'static [Row] {
     match &h.fill {
         HatchFill::Pattern(p) if p.pattern_type == PatternType::UserDefined => USER,
         HatchFill::Pattern(_) => NAMED,
-        _ => FILLED,
+        HatchFill::Gradient(_) => GRADIENT,
+        HatchFill::Solid => FILLED,
     }
+}
+
+/// A gradient's value in the panel; `None` for a field it does not have.
+fn gradient_value(g: &HatchGradient, field: Field) -> Option<f64> {
+    let first = g.colors.first().map(|c| c.1)?;
+    let last = g.colors.last().map_or(first, |c| c.1);
+    Some(match field {
+        Field::GradientName => kind_of(g) as f64,
+        Field::Color1 => packed(first),
+        Field::Color2 => packed(last),
+        Field::Angle => g.angle.to_degrees(),
+        Field::Centered => flag(g.shift == 0.0),
+        _ => return None,
+    })
+}
+
+/// `g` with `field` set to `new`: a new second colour makes a one-colour
+/// gradient a two-colour one, and a new first colour of a one-colour
+/// gradient takes the tint with it.
+fn gradient_with(g: &HatchGradient, field: Field, new: f64) -> Option<HatchGradient> {
+    let mut out = g.clone();
+    let first = g.colors.first().map(|c| c.1)?;
+    let last = g.colors.last().map_or(first, |c| c.1);
+    match field {
+        Field::GradientName => {
+            let kind = KINDS.get(usize::try_from(new.round() as i64).ok()?)?;
+            out.name = kind.0.to_owned();
+        }
+        Field::Color1 => {
+            let rgb = unpacked(new)?;
+            let last = if g.one_color {
+                tinted(rgb, g.tint)
+            } else {
+                last
+            };
+            out.colors = vec![(0.0, rgb), (1.0, last)];
+        }
+        Field::Color2 => {
+            out.colors = vec![(0.0, first), (1.0, unpacked(new)?)];
+            out.one_color = false;
+        }
+        Field::Angle if new.is_finite() => out.angle = new.to_radians(),
+        Field::Centered => out.shift = if new != 0.0 { 0.0 } else { 1.0 },
+        _ => return None,
+    }
+    Some(out)
 }
 
 fn flag(on: bool) -> f64 {
@@ -70,6 +139,11 @@ pub(super) fn value(h: &HatchEntity, field: Field) -> f64 {
         HatchFill::Pattern(p) => Some(p),
         _ => None,
     };
+    if let HatchFill::Gradient(g) = &h.fill {
+        if let Some(v) = gradient_value(g, field) {
+            return v;
+        }
+    }
     match field {
         Field::FillKind => match h.fill {
             HatchFill::Pattern(_) => 0.0,
@@ -93,6 +167,10 @@ pub(super) fn with_value(h: &HatchEntity, field: Field, new: f64) -> Option<Hatc
     let mut out = h.clone();
     if field == Field::HatchStyle {
         out.style = HatchStyle::from_code(new.round() as i64)?;
+        return Some(out);
+    }
+    if let HatchFill::Gradient(g) = &h.fill {
+        out.fill = HatchFill::Gradient(gradient_with(g, field, new)?);
         return Some(out);
     }
     let HatchFill::Pattern(p) = &h.fill else {
@@ -223,5 +301,50 @@ mod tests {
         assert_eq!(parse(&units, Unit::Style, "ignore"), Some(2.0));
         assert_eq!(parse(&units, Unit::Style, "1"), Some(1.0));
         assert_eq!(parse(&units, Unit::Style, "diagonal"), None);
+    }
+
+    #[test]
+    fn a_gradient_shows_and_edits_its_kind_colours_angle_and_centring() {
+        let g = crate::hatch_gradient::GradientMemory::default().gradient(0.0);
+        let h = Entity::Hatch(Box::new(HatchEntity::new(
+            vec![square(0.0, 10.0)],
+            HatchFill::Gradient(g),
+        )));
+        let shown: Vec<&str> = rows(&h).iter().map(|r| r.label).collect();
+        assert_eq!(
+            shown[..6],
+            [
+                "Fill",
+                "Gradient name",
+                "Color 1",
+                "Color 2",
+                "Gradient angle",
+                "Centered"
+            ]
+        );
+        let units = Units::default();
+        let text = |e: &Entity, f: Field| format(&units, f.unit(), value(e, f));
+        assert_eq!(text(&h, Field::GradientName), "Linear");
+        assert_eq!(text(&h, Field::Color1), "Blue");
+        assert_eq!(text(&h, Field::Centered), "Yes");
+        let typed = |e: &Entity, f: Field, t: &str| {
+            with_value(e, f, parse(&units, f.unit(), t).unwrap()).unwrap()
+        };
+        let h = typed(&h, Field::GradientName, "inverted curved");
+        let h = typed(&h, Field::Color2, "10,20,30");
+        let h = typed(&h, Field::Angle, "45");
+        let h = typed(&h, Field::Centered, "no");
+        let Entity::Hatch(edited) = &h else {
+            panic!("hatch");
+        };
+        let HatchFill::Gradient(g) = &edited.fill else {
+            panic!("gradient");
+        };
+        assert_eq!(g.name, "INVCURVED");
+        assert_eq!(g.colors[1].1, [10, 20, 30]);
+        assert!((g.angle - 45f64.to_radians()).abs() < 1e-9);
+        assert_eq!(g.shift, 1.0);
+        assert!(parse(&units, Unit::Rgb, "nothing").is_none());
+        assert!(with_value(&h, Field::Scale, 2.0).is_none());
     }
 }
