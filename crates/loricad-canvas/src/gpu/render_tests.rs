@@ -75,6 +75,8 @@ enum Input<'a> {
     Plain(&'a [Seg]),
     Dashed(&'a [DashSeg], &'a [[f32; 4]]),
     Filled(&'a [FillVertex], &'a [Seg]),
+    /// The text of a scene.
+    Text(&'a crate::gpu::glyphs::Text),
 }
 
 /// All of a buffer as one run.
@@ -125,6 +127,16 @@ fn render(input: Input<'_>, uniform: ViewUniform) -> Option<Vec<u8>> {
             )
         }
         Input::Filled(verts, segs) => (whole(&device, verts), whole(&device, segs), None),
+        Input::Text(_) => (Vec::new(), Vec::new(), None),
+    };
+    let text = match input {
+        Input::Text(t) => upload(&device, &t.placements).map(|placements| TextDraw {
+            outlines: upload(&device, &t.outlines).map(Arc::new),
+            pens: upload(&device, &t.pens).map(Arc::new),
+            placements: Arc::new(placements),
+            runs: Arc::new(t.runs.clone()),
+        }),
+        _ => None,
     };
     let draw = Draw {
         pipeline,
@@ -132,6 +144,7 @@ fn render(input: Input<'_>, uniform: ViewUniform) -> Option<Vec<u8>> {
         fills,
         parts,
         dashed,
+        text,
         view: uniform,
     };
     let target = texture(&device, format);
@@ -363,3 +376,6 @@ fn the_background_colour_is_the_marker_for_masks() {
     assert_eq!(middle(&red, 32, false), 0, "the mask hides the line");
     assert!(middle(&red, 12, false) > 170, "beside it the line shows");
 }
+
+#[path = "glyph_render_tests.rs"]
+mod glyphs;

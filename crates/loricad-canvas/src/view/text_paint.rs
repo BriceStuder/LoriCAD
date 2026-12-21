@@ -45,9 +45,9 @@ const TOLERANCE_PX: f64 = 0.25;
 const CACHE_LIMIT: usize = 4096;
 
 /// A glyph's triangles, in font units.
-struct Triangles {
-    vertices: Vec<[f32; 2]>,
-    indices: Vec<u32>,
+pub(crate) struct Triangles {
+    pub vertices: Vec<[f32; 2]>,
+    pub indices: Vec<u32>,
 }
 
 /// A glyph shape's identity: face, glyph, pen weight and size bucket.
@@ -74,7 +74,7 @@ fn triangles(face: FontFace, glyph: u16, weight: u16, bucket: i32) -> Rc<Triangl
     })
 }
 
-fn tessellate(face: FontFace, glyph: u16, weight: u16, tolerance: f64) -> Triangles {
+pub(crate) fn tessellate(face: FontFace, glyph: u16, weight: u16, tolerance: f64) -> Triangles {
     let mut builder = Path::builder();
     for contour in glyph_outline(face, glyph, weight, tolerance) {
         let mut points = contour.iter().map(|&(x, y)| point(x as f32, y as f32));

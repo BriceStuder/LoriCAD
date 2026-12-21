@@ -97,15 +97,16 @@ fn a_circle_is_a_closed_ring_of_short_segments() {
 
 #[test]
 fn what_the_gpu_does_not_draw_yet_is_left_to_paint_live() {
-    let doc = Document::from_entities([line(p(0.0, 0.0), p(10.0, 0.0)), text(p(0.0, 5.0))]);
+    let point = Entity::Point { at: p(0.0, 5.0) };
+    let doc = Document::from_entities([line(p(0.0, 0.0), p(10.0, 0.0)), point]);
     let scene = scene::build(&doc, &[]);
     assert_eq!(scene.plain.segs.len(), 1, "only the plain line");
     assert!(scene.live.iter().all(|l| l.pieces.is_none()));
-    assert_eq!(scene.live.len(), 1, "the text");
+    assert_eq!(scene.live.len(), 1, "the point");
 }
 
 #[test]
-fn a_block_reference_gives_its_lines_and_leaves_its_words() {
+fn a_block_reference_gives_its_lines_and_words_and_leaves_its_points() {
     let piece = |i: u64, entity: Entity| BlockEntity {
         id: BlockObjectId(i),
         entity,
@@ -120,6 +121,7 @@ fn a_block_reference_gives_its_lines_and_leaves_its_words() {
         entities: vec![
             piece(0, line(p(0.0, 0.0), p(5.0, 0.0))),
             piece(1, text(p(0.0, 1.0))),
+            piece(2, Entity::Point { at: p(0.0, 2.0) }),
         ],
         dynamic: None,
     };
@@ -135,10 +137,11 @@ fn a_block_reference_gives_its_lines_and_leaves_its_words() {
         (a.x - 100.0).abs() < 1e-9 && (b.x - 105.0).abs() < 1e-9,
         "placed"
     );
+    assert!(!scene.text.placements.is_empty(), "the words");
     assert_eq!(scene.live.len(), 1);
     assert_eq!(
         (scene.live[0].id, scene.live[0].pieces.clone()),
-        (id, Some(vec![1]))
+        (id, Some(vec![2]))
     );
 }
 

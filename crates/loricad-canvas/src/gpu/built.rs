@@ -10,7 +10,7 @@ use egui_wgpu::wgpu;
 use loricad_core::{Bounds, Document, LayerId};
 
 use super::detail::{Detail, Finer};
-use super::lines::{self, Pipeline, ViewBinding};
+use super::lines::{self, Pipeline, TextDraw, ViewBinding};
 use super::scene::{self, Scene};
 use super::Gpu;
 
@@ -28,6 +28,8 @@ pub(crate) struct Shown {
     pub dashed: Option<Arc<wgpu::Buffer>>,
     /// Its fills, as triangles of vertices.
     pub fills: Option<Arc<wgpu::Buffer>>,
+    /// Its text, if it has any.
+    pub text: Option<TextDraw>,
     /// Its linetypes, bound for the dashed pipeline.
     pub patterns: Arc<wgpu::BindGroup>,
     /// Its curves flattened again for the zoom (`detail.rs`).
@@ -92,6 +94,13 @@ impl Built {
         let segments = lines::upload(device, &scene.plain.segs).map(Arc::new);
         let dashed = lines::upload(device, &scene.dashed.segs).map(Arc::new);
         let fills = lines::upload(device, &scene.fills.verts).map(Arc::new);
+        let glyphs = &scene.text;
+        let text = lines::upload(device, &glyphs.placements).map(|placements| TextDraw {
+            outlines: lines::upload(device, &glyphs.outlines).map(Arc::new),
+            pens: lines::upload(device, &glyphs.pens).map(Arc::new),
+            placements: Arc::new(placements),
+            runs: Arc::new(glyphs.runs.clone()),
+        });
         let (pipeline, _) = self.pipeline(gpu);
         let patterns = Arc::new(pipeline.patterns(device, &scene.patterns.rows));
         let detail = Detail::default();
@@ -102,6 +111,7 @@ impl Built {
                 segments,
                 dashed,
                 fills,
+                text,
                 patterns,
                 detail,
             },

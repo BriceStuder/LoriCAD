@@ -1,11 +1,16 @@
-//! Making a scene's segments and fills from the drawing's objects, in
+//! Making a scene's segments, fills and text from the drawing's objects, in
 //! drawing order (see `scene.rs`).
 
+use std::borrow::Cow;
+
 use loricad_core::linetype::paths::curve_outlines;
-use loricad_core::{width, Color, Document, Entity, EntityId, LayerId, Object, Point};
+use loricad_core::{
+    width, Color, Document, Entity, EntityId, LayerId, MText, Object, Point, TextStyle,
+};
 
 use super::dashes::{self, DashSeg, Patterns};
 use super::fills::{self, FillVertex};
+use super::glyphs::Glyphs;
 use super::scene::{segment, Curve, Live, Look, Seg, FOREGROUND};
 
 /// Segments of one kind as they are made: the straight ones and the curves'.
@@ -55,6 +60,7 @@ pub struct Builder<'a> {
     pub plain: Sorted<Seg>,
     pub dashed: Sorted<DashSeg>,
     pub fills: Vec<FillVertex>,
+    pub glyphs: Glyphs,
     pub patterns: Patterns,
     pub curves: Vec<Curve>,
     pub live: Vec<Live>,
@@ -78,6 +84,7 @@ impl<'a> Builder<'a> {
             plain: Sorted::default(),
             dashed: Sorted::default(),
             fills: Vec::new(),
+            glyphs: Glyphs::default(),
             patterns,
             curves: Vec::new(),
             live: Vec::new(),
@@ -143,11 +150,16 @@ impl<'a> Builder<'a> {
                 fills::add(&mut self.fills, triangles, (colour, self.origin), look);
                 true
             }
-            Entity::MText(_) => {
-                if self.filled {
-                    self.mask(object, of);
-                }
-                false
+            // Without a depth buffer a mask, and so its text, is painted live.
+            Entity::MText(_) | Entity::Text(_) if !self.filled => false,
+            Entity::MText(text) => {
+                self.mask(object, of);
+                self.text(object, text, of);
+                true
+            }
+            Entity::Text(text) => {
+                self.text(object, &text.projection(), of);
+                true
             }
             _ => self.geometry(object, of),
         }
@@ -162,21 +174,31 @@ impl<'a> Builder<'a> {
         if text.background.is_none() {
             return;
         }
-        let stock;
-        let style = match self.document.text_style(text.style) {
-            Some(s) => s,
-            None => {
-                stock = loricad_core::TextStyle::standard();
-                &stock
-            }
-        };
-        let Some((corners, fill)) = text.mask(&text.layout(style)) else {
+        let style = self.style_of(text);
+        let Some((corners, fill)) = text.mask(&text.layout(&style)) else {
             return;
         };
         let look = self.look(object, of);
         let triangles = fills::quad(corners);
         let colour = fills::mask_color(fill);
         fills::add(&mut self.fills, triangles, (colour, self.origin), look);
+    }
+
+    /// The glyphs of a text (single-line text as the paragraph it is shown
+    /// as), and its decorations as fills.
+    fn text(&mut self, object: &Object, text: &MText, of: Of) {
+        let style = self.style_of(text);
+        let look = self.look(object, of);
+        let to = (look, self.origin);
+        self.glyphs.text(&mut self.fills, (text, &style), to);
+    }
+
+    /// `text`'s style, or the standard one when the drawing has lost it.
+    fn style_of(&self, text: &MText) -> Cow<'a, TextStyle> {
+        match self.document.text_style(text.style) {
+            Some(style) => Cow::Borrowed(style),
+            None => Cow::Owned(TextStyle::standard()),
+        }
     }
 
     /// The segments of a line-like object, and the wide parts of a

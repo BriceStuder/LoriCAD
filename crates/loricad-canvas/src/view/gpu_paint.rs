@@ -1,5 +1,5 @@
-//! The model tab drawn by the GPU (see `gpu/`): the scene's lines through a
-//! paint callback at this frame's camera, what the GPU does not draw yet
+//! The model tab drawn by the GPU (see `gpu/`): the scene's lines, fills and
+//! text through a paint callback at this frame's camera, what the GPU does not draw yet
 //! painted live over them, then the highlights of the selection, as the
 //! tiles have them. Until the first scene is built the tiles draw.
 
@@ -108,7 +108,8 @@ impl View {
                 fills.push((Arc::clone(buffer), shown_runs));
             }
         }
-        if !parts.is_empty() || !dashed.is_empty() || !fills.is_empty() {
+        let text = shown.text.clone();
+        if !parts.is_empty() || !dashed.is_empty() || !fills.is_empty() || text.is_some() {
             let view = self.uniform(painter, rect, style, scene.origin);
             let view = ViewUniform {
                 linear_target: u32::from(pipeline.linear_target()),
@@ -123,6 +124,7 @@ impl View {
                 fills,
                 parts,
                 dashed: (!dashed.is_empty()).then_some((dashed, patterns)),
+                text,
                 view,
             };
             painter.add(egui_wgpu::Callback::new_paint_callback(rect, draw));

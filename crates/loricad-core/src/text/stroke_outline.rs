@@ -50,6 +50,18 @@ pub fn stroke_contours(
     out
 }
 
+/// The centre lines of `glyph`'s strokes, curves cut into straight pieces
+/// within `tolerance` font units, each with its weight (what it multiplies
+/// the pen width by). A stroke of one point is a dot. What
+/// [`stroke_contours`] outlines, for a renderer that draws the round pen
+/// itself (the GPU drawing).
+pub fn centre_lines(glyph: &StrokeGlyph, tolerance: f64) -> Vec<(f64, Vec<Pt>)> {
+    let tolerance = tolerance.max(1e-6);
+    (glyph.strokes.iter())
+        .map(|s| (s.weight, flatten(s, tolerance)))
+        .collect()
+}
+
 /// The points of a stroke with its curves cut into straight pieces.
 fn flatten(stroke: &Stroke, tolerance: f64) -> Vec<Pt> {
     let mut points = vec![stroke.start];
