@@ -159,7 +159,11 @@ fn side_of_segment(seg: Seg, p: Point) -> Option<f64> {
         None => side_of(a, b, p),
         Some(s) => {
             let away = dist(s.center, p);
-            if (away - s.radius).abs() <= EPS * (1.0 + s.radius) {
+            // On the outline within the segment's own size, not the
+            // radius's: a nearly straight arc (a bulge of a millionth, as a
+            // file's rounding leaves) has a radius in the millions, which
+            // would count a point a hundredth away as on it.
+            if (away - s.radius).abs() <= EPS * (1.0 + dist(a, b)) {
                 return None;
             }
             let inside = away < s.radius;
@@ -748,5 +752,30 @@ mod tests {
         // Away: a larger one.
         let outer = arc.offset(0.5, p(2.0, -5.0)).unwrap();
         assert!(near(outer.bounds().min, p(-0.5, -2.5)));
+    }
+
+    /// A nearly straight arc (a bulge of a millionth over 221 units, a
+    /// radius of about 25 million) offsets by a little to the side of a
+    /// point near it, and its corner with the arc after it stays where it
+    /// was: the point was once taken as on the outline, and the corner,
+    /// found as the crossing of the two circles, landed a tenth of a unit
+    /// along (found by `tests/geometry_properties.rs`).
+    #[test]
+    fn a_nearly_straight_arc_offsets_by_a_little() {
+        let shape = Entity::Polyline {
+            points: vec![
+                p(0.0, 0.0),
+                p(221.23000499389045, -0.0009623061985379541),
+                p(224.25860601165482, 3.977426296640125),
+            ],
+            closed: false,
+            bulges: vec![-2.174899825545765e-6, 0.32674152977762044, 0.0],
+            widths: Vec::new(),
+        };
+        let moved = shape.offset(0.01, p(0.01, -0.005)).expect("an offset");
+        let back = moved.offset(0.01, p(0.01, 0.0)).expect("an offset back");
+        for (q, r) in points_of(&back).iter().zip(&points_of(&shape)) {
+            assert!(dist(*q, *r) < 1e-6, "{q:?} {r:?}");
+        }
     }
 }
