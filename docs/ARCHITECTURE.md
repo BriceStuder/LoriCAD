@@ -2171,6 +2171,24 @@ golden` writes the pictures again; look at each before committing it. A new
 area gets a scene of its own, sized so its patterns show (a linetype needs
 its first dash and a whole repeat, or the line is drawn continuous).
 
+**Benchmarks in CI** (`loricad-app/examples/bench_ci`, run by
+`scripts/bench_ci.py` in the `bench` job of `ci.yml`): fixed pieces of
+work (frames of plain, dashed, dimensioned, inserted and hatched drawings,
+spatial index queries, Move and Erase on everything with their undo, DXF
+and `.lcad` read and write, a plot preview) counted in instructions under
+valgrind's callgrind, only inside `bench_ci_measured`, and compared with
+`baseline.json`. A case that takes more than 10% more fails the job; one
+that takes more than 10% fewer asks for a bless, so a later slowdown
+cannot hide in the gain; a new case passes and reports its count.
+Instructions, not times, because a shared runner's timings wander by tens
+of percent; the job uses the Rust recorded in the baseline, since a new
+compiler moves the counts. A change that is meant to cost more, or that
+changes a case, blesses the counts in the same change: on Linux
+`python3 scripts/bench_ci.py --bless`, or copy the job's `bench-counts`
+artifact over `baseline.json`. Moving to a newer Rust is the same: change
+nothing but the baseline. Wall-clock numbers, and the large real drawings,
+stay with `bench_features` and `bench_index`, run by hand.
+
 ## Where things are
 
 - Panels: `loricad-app/src/app/panels.rs`; command line UI: `app/command_line.rs` (and `app/command_line_strip.rs` for its grip when docked above or below the drawing); dock layout: `dock.rs` (panels, default layout, saving), `dock/places.rs` (where hidden panels return), `dock/targets.rs` and `dock/drag.rs` (dragging a panel: tab-bar drops are egui_dock's, body drops float, explicit targets dock);

@@ -47,6 +47,36 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
       - run: cargo test --workspace
+  # Instruction counts of fixed pieces of work (crates/loricad-app/examples/
+  # bench_ci), compared with the kept ones: fails when a case grows by more
+  # than 10%. Counts, not times, because a shared runner's timings wander;
+  # the Rust they were kept with is used, since a new compiler moves them.
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Rust the counts were kept with
+        id: rust
+        run: echo "version=$(python3 scripts/bench_ci.py --toolchain)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.version }}
+      # Over rust-toolchain.toml, for cargo and for the script's rustc.
+      - run: echo "RUSTUP_TOOLCHAIN=${{ steps.rust.outputs.version }}" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bench
+      - name: Linux system libraries and valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libgl1-mesa-dev
+      - run: cargo build --release -p loricad-app --example bench_ci
+      - run: python3 scripts/bench_ci.py --out bench-counts.json
+      # To bless from CI: download this and copy it over baseline.json.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-counts
+          path: bench-counts.json
+          if-no-files-found: ignore
   # Licence and advisory checks need only Cargo.lock, not a build, so they run
   # beside `check` instead of in front of its compile.
   licences:
