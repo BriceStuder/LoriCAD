@@ -50,6 +50,13 @@ impl Filters {
             .collect()
     }
 
+    /// Whether the dictionary `dictionary` has an entry called `name`.
+    pub(super) fn has_entry(&self, dictionary: &str, name: &str) -> bool {
+        self.dictionaries
+            .get(dictionary)
+            .is_some_and(|entries| entry(entries, name).is_some())
+    }
+
     /// How many `SPATIAL_FILTER` objects the file held.
     pub(super) fn count(&self) -> usize {
         self.spatial.len()

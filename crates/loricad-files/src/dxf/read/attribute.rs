@@ -8,8 +8,11 @@
 //! block's coordinates once the block is known. The multiline form, text
 //! that is aligned or fitted, and text out of the XY plane are skipped by
 //! name (a reference loses that value). `ACAD_FIELD` objects are not read:
-//! an attribute that has extension data may hold a data field, and then it
-//! comes in as its last text; a warning says how many.
+//! an attribute whose extension dictionary has an `ACAD_FIELD` entry holds a
+//! data field, and then it comes in as its last text; a warning says how
+//! many. AutoCAD gives every attribute an extension dictionary, often empty
+//! or holding only its annotative scales, so the dictionary alone says
+//! nothing.
 
 use loricad_core::block::attribute::tag_problem;
 use loricad_core::block::{
@@ -32,7 +35,7 @@ struct Open {
 #[derive(Default)]
 pub(super) struct Reading {
     open: Option<Open>,
-    /// Attributes with extension data, which may hold a data field.
+    /// Attributes whose extension dictionary holds a data field.
     maybe_fields: usize,
     /// Constant attributes written on an insert, which holds none.
     constants: usize,
@@ -270,10 +273,8 @@ impl Importer {
             self.blocks.attributes.constants += 1;
             return;
         }
-        if record
-            .groups
-            .iter()
-            .any(|g| g.code == 102 && g.value.starts_with("{ACAD_XDICTIONARY"))
+        if super::clips::extension_dictionary(record)
+            .is_some_and(|dictionary| self.clips.has_entry(&dictionary, "ACAD_FIELD"))
         {
             self.blocks.attributes.maybe_fields += 1;
         }
@@ -328,10 +329,20 @@ mod tests {
     type Pairs<'a> = Vec<(i32, &'a str)>;
 
     fn file(blocks: &[(i32, &str)], entities: &[(i32, &str)]) -> Vec<u8> {
+        with_objects(blocks, entities, &[])
+    }
+
+    fn with_objects(
+        blocks: &[(i32, &str)],
+        entities: &[(i32, &str)],
+        objects: &[(i32, &str)],
+    ) -> Vec<u8> {
         let mut pairs: Pairs = vec![(0, "SECTION"), (2, "BLOCKS")];
         pairs.extend_from_slice(blocks);
         pairs.extend([(0, "ENDSEC"), (0, "SECTION"), (2, "ENTITIES")]);
         pairs.extend_from_slice(entities);
+        pairs.extend([(0, "ENDSEC"), (0, "SECTION"), (2, "OBJECTS")]);
+        pairs.extend_from_slice(objects);
         pairs.extend([(0, "ENDSEC"), (0, "EOF")]);
         let mut text = String::new();
         for (code, value) in pairs {
@@ -566,5 +577,52 @@ mod tests {
             panic!("an insert")
         };
         assert_eq!(i.attributes[0].attrs, None);
+    }
+
+    /// An insert whose one attribute names the extension dictionary `D1`,
+    /// read with `objects`.
+    fn with_dictionary(objects: &[(i32, &str)]) -> Vec<String> {
+        let mut e = insert("0", true);
+        e.extend(attrib(
+            "Rev A",
+            &[(102, "{ACAD_XDICTIONARY"), (360, "d1"), (102, "}")],
+        ));
+        e.push((0, "SEQEND"));
+        let loaded = read(&with_objects(&tag_block(), &e, objects)).unwrap();
+        assert_eq!(values(&loaded.document), [["Rev A"]]);
+        loaded.warnings
+    }
+
+    fn dictionary<'a>(handle: &'a str, entries: &[(i32, &'a str)]) -> Pairs<'a> {
+        let mut out = vec![(0, "DICTIONARY"), (5, handle), (100, "AcDbDictionary")];
+        out.extend_from_slice(entries);
+        out
+    }
+
+    #[test]
+    fn an_empty_or_missing_extension_dictionary_holds_no_field() {
+        assert!(with_dictionary(&dictionary("D1", &[])).is_empty());
+        assert!(with_dictionary(&[]).is_empty());
+    }
+
+    #[test]
+    fn annotative_scales_in_the_extension_dictionary_are_no_field() {
+        let mut objects = dictionary("D1", &[(3, "AcDbContextDataManager"), (360, "D2")]);
+        objects.extend(dictionary(
+            "D2",
+            &[(3, "ACDB_ANNOTATIONSCALES"), (350, "D3")],
+        ));
+        objects.extend(dictionary("D3", &[]));
+        assert!(with_dictionary(&objects).is_empty());
+    }
+
+    #[test]
+    fn a_field_in_the_extension_dictionary_is_counted() {
+        let mut objects = dictionary("D1", &[(3, "ACAD_FIELD"), (360, "F1")]);
+        objects.extend([(0, "FIELD"), (5, "F1"), (100, "AcDbField")]);
+        assert_eq!(
+            with_dictionary(&objects),
+            ["1 attribute may hold data fields, which are not read: it is shown as the text it last had."]
+        );
     }
 }
