@@ -26,7 +26,10 @@ pub struct FillVertex {
     pub size: f32,
     pub pick: f32,
     pub order: u32,
-    pub pad: u32,
+    /// 1 when it takes the selection's colour while its object is selected
+    /// (the wide parts of a polyline, a text's underline), as the tiles
+    /// draw them; 0 for a hatch, which keeps its colour, and a mask.
+    pub lit: u32,
 }
 
 /// The colour the shader replaces with the canvas's background.
@@ -57,7 +60,7 @@ pub fn hatch_color(hatch: &HatchEntity, own: [u8; 4]) -> [u8; 4] {
 
 /// The triangles of a solid hatch, or `None` when it is a pattern or cannot
 /// be worked out (then it is painted live, with its note).
-pub fn hatch_triangles(hatch: &HatchEntity, tolerance: f64) -> Option<Vec<[Point; 3]>> {
+pub fn hatch_triangles(hatch: &HatchEntity, tolerance: f64) -> Option<Solid> {
     if !hatch.is_solid() {
         return None;
     }
@@ -68,10 +71,14 @@ pub fn hatch_triangles(hatch: &HatchEntity, tolerance: f64) -> Option<Vec<[Point
         let (x, y) = (f64::from(v[0]), f64::from(v[1]));
         Some(Point::new(mesh.origin.x + x, mesh.origin.y + y))
     };
-    (mesh.indices.as_chunks::<3>().0.iter())
+    let triangles = (mesh.indices.as_chunks::<3>().0.iter())
         .map(|&[a, b, c]| Some([at(a)?, at(b)?, at(c)?]))
-        .collect()
+        .collect::<Option<Vec<_>>>()?;
+    Some((triangles, evaluated.fill))
 }
+
+/// A solid hatch's triangles, and the contours of its outline (closed).
+pub type Solid = (Vec<[Point; 3]>, Vec<Vec<Point>>);
 
 /// The colour of a text's mask.
 pub fn mask_color(fill: BackgroundFill) -> [u8; 4] {
@@ -105,9 +112,24 @@ pub fn add(
                 size: look.size,
                 pick: look.pick,
                 order: look.order,
-                pad: 0,
+                lit: 0,
             });
         }
+    }
+}
+
+/// As [`add`], for triangles that take the selection's colour while their
+/// object is selected.
+pub fn add_lit(
+    to: &mut Vec<FillVertex>,
+    triangles: impl IntoIterator<Item = [Point; 3]>,
+    colour: ([u8; 4], Point),
+    look: Look,
+) {
+    let from = to.len();
+    add(to, triangles, colour, look);
+    for v in to.iter_mut().skip(from) {
+        v.lit = 1;
     }
 }
 

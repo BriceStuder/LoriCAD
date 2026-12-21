@@ -21,6 +21,13 @@ pub enum Role {
     Fill,
     /// Triangles tested against the depth, not written to it (glyphs).
     Glyph,
+    /// A strip of four corners for each instance over everything drawn
+    /// before it, whatever the depth (the selection's lines).
+    Over,
+    /// As `Over`, writing the nearest depth so that each pixel is drawn
+    /// once, however many of its segments overlap it (the selection's
+    /// translucent glow).
+    Glow,
     /// The view's rectangle, putting the depth back to the far end (no
     /// colour), so another view drawn before it in the pass cannot hide it.
     Reset,
@@ -35,6 +42,8 @@ fn depth_of(format: Option<wgpu::TextureFormat>, role: Role) -> Option<wgpu::Dep
     let (write, compare) = match role {
         Role::Line | Role::Glyph => (false, LessEqual),
         Role::Fill => (true, Less),
+        Role::Over => (false, Always),
+        Role::Glow => (true, Less),
         Role::Reset => (true, Always),
     };
     format.map(|format| wgpu::DepthStencilState {
@@ -59,6 +68,36 @@ pub fn uniform_layout(device: &wgpu::Device, label: &str) -> wgpu::BindGroupLayo
             },
             count: None,
         }],
+    })
+}
+
+/// The view's binding: its uniform, and the selection's marks
+/// (`marks.rs`), which the vertex shaders read.
+pub fn view_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("loricad lines view"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Uint,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ],
     })
 }
 
@@ -119,7 +158,9 @@ impl Maker<'_> {
             primitive: wgpu::PrimitiveState {
                 topology: match kind.role {
                     Role::Fill | Role::Glyph => wgpu::PrimitiveTopology::TriangleList,
-                    Role::Line | Role::Reset => wgpu::PrimitiveTopology::TriangleStrip,
+                    Role::Line | Role::Over | Role::Glow | Role::Reset => {
+                        wgpu::PrimitiveTopology::TriangleStrip
+                    }
                 },
                 ..Default::default()
             },

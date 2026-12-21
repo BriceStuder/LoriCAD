@@ -1,7 +1,9 @@
 //! The model tab drawn by the GPU (see `gpu/`): the scene's lines, fills and
-//! text through a paint callback at this frame's camera, what the GPU does not draw yet
-//! painted live over them, then the highlights of the selection, as the
-//! tiles have them. Until the first scene is built the tiles draw.
+//! text through a paint callback at this frame's camera, with the selection
+//! marked for the shaders to highlight (`gpu/marks.rs`); what the GPU does not
+//! draw or highlight yet, and the object under the pointer, painted live over
+//! them, as the tiles have them. Until the first scene is built the tiles
+//! draw.
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -16,7 +18,7 @@ use std::sync::Arc;
 use egui_wgpu::wgpu;
 
 use crate::gpu::{scene, Built, Draw, Gpu, Renderer, Runs, ViewUniform};
-use crate::layer_cache::Slot;
+use crate::layer_cache::{selection_hash, Slot};
 
 /// The widest a line is drawn on either side, in points, so a chunk just off
 /// the screen whose lines reach onto it is still drawn.
@@ -86,7 +88,10 @@ impl View {
             return false;
         }
         self.tile_stores.borrow_mut().forget_slot(Slot::Model);
-        let (pipeline, binding) = built.pipeline(gpu);
+        let pipeline = built.pipeline(gpu);
+        if let Some(shown) = built.shown_mut() {
+            shown.mark(gpu, (selection_hash(selection), selection));
+        }
         let reach = REACH_POINTS / self.camera.zoom;
         let visible = grown(self.camera.visible_world(rect), reach);
         let source = (document, self.shared_document.upgrade());
@@ -109,22 +114,25 @@ impl View {
             }
         }
         let text = shown.text.clone();
+        let marks = shown.marks();
         if !parts.is_empty() || !dashed.is_empty() || !fills.is_empty() || text.is_some() {
             let view = self.uniform(painter, rect, style, scene.origin);
+            let hidden = self.hidden.and_then(|id| scene.owners.of(id));
             let view = ViewUniform {
                 linear_target: u32::from(pipeline.linear_target()),
                 orders: scene.orders,
-                background: style.background.to_array().map(|c| f32::from(c) / 255.0),
+                hidden: hidden.map_or([0, 0], |r| [r.start, r.end]),
                 ..view
             };
             let patterns = Arc::clone(&shown.patterns);
             let draw = Draw {
                 pipeline,
-                binding,
+                binding: Arc::clone(&shown.binding),
                 fills,
                 parts,
                 dashed: (!dashed.is_empty()).then_some((dashed, patterns)),
                 text,
+                highlight: marks.any,
                 view,
             };
             painter.add(egui_wgpu::Callback::new_paint_callback(rect, draw));
@@ -165,8 +173,11 @@ impl View {
             }
         }
         self.gpu.masks.set(false);
+        // The object under the pointer is painted live, and so is what of the
+        // selection the GPU does not highlight; a circle's centre is shown.
         let args = (painter, rect, style, document);
-        self.paint_highlights(args, None, frozen, selection, hover, Highlights::All);
+        let hover = hover.filter(|h| !selection.contains(h));
+        self.paint_highlights(args, None, frozen, &marks.live, hover, Highlights::All);
         true
     }
 
@@ -185,7 +196,7 @@ impl View {
             0.0 => [1.0, 0.0],
             t => [t.cos() as f32, t.sin() as f32],
         };
-        let fg = style.entity.to_array().map(|c| f32::from(c) / 255.0);
+        let colour = |c: egui::Color32| c.to_array().map(|c| f32::from(c) / 255.0);
         ViewUniform {
             center_hi: [cx, cy],
             center_lo: [lx, ly],
@@ -195,7 +206,11 @@ impl View {
             turn,
             ppp,
             plain: if self.lineweights { 0.0 } else { PLAIN_POINTS },
-            foreground: fg,
+            foreground: colour(style.entity),
+            background: colour(style.background),
+            glow: HIGHLIGHT_WIDTH,
+            selected: colour(style.selected),
+            selected_glow: colour(style.selected_glow),
             ..Default::default()
         }
     }

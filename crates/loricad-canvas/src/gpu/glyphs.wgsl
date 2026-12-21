@@ -40,8 +40,15 @@ fn glyph_point(p: Placement, f: vec2<f32>) -> vec2<f32> {
     return turn * rel * view.zoom;
 }
 
-// The glyph's colour, faded as small objects are; zero when it is left out.
+// The glyph's colour, faded as small objects are, or the selection's; zero
+// when it is left out (also while an editor is open on its text).
 fn glyph_colour(p: Placement) -> vec4<f32> {
+    if (is_hidden(p.order)) {
+        return vec4<f32>(0.0);
+    }
+    if (is_selected(p.order)) {
+        return view.selected;
+    }
     return colour_of(p.color) * strength(p.size * view.zoom_points, p.pick);
 }
 

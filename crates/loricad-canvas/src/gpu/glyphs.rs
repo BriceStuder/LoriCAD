@@ -142,13 +142,14 @@ impl Glyphs {
     }
 
     /// Lay out `text` in `style` and place its glyphs, for the object `look`
-    /// describes; its decorations go to `fills`.
+    /// describes; its decorations go to `fills`. Its frame's corners are
+    /// given back, in the drawing.
     pub fn text(
         &mut self,
         fills: &mut Vec<FillVertex>,
         (text, style): (&MText, &TextStyle),
         (look, origin): (Look, Point),
-    ) {
+    ) -> [Point; 4] {
         let layout = text.layout(style);
         let at = |x: f64, y: f64| text.world_point(&layout, x, y);
         let o = at(0.0, 0.0);
@@ -193,8 +194,10 @@ impl Glyphs {
                 at(d.x0, d.y + half),
             ];
             let tint = colour(d.color, look.rgba);
-            fills::add(fills, fills::quad(corners), (tint, origin), look);
+            fills::add_lit(fills, fills::quad(corners), (tint, origin), look);
         }
+        let (w, h) = (layout.frame_width, layout.frame_height);
+        [at(0.0, 0.0), at(w, 0.0), at(w, -h), at(0.0, -h)]
     }
 
     /// The placements grouped by shape, with a run for each shape used.

@@ -8,7 +8,10 @@
 // A fill (`vs_fill`, `fs_fill`; see `fills.rs`) is plain triangles. Each
 // carries its object's place in the drawing order, made into depth: fills
 // write it and hide whatever comes before them, lines only test it, so a
-// line's soft edge still blends over the fill under it.
+// line's soft edge still blends over the fill under it. The selection is a
+// bit for each place in the drawing order (`marks`): its segments are drawn
+// again over everything, a glow and then a brighter line (`vs_glow`,
+// `vs_lit` and their dashed kin), and its text in the selection's colour.
 
 struct View {
     // The camera's middle relative to the scene's origin, as two parts.
@@ -31,13 +34,26 @@ struct View {
     linear_target: u32,
     // How many places in the drawing order the scene gave out.
     orders: u32,
-    pad0: u32,
-    pad1: u32,
+    // The places in the drawing order of the object an editor is open on,
+    // which is not drawn: from the first, up to the second.
+    hidden: vec2<u32>,
     // The canvas's background colour (premultiplied, 0 to 1), for masks.
     background: vec4<f32>,
+    // How wide the glow under a selected line is, in points
+    // (`HIGHLIGHT_WIDTH`).
+    glow: f32,
+    pad0: f32,
+    pad1: f32,
+    pad2: f32,
+    // The selection's line and glow colours (premultiplied, 0 to 1).
+    selected: vec4<f32>,
+    selected_glow: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> view: View;
+
+// A vertex left out: off the clip space, so its triangles have no area.
+const LEFT_OUT: vec4<f32> = vec4<f32>(2.0, 2.0, 0.0, 1.0);
 
 // The scene's linetypes (`dashes::Patterns`): four rows each, the first its
 // count of elements and its length, then the elements as in DXF (a dash
@@ -64,6 +80,10 @@ struct Varyings {
     @location(0) color: vec4<f32>,
     @location(1) across: f32,
     @location(2) half_line: f32,
+    // The pixel's distance along the segment from its start, and the
+    // segment's length, in pixels, for the soft ends.
+    @location(3) from_start: f32,
+    @location(4) @interpolate(flat) length_px: f32,
 };
 
 struct DashedSegment {
@@ -90,6 +110,8 @@ struct FillVertex {
     @location(3) size: f32,
     @location(4) pick: f32,
     @location(5) order: u32,
+    // 1 when it takes the selection's colour while selected (`fills.rs`).
+    @location(6) lit: u32,
 };
 
 struct FillVaryings {
@@ -106,6 +128,8 @@ struct DashedVaryings {
     @location(3) along: f32,
     @location(4) @interpolate(flat) fit: vec4<f32>,
     @location(5) @interpolate(flat) pattern: u32,
+    @location(6) from_start: f32,
+    @location(7) @interpolate(flat) length_px: f32,
 };
 
 // The soft edge each side of a line, in physical pixels.
@@ -134,13 +158,22 @@ fn vs(@builtin(vertex_index) corner: u32, s: Segment) -> Varyings {
 
 @vertex
 fn vs_dashed(@builtin(vertex_index) corner: u32, s: DashedSegment) -> DashedVaryings {
-    let plain = Segment(s.hi, s.lo, s.d, s.color, s.weight, s.size, s.pick, s.order);
-    let v = place(corner, plain);
+    return dashed(corner, s, place(corner, solid(s)));
+}
+
+fn solid(s: DashedSegment) -> Segment {
+    return Segment(s.hi, s.lo, s.d, s.color, s.weight, s.size, s.pick, s.order);
+}
+
+// A dashed segment placed as `v`, with how far along its path it is.
+fn dashed(corner: u32, s: DashedSegment, v: Varyings) -> DashedVaryings {
     var out: DashedVaryings;
     out.position = v.position;
     out.color = v.color;
     out.across = v.across;
     out.half_line = v.half_line;
+    out.from_start = v.from_start;
+    out.length_px = v.length_px;
     // The quad reaches past each end by as much as it does to the side.
     let along = f32(corner & 1u);
     let reach = (v.half_line + SOFT) / view.zoom;
@@ -159,10 +192,19 @@ fn vs_fill(v: FillVertex) -> FillVaryings {
     if (v.color.a == 0.0 && any(v.color.rgb > vec3<f32>(0.0))) {
         color = view.background;
     }
-    let k = strength(v.size * view.zoom_points, v.pick);
+    var k = strength(v.size * view.zoom_points, v.pick);
+    if (is_selected(v.order)) {
+        k = 1.0;
+        if (v.lit == 1u) {
+            color = view.selected;
+        }
+    }
+    if (is_hidden(v.order)) {
+        k = 0.0;
+    }
     out.color = color * k;
     if (k == 0.0) {
-        out.position = vec4<f32>(2.0, 2.0, 0.0, 1.0);
+        out.position = LEFT_OUT;
     }
     return out;
 }
@@ -209,7 +251,36 @@ fn colour_of(c: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(c.rgb * c.a, c.a);
 }
 
+// The width a segment's line is drawn at, in points: all alike, or by its
+// lineweight.
+fn line_width(s: Segment) -> f32 {
+    if (view.plain == 0.0) {
+        return s.weight;
+    }
+    return view.plain;
+}
+
+// A segment as the drawing shows it: faded when small (in full while
+// selected), left out while its object is edited, and a text's frame or a
+// fill's outline only in the highlight.
 fn place(corner: u32, s: Segment) -> Varyings {
+    var out = quad(corner, s, line_width(s));
+    var k = strength(s.size * view.zoom_points, s.pick);
+    if (is_selected(s.order)) {
+        k = 1.0;
+    }
+    if (s.weight < 0.0 || is_hidden(s.order)) {
+        k = 0.0;
+    }
+    out.color = colour_of(s.color) * k;
+    if (k == 0.0) {
+        out.position = LEFT_OUT;
+    }
+    return out;
+}
+
+// The quad of a segment `width` points wide, with no colour yet.
+fn quad(corner: u32, s: Segment, width: f32) -> Varyings {
     let rel = (s.hi - view.center_hi) + (s.lo - view.center_lo);
     let turn = mat2x2<f32>(view.turn.x, view.turn.y, -view.turn.y, view.turn.x);
     let pa = turn * rel * view.zoom;
@@ -221,10 +292,6 @@ fn place(corner: u32, s: Segment) -> Varyings {
         dir = d / len;
     }
     let normal = vec2<f32>(-dir.y, dir.x);
-    var width = view.plain;
-    if (width == 0.0) {
-        width = s.weight;
-    }
     let half_line = width * view.ppp * 0.5;
     let reach = half_line + SOFT;
     // Corners 0 and 2 are at the start, 1 and 3 at the end; 0 and 1 on one
@@ -236,33 +303,35 @@ fn place(corner: u32, s: Segment) -> Varyings {
     out.position = vec4<f32>(p / (view.viewport * 0.5), depth(s.order), 1.0);
     out.across = side * reach;
     out.half_line = half_line;
-    let color = colour_of(s.color);
-    let k = strength(s.size * view.zoom_points, s.pick);
-    out.color = color * k;
-    if (k == 0.0) {
-        // Left out: a quad of no area.
-        out.position = vec4<f32>(2.0, 2.0, 0.0, 1.0);
-    }
+    out.from_start = mix(-reach, len + reach, along);
+    out.length_px = len;
+    out.color = vec4<f32>(0.0);
     return out;
 }
 
 @fragment
 fn fs(v: Varyings) -> @location(0) vec4<f32> {
-    return shade(v.color, v.across, v.half_line, 1.0);
+    let beyond = max(-v.from_start, v.from_start - v.length_px);
+    return shade(v.color, vec2<f32>(v.across, beyond), v.half_line, 1.0);
 }
 
 @fragment
 fn fs_dashed(v: DashedVaryings) -> @location(0) vec4<f32> {
     let kept = dashes(v.along, v.across, v.half_line, v.fit, v.pattern);
-    return shade(v.color, v.across, v.half_line, kept);
+    let beyond = max(-v.from_start, v.from_start - v.length_px);
+    return shade(v.color, vec2<f32>(v.across, beyond), v.half_line, kept);
 }
 
-// The colour of a pixel `across` from the middle of a line, `kept` of it by
-// its pattern.
-fn shade(color_in: vec4<f32>, across: f32, half_line: f32, kept: f32) -> vec4<f32> {
+// The colour of a pixel `off.x` from the middle of a line and `off.y` past
+// its nearer end, `kept` of it by its pattern. An end is square, reaching
+// half the line's width past its point (where a next segment turns, that
+// fills the corner), and soft as the sides are.
+fn shade(color_in: vec4<f32>, off: vec2<f32>, half_line: f32, kept: f32) -> vec4<f32> {
     // A line thinner than a pixel covers less of it: it fades as egui's do.
     let full = max(half_line, 0.5);
-    let cover = clamp(full + 0.5 - abs(across), 0.0, 1.0) * min(half_line * 2.0, 1.0);
+    let side = clamp(full + 0.5 - abs(off.x), 0.0, 1.0);
+    let end = clamp(full + 0.5 - off.y, 0.0, 1.0);
+    let cover = side * end * min(half_line * 2.0, 1.0);
     return to_target(color_in * cover * kept);
 }
 

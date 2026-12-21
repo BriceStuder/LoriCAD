@@ -114,6 +114,13 @@ fn the_mask_behind_text_is_filled_under_its_words() {
     assert!(scene.text.placements.iter().all(|g| g.order == order));
 }
 
+/// The place of the scene's line (not the hatch's outline, drawn only
+/// while selected).
+fn line_order(scene: &scene::Scene) -> Option<u32> {
+    let mut lines = scene.plain.segs.iter().filter(|s| s.weight > 0.0);
+    lines.next().map(|s| s.order)
+}
+
 #[test]
 fn each_object_takes_its_place_in_the_drawing_order() {
     let mut doc = Document::from_entities([
@@ -122,7 +129,7 @@ fn each_object_takes_its_place_in_the_drawing_order() {
     ]);
     let scene = scene::build(&doc, &[]);
     assert_eq!(scene.orders, 2);
-    assert_eq!(scene.plain.segs[0].order, 0, "the line first");
+    assert_eq!(line_order(&scene), Some(0), "the line first");
     assert!(
         scene.fills.verts.iter().all(|v| v.order == 1),
         "the hatch over it"
@@ -135,7 +142,7 @@ fn each_object_takes_its_place_in_the_drawing_order() {
     };
     doc.push(line);
     let scene = scene::build(&doc, &[]);
-    assert_eq!(scene.plain.segs[0].order, 1, "the line now over the hatch");
+    assert_eq!(line_order(&scene), Some(1), "the line now over the hatch");
     assert!(scene.fills.verts.iter().all(|v| v.order == 0));
 }
 

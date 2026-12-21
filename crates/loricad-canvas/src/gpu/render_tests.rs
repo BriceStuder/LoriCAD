@@ -108,13 +108,20 @@ fn texture(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::Texture 
 /// Drawn through `Draw` as the view draws, into a target with a depth
 /// buffer cleared to the far end, as egui's pass has it.
 fn render(input: Input<'_>, uniform: ViewUniform) -> Option<Vec<u8>> {
+    render_marked(input, uniform, &[])
+}
+
+/// As `render`, with the selection's `marks` (`marks::marks`; none: no
+/// highlight).
+fn render_marked(input: Input<'_>, uniform: ViewUniform, marks: &[u32]) -> Option<Vec<u8>> {
     let Some((device, queue)) = device() else {
         eprintln!("no graphics adapter here: the GPU drawing is not tried");
         return None;
     };
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let pipeline = Arc::new(Pipeline::new(&device, format, 1, Some(DEPTH)));
-    let binding = Arc::new(pipeline.view_binding(&device));
+    let binding = Arc::new(pipeline.view_binding(&device, 1));
+    binding.mark(&queue, marks);
     queue.write_buffer(&binding.buffer, 0, bytemuck::bytes_of(&uniform));
     let (fills, parts, dashed) = match input {
         Input::Plain(segs) => (Vec::new(), whole(&device, segs), None),
@@ -145,6 +152,7 @@ fn render(input: Input<'_>, uniform: ViewUniform) -> Option<Vec<u8>> {
         parts,
         dashed,
         text,
+        highlight: !marks.is_empty(),
         view: uniform,
     };
     let target = texture(&device, format);
@@ -321,7 +329,7 @@ fn square(half: f32, rgba: [u8; 4], order: u32) -> Vec<FillVertex> {
         size: 2.0 * half,
         pick: 0.0,
         order,
-        pad: 0,
+        lit: 0,
     };
     let (a, b) = (-half, half);
     [(a, a), (b, a), (b, b), (a, a), (b, b), (a, b)]
@@ -379,3 +387,6 @@ fn the_background_colour_is_the_marker_for_masks() {
 
 #[path = "glyph_render_tests.rs"]
 mod glyphs;
+
+#[path = "mark_render_tests.rs"]
+mod marks;

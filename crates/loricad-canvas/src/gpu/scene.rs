@@ -7,7 +7,9 @@
 //! (`fills.rs`), and text is glyph shapes placed by each glyph
 //! (`glyphs.rs`). Everything carries its place in the drawing order, which
 //! the shader turns into depth. What the GPU does not draw yet (pattern
-//! hatches, dimensions and the rest) is listed to be painted live.
+//! hatches, dimensions and the rest) is listed to be painted live, and the
+//! objects the GPU draws whole are listed with their places in the drawing
+//! order, for the selection's marks (`marks.rs`).
 //! Curves are kept apart from straight lines, and listed, so that far
 //! zoomed in the ones near the view can be flattened again more finely
 //! ([`detail`], drawn by `detail.rs`) in place of the scene's own. Pure: no
@@ -22,6 +24,7 @@ pub use super::chunks::{visible, Part};
 use super::dashes::{DashSeg, Patterns};
 use super::fills::{self, Fills};
 use super::glyphs::Text;
+use super::marks::Owners;
 
 /// One segment as the shader reads it (44 bytes; see `lines.wgsl`). Its start
 /// is kept as two `f32`, the nearest `f32` and what that leaves out, so the
@@ -101,10 +104,20 @@ pub struct Scene {
     pub tolerance: f64,
     /// How many places in the drawing order were given out.
     pub orders: u32,
+    /// The objects the GPU highlights while selected, and their places.
+    pub owners: Owners,
 }
 
 /// The colour the shader replaces with the canvas's line colour.
 pub const FOREGROUND: [u8; 4] = [0; 4];
+
+/// The weight of a segment of a text's frame, which is drawn only while the
+/// text is selected (`FRAME` in `marks.wgsl`).
+pub const FRAME: f32 = -1.0;
+
+/// The weight of a segment of a fill's outline, drawn only while the fill is
+/// selected, highlighted as a plain line is (`OUTLINE` in `marks.wgsl`).
+pub const OUTLINE: f32 = -2.0;
 
 /// How finely curves are flattened: within this part of the drawing's size
 /// (a quarter of a pixel at eight times the extents on a 2,000 pixel window).
@@ -145,6 +158,7 @@ pub fn build_filled(document: &Document, frozen: &[LayerId], filled: bool) -> Sc
         curves: b.curves,
         tolerance,
         orders: b.next,
+        owners: b.owners.sorted(),
     }
 }
 

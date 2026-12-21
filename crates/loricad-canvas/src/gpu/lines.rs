@@ -8,13 +8,15 @@ use std::sync::Arc;
 use egui_wgpu::wgpu::util::DeviceExt;
 use egui_wgpu::{wgpu, CallbackResources, CallbackTrait, ScreenDescriptor};
 
+use super::binding;
+pub use super::binding::ViewBinding;
 use super::dashes::{DashSeg, MOST_PATTERNS, ROWS_PER_PATTERN};
 use super::fills::FillVertex;
 use super::glyphs::{PenVertex, Placement, Run};
-use super::pipelines::{buffer, uniform_layout, Kind, Maker, Role};
+use super::pipelines::{buffer, uniform_layout, view_layout, Kind, Maker, Role};
 use super::scene::Seg;
 
-/// What the shader is told each frame (`View` in `lines.wgsl`; 96 bytes).
+/// What the shader is told each frame (`View` in `lines.wgsl`; 144 bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct ViewUniform {
@@ -30,15 +32,25 @@ pub struct ViewUniform {
     pub linear_target: u32,
     /// How many places in the drawing order the scene gave out.
     pub orders: u32,
-    pub pad: [u32; 2],
+    /// The places in the drawing order of the object an editor is open
+    /// on, not drawn (an empty range for none).
+    pub hidden: [u32; 2],
     pub background: [f32; 4],
+    /// The width of a selected line's glow, in points.
+    pub glow: f32,
+    pub pad: [f32; 3],
+    pub selected: [f32; 4],
+    pub selected_glow: [f32; 4],
 }
 
-/// The pipelines (solid, dashed, fills and the two kinds of glyph), made
-/// once for a device, target and sample count.
+/// The pipelines (solid, dashed, fills, the two kinds of glyph and the
+/// selection's highlight), made once for a device, target and sample count.
 pub struct Pipeline {
     pipeline: wgpu::RenderPipeline,
     dashed: wgpu::RenderPipeline,
+    /// The highlight: solid then dashed, the glow and then the line.
+    glow: [wgpu::RenderPipeline; 2],
+    lit: [wgpu::RenderPipeline; 2],
     fills: wgpu::RenderPipeline,
     glyphs: wgpu::RenderPipeline,
     pens: wgpu::RenderPipeline,
@@ -59,10 +71,15 @@ impl Pipeline {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("loricad lines"),
             source: wgpu::ShaderSource::Wgsl(
-                concat!(include_str!("lines.wgsl"), include_str!("glyphs.wgsl")).into(),
+                concat!(
+                    include_str!("lines.wgsl"),
+                    include_str!("marks.wgsl"),
+                    include_str!("glyphs.wgsl")
+                )
+                .into(),
             ),
         });
-        let layout = uniform_layout(device, "loricad lines view");
+        let layout = view_layout(device);
         let patterns_layout = uniform_layout(device, "loricad lines patterns");
         let maker = Maker {
             device,
@@ -76,26 +93,36 @@ impl Pipeline {
             0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Unorm8x4,
             4 => Float32, 5 => Float32, 6 => Float32, 7 => Uint32
         ];
-        let pipeline = make(Kind {
-            entry: ("vs", "fs"),
-            buffers: &[buffer::<Seg>(true, &seg)],
-            layouts: &[Some(&layout)],
-            role: Role::Line,
-        });
+        let solid = |entry, role| {
+            make(Kind {
+                entry,
+                buffers: &[buffer::<Seg>(true, &seg)],
+                layouts: &[Some(&layout)],
+                role,
+            })
+        };
+        let pipeline = solid(("vs", "fs"), Role::Line);
+        let solid_glow = solid(("vs_glow", "fs"), Role::Glow);
+        let solid_lit = solid(("vs_lit", "fs"), Role::Over);
         let dash = wgpu::vertex_attr_array![
             0 => Float32x2, 1 => Float32x2, 2 => Float32x2, 3 => Unorm8x4,
             4 => Float32, 5 => Float32, 6 => Float32, 7 => Uint32,
             8 => Float32, 9 => Float32x2, 10 => Float32x2, 11 => Uint32
         ];
-        let dashed = make(Kind {
-            entry: ("vs_dashed", "fs_dashed"),
-            buffers: &[buffer::<DashSeg>(true, &dash)],
-            layouts: &[Some(&layout), Some(&patterns_layout)],
-            role: Role::Line,
-        });
+        let dashed_kind = |entry, role| {
+            make(Kind {
+                entry,
+                buffers: &[buffer::<DashSeg>(true, &dash)],
+                layouts: &[Some(&layout), Some(&patterns_layout)],
+                role,
+            })
+        };
+        let dashed = dashed_kind(("vs_dashed", "fs_dashed"), Role::Line);
+        let dashed_glow = dashed_kind(("vs_dashed_glow", "fs_dashed"), Role::Glow);
+        let dashed_lit = dashed_kind(("vs_dashed_lit", "fs_dashed"), Role::Over);
         let fill = wgpu::vertex_attr_array![
             0 => Float32x2, 1 => Float32x2, 2 => Unorm8x4,
-            3 => Float32, 4 => Float32, 5 => Uint32
+            3 => Float32, 4 => Float32, 5 => Uint32, 6 => Uint32
         ];
         let fills = make(Kind {
             entry: ("vs_fill", "fs_fill"),
@@ -139,6 +166,8 @@ impl Pipeline {
         Self {
             pipeline,
             dashed,
+            glow: [solid_glow, dashed_glow],
+            lit: [solid_lit, dashed_lit],
             fills,
             glyphs,
             pens,
@@ -170,33 +199,15 @@ impl Pipeline {
         })
     }
 
-    /// A uniform buffer and its binding, one for each view that draws.
-    pub fn view_binding(&self, device: &wgpu::Device) -> ViewBinding {
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("loricad lines view"),
-            size: std::mem::size_of::<ViewUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("loricad lines view"),
-            layout: &self.layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
-        });
-        ViewBinding { buffer, group }
+    /// A uniform buffer and the selection's marks of `rows` rows
+    /// (`marks::rows`), bound: one for each scene a view draws.
+    pub fn view_binding(&self, device: &wgpu::Device, rows: u32) -> ViewBinding {
+        binding::make(device, &self.layout, rows)
     }
 
     pub fn linear_target(&self) -> bool {
         self.linear_target
     }
-}
-
-pub struct ViewBinding {
-    buffer: wgpu::Buffer,
-    group: wgpu::BindGroup,
 }
 
 /// `segs` in a vertex buffer, or none when there are none.
@@ -214,7 +225,8 @@ pub fn upload<S: bytemuck::Pod>(device: &wgpu::Device, segs: &[S]) -> Option<wgp
 pub type Runs = Vec<(Arc<wgpu::Buffer>, Vec<Range<u32>>)>;
 
 /// One frame's drawing of the lines of one view: runs of fills (vertices),
-/// then of solid segments, then of dashed ones with the scene's patterns.
+/// then of solid segments, then of dashed ones with the scene's patterns,
+/// then text, and the selection's highlight over it all when `highlight`.
 pub struct Draw {
     pub pipeline: Arc<Pipeline>,
     pub binding: Arc<ViewBinding>,
@@ -222,6 +234,7 @@ pub struct Draw {
     pub parts: Runs,
     pub dashed: Option<(Runs, Arc<wgpu::BindGroup>)>,
     pub text: Option<TextDraw>,
+    pub highlight: bool,
     pub view: ViewUniform,
 }
 
@@ -287,6 +300,25 @@ impl Draw {
         }
         if let Some(text) = &self.text {
             self.record_text(pass, text);
+        }
+        if self.highlight {
+            self.record_highlight(pass);
+        }
+    }
+
+    /// The selected segments again, over everything: every glow, then
+    /// every line, so a line is never under another's glow.
+    fn record_highlight(&self, pass: &mut wgpu::RenderPass<'_>) {
+        for [solid, dashed] in [&self.pipeline.glow, &self.pipeline.lit] {
+            pass.set_pipeline(solid);
+            pass.set_bind_group(0, &self.binding.group, &[]);
+            draw_runs(pass, &self.parts);
+            if let Some((parts, patterns)) = &self.dashed {
+                pass.set_pipeline(dashed);
+                pass.set_bind_group(0, &self.binding.group, &[]);
+                pass.set_bind_group(1, &**patterns, &[]);
+                draw_runs(pass, parts);
+            }
         }
     }
 
