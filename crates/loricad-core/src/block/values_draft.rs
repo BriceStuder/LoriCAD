@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use super::attribute::{AttributeDefinitionId, AttributeReference};
 use super::field_edit;
-use super::{BlockDef, DataField, FieldRun, FieldText};
+use super::{contents_of, plain_runs, BlockDef, DataField, FieldRun, FieldText};
 
 /// One attribute of the block being inserted.
 #[derive(Clone, Debug, PartialEq)]
@@ -18,8 +18,11 @@ pub struct ValueRow {
     pub tag: String,
     /// The definition's prompt; the tag when it has none.
     pub prompt: String,
-    /// The value as it is being edited: text and data fields.
+    /// The value as it is being edited: text and data fields. A multiline
+    /// value is edited as it reads, a line break for each new line.
     pub runs: Vec<FieldRun>,
+    /// Multiple lines: the value is multiline-text contents.
+    pub multiline: bool,
     /// The definition's default, kept as it is while the value is unchanged.
     pub default: FieldText,
     /// Where the caret was in the value, in characters as it reads, for a
@@ -44,10 +47,21 @@ pub struct ValueRow {
 impl ValueRow {
     /// The value this row gives the insert.
     pub fn value(&self) -> FieldText {
-        if self.runs == field_edit::runs_of(&self.default) {
+        if self.runs == self.runs_of(&self.default) {
             self.default.clone()
+        } else if self.multiline {
+            contents_of(&self.runs)
         } else {
             field_edit::text_of(&self.runs)
+        }
+    }
+
+    /// `value` as this row edits it.
+    fn runs_of(&self, value: &FieldText) -> Vec<FieldRun> {
+        if self.multiline {
+            plain_runs(value)
+        } else {
+            field_edit::runs_of(value)
         }
     }
 
@@ -99,7 +113,11 @@ impl ValuesDraft {
                 } else {
                     d.prompt.clone()
                 },
-                runs: field_edit::runs_of(&d.default_value),
+                runs: match d.text.lines {
+                    Some(_) => plain_runs(&d.default_value),
+                    None => field_edit::runs_of(&d.default_value),
+                },
+                multiline: d.text.lines.is_some(),
                 default: d.default_value.clone(),
                 caret: None,
                 invisible: d.flags.invisible(),
@@ -156,14 +174,14 @@ impl ValuesDraft {
             return;
         };
         r.numbered = on;
-        let untouched_default = r.runs == field_edit::runs_of(&r.default);
+        let untouched_default = r.runs == r.runs_of(&r.default);
         let untouched_offer = r.offered.as_deref().is_some_and(|o| r.text() == o) && !r.has_field();
         match (&r.offered, on) {
             (Some(offered), true) if untouched_default => {
                 let offered = offered.clone();
                 r.set_text(&offered);
             }
-            (_, false) if untouched_offer => r.runs = field_edit::runs_of(&r.default),
+            (_, false) if untouched_offer => r.runs = r.runs_of(&r.default),
             _ => {}
         }
         r.caret = None;

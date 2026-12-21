@@ -1,5 +1,5 @@
-//! A one-line box for a value made of text and data fields, as AutoCAD's
-//! dialogs have it: each field reads as its value on a grey ground and
+//! A box for a value made of text and data fields, as AutoCAD's dialogs
+//! have it (one line, or several for a multiline attribute): each field reads as its value on a grey ground and
 //! counts as one unit. The caret jumps over it, an edit that touches any of
 //! it takes it away whole, and text may be typed right before or after it
 //! (the rules are `loricad_core::block::field_edit`, tested there).
@@ -27,13 +27,32 @@ pub fn show(
     runs: &mut Vec<FieldRun>,
     width: f32,
 ) -> Edited {
-    draw(ui, theme, id, runs, width, false)
+    draw(ui, theme, id, runs, width, Look::Framed)
+}
+
+/// The box of a multiline value: a few lines high, Enter starting a new
+/// line.
+pub fn show_lines(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    id: egui::Id,
+    runs: &mut Vec<FieldRun>,
+    width: f32,
+) -> Edited {
+    draw(ui, theme, id, runs, width, Look::Lines)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Look {
+    Framed,
+    InCell,
+    Lines,
 }
 
 /// The same without a frame, filling a cell of a list (whose selected row
 /// is grey already, so a field is marked by a darker ground).
 pub fn cell(ui: &mut egui::Ui, theme: &Theme, id: egui::Id, runs: &mut Vec<FieldRun>) -> Edited {
-    draw(ui, theme, id, runs, ui.available_width(), true)
+    draw(ui, theme, id, runs, ui.available_width(), Look::InCell)
 }
 
 fn draw(
@@ -42,8 +61,9 @@ fn draw(
     id: egui::Id,
     runs: &mut Vec<FieldRun>,
     width: f32,
-    in_cell: bool,
+    look: Look,
 ) -> Edited {
+    let in_cell = look == Look::InCell;
     let shown = field_edit::shown(runs);
     let spans = field_edit::field_spans(runs);
     let mut buffer = shown.clone();
@@ -80,10 +100,12 @@ fn draw(
             job.wrap.max_width = wrap;
             ui.fonts_mut(|f| f.layout_job(job))
         };
-    let mut edit = egui::TextEdit::singleline(&mut buffer)
-        .id(id)
-        .desired_width(width)
-        .layouter(&mut layouter);
+    let edit = if look == Look::Lines {
+        egui::TextEdit::multiline(&mut buffer).desired_rows(3)
+    } else {
+        egui::TextEdit::singleline(&mut buffer)
+    };
+    let mut edit = edit.id(id).desired_width(width).layouter(&mut layouter);
     if in_cell {
         edit = edit.frame(egui::Frame::NONE);
     }

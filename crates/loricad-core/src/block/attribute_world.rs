@@ -30,6 +30,7 @@ impl Insert {
             position: frame.apply(text.position),
             height: text.height * frame.scale,
             rotation: arc::normalize(text.rotation + frame.rotation),
+            lines: text.lines.map(|lines| lines.scaled(frame.scale)),
             ..text.clone()
         }
     }
@@ -52,6 +53,7 @@ impl Insert {
             position,
             height: text.height / frame.scale,
             rotation: arc::normalize(text.rotation - frame.rotation),
+            lines: text.lines.map(|lines| lines.scaled(1.0 / frame.scale)),
             ..text.clone()
         };
         (position.x.is_finite() && position.y.is_finite() && local.height.is_finite())

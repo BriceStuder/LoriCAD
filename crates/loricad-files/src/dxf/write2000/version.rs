@@ -13,8 +13,9 @@ pub(super) enum Version {
 }
 
 impl Version {
-    /// The oldest version that holds the drawing. Multileaders, tables and
-    /// gradients need AutoCAD 2007's file, and so do arc length and jogged
+    /// The oldest version that holds the drawing. Multileaders, tables,
+    /// gradients and multiline attributes (AutoCAD 2008's, which kept the
+    /// 2007 file) need AutoCAD 2007's file, and so do arc length and jogged
     /// radius dimensions, which came with AutoCAD 2006; a clip frame is a short (0/1/2)
     /// only from R2010, and so is an inverted image clip. (AutoCAD keeps a gradient beside a solid hatch in
     /// R2000, but shows only the solid hatch when it opens its own file.)
@@ -27,6 +28,7 @@ impl Version {
             || super::table::count(document) > 0
             || has_gradient(document)
             || super::dimension::own_entities(document) != (0, 0)
+            || super::attribute_lines::any(document)
         {
             Self::R2007
         } else {

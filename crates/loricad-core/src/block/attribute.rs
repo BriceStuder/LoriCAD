@@ -9,15 +9,16 @@
 //! because tags may repeat. A constant definition has no references: the
 //! definition itself is drawn by every insert.
 //!
-//! Text is single-line. Its look comes from the style, the height and the
-//! justification; width factor and oblique angle are applied through the
-//! shared multiline-text formatter.
+//! Text is single-line, or multiline when it has a box (see
+//! `attribute_lines`). Its look comes from the style, the height
+//! and the justification; width factor and oblique angle are applied through
+//! the shared multiline-text formatter.
 
 use std::sync::Arc;
 
+use crate::block::attribute_lines::AttributeLines;
 use crate::block::field::FieldText;
-use crate::mtext::{MText, MTextAttachment, TextMirror};
-use crate::text::escape_for_contents;
+use crate::mtext::MText;
 use crate::{Attributes, Point, TextStyleId};
 
 use super::{BlockDef, BlockEntity, Insert};
@@ -97,6 +98,9 @@ pub struct AttributeText {
     pub vertical: TextVertical,
     /// DXF group 71: 2 backward, 4 upside down.
     pub generation_flags: u8,
+    /// The box of a multiline attribute, whose value is then multiline-text
+    /// contents; `None` for a single line.
+    pub lines: Option<AttributeLines>,
 }
 
 impl AttributeText {
@@ -111,6 +115,7 @@ impl AttributeText {
             horizontal: TextHorizontal::Left,
             vertical: TextVertical::Baseline,
             generation_flags: 0,
+            lines: None,
         }
     }
 
@@ -132,44 +137,7 @@ impl AttributeText {
         if !self.width_factor.is_finite() || self.width_factor <= 0.0 {
             return Err("the text width factor must be above zero");
         }
-        Ok(())
-    }
-
-    fn attachment(&self) -> MTextAttachment {
-        use MTextAttachment::*;
-        match (self.vertical, self.horizontal) {
-            (TextVertical::Top, TextHorizontal::Left) => TopLeft,
-            (TextVertical::Top, TextHorizontal::Center) => TopCenter,
-            (TextVertical::Top, TextHorizontal::Right) => TopRight,
-            (TextVertical::Middle, TextHorizontal::Left) => MiddleLeft,
-            (TextVertical::Middle, TextHorizontal::Center) => MiddleCenter,
-            (TextVertical::Middle, TextHorizontal::Right) => MiddleRight,
-            (_, TextHorizontal::Left) => BottomLeft,
-            (_, TextHorizontal::Center) => BottomCenter,
-            (_, TextHorizontal::Right) => BottomRight,
-        }
-    }
-
-    /// `text` as multiline text in the block's coordinates, which is how it
-    /// is drawn, picked and measured. A baseline-justified line is drawn from
-    /// its bottom edge.
-    pub fn projection(&self, text: &str) -> MText {
-        let mut contents = String::new();
-        if (self.width_factor - 1.0).abs() > 1e-9 {
-            contents.push_str(&format!("\\W{};", self.width_factor));
-        }
-        if self.oblique.abs() > 1e-9 {
-            contents.push_str(&format!("\\Q{};", self.oblique.to_degrees()));
-        }
-        contents.push_str(&escape_for_contents(text));
-        let mut m = MText::new(self.position, self.height, contents, self.style);
-        m.direction = Point::new(self.rotation.cos(), self.rotation.sin());
-        m.attachment = self.attachment();
-        m.mirror = TextMirror {
-            backward: self.generation_flags & 2 != 0,
-            upside_down: self.generation_flags & 4 != 0,
-        };
-        m
+        self.lines.map_or(Ok(()), |lines| lines.validate())
     }
 }
 
@@ -200,7 +168,7 @@ impl AttributeDefinition {
 
     /// How a constant definition is drawn inside an insert: by its value.
     pub fn value_view(&self) -> MText {
-        self.text.projection(&self.default_value.display())
+        self.text.value_projection(&self.default_value)
     }
 
     pub fn validate(&self) -> Result<(), crate::ValidationError> {
@@ -250,7 +218,7 @@ pub struct AttributeReference {
 impl AttributeReference {
     /// The text as drawn, in the block's coordinates.
     pub fn view(&self) -> MText {
-        self.text.projection(&self.value.display())
+        self.text.value_projection(&self.value)
     }
 
     pub fn validate(&self) -> Result<(), crate::ValidationError> {
@@ -378,6 +346,9 @@ pub(crate) fn traits_of<'a>(
 
 #[cfg(test)]
 mod tests {
+    use crate::mtext::MTextAttachment;
+    use crate::text::escape_for_contents;
+
     use super::*;
 
     pub(crate) fn definition(id: u64, tag: &str, flags: u16) -> AttributeDefinition {

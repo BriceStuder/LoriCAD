@@ -140,11 +140,7 @@ fn modes(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut DefinitionDra
             egui::Checkbox::new(&mut draft.preset, t!("Preset")),
         );
         ui.checkbox(&mut draft.lock_position, t!("Lock position"));
-        unavailable(
-            ui,
-            key!("Multiple lines"),
-            key!("Multiline attributes are not built yet."),
-        );
+        ui.checkbox(&mut draft.multiline, t!("Multiple lines"));
     });
 }
 
@@ -192,10 +188,19 @@ fn attribute(ui: &mut egui::Ui, theme: &loricad_ui::Theme, draft: &mut Definitio
                 );
                 ui.end_row();
                 ui.label(t!("Default:"));
-                widgets::field_row(ui, &mut draft.default_value, |ui| {
-                    ui.add_enabled(false, egui::Button::new("\u{2630}"))
-                        .on_disabled_hover_text(t!("Fields are not evaluated yet."));
-                });
+                if draft.multiline {
+                    // Enter starts a new line of the default.
+                    ui.add(
+                        egui::TextEdit::multiline(&mut draft.default_value)
+                            .desired_rows(3)
+                            .desired_width(ui.available_width()),
+                    );
+                } else {
+                    widgets::field_row(ui, &mut draft.default_value, |ui| {
+                        ui.add_enabled(false, egui::Button::new("\u{2630}"))
+                            .on_disabled_hover_text(t!("Fields are not evaluated yet."));
+                    });
+                }
                 ui.end_row();
             });
     });
@@ -255,10 +260,11 @@ fn text_settings(
                     pick_button(ui);
                 });
                 ui.end_row();
-                ui.add_enabled(false, egui::Label::new(t!("Boundary width:")));
-                let mut width = 0.0;
+                // Only multiline text wraps.
+                let lines = draft.multiline;
+                ui.add_enabled(lines, egui::Label::new(t!("Boundary width:")));
                 ui.horizontal(|ui| {
-                    number(ui, &mut width, false);
+                    number(ui, &mut draft.boundary_width, lines);
                     pick_button(ui);
                 });
                 ui.end_row();

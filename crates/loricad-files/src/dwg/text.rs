@@ -125,6 +125,7 @@ pub(super) fn attribute_text(shape: &Shape, styles: &Styles) -> Option<(Attribut
             _ => TextVertical::Baseline,
         },
         generation_flags: if *backward { 2 } else { 0 } | if *upside_down { 4 } else { 0 },
+        lines: None,
     };
     text.validate().ok()?;
     Some((text, percent_codes(value, false)))
