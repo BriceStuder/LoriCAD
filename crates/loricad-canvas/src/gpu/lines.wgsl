@@ -5,6 +5,10 @@
 // colour, as egui blends. A dashed segment (`vs_dashed`, `fs_dashed`; see
 // `dashes.rs`) also carries how far along its path it starts and how its
 // pattern lies there, and its pixels are kept or left out by the pattern.
+// A fill (`vs_fill`, `fs_fill`; see `fills.rs`) is plain triangles. Each
+// carries its object's place in the drawing order, made into depth: fills
+// write it and hide whatever comes before them, lines only test it, so a
+// line's soft edge still blends over the fill under it.
 
 struct View {
     // The camera's middle relative to the scene's origin, as two parts.
@@ -25,9 +29,12 @@ struct View {
     foreground: vec4<f32>,
     // 1 when the target stores linear colour (an sRGB format).
     linear_target: u32,
+    // How many places in the drawing order the scene gave out.
+    orders: u32,
     pad0: u32,
     pad1: u32,
-    pad2: u32,
+    // The canvas's background colour (premultiplied, 0 to 1), for masks.
+    background: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> view: View;
@@ -49,6 +56,7 @@ struct Segment {
     @location(4) weight: f32,
     @location(5) size: f32,
     @location(6) pick: f32,
+    @location(7) order: u32,
 };
 
 struct Varyings {
@@ -66,12 +74,27 @@ struct DashedSegment {
     @location(4) weight: f32,
     @location(5) size: f32,
     @location(6) pick: f32,
-    @location(7) dist: f32,
+    @location(7) order: u32,
+    @location(8) dist: f32,
     // Where the pattern starts and the solid ends stop, the scale of every
     // element and the further stretch of every gap (`dashes::Fit`).
-    @location(8) lo_hi: vec2<f32>,
-    @location(9) scale_stretch: vec2<f32>,
-    @location(10) pattern: u32,
+    @location(9) lo_hi: vec2<f32>,
+    @location(10) scale_stretch: vec2<f32>,
+    @location(11) pattern: u32,
+};
+
+struct FillVertex {
+    @location(0) hi: vec2<f32>,
+    @location(1) lo: vec2<f32>,
+    @location(2) color: vec4<f32>,
+    @location(3) size: f32,
+    @location(4) pick: f32,
+    @location(5) order: u32,
+};
+
+struct FillVaryings {
+    @builtin(position) position: vec4<f32>,
+    @location(0) color: vec4<f32>,
 };
 
 struct DashedVaryings {
@@ -111,7 +134,7 @@ fn vs(@builtin(vertex_index) corner: u32, s: Segment) -> Varyings {
 
 @vertex
 fn vs_dashed(@builtin(vertex_index) corner: u32, s: DashedSegment) -> DashedVaryings {
-    let plain = Segment(s.hi, s.lo, s.d, s.color, s.weight, s.size, s.pick);
+    let plain = Segment(s.hi, s.lo, s.d, s.color, s.weight, s.size, s.pick, s.order);
     let v = place(corner, plain);
     var out: DashedVaryings;
     out.position = v.position;
@@ -127,9 +150,66 @@ fn vs_dashed(@builtin(vertex_index) corner: u32, s: DashedSegment) -> DashedVary
     return out;
 }
 
+@vertex
+fn vs_fill(v: FillVertex) -> FillVaryings {
+    var out: FillVaryings;
+    let p = turned(v.hi, v.lo) * view.zoom;
+    out.position = vec4<f32>(p / (view.viewport * 0.5), depth(v.order), 1.0);
+    var color = colour_of(v.color);
+    if (v.color.a == 0.0 && any(v.color.rgb > vec3<f32>(0.0))) {
+        color = view.background;
+    }
+    let k = strength(v.size * view.zoom_points, v.pick);
+    out.color = color * k;
+    if (k == 0.0) {
+        out.position = vec4<f32>(2.0, 2.0, 0.0, 1.0);
+    }
+    return out;
+}
+
+@fragment
+fn fs_fill(v: FillVaryings) -> @location(0) vec4<f32> {
+    return to_target(v.color);
+}
+
+// The whole clip rectangle at the far end of the depth, drawn before a
+// view's fills (no colour is written), so a view drawn earlier in the same
+// pass cannot hide this one's.
+@vertex
+fn vs_reset(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+    let corner = vec2<f32>(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0;
+    return vec4<f32>(corner, 1.0, 1.0);
+}
+
+@fragment
+fn fs_reset() -> @location(0) vec4<f32> {
+    return vec4<f32>(0.0);
+}
+
+// The depth of the place `order` in the drawing order: later is nearer, so
+// it hides what is drawn before it.
+fn depth(order: u32) -> f32 {
+    return 1.0 - f32(order + 1u) / f32(view.orders + 2u);
+}
+
+// A point relative to the camera, turned with the view, in drawing units.
+// The camera is taken off in two parts, so the result keeps the precision a
+// single f32 of the whole coordinate would lose.
+fn turned(hi: vec2<f32>, lo: vec2<f32>) -> vec2<f32> {
+    let rel = (hi - view.center_hi) + (lo - view.center_lo);
+    let turn = mat2x2<f32>(view.turn.x, view.turn.y, -view.turn.y, view.turn.x);
+    return turn * rel;
+}
+
+// A colour as stored (all zero for the foreground), premultiplied.
+fn colour_of(c: vec4<f32>) -> vec4<f32> {
+    if (c.a == 0.0) {
+        return view.foreground;
+    }
+    return vec4<f32>(c.rgb * c.a, c.a);
+}
+
 fn place(corner: u32, s: Segment) -> Varyings {
-    // The camera is taken off in two parts, so the result keeps the
-    // precision a single f32 of the whole coordinate would lose.
     let rel = (s.hi - view.center_hi) + (s.lo - view.center_lo);
     let turn = mat2x2<f32>(view.turn.x, view.turn.y, -view.turn.y, view.turn.x);
     let pa = turn * rel * view.zoom;
@@ -153,15 +233,10 @@ fn place(corner: u32, s: Segment) -> Varyings {
     let side = f32(corner >> 1u) * 2.0 - 1.0;
     let p = mix(pa, pb, along) + dir * (along * 2.0 - 1.0) * reach + normal * side * reach;
     var out: Varyings;
-    out.position = vec4<f32>(p / (view.viewport * 0.5), 0.0, 1.0);
+    out.position = vec4<f32>(p / (view.viewport * 0.5), depth(s.order), 1.0);
     out.across = side * reach;
     out.half_line = half_line;
-    var color = s.color;
-    if (color.a == 0.0) {
-        color = view.foreground;
-    } else {
-        color = vec4<f32>(color.rgb * color.a, color.a);
-    }
+    let color = colour_of(s.color);
     let k = strength(s.size * view.zoom_points, s.pick);
     out.color = color * k;
     if (k == 0.0) {
@@ -188,10 +263,14 @@ fn shade(color_in: vec4<f32>, across: f32, half_line: f32, kept: f32) -> vec4<f3
     // A line thinner than a pixel covers less of it: it fades as egui's do.
     let full = max(half_line, 0.5);
     let cover = clamp(full + 0.5 - abs(across), 0.0, 1.0) * min(half_line * 2.0, 1.0);
-    var color = color_in * cover * kept;
+    return to_target(color_in * cover * kept);
+}
+
+// A premultiplied colour as the target stores it.
+fn to_target(color: vec4<f32>) -> vec4<f32> {
     if (view.linear_target == 1u) {
         let a = max(color.a, 1e-6);
-        color = vec4<f32>(pow(color.rgb / a, vec3<f32>(2.2)) * a, color.a);
+        return vec4<f32>(pow(color.rgb / a, vec3<f32>(2.2)) * a, color.a);
     }
     return color;
 }

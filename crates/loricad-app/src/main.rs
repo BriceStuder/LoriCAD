@@ -369,6 +369,7 @@ fn main() -> eframe::Result {
             persist_window: false,
             renderer: eframe::Renderer::Wgpu,
             multisampling: attempt.multisampling,
+            depth_buffer: graphics::DEPTH_BITS,
             wgpu_options: renderer::wgpu_options(attempt),
             event_loop_builder: on_x11(x11),
             ..Default::default()
