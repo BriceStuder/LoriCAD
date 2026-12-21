@@ -11,6 +11,7 @@ use crate::{FileError, Loaded};
 use loricad_core::aci::aci_rgb;
 
 mod attribute;
+mod attribute_lines;
 mod basic;
 mod block_header;
 mod blocks;

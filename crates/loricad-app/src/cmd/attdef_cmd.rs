@@ -6,7 +6,8 @@
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, PointOptions};
 use loricad_core::block::attribute::{normalized_tag, tag_problem};
 use loricad_core::block::{
-    AttributeDefinition, AttributeDefinitionId, AttributeFlags, AttributeText, FieldText,
+    contents_of, typed_lines, AttributeDefinition, AttributeDefinitionId, AttributeFlags,
+    AttributeLines, AttributeText, FieldRun, FieldText,
 };
 use loricad_core::{Entity, Point};
 use loricad_ui::key;
@@ -38,6 +39,7 @@ fn describe(m: &Memory) -> String {
         .map(|(name, _, bit)| format!("{name}={}", yes(m.flags & bit != 0)))
         .collect();
     parts.push(format!("Lock position={}", yes(m.lock_position)));
+    parts.push(format!("Multiple lines={}", yes(m.multiline)));
     parts.join(" ")
 }
 
@@ -56,11 +58,13 @@ fn ask_modes(ed: &Editor) -> Result<Memory, Cancelled> {
             options = options.keyword(name, key);
         }
         options = options.keyword("Lock position", "L");
+        options = options.keyword("Multiple lines", "M");
         let Some(chosen) = ed.ask_keyword(options)? else {
             break;
         };
         match MODES.iter().find(|(name, _, _)| *name == chosen) {
             Some((_, _, bit)) => memory.flags ^= bit,
+            None if chosen == "Multiple lines" => memory.multiline = !memory.multiline,
             None => memory.lock_position = !memory.lock_position,
         }
         // A constant value is never asked for, so it cannot be verified or
@@ -69,6 +73,7 @@ fn ask_modes(ed: &Editor) -> Result<Memory, Cancelled> {
     defaults.attribute.change(|m| {
         m.flags = memory.flags;
         m.lock_position = memory.lock_position;
+        m.multiline = memory.multiline;
     });
     Ok(memory)
 }
@@ -154,16 +159,34 @@ pub fn define_attribute(ed: &mut Editor) -> Result<(), Cancelled> {
             .default(level)
             .base(at),
     )?;
+    // A multiline value is typed with \P for each new line; its box is as
+    // wide as asked (0 for no wrapping).
+    let (default_value, lines) = if modes.multiline {
+        let width = ed.get_distance(
+            NumberOptions::new(key!("Specify boundary width"))
+                .default(0.0)
+                .base(at),
+        )?;
+        if !(width.is_finite() && width >= 0.0) {
+            ed.say(key!("The boundary width must be zero or above."));
+            return Ok(());
+        }
+        let typed = FieldRun::Literal(typed_lines(&value));
+        (contents_of(&[typed]), Some(AttributeLines { width }))
+    } else {
+        (FieldText::Literal(value), None)
+    };
     let lock_position = modes.lock_position;
     ed.transaction("Define attribute", move |tx| {
         let id = AttributeDefinitionId(tx.document().next_attribute_definition_id());
         let mut text = AttributeText::new(at, height, style);
         text.rotation = rotation;
+        text.lines = lines;
         tx.add(Entity::AttributeDefinition(Box::new(AttributeDefinition {
             id,
             tag,
             prompt,
-            default_value: FieldText::Literal(value),
+            default_value,
             flags,
             lock_position,
             field_length: 0,
@@ -244,6 +267,19 @@ mod tests {
             3,
             "AFLAGS is remembered"
         );
+    }
+
+    #[test]
+    fn multiple_lines_takes_a_box_and_backslash_p_breaks_the_default() {
+        let state = run(&["M", "", "note", "", "Room\\P12", "0,0", "2", "0", "40"]);
+        assert!(!state.command_running());
+        let d = definition(&state);
+        assert_eq!(d.text.lines, Some(AttributeLines { width: 40.0 }));
+        assert_eq!(d.default_value, FieldText::from("Room\\P12"));
+        assert_eq!(d.value_view().contents, "Room\\P12");
+        assert!(state.defaults().attribute.get().multiline, "AFLAGS 32");
+        let log = state.cmdline.log.join("\n");
+        assert!(log.contains("Multiple lines=Y"), "{log}");
     }
 
     #[test]

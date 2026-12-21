@@ -4,9 +4,10 @@
 //! chunks on screen. A path with a linetype is made of dashed segments
 //! (`dashes.rs`), which the shader cuts into its pattern. Solid hatches, the
 //! wide parts of polylines and the masks behind text are triangles
-//! (`fills.rs`). Everything carries its place in the drawing order, which
-//! the shader turns into depth. What the GPU does not draw yet (text,
-//! pattern hatches, dimensions and the rest) is listed to be painted live.
+//! (`fills.rs`), and text is glyph shapes placed by each glyph
+//! (`glyphs.rs`). Everything carries its place in the drawing order, which
+//! the shader turns into depth. What the GPU does not draw yet (pattern
+//! hatches, dimensions and the rest) is listed to be painted live.
 //! Curves are kept apart from straight lines, and listed, so that far
 //! zoomed in the ones near the view can be flattened again more finely
 //! ([`detail`], drawn by `detail.rs`) in place of the scene's own. Pure: no
@@ -20,6 +21,7 @@ use super::chunks::part;
 pub use super::chunks::{visible, Part};
 use super::dashes::{DashSeg, Patterns};
 use super::fills::{self, Fills};
+use super::glyphs::Text;
 
 /// One segment as the shader reads it (44 bytes; see `lines.wgsl`). Its start
 /// is kept as two `f32`, the nearest `f32` and what that leaves out, so the
@@ -86,6 +88,8 @@ pub struct Scene {
     pub dashed: Part<DashSeg>,
     /// The filled triangles.
     pub fills: Fills,
+    /// The glyphs of its text.
+    pub text: Text,
     /// The linetypes the dashed segments name.
     pub patterns: Patterns,
     /// Every segment's start is relative to this point.
@@ -134,6 +138,7 @@ pub fn build_filled(document: &Document, frozen: &[LayerId], filled: bool) -> Sc
         plain: part(b.plain.straight, b.plain.curved, &bounds, origin),
         dashed: part(b.dashed.straight, b.dashed.curved, &bounds, origin),
         fills: fills::chunked(b.fills, &bounds, origin),
+        text: b.glyphs.finish(),
         patterns: b.patterns,
         origin,
         live: b.live,

@@ -15,6 +15,7 @@ use std::collections::{BTreeSet, HashMap};
 use loricad_core::{Attr, Color, Document, Entity, LayerId, Layout, Lineweight, Viewport};
 
 mod arrows;
+mod attribute_lines;
 mod blocks;
 mod classes;
 mod clip;

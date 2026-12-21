@@ -22,7 +22,10 @@ mod affine;
 pub mod attribute;
 pub mod attribute_draft;
 mod attribute_edit;
+mod attribute_lines;
+mod attribute_projection;
 mod attribute_sync;
+mod attribute_text_options;
 mod attribute_world;
 pub mod block_draft;
 mod budget;
@@ -57,6 +60,10 @@ pub use affine::{Affine, Similarity};
 pub use attribute::{
     AttributeDefinition, AttributeDefinitionId, AttributeFlags, AttributeReference, AttributeText,
     TextHorizontal, TextVertical,
+};
+pub use attribute_lines::{
+    contents_of, plain_lines, plain_runs, prompt_value, shown_contents, typed_lines, typed_value,
+    AttributeLines,
 };
 pub use attribute_sync::{sync_references, Synced};
 pub use budget::MAX_EXPANSION;
@@ -298,6 +305,8 @@ pub fn inherited(
     out
 }
 
+#[cfg(test)]
+mod attribute_lines_tests;
 #[cfg(test)]
 mod attribute_tests;
 #[cfg(test)]

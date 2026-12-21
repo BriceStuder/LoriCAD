@@ -187,11 +187,23 @@ impl Form {
             ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
         }
         let id = egui::Id::unique(("attribute_value", i));
+        let tall = if row.multiline {
+            ui.available_height()
+        } else {
+            0.0
+        };
         let edited = ui
-            .allocate_ui(egui::vec2(width, 0.0), |ui| {
+            // A multiline box starts at the top of its row, as its prompt
+            // does: asked for no height, it would start halfway down and
+            // run over the next row.
+            .allocate_ui(egui::vec2(width, tall), |ui| {
                 ui.set_min_width(width);
                 ui.add_enabled_ui(!row.constant, |ui| {
-                    field_text_edit::show(ui, theme, id, &mut row.runs, width)
+                    if row.multiline {
+                        field_text_edit::show_lines(ui, theme, id, &mut row.runs, width)
+                    } else {
+                        field_text_edit::show(ui, theme, id, &mut row.runs, width)
+                    }
                 })
                 .inner
             })
@@ -324,7 +336,7 @@ fn picture(
                 .find(|(_, d)| d.id == row.definition)?;
             let text = insert.attribute_text_in_drawing(&definition.text);
             Some(object(Entity::MText(Box::new(
-                text.projection(&row.value().display()),
+                text.value_projection(&row.value()),
             ))))
         })
         .into_iter()

@@ -56,7 +56,7 @@ pub use stack::{split_stack, toggle_stack, StackParts};
 pub use stroke_font::{
     lc_roman, Segment, Stroke, StrokeFont, StrokeFontError, StrokeGlyph, StrokeMetrics,
 };
-pub use stroke_outline::{stroke_contours, MAX_WEIGHT, MIN_WEIGHT};
+pub use stroke_outline::{centre_lines, stroke_contours, MAX_WEIGHT, MIN_WEIGHT};
 
 impl ParsedMText {
     /// The text a reader sees, with every formatting control dropped:

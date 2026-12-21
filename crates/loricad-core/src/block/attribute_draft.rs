@@ -2,13 +2,15 @@
 //! plain drafts of the values, checked and turned into the real thing in one
 //! place, so the dialogs only draw.
 
-use std::f64::consts::PI;
-
 use crate::block::attribute::{
     normalized_tag, tag_problem, AttributeDefinition, AttributeDefinitionId, AttributeFlags,
     AttributeReference, AttributeText, TextHorizontal, TextVertical,
 };
-use crate::block::{field_edit, DataField, FieldRun, FieldText, Insert};
+use crate::block::{
+    contents_of, field_edit, plain_runs, AttributeLines, DataField, FieldRun, FieldText, Insert,
+};
+
+pub use super::attribute_text_options::TextOptions;
 use crate::{Attributes, Point, TextStyleId};
 
 /// How text hangs on its point, from the dialog's list (the entries this
@@ -97,14 +99,20 @@ pub struct DefinitionDraft {
     pub verify: bool,
     pub preset: bool,
     pub lock_position: bool,
+    /// Multiple lines: the default may hold line breaks and the text wraps
+    /// at `boundary_width`.
+    pub multiline: bool,
     pub tag: String,
     pub prompt: String,
+    /// As it reads; a line break is a new line of a multiline attribute.
     pub default_value: String,
     pub justification: Justification,
     pub style: TextStyleId,
     pub height: f64,
     /// Degrees counter-clockwise.
     pub rotation: f64,
+    /// Where a multiline attribute wraps; 0 for no wrapping.
+    pub boundary_width: f64,
     /// Whether the insertion point is picked on the screen afterwards.
     pub on_screen: bool,
     pub x: f64,
@@ -125,6 +133,7 @@ impl DefinitionDraft {
             verify: flags.verify(),
             preset: flags.preset(),
             lock_position,
+            multiline: false,
             tag: String::new(),
             prompt: String::new(),
             default_value: String::new(),
@@ -132,6 +141,7 @@ impl DefinitionDraft {
             style,
             height,
             rotation: 0.0,
+            boundary_width: 0.0,
             on_screen: true,
             x: 0.0,
             y: 0.0,
@@ -159,6 +169,9 @@ impl DefinitionDraft {
         if !self.rotation.is_finite() {
             return Some(key!("The rotation is not a number.").to_owned());
         }
+        if self.multiline && !(self.boundary_width.is_finite() && self.boundary_width >= 0.0) {
+            return Some(key!("The boundary width must be zero or above.").to_owned());
+        }
         if !(self.on_screen || (self.x.is_finite() && self.y.is_finite())) {
             return Some(key!("The insertion point is not a number.").to_owned());
         }
@@ -177,6 +190,15 @@ impl DefinitionDraft {
         text.rotation = crate::arc::normalize(self.rotation.to_radians());
         text.horizontal = horizontal;
         text.vertical = vertical;
+        let typed = FieldRun::Literal(self.default_value.clone());
+        let default_value = if self.multiline {
+            text.lines = Some(AttributeLines {
+                width: self.boundary_width,
+            });
+            contents_of(&[typed])
+        } else {
+            FieldText::Literal(self.default_value.clone())
+        };
         AttributeDefinition {
             id,
             tag: normalized_tag(self.tag.trim()),
@@ -185,7 +207,7 @@ impl DefinitionDraft {
             } else {
                 self.prompt.clone()
             },
-            default_value: FieldText::Literal(self.default_value.clone()),
+            default_value,
             flags: self.flags(),
             lock_position: self.lock_position,
             field_length: 0,
@@ -195,57 +217,14 @@ impl DefinitionDraft {
     }
 }
 
-/// One attribute's text settings in the Attribute Editor.
-#[derive(Clone, Debug, PartialEq)]
-pub struct TextOptions {
-    pub style: TextStyleId,
-    pub justification: Justification,
-    pub backwards: bool,
-    pub upside_down: bool,
-    pub height: f64,
-    pub width_factor: f64,
-    /// Degrees.
-    pub rotation: f64,
-    /// Degrees.
-    pub oblique: f64,
-}
-
-impl TextOptions {
-    fn of(t: &AttributeText) -> Self {
-        Self {
-            style: t.style,
-            justification: Justification::from_parts(t.horizontal, t.vertical),
-            backwards: t.generation_flags & 2 != 0,
-            upside_down: t.generation_flags & 4 != 0,
-            height: t.height,
-            width_factor: t.width_factor,
-            rotation: t.rotation.to_degrees(),
-            oblique: t.oblique.to_degrees(),
-        }
-    }
-
-    fn write(&self, t: &mut AttributeText) {
-        let (horizontal, vertical) = self.justification.parts();
-        t.style = self.style;
-        t.horizontal = horizontal;
-        t.vertical = vertical;
-        t.generation_flags = (t.generation_flags & !6)
-            | if self.backwards { 2 } else { 0 }
-            | if self.upside_down { 4 } else { 0 };
-        t.height = self.height;
-        t.width_factor = self.width_factor;
-        t.rotation = crate::arc::normalize(self.rotation.to_radians());
-        t.oblique = (self.oblique.to_radians()).clamp(-PI / 2.0 + 1e-6, PI / 2.0 - 1e-6);
-    }
-}
-
 /// One row of the attribute list, with the settings of the other tabs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorRow {
     pub tag: String,
     pub prompt: String,
     /// The value as it is edited: text and data fields, each field one
-    /// unit that text may be typed before or after.
+    /// unit that text may be typed before or after. A multiline value is
+    /// edited as it reads, a line break for each new line.
     pub runs: Vec<FieldRun>,
     /// Whether no definition of the block stands behind it.
     pub orphan: bool,
@@ -301,7 +280,10 @@ impl EditorDraft {
                 EditorRow {
                     tag: r.tag.clone(),
                     prompt: definition.map_or_else(|| r.tag.clone(), |d| d.prompt.clone()),
-                    runs: field_edit::runs_of(&r.value),
+                    runs: match r.text.lines {
+                        Some(_) => plain_runs(&r.value),
+                        None => field_edit::runs_of(&r.value),
+                    },
                     orphan: definition.is_none(),
                     text: TextOptions::of(&r.text),
                     look: insert.attribute_attributes(r, own),
@@ -339,7 +321,9 @@ impl EditorDraft {
             let t = &row.text;
             let bad = !(t.height.is_finite() && t.height > 0.0)
                 || !(t.width_factor.is_finite() && t.width_factor > 0.0)
-                || !(t.rotation.is_finite() && t.oblique.is_finite());
+                || !(t.rotation.is_finite() && t.oblique.is_finite())
+                || t.boundary_width
+                    .is_some_and(|w| !(w.is_finite() && w >= 0.0));
             bad.then(|| format!("The text settings of {} are not valid.", row.tag))
         })
     }
@@ -358,7 +342,10 @@ impl EditorDraft {
             }
             let mut r: AttributeReference = insert.attributes[i].clone();
             if row.runs != before.runs {
-                r.value = field_edit::text_of(&row.runs);
+                r.value = match before.text.boundary_width {
+                    Some(_) => contents_of(&row.runs),
+                    None => field_edit::text_of(&row.runs),
+                };
             }
             if row.text != before.text {
                 row.text.write(&mut r.text);
@@ -454,7 +441,7 @@ mod tests {
             (def.text.horizontal, def.text.vertical),
             (TextHorizontal::Center, TextVertical::Middle)
         );
-        assert!((def.text.rotation - PI / 2.0).abs() < 1e-12);
+        assert!((def.text.rotation - std::f64::consts::PI / 2.0).abs() < 1e-12);
     }
 
     #[test]

@@ -2,9 +2,9 @@
 //! an insert holds, and the data fields in their text.
 
 use loricad_core::block::{
-    AttributeDefinition, AttributeDefinitionId, AttributeFlags, AttributeReference, AttributeText,
-    DataField, FieldObjectRef, FieldRun, FieldStatus, FieldText, FieldValue, TextHorizontal,
-    TextVertical,
+    AttributeDefinition, AttributeDefinitionId, AttributeFlags, AttributeLines, AttributeReference,
+    AttributeText, DataField, FieldObjectRef, FieldRun, FieldStatus, FieldText, FieldValue,
+    TextHorizontal, TextVertical,
 };
 use loricad_core::{
     Attributes, BlockId, Color, EntityId, LayerId, LayoutId, LinetypeId, Lineweight, TextStyleId,
@@ -60,6 +60,10 @@ pub(super) struct AttributeTextDto {
     vertical: VerticalDto,
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     generation_flags: u8,
+    /// A multiline attribute's boundary width (0 for no wrapping); absent
+    /// for a single line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    multiline_width: Option<f64>,
 }
 
 impl AttributeTextDto {
@@ -83,6 +87,7 @@ impl AttributeTextDto {
                 TextVertical::Top => VerticalDto::Top,
             },
             generation_flags: t.generation_flags,
+            multiline_width: t.lines.map(|lines| lines.width),
         }
     }
 
@@ -106,6 +111,7 @@ impl AttributeTextDto {
                 VerticalDto::Top => TextVertical::Top,
             },
             generation_flags: self.generation_flags,
+            lines: self.multiline_width.map(|width| AttributeLines { width }),
         })
     }
 }
@@ -465,6 +471,7 @@ mod tests {
                 width_factor: 0.8,
                 oblique: 0.1,
                 generation_flags: 2,
+                lines: (tag == "LOCKED").then_some(AttributeLines { width: 12.5 }),
                 ..AttributeText::new(Point::new(1.0, 2.0), 3.0, TextStyleId::STANDARD)
             },
         }

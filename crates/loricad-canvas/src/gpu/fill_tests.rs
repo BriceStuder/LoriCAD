@@ -98,7 +98,7 @@ fn a_wide_polyline_gives_its_middle_and_its_width() {
 }
 
 #[test]
-fn the_mask_behind_text_is_filled_and_the_words_stay_live() {
+fn the_mask_behind_text_is_filled_under_its_words() {
     let mut text = MText::new(p(0.0, 0.0), 2.5, "Mask", TextStyleId::STANDARD);
     text.background = Some(MTextBackground {
         fill: BackgroundFill::Window,
@@ -106,9 +106,12 @@ fn the_mask_behind_text_is_filled_and_the_words_stay_live() {
     });
     let doc = Document::from_entities([Entity::MText(Box::new(text))]);
     let scene = scene::build(&doc, &[]);
-    assert_eq!(scene.live.len(), 1, "the words");
+    assert!(scene.live.is_empty());
+    assert_eq!(scene.text.placements.len(), 4, "the words");
     assert_eq!(scene.fills.verts.len(), 6, "a quad of two triangles");
     assert!(scene.fills.verts.iter().all(|v| v.rgba == BACKGROUND));
+    let order = scene.fills.verts[0].order;
+    assert!(scene.text.placements.iter().all(|g| g.order == order));
 }
 
 #[test]

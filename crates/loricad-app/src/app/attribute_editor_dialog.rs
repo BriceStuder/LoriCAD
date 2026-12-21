@@ -93,6 +93,7 @@ impl LoriCADApp {
                         if table::list(ui, theme, &mut draft, height).is_some() {
                             pressed = Pressed::Field;
                         }
+                        table::lines_box(ui, theme, &mut draft);
                     }
                     1 => text_tab(ui, &mut draft, document),
                     _ => properties_tab(ui, theme, &mut draft, document),
@@ -247,9 +248,20 @@ fn text_tab(ui: &mut egui::Ui, draft: &mut EditorDraft, document: &Document) {
                 key!("Annotative"),
                 key!("Annotative text is not built yet."),
             );
-            ui.add_enabled(false, egui::Label::new(t!("Boundary width:")));
-            let mut width = 0.0;
-            ui.add_enabled(false, egui::DragValue::new(&mut width));
+            // Only multiline text wraps.
+            ui.add_enabled(
+                t.boundary_width.is_some(),
+                egui::Label::new(t!("Boundary width:")),
+            );
+            match &mut t.boundary_width {
+                Some(width) => {
+                    ui.add(egui::DragValue::new(width).speed(0.1).range(0.0..=1.0e9));
+                }
+                None => {
+                    let mut width = 0.0;
+                    ui.add_enabled(false, egui::DragValue::new(&mut width));
+                }
+            }
             ui.end_row();
         });
 }
