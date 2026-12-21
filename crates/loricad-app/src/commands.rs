@@ -37,7 +37,7 @@ use crate::selection::{crossing_polygon, fence, window_polygon};
 use crate::spline_cmd::draw_spline;
 use crate::state::AppState;
 use crate::stretch::stretch_objects;
-use crate::{hatch_cmd::hatch_objects, hatch_edit::hatch_edit};
+use crate::{hatch_cmd::hatch_objects, hatch_edit::hatch_edit, hatch_fill_cmd::gradient_objects};
 use loricad_ui::key;
 
 pub fn build_registry() -> Registry<AppState> {
@@ -187,6 +187,7 @@ fn all() -> Vec<Command<AppState>> {
         editor_command!("draw.polygon", "Polygon", "POLYGON", draw_polygon),
         editor_command!("draw.spline", "Spline", draw_spline),
         editor_command!("draw.hatch", "Hatch", hatch_objects),
+        editor_command!("draw.gradient", "Gradient", gradient_objects),
         editor_command!("modify.hatchedit", "Edit Hatch", "HATCHEDIT", hatch_edit),
         editor_command!("annotate.mtext", "Multiline Text", "MTEXT", draw_mtext),
         editor_command!("annotate.mleader", "Multileader", "MLEADER", draw_mleader),

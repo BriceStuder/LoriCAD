@@ -16,10 +16,11 @@
 //! Several separate hatches at once (AutoCAD's `HPSEPARATE`) are not built.
 
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, Options, PointOptions};
-use loricad_core::hatch::{builtin, HatchError, HatchLimits, HatchStyle};
+use loricad_core::hatch::{HatchError, HatchLimits, HatchStyle};
 use loricad_core::{Entity, EntityId, HatchEntity, Point};
 use loricad_ui::key;
 
+use super::hatch_fill_cmd::{adjust_gradient, ask_pattern, gradient_keywords, gradient_summary};
 use crate::defaults::EditorDefaults;
 use crate::hatch_areas::{from_objects, from_point, swept_objects, Areas};
 use crate::hatch_memory::{note_used, FillChoice, Memory};
@@ -39,7 +40,7 @@ pub(crate) const SELECTING_MORE: &str =
 pub(crate) const CHANGE: &str = key!("Change the settings");
 const UNDO: &str = key!("Undo");
 // The options' own prompts, which the Hatch Creation tab answers too.
-pub(crate) const PATTERN: &str = key!("Enter a pattern name, SOLID, USER, or ? to list");
+pub(crate) use super::hatch_fill_cmd::PATTERN;
 pub(crate) const SCALE: &str = key!("Specify a scale for the pattern");
 pub(crate) const ANGLE: &str = key!("Specify an angle for the pattern");
 pub(crate) const SPACING: &str = key!("Specify the spacing between lines");
@@ -62,6 +63,7 @@ pub(crate) fn summary(m: &Memory) -> Wording {
             key!("Current hatch: %{name}   Scale=%{scale}   Angle=%{angle}   Island style=%{style}   Associative=%{associative}"),
             &[("name", name), ("scale", &m.scale.to_string()), ("angle", &angle)],
         ),
+        FillChoice::Gradient(kind) => gradient_summary(m, *kind),
     };
     said.part("style", Wording::plain(m.style.label()))
         .part("associative", yes(m.associative))
@@ -81,6 +83,7 @@ pub(crate) fn with_keywords<T>(
             .keyword("Spacing", "SP")
             .keyword("Double", "D"),
         FillChoice::Named(_) => options.keyword("Scale", "S").keyword("Angle", "A"),
+        FillChoice::Gradient(_) => gradient_keywords(options),
     };
     let options = options.keyword("Style", "T");
     let options = if creating {
@@ -89,41 +92,8 @@ pub(crate) fn with_keywords<T>(
         options
     };
     match fill {
-        FillChoice::Solid => options,
+        FillChoice::Solid | FillChoice::Gradient(_) => options,
         _ => options.keyword("Origin", "O"),
-    }
-}
-
-fn ask_pattern(ed: &Editor) -> Result<(), Cancelled> {
-    loop {
-        let typed = ed.get_string(
-            Options::<String>::new(PATTERN).default(ed.defaults().hatch.get().name()),
-        )?;
-        let text = typed.trim();
-        if text == "?" {
-            let mut names: Vec<String> = builtin().names().map(str::to_owned).collect();
-            names.extend(crate::hatch_memory::library_names(&ed.defaults().library));
-            ed.say(Wording::new(
-                key!("Patterns: SOLID, USER, %{names}"),
-                &[("names", &names.join(", "))],
-            ));
-            continue;
-        }
-        let name = if text.eq_ignore_ascii_case("u") {
-            "_USER"
-        } else {
-            text
-        };
-        match Memory::choice_named_in(name, &ed.defaults().library) {
-            Some(choice) => {
-                ed.defaults().hatch.change(|m| m.set_fill(choice));
-                return Ok(());
-            }
-            None => ed.say(Wording::new(
-                key!("Pattern \"%{name}\" not found. Enter ? to list."),
-                &[("name", text)],
-            )),
-        }
     }
 }
 
@@ -156,6 +126,10 @@ fn ask_style(ed: &Editor) -> Result<(), Cancelled> {
 
 /// Carries out one of the option keywords.
 pub(crate) fn adjust(ed: &Editor, keyword: &str) -> Result<(), Cancelled> {
+    let gradient = matches!(ed.defaults().hatch.get().fill, FillChoice::Gradient(_));
+    if (gradient || keyword == "Gradient") && adjust_gradient(ed, keyword)? {
+        return Ok(());
+    }
     match keyword {
         "Pattern" => ask_pattern(ed)?,
         "Scale" => {

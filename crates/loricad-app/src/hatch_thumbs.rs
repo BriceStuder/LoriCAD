@@ -39,7 +39,7 @@ pub fn side_for(pixels: f32) -> f64 {
 /// shows its pattern at the same size on paper.
 pub fn picture(fill: &FillChoice, side: f64) -> Picture {
     let pattern = match fill {
-        FillChoice::Solid => {
+        FillChoice::Solid | FillChoice::Gradient(_) => {
             return Picture {
                 solid: true,
                 ..Picture::default()
