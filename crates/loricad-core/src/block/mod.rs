@@ -61,7 +61,8 @@ pub use attribute::{
     TextHorizontal, TextVertical,
 };
 pub use attribute_lines::{
-    contents_of, plain_lines, plain_runs, prompt_value, typed_lines, typed_value, AttributeLines,
+    contents_of, plain_lines, plain_runs, prompt_value, shown_contents, typed_lines, typed_value,
+    AttributeLines,
 };
 pub use attribute_sync::{sync_references, Synced};
 pub use budget::MAX_EXPANSION;

@@ -5,14 +5,17 @@
 //! An `ATTRIB` is written where it is drawn (the insert's transform applied
 //! to the block's coordinates), unmirrored, in the normal plane. For text
 //! that is justified, AutoCAD recomputes the first point from the second
-//! when it opens the file, so both carry the one point.
+//! when it opens the file, so both carry the one point. A multiline one
+//! carries its value in an embedded text (`attribute_lines`).
 
 use loricad_core::arc;
 use loricad_core::block::{
-    AttributeDefinition, AttributeFlags, AttributeText, TextHorizontal, TextVertical,
+    shown_contents, AttributeDefinition, AttributeFlags, AttributeText, FieldText, TextHorizontal,
+    TextVertical,
 };
 use loricad_core::{Document, EntityId, Insert, Object};
 
+use super::attribute_lines::embedded;
 use super::entities::entity_head;
 use super::{Handles, Ids};
 use crate::dxf::write::{dxf_name, finite, Out};
@@ -90,8 +93,26 @@ fn attribute_part(
     if down(t) != 0 {
         out.pair(74, down(t));
     }
-    if lock {
-        out.pair(280, 1);
+    // AutoCAD writes the lock of a multiline attribute either way.
+    if lock || t.lines.is_some() {
+        out.pair(280, i32::from(lock));
+    }
+}
+
+/// What the single-line text holds: the value, or nothing for a multiline
+/// one, whose value is in its embedded text.
+fn single_line_value(t: &AttributeText, value: &FieldText) -> String {
+    match t.lines {
+        Some(_) => String::new(),
+        None => value.display(),
+    }
+}
+
+/// The version 280 AutoCAD writes after the subclass of a multiline
+/// attribute.
+fn version(out: &mut Out, t: &AttributeText) {
+    if t.lines.is_some() {
+        out.pair(280, 0);
     }
 }
 
@@ -101,8 +122,10 @@ pub(super) fn attribute_definition(
     document: &Document,
     d: &AttributeDefinition,
 ) -> Result<(), FileError> {
-    text_part(out, document, &d.text, &d.default_value.display())?;
+    let value = single_line_value(&d.text, &d.default_value);
+    text_part(out, document, &d.text, &value)?;
     out.pair(100, "AcDbAttributeDefinition");
+    version(out, &d.text);
     out.pair(3, &d.prompt);
     attribute_part(
         out,
@@ -112,6 +135,8 @@ pub(super) fn attribute_definition(
         &d.text,
         d.lock_position,
     );
+    let contents = shown_contents(&d.default_value);
+    embedded(out, document, &d.text, &contents, true)?;
     crate::dxf::attribute_numbering::write(out, d);
     Ok(())
 }
@@ -163,9 +188,11 @@ pub(super) fn insert(
             paper,
         );
         let text = insert.attribute_text_in_drawing(&r.text);
-        text_part(out, document, &text, &r.value.display())?;
+        text_part(out, document, &text, &single_line_value(&text, &r.value))?;
         out.pair(100, "AcDbAttribute");
+        version(out, &text);
         attribute_part(out, &r.tag, r.flags, r.field_length, &text, r.lock_position);
+        embedded(out, document, &text, &shown_contents(&r.value), false)?;
     }
     entity_head(out, h, ids, document, head, "SEQEND", handle, paper);
     Ok(())

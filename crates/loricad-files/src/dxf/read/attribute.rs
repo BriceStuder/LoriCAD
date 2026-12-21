@@ -5,9 +5,10 @@
 //! other record is dropped and counted, never joined to the next one.
 //!
 //! An `ATTRIB` is placed in the drawing; `block_import` moves it into the
-//! block's coordinates once the block is known. The multiline form, text
-//! that is aligned or fitted, and text out of the XY plane are skipped by
-//! name (a reference loses that value). `ACAD_FIELD` objects are not read:
+//! block's coordinates once the block is known. The multiline form is read
+//! from its embedded text (see `attribute_lines`). Text that is aligned or
+//! fitted, and text out of the XY plane, are skipped by name (a reference
+//! loses that value). `ACAD_FIELD` objects are not read:
 //! an attribute that has extension data may hold a data field, and then it
 //! comes in as its last text; a warning says how many.
 
@@ -20,7 +21,7 @@ use loricad_core::{Entity, Point, TextStyleId};
 
 use loricad_core::text::percent_codes;
 
-use super::{decode, Group, Importer, Record};
+use super::{attribute_lines, decode, Group, Importer, Record};
 use crate::plural;
 
 /// An INSERT waiting for its attributes.
@@ -100,13 +101,6 @@ impl Importer {
                 "ATTRIB (not in the XY plane)"
             });
         }
-        if record.groups.iter().any(|g| g.code == 101) {
-            return unsupported(if kind == "ATTDEF" {
-                "ATTDEF (multiline)"
-            } else {
-                "ATTRIB (multiline)"
-            });
-        }
         let (across, down) = (record.int(72).unwrap_or(0), record.int(74).unwrap_or(0));
         let (horizontal, vertical) = match (across, down) {
             (3 | 5, _) => {
@@ -165,7 +159,7 @@ impl Importer {
             style,
             horizontal,
             vertical,
-            generation_flags: (record.int(71).unwrap_or(0) & 0xFF) as u8,
+            generation_flags: attribute_lines::generation_flags(record),
             lines: None,
         };
         text.validate().map(|()| text).map_err(|_| Problem::Damaged)
@@ -197,10 +191,13 @@ impl Importer {
 
     /// An `ATTDEF`: in the block being read, or in the drawing.
     pub(super) fn attribute_definition(&mut self, record: &Record) {
-        let text = match self.attribute_text(record, "ATTDEF") {
+        let (record, embedded) = attribute_lines::split(record);
+        let record = &record;
+        let mut text = match self.attribute_text(record, "ATTDEF") {
             Ok(text) => text,
             Err(problem) => return self.refuse(problem),
         };
+        text.lines = embedded.as_ref().map(|e| e.lines);
         let Some((tag, flags, lock_position, field_length)) = Self::attribute_common(record) else {
             self.damaged += 1;
             return;
@@ -208,10 +205,10 @@ impl Importer {
         let definition = AttributeDefinition {
             id: self.document.allocate_attribute_definition_id(),
             prompt: decode(record.text(3).unwrap_or("")),
-            default_value: FieldText::Literal(percent_codes(
-                &decode(record.text(1).unwrap_or("")),
-                false,
-            )),
+            default_value: FieldText::Literal(match embedded {
+                Some(e) => e.contents,
+                None => percent_codes(&decode(record.text(1).unwrap_or("")), false),
+            }),
             tag,
             flags,
             lock_position,
@@ -257,10 +254,13 @@ impl Importer {
         if !self.blocks.attributes.is_open() {
             return self.skip("ATTRIB");
         }
-        let text = match self.attribute_text(record, "ATTRIB") {
+        let (record, embedded) = attribute_lines::split(record);
+        let record = &record;
+        let mut text = match self.attribute_text(record, "ATTRIB") {
             Ok(text) => text,
             Err(problem) => return self.refuse(problem),
         };
+        text.lines = embedded.as_ref().map(|e| e.lines);
         let common = Self::attribute_common(record);
         let Some((tag, flags, lock_position, field_length)) = common else {
             self.damaged += 1;
@@ -281,7 +281,10 @@ impl Importer {
         let reference = AttributeReference {
             source: None,
             tag,
-            value: FieldText::Literal(percent_codes(&decode(record.text(1).unwrap_or("")), false)),
+            value: FieldText::Literal(match embedded {
+                Some(e) => e.contents,
+                None => percent_codes(&decode(record.text(1).unwrap_or("")), false),
+            }),
             flags,
             lock_position,
             field_length,

@@ -70,6 +70,12 @@ pub(super) fn notes(document: &Document) -> Vec<String> {
                 .to_owned(),
         );
     }
+    if super::attribute_lines::any(document) {
+        notes.push(
+            "Multiline attributes need the DXF 2007 format: the file was written in it (AutoCAD 2008 and later read them)."
+                .to_owned(),
+        );
+    }
     if hatches {
         notes.push(
             "Hatches were written without the objects they follow (not associative).".to_owned(),
