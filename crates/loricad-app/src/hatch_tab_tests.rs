@@ -118,6 +118,51 @@ fn user_defined_lines_take_a_spacing_and_double() {
 }
 
 #[test]
+fn a_gradient_takes_its_colours_angle_and_centring_from_the_tab() {
+    let mut state = previewing();
+    make(&mut state, HatchTabEdit::Pattern("GR_SPHER".into()));
+    assert!(!state.hatch_origin_applies(), "a gradient has no origin");
+    let (red, green) = ([255, 0, 0], [0, 128, 0]);
+    let two = HatchTabEdit::Colors {
+        one: false,
+        colors: [red, green],
+        tint: 1.0,
+    };
+    make(&mut state, two);
+    make(&mut state, HatchTabEdit::Angle(30f64.to_radians()));
+    make(&mut state, HatchTabEdit::Centered(false));
+    let m = state.defaults().hatch.get();
+    assert_eq!(m.gradient.angle, 30f64.to_radians());
+    assert_eq!(m.angle, 0.0, "the patterns' angle is left alone");
+    make(&mut state, HatchTabEdit::Close);
+    let HatchFill::Gradient(g) = the_hatch(&state).fill else {
+        panic!("a gradient");
+    };
+    assert_eq!(g.name, "SPHERICAL");
+    assert_eq!(g.colors, vec![(0.0, red), (1.0, green)]);
+    assert!((g.angle - 30f64.to_radians()).abs() < 1e-12);
+    assert_eq!(g.shift, 1.0);
+
+    // One colour and a tint.
+    let mut state = previewing();
+    make(&mut state, HatchTabEdit::Pattern("GR_LINEAR".into()));
+    let one = HatchTabEdit::Colors {
+        one: true,
+        colors: [red, green],
+        tint: 0.25,
+    };
+    make(&mut state, one);
+    make(&mut state, HatchTabEdit::Close);
+    let HatchFill::Gradient(g) = the_hatch(&state).fill else {
+        panic!("a gradient");
+    };
+    assert!(g.one_color);
+    assert_eq!(g.tint, 0.25);
+    let last = loricad_core::hatch::tinted(red, 0.25);
+    assert_eq!(g.colors, vec![(0.0, red), (1.0, last)]);
+}
+
+#[test]
 fn a_solid_fill_has_no_origin_to_set() {
     let mut state = previewing();
     assert!(state.hatch_origin_applies());

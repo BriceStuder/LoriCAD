@@ -17,6 +17,8 @@ use loricad_core::hatch::HatchStyle;
 use crate::hatch_cmd::{
     ANGLE, CHANGE, PATTERN, PICK, PICK_MORE, SCALE, SELECT, SELECTING, SELECTING_MORE, SPACING,
 };
+use crate::hatch_fill_cmd::{FIRST, ONE, SECOND, TINT, TWO};
+use crate::hatch_gradient::rgb_text;
 use crate::hatch_memory::FillChoice;
 use crate::state::AppState;
 
@@ -43,6 +45,13 @@ pub enum HatchTabEdit {
     Associative(bool),
     /// Ask for the pattern's origin on the drawing.
     Origin,
+    /// A gradient's colours: one colour and a tint, or two colours.
+    Colors {
+        one: bool,
+        colors: [[u8; 3]; 2],
+        tint: f64,
+    },
+    Centered(bool),
     /// Make the hatch of the areas chosen (or end the command if there is
     /// none yet), as Enter.
     Close,
@@ -119,6 +128,21 @@ fn steps(edit: HatchTabEdit, stage: Stage) -> Vec<Step> {
         (E::Associative(on), _) => vec![Keyword("Associativity"), Keyword(yes_no(on))],
         (E::Style(style), _) => vec![Keyword("Style"), Keyword(style.label())],
         (E::Origin, _) => vec![Keyword("Origin")],
+        (E::Colors { one, colors, tint }, _) => {
+            let text = |i: usize| Reply::Text(rgb_text(colors[i]));
+            let mut steps = vec![
+                Keyword("Colors"),
+                Keyword(if one { ONE } else { TWO }),
+                Value(FIRST, text(0)),
+            ];
+            steps.push(if one {
+                Value(TINT, Reply::Number(tint))
+            } else {
+                Value(SECOND, text(1))
+            });
+            steps
+        }
+        (E::Centered(on), _) => vec![Keyword("Centered"), Keyword(yes_no(on))],
     }
 }
 
@@ -150,9 +174,13 @@ impl AppState {
                 || matches!(self.hatch_stage(), Stage::Picking | Stage::Selecting))
     }
 
-    /// Whether the fill chosen has an origin (a solid fill has none).
+    /// Whether the fill chosen has an origin (a solid or gradient fill has
+    /// none).
     pub fn hatch_origin_applies(&self) -> bool {
-        self.defaults().hatch.get().fill != FillChoice::Solid
+        !matches!(
+            self.defaults().hatch.get().fill,
+            FillChoice::Solid | FillChoice::Gradient(_)
+        )
     }
 
     /// Make `edit`, by answering HATCH's prompts.

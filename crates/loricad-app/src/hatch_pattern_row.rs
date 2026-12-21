@@ -15,6 +15,7 @@ use rust_i18n::t;
 
 use crate::attr_rows::VARIES;
 use crate::hatch_choices::{entries, Entry};
+use crate::hatch_gradient::GradientMemory;
 use crate::hatch_memory::{note_used, pattern_def, FillChoice};
 use crate::properties_ui::{row_frame, Edit};
 use crate::state::AppState;
@@ -86,8 +87,9 @@ pub fn show(
             .filter(Entry::is_pattern)
             .collect();
         let chosen = FillChoice::Named(name.unwrap_or_default().to_uppercase());
+        let shown = (&chosen, &GradientMemory::default());
         let (picked, still_open) =
-            crate::hatch_gallery::list(ui, theme, id, cell.left_bottom(), &offered, &chosen);
+            crate::hatch_gallery::list(ui, theme, id, cell.left_bottom(), &offered, shown);
         // A press on the row itself is left to its click, which toggles.
         open = (still_open || response.hovered()) && picked.is_none();
         if let Some(name) = picked {
