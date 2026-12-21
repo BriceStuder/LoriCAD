@@ -5,6 +5,7 @@
 //! draw yet is painted live (`view/gpu_paint.rs`). The tiles stay as the
 //! backup, chosen by [`Renderer`].
 
+mod binding;
 mod builder;
 mod built;
 mod chunks;
@@ -13,6 +14,7 @@ mod detail;
 mod fills;
 mod glyphs;
 mod lines;
+mod marks;
 mod pipelines;
 pub(crate) mod scene;
 

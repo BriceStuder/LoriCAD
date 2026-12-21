@@ -11,7 +11,8 @@ use loricad_core::{
 use super::dashes::{self, DashSeg, Patterns};
 use super::fills::{self, FillVertex};
 use super::glyphs::Glyphs;
-use super::scene::{segment, Curve, Live, Look, Seg, FOREGROUND};
+use super::marks::Owners;
+use super::scene::{segment, Curve, Live, Look, Seg, FOREGROUND, FRAME, OUTLINE};
 
 /// Segments of one kind as they are made: the straight ones and the curves'.
 pub struct Sorted<S> {
@@ -64,6 +65,8 @@ pub struct Builder<'a> {
     pub patterns: Patterns,
     pub curves: Vec<Curve>,
     pub live: Vec<Live>,
+    /// The objects drawn whole that the GPU can highlight.
+    pub owners: Owners,
     /// The next place in the drawing order.
     pub next: u32,
 }
@@ -88,6 +91,7 @@ impl<'a> Builder<'a> {
             patterns,
             curves: Vec::new(),
             live: Vec::new(),
+            owners: Owners::default(),
             next: 0,
         }
     }
@@ -102,6 +106,7 @@ impl<'a> Builder<'a> {
     /// reference's pieces each take a place of their own.
     pub fn object(&mut self, object: &Object, frozen: &[LayerId]) {
         let bounds = object.bounds();
+        let first = self.next;
         if let Entity::Insert(_) = object.entity {
             let pieces = self.document.insert_pieces(object).unwrap_or_default();
             let mut left = Vec::new();
@@ -122,6 +127,8 @@ impl<'a> Builder<'a> {
             if !left.is_empty() {
                 let (id, pieces) = (object.id, Some(left));
                 self.live.push(Live { id, pieces, bounds });
+            } else {
+                self.owners.push(object.id, first..self.next);
             }
             return;
         }
@@ -133,6 +140,8 @@ impl<'a> Builder<'a> {
         if !self.draw(object, of) {
             let (id, pieces) = (object.id, None);
             self.live.push(Live { id, pieces, bounds });
+        } else {
+            self.owners.push(object.id, first..self.next);
         }
     }
 
@@ -142,12 +151,25 @@ impl<'a> Builder<'a> {
         match &object.entity {
             Entity::Hatch(_) if !self.filled => false,
             Entity::Hatch(hatch) => {
-                let Some(triangles) = fills::hatch_triangles(hatch, self.tolerance) else {
+                let Some((triangles, contours)) = fills::hatch_triangles(hatch, self.tolerance)
+                else {
                     return false;
                 };
                 let look = self.look(object, of);
                 let colour = fills::hatch_color(hatch, look.rgba);
                 fills::add(&mut self.fills, triangles, (colour, self.origin), look);
+                let outline = Look {
+                    weight: OUTLINE,
+                    ..look
+                };
+                for contour in &contours {
+                    path(
+                        &mut self.plain.straight,
+                        (contour, true),
+                        self.origin,
+                        outline,
+                    );
+                }
                 true
             }
             // Without a depth buffer a mask, and so its text, is painted live.
@@ -185,12 +207,17 @@ impl<'a> Builder<'a> {
     }
 
     /// The glyphs of a text (single-line text as the paragraph it is shown
-    /// as), and its decorations as fills.
+    /// as), its decorations as fills, and its frame, shown while selected.
     fn text(&mut self, object: &Object, text: &MText, of: Of) {
         let style = self.style_of(text);
         let look = self.look(object, of);
         let to = (look, self.origin);
-        self.glyphs.text(&mut self.fills, (text, &style), to);
+        let frame = self.glyphs.text(&mut self.fills, (text, &style), to);
+        let look = Look {
+            weight: FRAME,
+            ..look
+        };
+        path(&mut self.plain.straight, (&frame, true), self.origin, look);
     }
 
     /// `text`'s style, or the standard one when the drawing has lost it.
@@ -281,7 +308,7 @@ impl<'a> Builder<'a> {
         {
             if pattern.is_none() && self.whole && width::has_widths(widths) {
                 let wide = width::triangles(points, bulges, widths, *closed, self.tolerance);
-                fills::add(&mut self.fills, wide, (look.rgba, self.origin), look);
+                fills::add_lit(&mut self.fills, wide, (look.rgba, self.origin), look);
             }
         }
         true

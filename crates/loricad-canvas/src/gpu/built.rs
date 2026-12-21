@@ -3,14 +3,16 @@
 //! the next frame, and on a thread of its own for a large one, while the
 //! scene before it is still drawn.
 
+use std::collections::BTreeSet;
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use egui_wgpu::wgpu;
-use loricad_core::{Bounds, Document, LayerId};
+use loricad_core::{Bounds, Document, EntityId, LayerId};
 
 use super::detail::{Detail, Finer};
 use super::lines::{self, Pipeline, TextDraw, ViewBinding};
+use super::marks::{self, Marks};
 use super::scene::{self, Scene};
 use super::Gpu;
 
@@ -34,13 +36,42 @@ pub(crate) struct Shown {
     pub patterns: Arc<wgpu::BindGroup>,
     /// Its curves flattened again for the zoom (`detail.rs`).
     detail: Detail,
+    /// Its uniform and the selection's marks.
+    pub binding: Arc<ViewBinding>,
+    /// The selection the marks were written for (its hash), and what of it
+    /// is painted live.
+    marked: Option<(u64, Marks)>,
 }
+
+impl Shown {
+    /// Mark `selection` (of hash `hash`) when it differs from the one
+    /// marked: what of it the GPU highlights, and the rest, painted live.
+    pub fn mark(&mut self, gpu: &Gpu, (hash, selection): (u64, &BTreeSet<EntityId>)) {
+        let current = matches!(&self.marked, Some((h, _)) if *h == hash);
+        if !current {
+            let made = marks::marks(&self.scene.owners, selection, self.binding.rows());
+            self.binding.mark(&gpu.render.queue, &made.bits);
+            self.marked = Some((hash, made));
+        }
+    }
+
+    /// The selection as last marked.
+    pub fn marks(&self) -> &Marks {
+        self.marked.as_ref().map_or(&NO_MARKS, |(_, m)| m)
+    }
+}
+
+static NO_MARKS: Marks = Marks {
+    bits: Vec::new(),
+    any: false,
+    live: BTreeSet::new(),
+};
 
 #[derive(Default)]
 pub(crate) struct Built {
     shown: Option<(Key, Shown)>,
     building: Option<(Key, Receiver<Scene>)>,
-    pipeline: Option<(Arc<Pipeline>, Arc<ViewBinding>)>,
+    pipeline: Option<Arc<Pipeline>>,
 }
 
 impl Built {
@@ -89,8 +120,15 @@ impl Built {
         }
     }
 
-    fn show(&mut self, gpu: &Gpu, key: Key, scene: Scene) {
+    fn show(&mut self, gpu: &Gpu, key: Key, mut scene: Scene) {
         let device = &gpu.render.device;
+        // More places than the largest texture holds: everything selected
+        // is painted live.
+        let rows = marks::rows(scene.orders);
+        let most = device.limits().max_texture_dimension_2d;
+        if rows > most {
+            scene.owners.clear();
+        }
         let segments = lines::upload(device, &scene.plain.segs).map(Arc::new);
         let dashed = lines::upload(device, &scene.dashed.segs).map(Arc::new);
         let fills = lines::upload(device, &scene.fills.verts).map(Arc::new);
@@ -101,8 +139,9 @@ impl Built {
             placements: Arc::new(placements),
             runs: Arc::new(glyphs.runs.clone()),
         });
-        let (pipeline, _) = self.pipeline(gpu);
+        let pipeline = self.pipeline(gpu);
         let patterns = Arc::new(pipeline.patterns(device, &scene.patterns.rows));
+        let binding = Arc::new(pipeline.view_binding(device, rows.min(most)));
         let detail = Detail::default();
         self.shown = Some((
             key,
@@ -114,6 +153,8 @@ impl Built {
                 text,
                 patterns,
                 detail,
+                binding,
+                marked: None,
             },
         ));
     }
@@ -138,16 +179,19 @@ impl Built {
         self.shown.as_ref().map(|(_, s)| s)
     }
 
-    /// The pipeline and this view's uniform, made the first time.
-    pub fn pipeline(&mut self, gpu: &Gpu) -> (Arc<Pipeline>, Arc<ViewBinding>) {
+    pub fn shown_mut(&mut self) -> Option<&mut Shown> {
+        self.shown.as_mut().map(|(_, s)| s)
+    }
+
+    /// The pipelines, made the first time.
+    pub fn pipeline(&mut self, gpu: &Gpu) -> Arc<Pipeline> {
         let made = self.pipeline.get_or_insert_with(|| {
             let render = &gpu.render;
             let pipeline =
                 Pipeline::new(&render.device, render.target_format, gpu.samples, gpu.depth);
-            let binding = pipeline.view_binding(&render.device);
-            (Arc::new(pipeline), Arc::new(binding))
+            Arc::new(pipeline)
         });
-        (Arc::clone(&made.0), Arc::clone(&made.1))
+        Arc::clone(made)
     }
 
     /// Let the scene go (the tiles draw now).

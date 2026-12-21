@@ -35,11 +35,11 @@ fn ends(scene: &scene::Scene, s: &Seg) -> (Point, Point) {
 #[test]
 fn the_shader_reads_the_sizes_it_is_written_for() {
     // `lines.wgsl`: a segment is 44 bytes, a dashed one 68, a fill's vertex
-    // 36, the view 96 (a multiple of 16).
+    // 36, the view 144 (a multiple of 16).
     assert_eq!(std::mem::size_of::<Seg>(), 44);
     assert_eq!(std::mem::size_of::<super::dashes::DashSeg>(), 68);
     assert_eq!(std::mem::size_of::<super::fills::FillVertex>(), 36);
-    assert_eq!(std::mem::size_of::<ViewUniform>(), 96);
+    assert_eq!(std::mem::size_of::<ViewUniform>(), 144);
 }
 
 #[test]
@@ -131,8 +131,10 @@ fn a_block_reference_gives_its_lines_and_words_and_leaves_its_points() {
         p(100.0, 0.0),
     ))));
     let scene = scene::build(&doc, &[]);
-    assert_eq!(scene.plain.segs.len(), 1);
-    let (a, b) = ends(&scene, &scene.plain.segs[0]);
+    // The line, and the frame of the words (shown only while selected).
+    let lines: Vec<&Seg> = scene.plain.segs.iter().filter(|s| s.weight > 0.0).collect();
+    assert_eq!((lines.len(), scene.plain.segs.len()), (1, 5));
+    let (a, b) = ends(&scene, lines[0]);
     assert!(
         (a.x - 100.0).abs() < 1e-9 && (b.x - 105.0).abs() < 1e-9,
         "placed"
