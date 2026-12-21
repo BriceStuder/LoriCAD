@@ -34,7 +34,7 @@ use loricad_core::Document;
 
 pub use dwg::DwgFormat;
 pub use dxf::block_file::{block_header, export_block, BlockHeader};
-pub use dxf::{dynamic, DxfFormat};
+pub use dxf::{dynamic, r12_refusals, DxfFormat, R12Format, R12Refusal};
 pub use error::FileError;
 pub use native::{NativeFormat, CURRENT_VERSION, NATIVE_EXTENSION};
 pub use plot::{pdf, pdf_filter, plot_cancellable, svg, svg_filter};
@@ -216,18 +216,22 @@ pub fn save_cancellable(
     document: &Document,
     cancelled: &AtomicBool,
 ) -> Result<Vec<String>, FileError> {
-    save_with_replace(path, document, cancelled, |from, to| fs::rename(from, to))
+    let format = format_for(path).ok_or_else(|| FileError::UnknownFormat(path.to_owned()))?;
+    save_with_replace(format, path, document, cancelled, |from, to| {
+        fs::rename(from, to)
+    })
 }
 
 /// Atomically save while allowing a caller to coordinate the final replacement
-/// with a file lock. The callback runs only after the temporary file is synced.
+/// with a file lock, in a `format` that the extension does not always tell
+/// ([`R12Format`]). The callback runs only after the temporary file is synced.
 pub fn save_with_replace(
+    format: &dyn FileFormat,
     path: &Path,
     document: &Document,
     cancelled: &AtomicBool,
     replace: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
 ) -> Result<Vec<String>, FileError> {
-    let format = format_for(path).ok_or_else(|| FileError::UnknownFormat(path.to_owned()))?;
     let Encoded { bytes, notes } = format.write(document)?;
     write_atomically_with(path, &bytes, cancelled, replace)?;
     Ok(notes)
@@ -540,7 +544,7 @@ mod tests {
         assert!(notes.is_empty(), "a plain line loses nothing");
         let loaded = load(&path).unwrap();
         assert!(loaded.imported);
-        assert_eq!(loaded.document.len(), 1);
+        assert_eq!(loaded.document.model_objects().count(), 1);
         assert!(!load_native_flag(&dir));
         let _ = fs::remove_dir_all(&dir);
     }

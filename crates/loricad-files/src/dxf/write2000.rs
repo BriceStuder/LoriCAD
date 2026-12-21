@@ -1,7 +1,7 @@
-//! Writing DXF R2000 (AC1015), used when a drawing has layouts, ellipses or
-//! splines: R12 has no ellipse or spline entity, and one unnamed paper space,
-//! while R2000 keeps `ELLIPSE` and `SPLINE` as they are and named layouts,
-//! their sheet sizes and
+//! Writing DXF R2000 (AC1015), or the later version a drawing needs
+//! (`version.rs`): every DXF but one exported as R12 (`write.rs`). R2000 keeps
+//! lineweights, true colours, `ELLIPSE` and `SPLINE`, named layouts, their
+//! sheet sizes and
 //! viewports (scale, lock, layers frozen in them) and what is drawn on each
 //! sheet. The structure follows what AutoCAD writes (and what ezdxf, which
 //! reads and writes it widely, produces): block records and blocks per
@@ -136,6 +136,7 @@ fn true_color(color: Color) -> Option<i32> {
     }
 }
 
+#[cfg(test)]
 pub fn write(document: &Document) -> Result<Encoded, FileError> {
     write_with(document, None)
 }
@@ -1070,7 +1071,7 @@ mod tests {
             origin: Point::new(-3.0, 4.0),
             direction: Point::new(0.0, -1.0),
         });
-        let bytes = super::super::write::write(&original).unwrap().bytes;
+        let bytes = write(&original).unwrap().bytes;
         assert!(String::from_utf8_lossy(&bytes).contains("AC1015"));
         let back = crate::dxf::read::read(&bytes).unwrap().document;
         let kinds: Vec<_> = back.model_objects().map(|o| o.entity.clone()).collect();
@@ -1184,8 +1185,7 @@ mod tests {
             Ellipse::new(Point::new(-5.0, 0.0), Point::new(0.0, 2.0), 1e-6, 5.5, 1.0).unwrap();
         doc.add(Entity::Ellipse(full));
         doc.add(Entity::Ellipse(arc));
-        let encoded = super::super::write::write(&doc).unwrap();
-        assert!(encoded.notes[0].contains("so that ellipses are kept"));
+        let encoded = write(&doc).unwrap();
         let bytes = encoded.bytes;
         assert!(String::from_utf8_lossy(&bytes).contains("AC1015"));
         let pairs = pairs(&bytes);
@@ -1241,8 +1241,7 @@ mod tests {
         for s in [&fitted, &rational, &line] {
             doc.add(Entity::Spline(Box::new(s.clone())));
         }
-        let encoded = super::super::write::write(&doc).unwrap();
-        assert!(encoded.notes[0].contains("so that splines are kept"));
+        let encoded = write(&doc).unwrap();
         let bytes = encoded.bytes;
         assert!(String::from_utf8_lossy(&bytes).contains("AC1015"));
         let pairs = pairs(&bytes);
@@ -1296,11 +1295,21 @@ mod tests {
     }
 
     #[test]
-    fn a_drawing_without_layouts_still_writes_r12() {
-        let bytes = super::super::write::write(&Document::default())
-            .unwrap()
-            .bytes;
-        assert!(String::from_utf8_lossy(&bytes).contains("AC1009"));
+    fn a_plain_drawing_keeps_its_lineweights_and_true_colours() {
+        let mut document = Document::default();
+        let id = document.allocate_layer_id();
+        document.push_layer(loricad_core::Layer {
+            color: Color::Rgb(12, 200, 99),
+            lineweight: Lineweight(60),
+            ..loricad_core::Layer::new(id, "Odd")
+        });
+        let encoded = write(&document).unwrap();
+        assert!(String::from_utf8_lossy(&encoded.bytes).contains("AC1015"));
+        assert!(encoded.notes.is_empty(), "{:?}", encoded.notes);
+        let back = crate::dxf::read::read(&encoded.bytes).unwrap().document;
+        let layer = back.layers().iter().find(|l| l.name == "Odd").unwrap();
+        assert_eq!(layer.color, Color::Rgb(12, 200, 99));
+        assert_eq!(layer.lineweight, Lineweight(60));
     }
 
     #[test]
@@ -1355,7 +1364,7 @@ mod tests {
         doc.set_xclip_frame(1);
         doc.validate().unwrap();
 
-        let bytes = super::super::write::write(&doc).unwrap().bytes;
+        let bytes = write(&doc).unwrap().bytes;
         dxf::Drawing::load(&mut std::io::Cursor::new(bytes.clone())).expect("a valid DXF");
         let text = String::from_utf8_lossy(&bytes);
         // The dictionary is named right after the handle, or AutoCAD refuses

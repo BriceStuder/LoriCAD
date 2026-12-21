@@ -98,7 +98,7 @@ If that looks familiar, you are home.
 
 **💾 Files**
 - Native `.lcad` format (JSON, in development: it may change between releases without a conversion; unknown content is refused rather than silently dropped, loading is size-limited)
-- DXF import and export (R12, or R2000 for layouts, ellipses, splines, hatches and text)
+- DXF import and export (R2000 or later, and R12 for plain geometry)
 - DWG import (AutoCAD R14, 2000, 2004, 2007 and 2010 or later) through the standalone `loricad-dwg` reader; there is no DWG export yet. 3D objects are shown as seen from above
 - `.lcblock` files for single blocks, and the `.lcplugin` package for plugins
 - Atomic saves, background open/save/export with a Cancel button, autosave and crash recovery, and a recent files list

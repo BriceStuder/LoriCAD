@@ -2,8 +2,8 @@
 //! layer frozen in the Model tab carries it as XDATA under LoriCAD's own
 //! registered application: `1001 LORICAD`, `1000 FrozenInModel`,
 //! `1070 1`. AutoCAD ignores the data (the layer shows everywhere there) and
-//! keeps it when it saves. Only R2000 has the APPID table that registers
-//! the name, so such a drawing is written as R2000.
+//! keeps it when it saves. R12 has no APPID table to register the name, so an
+//! R12 export leaves it out.
 
 use loricad_core::Layer;
 
@@ -35,7 +35,7 @@ mod tests {
     use loricad_core::{Attributes, Document, Entity, Point};
 
     use super::*;
-    use crate::dxf::{read::read, write::write};
+    use crate::dxf::{read::read, write2000::write};
 
     /// Two layers with a line each; "Hatching" frozen in the Model tab when
     /// `frozen`.
@@ -78,6 +78,5 @@ mod tests {
     fn nothing_is_written_when_no_layer_is_frozen_in_the_model_tab() {
         let text = text(&drawing(false));
         assert!(!text.contains("LORICAD"));
-        assert!(text.contains("AC1009"), "still R12");
     }
 }

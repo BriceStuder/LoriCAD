@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use loricad_core::Document;
-use loricad_files::FileError;
+use loricad_files::{FileError, FileFormat};
 use rust_i18n::t;
 
 use crate::sidecar::{self, Claim, Holder, Sidecar};
@@ -112,8 +112,13 @@ impl DrawingLock {
         result
     }
 
-    fn save(&self, document: &Document, cancelled: &AtomicBool) -> Result<Vec<String>, FileError> {
-        loricad_files::save_with_replace(&self.path, document, cancelled, |temporary, _| {
+    fn save(
+        &self,
+        format: &dyn FileFormat,
+        document: &Document,
+        cancelled: &AtomicBool,
+    ) -> Result<Vec<String>, FileError> {
+        loricad_files::save_with_replace(format, &self.path, document, cancelled, |temporary, _| {
             self.with_replacement(|path| {
                 if cancelled.load(Ordering::Relaxed) {
                     return Err(io::ErrorKind::Interrupted.into());
@@ -259,7 +264,21 @@ impl AppState {
     }
 }
 
+/// Write `document` to `path` in the format its extension names.
 pub(crate) fn save(
+    existing: Result<Option<Arc<DrawingLock>>, io::Error>,
+    path: &Path,
+    document: &Document,
+    cancelled: &AtomicBool,
+) -> Result<(Vec<String>, Arc<DrawingLock>), FileError> {
+    let format =
+        loricad_files::format_for(path).ok_or_else(|| FileError::UnknownFormat(path.to_owned()))?;
+    save_in(format, existing, path, document, cancelled)
+}
+
+/// As [`save`], in a `format` the extension does not tell (R12).
+pub(crate) fn save_in(
+    format: &dyn FileFormat,
     existing: Result<Option<Arc<DrawingLock>>, io::Error>,
     path: &Path,
     document: &Document,
@@ -269,6 +288,6 @@ pub(crate) fn save(
         Some(lock) => lock,
         None => DrawingLock::acquire(path)?,
     };
-    let notes = lock.save(document, cancelled)?;
+    let notes = lock.save(format, document, cancelled)?;
     Ok((notes, lock))
 }

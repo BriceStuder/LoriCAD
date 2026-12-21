@@ -601,7 +601,7 @@ mod tests {
         assert_eq!(doc.title, "plan");
         assert!(doc.path.is_none(), "it has no file of its own");
         assert!(doc.is_modified(), "it must be saved before it is safe");
-        assert_eq!(doc.session.document().len(), 1);
+        assert_eq!(doc.session.document().model_objects().count(), 1);
         assert!(state.message.contains("Imported"));
         assert!(
             state
@@ -662,7 +662,8 @@ mod tests {
             loricad_files::load(&dir.path("plan.dxf"))
                 .unwrap()
                 .document
-                .len(),
+                .model_objects()
+                .count(),
             2
         );
     }
@@ -686,7 +687,8 @@ mod tests {
             loricad_files::load(&dir.path("out.dxf"))
                 .unwrap()
                 .document
-                .len(),
+                .model_objects()
+                .count(),
             1
         );
     }
@@ -793,7 +795,7 @@ mod tests {
         assert_ne!(std::fs::read(dir.path("survey.dxf")).unwrap(), before);
         let written = loricad_files::load(&dir.path("survey.dxf")).unwrap();
         assert_eq!(
-            written.document.len(),
+            written.document.model_objects().count(),
             1,
             "the flattened drawing was written"
         );

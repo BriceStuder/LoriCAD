@@ -64,10 +64,16 @@ pub(super) const SAVE_AS: &[Choice] = &[
     },
 ];
 
-pub(super) const EXPORT: &[Choice] = &[Choice {
-    id: "file.export_dxf",
-    detail: key!("Write the drawing as a DXF file"),
-}];
+pub(super) const EXPORT: &[Choice] = &[
+    Choice {
+        id: "file.export_dxf",
+        detail: key!("Write the drawing as a DXF file"),
+    },
+    Choice {
+        id: "file.export_dxf_r12",
+        detail: key!("Plain geometry, for old software and machines"),
+    },
+];
 
 pub(super) const PRINT: &[Choice] = &[
     Choice {

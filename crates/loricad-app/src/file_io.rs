@@ -279,6 +279,16 @@ impl AppState {
 
     /// Export drawing `index`; returns the worker's job id.
     pub(crate) fn begin_export_of(&mut self, index: usize, path: &Path) -> u64 {
+        self.begin_export_in(None, index, path)
+    }
+
+    /// As `begin_export_of`, in `format` (`None`: the one the name tells).
+    pub(crate) fn begin_export_in(
+        &mut self,
+        format: Option<&'static dyn loricad_files::FileFormat>,
+        index: usize,
+        path: &Path,
+    ) -> u64 {
         let lock = self.docs[index].lock_for_save(path);
         let host = self.docs[index].moved_to(path);
         let mut copy = self.docs[index].drawing().document().clone();
@@ -289,8 +299,12 @@ impl AppState {
         let path = path.to_owned();
         self.submit_cancellable(move |cancelled| {
             let moved = move_copy(host, &mut copy);
+            let result = match format {
+                Some(format) => drawing_access::save_in(format, lock, &path, &copy, cancelled),
+                None => drawing_access::save(lock, &path, &copy, cancelled),
+            };
             Done::Exported {
-                result: drawing_access::save(lock, &path, &copy, cancelled).map(|(notes, _)| notes),
+                result: result.map(|(notes, _)| notes),
                 path,
                 view: false,
                 moved: moved.map(|m| m.notes).unwrap_or_default(),

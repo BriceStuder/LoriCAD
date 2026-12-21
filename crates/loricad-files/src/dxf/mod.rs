@@ -23,6 +23,7 @@ use loricad_dwg::{GROUP_TREE_KEY, GROUP_TREE_TAG};
 mod units;
 mod write;
 mod write2000;
+pub use write::{r12_refusals, R12Refusal};
 
 use loricad_core::Document;
 
@@ -70,6 +71,33 @@ impl FileFormat for DxfFormat {
     }
 }
 
+/// DXF R12, for old software that reads nothing newer: only ever an export the
+/// user asked for, so it is not in [`crate::FORMATS`] and no file name picks
+/// it. It refuses a drawing in which [`r12_refusals`] finds something.
+pub struct R12Format;
+
+impl FileFormat for R12Format {
+    fn name(&self) -> &'static str {
+        "AutoCAD R12 DXF"
+    }
+
+    fn extensions(&self) -> &'static [&'static str] {
+        DxfFormat.extensions()
+    }
+
+    fn read(&self, bytes: &[u8]) -> Result<Loaded, FileError> {
+        DxfFormat.read(bytes)
+    }
+
+    fn check_size(&self, len: u64) -> Result<(), FileError> {
+        DxfFormat.check_size(len)
+    }
+
+    fn write(&self, document: &Document) -> Result<Encoded, FileError> {
+        write::write_r12(document)
+    }
+}
+
 /// The DXF of `document`: for a drawing, or (with `block`) for a block file.
 fn write_document(
     document: &Document,
@@ -85,12 +113,7 @@ fn write_document(
         )));
     }
     let (flat, count) = dimensions::exploded(document);
-    // A block file's DXF is always R2000, which has the objects its marker
-    // lives in.
-    let mut encoded = match block {
-        Some(_) => write2000::write_with(&flat, block)?,
-        None => write::write(&flat)?,
-    };
+    let mut encoded = write2000::write_with(&flat, block)?;
     let tables = document
         .objects()
         .iter()

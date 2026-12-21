@@ -60,7 +60,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::dxf::{read::read, write::write};
+    use crate::dxf::{read::read, write2000::write};
 
     fn definition(doc: &mut Document, tag: &str, numbered: bool) -> AttributeDefinition {
         AttributeDefinition {

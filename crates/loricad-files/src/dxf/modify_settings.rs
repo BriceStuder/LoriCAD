@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn both_dxf_writers_keep_what_dxf_can_hold() {
         for bytes in [
-            super::super::write::write(&changed()).unwrap().bytes,
+            super::super::write::write_r12(&changed()).unwrap().bytes,
             super::super::write2000::write(&changed()).unwrap().bytes,
         ] {
             let back = super::super::read::read(&bytes).unwrap().document;

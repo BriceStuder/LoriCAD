@@ -113,7 +113,7 @@ mod tests {
                 ..Layer::new(id, name)
             });
         }
-        let bytes = crate::dxf::write::write(&doc).unwrap().bytes;
+        let bytes = crate::dxf::write2000::write(&doc).unwrap().bytes;
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains("AC1015"), "R12 has no plot flag");
         let back = crate::dxf::read::read(&bytes).unwrap().document;

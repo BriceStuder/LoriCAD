@@ -82,6 +82,7 @@ mod tests {
     /// The files whose messages are marked for translation; the others
     /// follow in later steps of issue #138.
     const MARKED: &[&str] = &[
+        "export_r12",
         "file_open",
         "xref_open",
         "arc_cmd",
