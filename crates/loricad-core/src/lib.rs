@@ -43,6 +43,7 @@ pub use ext_data::{EXT_OWNER_MAX, EXT_VALUE_MAX};
 pub use groups::{group_key, ObjectGroup};
 mod wording;
 pub use wording::{plural, ValidationError};
+mod crossing;
 pub mod donut;
 pub mod drawing_properties;
 pub mod ellipse;

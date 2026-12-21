@@ -1451,7 +1451,7 @@ Modify commands are thin: the maths is pure, tested, and lives in `loricad-core`
 the command only asks, calls it and records a transaction. Modules:
 `arc` (circular arcs, CCW radians), `ellipse` (ellipses and elliptical
 arcs, see "Ellipses"), `spline` (NURBS curves, see "Splines"), `bulge` (polyline arc segments),
-`intersect` (`Curve::{Segment,Circle,Arc,Ellipse}`, crossings, nearest point),
+`intersect` (`Curve::{Segment,Circle,Arc,Ellipse}`, crossings, nearest point; the crossings of lines and circles as plain numbers are in `crossing`, where two circles are measured from the smaller one so a nearly straight polyline arc, radius in the millions, keeps its crossing),
 `split` (Trim/Break), `extend`, `offset`, `corner` and `fillet` (two-curve
 corners; `Chamfer::{Distances,Angle}`), `polycorner` (rounding a whole
 polyline; its widths are kept, and a fillet next to an arc segment is found through the fillet of the two segments), `corner_polyline` (the two other ways FILLET and CHAMFER meet a polyline: two segments of one polyline with exactly one segment between them, which goes, two parallel ones getting the half circle, `join_apart_segments`; and a line or arc with the end segment of an open polyline, which become one polyline, `join_to_end_segment`. Both work out the corner on the segments as lines and arcs and chain the pieces back with `join`; each polyline segment keeps the side away from the corner whatever was clicked, except that two parallel segments are joined at the end beside the segment that goes. A wide segment is refused rather than losing its width), `grip` (`Entity::grips`, `with_grip_moved`), `join`
@@ -2137,6 +2137,20 @@ What the app must keep true so the API is cheap to add later:
 debug info (`CARGO_PROFILE_DEV_DEBUG=0`). `fmt` and `cargo doc` run on Linux
 only, and the licence and advisory checks (`cargo deny`, `cargo about`) are
 their own `licences` job.
+
+**Geometry properties** (`loricad-core/tests/geometry_properties.rs`, with
+`proptest`): rules every shape keeps under offset, splitting, extend,
+intersections and fillet, tried on shapes made at random (256 a rule in a
+normal run; `PROPTEST_CASES=200000` for a deep one, about a second). The
+cases differ from run to run, so a failure on a change that did not touch
+geometry is still a real find: the message gives the smallest shape that
+breaks the rule; pin it as a unit test beside the fix (as
+`offset::tests::a_nearly_straight_arc_offsets_by_a_little` is) rather than
+keeping proptest's regression file. A rule states what must hold, with a
+tolerance that grows with the size of the numbers (a millionth), and the
+generators keep to what the operation accepts by design: a polyline's
+corners never turn back on themselves (an inward offset there is not
+trimmed, see `offset`), and a fillet's radius fits.
 
 **Golden pictures** (`loricad-canvas/tests/golden.rs`, the drawings in
 `tests/golden/scenes.rs`, the pictures in `tests/golden/images/`): small

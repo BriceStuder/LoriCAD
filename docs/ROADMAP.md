@@ -52,7 +52,7 @@ Written 2026-10-31. Update it when something is done or the plan changes: tick t
 - [ ] **Interoperability checks (M).** Open LoriCAD's DXF in LibreCAD, QCAD and FreeCAD, and in an independent DXF validator; open it in AutoCAD if it can be had (the dimension DXF has never been opened there). Keep the results and any sample files in the repo; fix what breaks.
 - [ ] **Sample drawings pack (S).** Original or CC0 drawings for tests and for new users. (The AutoCAD sample drawings in `private_material/` must never be committed.)
 - [ ] **Benchmarks in CI (M).** Run the existing benches against stored baselines so speed claims stay true.
-- [ ] **Property tests for geometry (M).** Offset and back, trim and extend, fillet invariants, in `loricad-core`.
+- [x] **Property tests for geometry (M).** Built 21-12-2026: `loricad-core/tests/geometry_properties.rs` (proptest) states nine rules for offset (lines, arcs, convex polygons, polylines with arcs: out and back is itself), splitting for Trim and Break, extend (lines and arcs), intersections and fillet. They found two faults, both fixed: a nearly straight polyline arc could not be offset by a little, and its corner with an arc landed a tenth of a unit off. Left (in `docs/parking_lot.md`, "Code"): ellipses, splines, closed polylines with arcs, trim of polylines, fillet with arcs and chamfer.
 
 **Exit test:** the readers survive a fixed amount of fuzzing, a documented set of drawings round-trips through other free CAD tools, and a rendering regression fails CI.
 
