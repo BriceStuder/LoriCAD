@@ -2287,6 +2287,7 @@ dependencies = [
  "egui-wgpu",
  "loricad-core",
  "lyon_tessellation",
+ "png",
  "pollster 0.4.0",
  "serde",
 ]

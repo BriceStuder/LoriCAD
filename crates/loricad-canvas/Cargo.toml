@@ -18,3 +18,4 @@ lyon_tessellation = "1"
 
 [dev-dependencies]
 pollster = "0.4"
+png = "0.18.1"

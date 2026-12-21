@@ -2138,6 +2138,20 @@ debug info (`CARGO_PROFILE_DEV_DEBUG=0`). `fmt` and `cargo doc` run on Linux
 only, and the licence and advisory checks (`cargo deny`, `cargo about`) are
 their own `licences` job.
 
+**Golden pictures** (`loricad-canvas/tests/golden.rs`, the drawings in
+`tests/golden/scenes.rs`, the pictures in `tests/golden/images/`): small
+hand-made drawings, one per area (hatches, dimensions, linetypes, text,
+blocks, curves), drawn by `loricad_canvas::preview` (what a plot draws, on
+the CPU) and compared pixel by pixel with the kept PNGs. A pixel counts as
+changed when a channel moves by more than 3, and a picture fails when more
+than 8 pixels change, so anti-aliasing that rounds differently on another
+machine passes and a missing dash or arrowhead does not. A failure writes
+what was drawn and the changes in red to `target/tmp/golden/`. When a change
+to the drawing is meant, `LORICAD_BLESS=1 cargo test -p loricad-canvas --test
+golden` writes the pictures again; look at each before committing it. A new
+area gets a scene of its own, sized so its patterns show (a linetype needs
+its first dash and a whole repeat, or the line is drawn continuous).
+
 ## Where things are
 
 - Panels: `loricad-app/src/app/panels.rs`; command line UI: `app/command_line.rs` (and `app/command_line_strip.rs` for its grip when docked above or below the drawing); dock layout: `dock.rs` (panels, default layout, saving), `dock/places.rs` (where hidden panels return), `dock/targets.rs` and `dock/drag.rs` (dragging a panel: tab-bar drops are egui_dock's, body drops float, explicit targets dock);
