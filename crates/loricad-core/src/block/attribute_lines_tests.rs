@@ -54,6 +54,16 @@ fn the_dialog_makes_a_multiline_definition_with_its_box() {
 }
 
 #[test]
+fn a_multiline_left_attribute_hangs_below_its_point_as_in_autocad() {
+    use crate::mtext::MTextAttachment;
+    let d = multiline_definition("x");
+    assert_eq!(d.value_view().attachment, MTextAttachment::TopLeft);
+    let mut single = d.clone();
+    single.text.lines = None;
+    assert_eq!(single.value_view().attachment, MTextAttachment::BottomLeft);
+}
+
+#[test]
 fn a_single_line_definition_has_no_box_and_keeps_its_text() {
     let d = DefinitionDraft {
         tag: "t".into(),

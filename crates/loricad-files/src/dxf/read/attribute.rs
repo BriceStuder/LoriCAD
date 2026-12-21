@@ -81,6 +81,7 @@ impl Importer {
         &self,
         record: &Record,
         kind: &'static str,
+        multiline: bool,
     ) -> Result<AttributeText, Problem> {
         let unsupported = |what: &'static str| Err(Problem::Unsupported(what));
         let normal = [
@@ -127,8 +128,9 @@ impl Importer {
                 },
             ),
         };
-        // Justified text is placed by its second point.
-        let justified = across != 0 || down != 0;
+        // Justified text is placed by its second point, and so is multiline
+        // text, whatever its justification (AutoCAD places it there).
+        let justified = across != 0 || down != 0 || multiline;
         let position = if justified {
             Self::point(record, 11, 21).or_else(|| Self::point(record, 10, 20))
         } else {
@@ -193,7 +195,7 @@ impl Importer {
     pub(super) fn attribute_definition(&mut self, record: &Record) {
         let (record, embedded) = attribute_lines::split(record);
         let record = &record;
-        let mut text = match self.attribute_text(record, "ATTDEF") {
+        let mut text = match self.attribute_text(record, "ATTDEF", embedded.is_some()) {
             Ok(text) => text,
             Err(problem) => return self.refuse(problem),
         };
@@ -256,7 +258,7 @@ impl Importer {
         }
         let (record, embedded) = attribute_lines::split(record);
         let record = &record;
-        let mut text = match self.attribute_text(record, "ATTRIB") {
+        let mut text = match self.attribute_text(record, "ATTRIB", embedded.is_some()) {
             Ok(text) => text,
             Err(problem) => return self.refuse(problem),
         };

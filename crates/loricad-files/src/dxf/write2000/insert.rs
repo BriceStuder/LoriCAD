@@ -70,7 +70,9 @@ fn text_part(
     if h != 0 {
         out.pair(72, h);
     }
-    if h != 0 || v != 0 {
+    // AutoCAD places multiline text by this point whatever its
+    // justification.
+    if h != 0 || v != 0 || t.lines.is_some() {
         out.point3(11, x, y, 0.0);
     }
     Ok(())

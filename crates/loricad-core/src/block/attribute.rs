@@ -143,7 +143,13 @@ impl AttributeText {
 
     fn attachment(&self) -> MTextAttachment {
         use MTextAttachment::*;
-        match (self.vertical, self.horizontal) {
+        let vertical = match (self.vertical, self.lines) {
+            // Multiline text has no baseline: AutoCAD hangs it below its
+            // point.
+            (TextVertical::Baseline, Some(_)) => TextVertical::Top,
+            (vertical, _) => vertical,
+        };
+        match (vertical, self.horizontal) {
             (TextVertical::Top, TextHorizontal::Left) => TopLeft,
             (TextVertical::Top, TextHorizontal::Center) => TopCenter,
             (TextVertical::Top, TextHorizontal::Right) => TopRight,

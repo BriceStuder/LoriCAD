@@ -210,11 +210,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(value(1), ["", "a\\Pb"], "the single-line value is empty");
-        assert_eq!(
-            value(71),
-            ["2", "7"],
-            "multiline, then attached bottom left"
-        );
+        assert_eq!(value(71), ["2", "1"], "multiline, then attached top left");
         assert_eq!(value(41), ["40"]);
         let attdef = record(&text, "ATTDEF");
         assert!(attdef.contains(&(71, "4".into())), "{attdef:?}");
@@ -236,6 +232,32 @@ mod tests {
         let r = &insert_of(&back.document).attributes[0];
         assert_eq!(r.text.lines, Some(AttributeLines { width: 40.0 }));
         assert!(r.text.rotation.abs() < 1e-9, "in the block's coordinates");
+    }
+
+    #[test]
+    fn a_left_justified_one_carries_its_alignment_point_where_it_is_drawn() {
+        let text = written(&drawing("x", 30.0, 1.0));
+        let attrib = record(&text, "ATTRIB");
+        let subclass = attrib
+            .iter()
+            .position(|(_, v)| v == "AcDbAttribute")
+            .unwrap();
+        let own = &attrib[..subclass];
+        let x = |code: i32| {
+            own.iter()
+                .find(|(c, _)| *c == code)
+                .map(|(_, v)| v.parse::<f64>().unwrap())
+        };
+        // The title sits at (1, 2) in the block, inserted at (100, 0) turned by 30 degrees.
+        let (sin, cos) = 30f64.to_radians().sin_cos();
+        assert!(
+            (x(11).unwrap() - (100.0 + cos - 2.0 * sin)).abs() < 1e-9,
+            "{own:?}"
+        );
+        assert!((x(21).unwrap() - (sin + 2.0 * cos)).abs() < 1e-9, "{own:?}");
+        let back = read::read(text.as_bytes()).unwrap();
+        let r = &insert_of(&back.document).attributes[0];
+        assert!((r.text.position.x - 1.0).abs() < 1e-9 && (r.text.position.y - 2.0).abs() < 1e-9);
     }
 
     #[test]
