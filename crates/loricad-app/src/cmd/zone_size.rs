@@ -5,6 +5,7 @@
 
 use loricad_commands::{Cancelled, Editor, Wording};
 use loricad_core::layout::scale_label;
+use loricad_core::mleader::MLeaderStyle;
 use loricad_core::{DimStyle, Point};
 use loricad_ui::key;
 
@@ -47,6 +48,16 @@ impl Paper {
     /// The current dimension style, at the zone's scale instead of its own.
     pub fn dim_style(&self, ed: &Editor) -> Result<DimStyle, Cancelled> {
         let style = ed.read(|doc| doc.dim_style().clone())?;
+        Ok(style.at_scale(self.unit))
+    }
+
+    /// The current multileader style, at the zone's scale instead of its own.
+    pub fn mleader_style(&self, ed: &Editor) -> Result<MLeaderStyle, Cancelled> {
+        let style = ed.read(|doc| {
+            doc.mleader_style(doc.current_mleader_style())
+                .cloned()
+                .unwrap_or_else(MLeaderStyle::standard)
+        })?;
         Ok(style.at_scale(self.unit))
     }
 }

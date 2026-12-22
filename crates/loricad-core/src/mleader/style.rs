@@ -225,6 +225,13 @@ impl MLeaderStyle {
         Self::new(MLeaderStyleId::STANDARD, "Standard")
     }
 
+    /// The style at the overall scale `scale` instead of its own, when there
+    /// is one: that of the scale zone a multileader was made in.
+    pub fn at_scale(mut self, scale: Option<f64>) -> Self {
+        self.overall_scale = scale.unwrap_or(self.overall_scale);
+        self
+    }
+
     /// Whether the style could exist: a bounded name and text, sizes finite
     /// and not negative, a positive scale, and point counts and angles in range.
     pub fn is_valid(&self) -> bool {

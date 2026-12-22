@@ -254,7 +254,7 @@ pub(super) fn write_object(
         }
         Entity::Leader(l) => {
             head(out, h, "LEADER");
-            super::leader::entity(out, ids, document, l)?;
+            super::leader::entity(out, ids, document, (l, &object.attrs))?;
         }
         Entity::MLeader(m) => {
             head(out, h, "MULTILEADER");

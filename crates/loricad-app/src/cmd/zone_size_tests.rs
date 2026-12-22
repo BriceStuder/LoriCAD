@@ -329,6 +329,37 @@ fn matched_annotations_take_the_size_on_paper() {
 }
 
 #[test]
+fn leaders_take_the_zones_size_with_their_text() {
+    let mut state = plan();
+    run(&mut state, "annotate.leader", &["0,0", "900,900", ""]);
+    type_words(&mut state, "Old");
+    let objects = state.session().document().objects();
+    let [text, leader] = &objects[objects.len() - 2..] else {
+        panic!("two objects")
+    };
+    assert_eq!(height(text), 125.0);
+    assert_eq!(text.attrs.annotation_scale, Some(50.0));
+    assert_eq!(leader.attrs.annotation_scale, Some(50.0));
+    let Entity::Leader(l) = &leader.entity else {
+        panic!("a leader")
+    };
+    assert_eq!((l.arrow_size, l.annotation), (125.0, Some(text.id)));
+
+    run(&mut state, "annotate.mleader", &["5000,0", "5200,200"]);
+    type_words(&mut state, "New");
+    let look = |state: &AppState| match &last(state).entity {
+        Entity::MLeader(m) => (m.look.arrow_size, m.text().unwrap().text.nominal_height),
+        other => panic!("a multileader, not {other:?}"),
+    };
+    let on_paper = state.mleader_style().content.text_height;
+    assert_eq!(look(&state), (50.0, on_paper * 20.0));
+    let mut style = state.mleader_style();
+    style.arrow_size = 4.0;
+    state.modify_mleader_style(style.id, style);
+    assert_eq!(look(&state), (80.0, on_paper * 20.0));
+}
+
+#[test]
 fn in_a_drawing_in_metres_the_sizes_are_in_metres() {
     let mut state = plan();
     let active = state.active;

@@ -9,7 +9,8 @@ use loricad_core::mtext::MTextAttachment;
 use loricad_core::{DimStyle, Entity, EntityId, MText, Point};
 use loricad_ui::key;
 
-use crate::draw::{add, path_through};
+use crate::draw::{add_sized, add_to, path_through};
+use crate::zone_size::Paper;
 
 /// A last segment steeper than this from horizontal gets a hookline.
 const HOOK_ANGLE: f64 = 15.0;
@@ -64,8 +65,10 @@ fn ghost(style: &DimStyle, points: &[Point], at: Point) -> Vec<Entity> {
 }
 
 pub fn draw_leader(ed: &mut Editor) -> Result<(), Cancelled> {
-    let style = ed.read(|doc| doc.dim_style().clone())?;
-    let mut points = vec![ed.get_point(key!("Specify leader start point"))?];
+    let start = ed.get_point(key!("Specify leader start point"))?;
+    let paper = Paper::at(ed, start)?;
+    let style = paper.dim_style(ed)?;
+    let mut points = vec![start];
     loop {
         let (shown, so_far) = (style.clone(), points.clone());
         let options = PointOptions::new(key!("Specify next point (Enter to add text)"))
@@ -100,13 +103,13 @@ pub fn draw_leader(ed: &mut Editor) -> Result<(), Cancelled> {
         "",
         style.text_style,
     );
-    let typed = match ed.edit_mtext(text.clone())? {
+    let typed = match ed.edit_new_mtext(text, paper.unit)? {
         Some(t) if !t.contents.trim().is_empty() => Some(t),
         _ => None,
     };
     let (mut leader, at, attachment) = build(&style, points, typed.is_some());
     let Some(mut text) = typed else {
-        return add(ed, Entity::Leader(Box::new(leader)), "Leader");
+        return add_sized(ed, Entity::Leader(Box::new(leader)), "Leader", paper.unit);
     };
     text.insertion = at;
     text.attachment = attachment;
@@ -114,9 +117,9 @@ pub fn draw_leader(ed: &mut Editor) -> Result<(), Cancelled> {
     leader.annotation_size = (bounds.max.y - bounds.min.y, bounds.max.x - bounds.min.x);
     ed.transaction("Leader", move |tx| {
         let id = EntityId(tx.document().next_ids().0);
-        tx.add(Entity::MText(Box::new(text)));
+        add_to(tx, Entity::MText(Box::new(text)), paper.unit);
         leader.annotation = Some(id);
-        tx.add(Entity::Leader(Box::new(leader)));
+        add_to(tx, Entity::Leader(Box::new(leader)), paper.unit);
         Ok(())
     })
 }

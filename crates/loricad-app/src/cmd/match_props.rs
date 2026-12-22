@@ -145,8 +145,8 @@ fn special(
             Entity::Hatch(Box::new(h))
         }
         (Entity::MLeader(s), Entity::MLeader(t)) if matching.has(MULTILEADER) => {
-            let style = document.mleader_style_named(&s.style_name)?;
-            Entity::MLeader(Box::new(t.restyled(style)))
+            let style = document.mleader_style_named(&s.style_name)?.clone();
+            Entity::MLeader(Box::new(t.restyled(&style.at_scale(zone))))
         }
         (Entity::Polyline { widths: from, .. }, Entity::Polyline { .. })
             if matching.has(POLYLINE) =>
