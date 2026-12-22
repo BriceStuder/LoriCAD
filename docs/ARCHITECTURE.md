@@ -2225,23 +2225,38 @@ the `Session`), so a plugin is never asked inside one. Instead:
   does not end until the answer comes; for other edits (the Properties panel,
   an MCP batch) in the background.
 - The review names the command and, for each of the plugin's own objects,
-  changed, erased, copied from, derived from or `data_changed`. Above about
-  1,000 objects it says "many changed, rescan". The plugin reads geometry
-  through the read operations; nothing from before the edit is sent.
+  changed, erased, copied from, derived from or `data_changed`. A large edit
+  comes in pages, never capped, so the plugin always knows which copy came from
+  which object. The plugin reads geometry through the read operations; nothing
+  from before the edit is sent, except that an erased object comes with its
+  last data and references (it can no longer be read), so the plugin can
+  remove its decorations.
 - The answer amends that step by its `StepInfo` token while it is still the
   last one: follow-up edits join it, and a refusal reverts it and shows the
-  plugin's message. If something else has edited since, follow-ups become a
-  step of their own and a late refusal is dropped with a line on the command
-  line.
+  plugin's message. If something else has edited since, the answer was worked
+  out against a drawing that has moved on, so it is discarded, whether
+  follow-ups or a refusal, and the objects get the unreviewed mark (below) for
+  the plugin to repair from the current state.
 - The wait has no time limit and never freezes the window (the command thread
   waits, looking for a cancel every 250 ms as plugin commands do). After a
   moment the command line says the plugin is being waited for; Esc cancels the
-  edit, as it cancels any command. A plugin that stops ends the wait at once;
-  one that is not running is not asked.
-- Not reviewed: undo, redo, the plugin's own edits and follow-ups (no
-  cascades). Previews stay native, so the native result shows briefly before
-  the amendment. Several plugins on one object are asked in plugin order about
-  their own objects; all follow-ups go in and any refusal reverts the step.
+  edit, as it cancels any command, and so does starting another command during
+  the wait (what typing a command during another does today is to be read
+  first). A plugin that stops ends the wait at once; one that is not running is
+  not asked.
+- A review may read and edit; it may not prompt or show a form, which would
+  wait on the user while the user's command waits on it. Such a call is
+  refused with an error.
+- An edit is not reviewed by the plugin that made it; other plugins whose
+  objects it touched are reviewed as usual. Follow-ups are not reviewed again
+  (no cascades): a follow-up that touches another plugin's objects gives them
+  the unreviewed mark instead. Several plugins on one object are asked in
+  plugin order about their own objects; all follow-ups go in and any refusal
+  reverts the step.
+- Undo and redo are not reviewed (the follow-ups are in the step and come and
+  go with it), but a plugin whose objects they change gets a notice-only
+  event, with no answer, for any state it keeps outside the drawing. Previews
+  stay native, so the native result shows briefly before the amendment.
 - A plugin opts in with a `@loricad.review` handler, as `run()` subscribes to
   the events it handles. The handler gets `review.command`, `.changed`,
   `.erased`, `.copied`, `.derived`, the command's edit calls and
@@ -2271,8 +2286,10 @@ edit is checked against the declaration, is one undo step and is reviewed as
 `data_changed`. The fields are read-only while the plugin is not running. Power
 Select offers the types and fields, `kinds` in `[[menu]]` and `[[ribbon]]`
 accept `"<plugin>:<type>"`, and a double-click on an object of the type runs
-its command. `loricad.find(type=..., unreviewed=...)` returns ids and data in
-commands, reviews and event handlers.
+its command. When two plugins give one carrier a type, the selection uses the
+first plugin's name in plugin order, and Properties shows both sections.
+`loricad.find(type=..., unreviewed=...)` returns ids and data in commands,
+reviews and event handlers.
 
 **Files.** The `.lcad` `ext` list gains optional `type`, `refs` and the
 unreviewed mark, with no version bump while the format is in development. DXF
