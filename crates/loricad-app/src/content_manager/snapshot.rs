@@ -174,6 +174,18 @@ impl Snapshot {
         snap
     }
 
+    /// The drawing's blocks among `chosen`.
+    pub fn drawing_blocks(&self, chosen: &[Selected]) -> Vec<&DrawingBlock> {
+        let blocks = self.drawing.iter();
+        blocks
+            .filter(|b| {
+                chosen
+                    .iter()
+                    .any(|c| matches!(c, Selected::Drawing(name) if *name == b.name))
+            })
+            .collect()
+    }
+
     /// "12 blocks" under the contents.
     pub fn count_text(&self, win: &Window) -> String {
         let count = match (&win.place, self.searching) {

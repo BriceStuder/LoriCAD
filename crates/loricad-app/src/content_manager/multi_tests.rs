@@ -7,7 +7,7 @@ use loricad_core::linetype::LinetypeDef;
 use super::actions::{Action, Taken};
 use super::shelf::{ShelfAction, ShelfPlace};
 use super::tests::{apply, names, setup, theme};
-use super::{Env, Linetypes, Place, Selected, View, Window};
+use super::{Env, Linetypes, Place, Request, Selected, View, Window};
 use crate::block_cmd::define_block;
 use crate::library_cmd_tests::{app_with_library, submit_all};
 use crate::state::AppState;
@@ -20,6 +20,8 @@ struct Desk {
     time: f64,
     /// The texts painted in the last frame, with their middles.
     texts: Vec<(String, Pos2)>,
+    /// What the window asked of the app.
+    asked: Vec<Request>,
 }
 
 impl Desk {
@@ -33,6 +35,7 @@ impl Desk {
             win,
             time: 0.0,
             texts: Vec::new(),
+            asked: Vec::new(),
         };
         desk.settle();
         desk
@@ -58,9 +61,9 @@ impl Desk {
             revision: session.revision(),
         };
         let theme = theme();
-        let win = &mut self.win;
+        let (win, asked) = (&mut self.win, &mut self.asked);
         let output = self.ctx.run_pass(input, |ctx| {
-            win.show(ctx, &theme, &env);
+            asked.extend(win.show(ctx, &theme, &env));
         });
         let texts = output.shapes.iter().filter_map(|s| match &s.shape {
             Shape::Text(t) => Some((t.galley.text().to_owned(), t.pos + t.galley.size() / 2.0)),
@@ -85,9 +88,24 @@ impl Desk {
     }
 
     fn button(&mut self, at: Pos2, pressed: bool, modifiers: Modifiers) {
+        self.press(PointerButton::Primary, at, pressed, modifiers);
+    }
+
+    /// Right-clicks on `text`.
+    fn menu(&mut self, text: &str) {
+        self.time += 2.0;
+        let at = self.find(text);
+        self.frame(vec![Event::PointerMoved(at)], Modifiers::NONE);
+        for pressed in [true, false] {
+            self.press(PointerButton::Secondary, at, pressed, Modifiers::NONE);
+        }
+        self.settle();
+    }
+
+    fn press(&mut self, button: PointerButton, at: Pos2, pressed: bool, modifiers: Modifiers) {
         let event = Event::PointerButton {
             pos: at,
-            button: PointerButton::Primary,
+            button,
             pressed,
             modifiers,
         };
@@ -289,4 +307,47 @@ fn blocks_of_the_drawing_are_added_to_the_library_together() {
     // The toolbar's button adds what is chosen too.
     desk.click("Add to library", Modifiers::NONE);
     assert_eq!(desk.win.taken, ["Box", "Crate", "Lid"]);
+}
+
+#[test]
+fn blocks_of_the_drawing_are_put_in_a_unit_together_from_their_menu() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (mut state, mut win) = setup(dir.path());
+    state.select_all();
+    state.start_command("BLOCK", define_block);
+    state.settle_command();
+    submit_all(&mut state, &["Crate", "0,0"]);
+    let id = |state: &AppState, name: &str| {
+        let doc = state.session().document();
+        doc.block_named(name).expect("a block").id
+    };
+    let (box_id, crate_id) = (id(&state, "Box"), id(&state, "Crate"));
+    let unit = |code| loricad_core::InsertUnits::from_code(code).expect("a unit");
+    state.set_block_units(&[box_id], unit(6)).expect("metres");
+    win.open_on(Place::Drawing);
+    let mut desk = Desk::new(state, win);
+    desk.click("Box", Modifiers::NONE);
+    desk.click("Crate", Modifiers::COMMAND);
+    desk.find("Unit");
+    desk.find("Varies");
+
+    desk.menu("Crate");
+    desk.click("Change unit", Modifiers::NONE);
+    desk.click("Millimeters", Modifiers::NONE);
+    let ids = vec![box_id, crate_id];
+    let request = Request::SetDrawingBlockUnits(ids.clone(), unit(4));
+    assert_eq!(desk.asked, [request]);
+
+    let before = desk.state.session().revision();
+    let done = desk.state.set_block_units(&ids, unit(4));
+    let after = desk.state.session().revision();
+    desk.win
+        .drawing_units_changed(done, unit(4), (before, after));
+    assert_eq!(
+        desk.win.status,
+        "Unit of 2 blocks: Millimeters. The blocks already placed keep their size."
+    );
+    desk.settle();
+    desk.find("2 items selected");
+    desk.find("Millimeters");
 }

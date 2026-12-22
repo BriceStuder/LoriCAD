@@ -219,24 +219,6 @@ impl Window {
         self.open && (self.editing.is_some() || self.unit_menu || editing)
     }
 
-    /// Takes the app's answer to [`Request::SetDrawingBlockUnit`]: what to
-    /// say (`None` when nothing changed) and the drawing's revisions before
-    /// and after. No picture shows a unit, so the pictures are kept.
-    pub fn drawing_block_changed(
-        &mut self,
-        result: Result<Option<String>, String>,
-        revisions: (u64, u64),
-    ) {
-        match result {
-            Ok(Some(said)) => {
-                self.thumbs.drawing_unchanged(revisions);
-                self.status = said;
-            }
-            Ok(None) => {}
-            Err(why) => self.status = why,
-        }
-    }
-
     /// Opens the window on My blocks with a new folder being named there, as
     /// its New folder button does.
     #[cfg(test)]
