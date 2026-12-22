@@ -163,6 +163,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 - Display and named View plot areas (no saved view state).
 - Plotting: `-PAGESETUP`, cancel and progress in the dialog, the last printer remembered, a printer's own minimum margins (read from the system, to allow editing a printer's margins down to them; only PDF and SVG margins can be edited now) and media from the printer, a Page Setup Manager with named setups, collation, plot-style tables; proof on real printers and cutters (`docs/ROADMAP.md`, Phase 3).
 - Annotative scales, and `PSLTSCALE`/`MSLTSCALE`.
+- Scale zones only show what the viewports cover: new text, dimensions and leaders do not take their size from the zone they start in yet, annotations do not follow a viewport whose scale changes, and there are no zones without a viewport.
 - Check the R2000 export in AutoCAD (only ezdxf so far).
 
 ## Files
