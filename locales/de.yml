@@ -221,6 +221,16 @@
 "Collect": "Sammeln"
 "Table": "Tabelle"
 "Table Style": "Tabellenstil"
+"panel: Text": "Text"
+"Leaders": "Führungslinien"
+"Tables": "Tabellen"
+"Edit Cell": "Zelle bearbeiten"
+"Insert or Delete a Row": "Zeile einfügen oder löschen"
+"Insert or Delete a Column": "Spalte einfügen oder löschen"
+"Merge Cells": "Zellen verbinden"
+"Unmerge Cells": "Zellverbund aufheben"
+"Current text style is %{name}": "Aktueller Textstil ist %{name}"
+"Content": "Inhalt"
 
 # Block, attributes and fields
 "Create": "Erstellen"

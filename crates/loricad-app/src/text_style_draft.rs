@@ -2,7 +2,7 @@
 //! current style and the selected one. Nothing here touches the drawing until
 //! `AppState::set_text_styles` commits it as one undo step.
 
-use loricad_commands::SetTextStyles;
+use loricad_commands::{SetTextStyles, Wording};
 use loricad_core::text_style::MAX_NAME_BYTES;
 use loricad_core::{Document, TextStyle, TextStyleId};
 
@@ -116,6 +116,24 @@ impl AppState {
             draft.next_id,
         ));
         self.message = key!("Text styles changed").to_owned();
+    }
+
+    /// Make the style `id` the one new text is written in.
+    pub fn set_current_text_style(&mut self, id: TextStyleId) {
+        let doc = self.session().document();
+        if doc.current_text_style() == id {
+            return;
+        }
+        let Some(style) = doc.text_style(id) else {
+            return;
+        };
+        let name = style.name.clone();
+        let (styles, next) = (doc.text_styles().to_vec(), doc.next_text_style_id());
+        self.perform(SetTextStyles::new(styles, id, next));
+        self.set_message(Wording::new(
+            key!("Current text style is %{name}"),
+            &[("name", &name)],
+        ));
     }
 }
 

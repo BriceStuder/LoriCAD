@@ -11,6 +11,7 @@ use loricad_ui::ribbon::{Column, Item, Panel, Ribbon, Tab};
 
 use crate::state::AppState;
 
+mod annotate;
 pub(crate) mod array;
 mod block_editor;
 mod hatch;
@@ -143,7 +144,7 @@ fn declared(context: RibbonContext) -> Ribbon {
         home::home(),
         insert(),
         raster::raster(),
-        annotate(),
+        annotate::annotate(),
         view::view(),
         manage(),
     ];
@@ -243,94 +244,6 @@ fn insert() -> Tab {
                     Item::new("insert.import", "Import File", icons::INSERT_IMPORT),
                     Item::new("insert.export", "Export File", icons::INSERT_EXPORT),
                 ])],
-                ..Default::default()
-            },
-        ],
-        contextual: false,
-        collapse_first: vec![],
-    }
-}
-
-fn annotate() -> Tab {
-    Tab {
-        title: "Annotate",
-        panels: vec![
-            Panel {
-                title: "Annotation",
-                launcher: Some(Item::new(
-                    "annotate.textstyle",
-                    "Text Style",
-                    icons::ANNOTATE_TEXTSTYLE,
-                )),
-                columns: vec![
-                    Column::Large(Item::new(
-                        "annotate.mtext",
-                        "Multiline Text",
-                        icons::ANNOTATE_MTEXT,
-                    )),
-                    Column::Stack(vec![
-                        Item::new("annotate.text", "Single Line Text", icons::ANNOTATE_TEXT),
-                        Item::new(
-                            "annotate.textstyle",
-                            "Text Style",
-                            icons::ANNOTATE_TEXTSTYLE,
-                        ),
-                    ]),
-                    Column::Stack(vec![
-                        Item::new("annotate.spell", "Check Spelling", icons::ANNOTATE_SPELL),
-                        Item::new("annotate.find", "Find and Replace", icons::CONTEXT_FIND),
-                    ]),
-                    Column::Large(Item::new(
-                        "annotate.mleader",
-                        "Multileader",
-                        icons::ANNOTATE_MLEADER,
-                    )),
-                    Column::Stack(vec![
-                        Item::new("annotate.leader", "Leader", icons::ANNOTATE_LEADER),
-                        Item::new(
-                            "annotate.mleaderstyle",
-                            "Multileader Style",
-                            icons::ANNOTATE_MLEADERSTYLE,
-                        ),
-                    ]),
-                ],
-                ..Default::default()
-            },
-            Panel {
-                title: "Dimensions",
-                launcher: Some(Item::new("dim.style", "Dimension Style", icons::DIM_STYLE)),
-                columns: vec![
-                    Column::Large(Item::new("dim.linear", "Linear", icons::DIM_LINEAR)),
-                    Column::Stack(vec![
-                        Item::new("dim.aligned", "Aligned", icons::DIM_ALIGNED),
-                        Item::new("dim.angular", "Angular", icons::DIM_ANGULAR),
-                    ]),
-                    Column::Stack(vec![
-                        Item::new("dim.radius", "Radius", icons::DIM_RADIUS),
-                        Item::new("dim.diameter", "Diameter", icons::DIM_DIAMETER),
-                        Item::new("dim.arc", "Arc Length", icons::DIM_ARC),
-                    ]),
-                    Column::Stack(vec![
-                        Item::new("dim.jogged", "Jogged", icons::DIM_JOGGED),
-                        Item::new("dim.ordinate", "Ordinate", icons::DIM_ORDINATE),
-                        Item::new("dim.centre", "Center Mark", icons::DIM_CENTRE),
-                    ]),
-                    Column::Stack(vec![
-                        Item::new("dim.baseline", "Baseline", icons::DIM_BASELINE),
-                        Item::new("dim.continue", "Continue", icons::DIM_CONTINUE),
-                        Item::new("dim.space", "Space", icons::DIM_SPACE),
-                    ]),
-                    Column::Stack(vec![
-                        Item::new("dim.edit", "Edit", icons::DIM_EDIT),
-                        Item::new("dim.textedit", "Text Edit", icons::DIM_TEXTEDIT),
-                        Item::new("dim.jogline", "Jog Line", icons::DIM_JOGLINE),
-                    ]),
-                    Column::Stack(vec![
-                        Item::new("dim.reassociate", "Reassociate", icons::DIM_REASSOCIATE),
-                        Item::new("dim.disassociate", "Disassociate", icons::DIM_DISASSOCIATE),
-                    ]),
-                    Column::Large(Item::new("dim.style", "Dimension Style", icons::DIM_STYLE)),
-                ],
                 ..Default::default()
             },
         ],

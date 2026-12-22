@@ -219,6 +219,15 @@
 "Collect": "Rassembler"
 "Table": "Tableau"
 "Table Style": "Style de tableau"
+"panel: Text": "Textes"
+"Leaders": "Lignes de repère"
+"Tables": "Tableaux"
+"Edit Cell": "Modifier une cellule"
+"Insert or Delete a Row": "Insérer ou supprimer une ligne"
+"Insert or Delete a Column": "Insérer ou supprimer une colonne"
+"Merge Cells": "Fusionner des cellules"
+"Unmerge Cells": "Dissocier des cellules"
+"Current text style is %{name}": "Le style de texte courant est %{name}"
 
 # Block, attributes and fields
 "Create": "Créer"

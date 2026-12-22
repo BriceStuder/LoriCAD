@@ -23,23 +23,8 @@ pub fn glyph(icon: char) -> char {
     GLYPHS.get(at).copied().unwrap_or(icon)
 }
 
-/// Declares the icons, [`ALL`] and [`GLYPHS`].
-macro_rules! icons {
-    ($($(#[$doc:meta])* $name:ident = $glyph:literal;)*) => {
-        #[allow(non_camel_case_types, clippy::enum_variant_names)]
-        #[derive(Clone, Copy)]
-        enum Index { $($name),* }
-
-        $($(#[$doc])* pub const $name: char = id(Index::$name as u32);)*
-
-        /// Every icon with its constant's name, which names its SVG file
-        /// (`DRAW_LINE` is `draw-line.svg`).
-        pub const ALL: &[(&str, char)] = &[$((stringify!($name), $name)),*];
-
-        /// The font glyph of each icon, in the order of [`ALL`].
-        const GLYPHS: &[char] = &[$($glyph),*];
-    };
-}
+#[macro_use]
+mod declare;
 
 icons! {
     ANNOTATE_LEADER = '\u{e051}';
@@ -52,6 +37,11 @@ icons! {
     ANNOTATE_MTEXT = '\u{e197}';
     ANNOTATE_TABLE = '\u{e180}';
     ANNOTATE_TABLESTYLE = '\u{e180}';
+    ANNOTATE_TABLE_COLUMN = '\u{e09d}';
+    ANNOTATE_TABLE_EDIT = '\u{e1f8}';
+    ANNOTATE_TABLE_MERGE = '\u{e5cb}';
+    ANNOTATE_TABLE_ROW = '\u{e58e}';
+    ANNOTATE_TABLE_UNMERGE = '\u{e5cc}';
     ANNOTATE_TEXT = '\u{e264}';
     ANNOTATE_TEXTSTYLE = '\u{e3dc}';
     ANNOTATE_SPELL = '\u{e49e}';
