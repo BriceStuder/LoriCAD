@@ -2177,6 +2177,25 @@ through references (below) and kept in step by the plugin through reviews,
 which stand in for AutoCAD's persistent reactors. Data lives in the drawing; an
 outside store (a project database) is the plugin's own business.
 
+**Compared with ObjectARX.** This covers objects whose appearance can be built
+from built-in objects (symbols, P&ID and electrical lines, outlines, rooms with
+labels, tagged and parametric parts). It does not match ObjectARX's custom
+entities, and does not try to: an object never draws itself (no `worldDraw`,
+so no view-dependent look), never answers geometry queries of its own
+(intersections, extents and offsets are the carrier's), and has snap points and
+grips only as data (below). These limits come with running plugins out of
+process, which is what keeps a crashing plugin from taking the drawing down. In
+return a drawing without the plugin keeps real, editable geometry, where an
+ObjectARX proxy keeps only stored graphics.
+
+**Drawing-level data.** Beside the data on objects, a plugin keeps one entry
+on the drawing itself (a line-number counter, a table of specifications), as
+ObjectARX keeps non-graphical objects: `loricad.drawing_data()` and
+`set_drawing_data(value)`, under the same owner rule, size cap and undo as
+object data. `.lcad` stores it in an optional list beside `ext`; DXF stores it
+as an XRECORD in the named object dictionary, keyed by the plugin, as
+`dxf/block_file.rs` keeps its marker.
+
 **Creating.** A plugin command edits through the MCP batch's `Operation`s
 (`loricad-api/src/write.rs`: add with a `client_ref`, patch, replace, delete)
 with the batch's checks, still as one undo step that Esc leaves undone.
@@ -2289,32 +2308,61 @@ accept `"<plugin>:<type>"`, and a double-click on an object of the type runs
 its command. When two plugins give one carrier a type, the selection uses the
 first plugin's name in plugin order, and Properties shows both sections.
 `loricad.find(type=..., unreviewed=...)` returns ids and data in commands,
-reviews and event handlers.
+reviews and event handlers. LIST shows an object's type name and declared
+fields after the carrier's own lines.
 
-**Files.** The `.lcad` `ext` list gains optional `type`, `refs` and the
-unreviewed mark, with no version bump while the format is in development. DXF
-(R2000 and later) gives each carrier an extension dictionary holding one
-XRECORD per plugin: a LoriCAD marker, the type, the data as chunked text (as
+**Snap points and grips as data (a later stage).** These need no call to the
+plugin while the user works. Beside `refs`, an entry may hold `snaps` (points
+with an object snap kind, such as a valve's ports) and `grips` (points with an
+id). The app snaps to the snap points like any other. Dragging a plugin grip
+moves only that point, with a rubber band and no preview of the geometry, and
+the step (one undo step) is reviewed as `data_changed` so the plugin redraws.
+On a block reference the points are in the block's own coordinates, so they
+follow the insert; on other carriers they are in drawing coordinates and the
+plugin refreshes them in its review.
+
+**Files.** The `.lcad` `ext` list gains optional `type`, `data_version`, `refs`
+(and later `snaps` and `grips`) and the unreviewed mark, with no version bump
+while the format is in development. DXF (R2000 and later) gives each carrier an
+extension dictionary holding one XRECORD per plugin: a LoriCAD marker, the
+type, the data version, the mark, the data as chunked text (as
 `dxf/block_file.rs` chunks its marker) and the references as 340 handles,
 resolved on reading as groups are. XRECORD rather than XDATA because AutoCAD
 caps XDATA at about 16 KB an object. A malformed record is ignored. R12 leaves
 the data out, as it does the Model-tab freeze; DWG import of the record is a
 later stage. Other programs see the plain carriers; other applications' XDATA
-is still not imported.
+is still not imported. Objects inside an external reference are shown with
+their data but are not reviewed or edited (they are not this drawing's);
+binding one follows the paste rules (data copied, references remapped, the
+plugin told of copies if it runs).
 
 **Without the plugin, and over time.** A plugin that is off or not installed
 leaves ordinary objects with data: every native command works and nothing is
-reviewed. Opening such a drawing says so on the command line (not blocking),
-and Properties shows the fields read-only, or one row naming the plugin when
-it is not installed. An edit that should have been reviewed but was not marks
-the entry *unreviewed* (saved in both files), so a returning plugin finds what
-to repair with `find(unreviewed=True)`; edits made in other programs cannot be
-marked, so a plugin may rescan by type. Data versions are the plugin's (it
-keeps a version in its data); a declared field missing from old data shows
-empty and read-only. PURGE gets a "Plugin data" branch that removes one
-owner's data from every object as one undo step. Data in a drawing is untrusted
-input: the app caps and checks its structure, and a plugin validates what it
-reads.
+reviewed. Opening such a drawing says so on the command line (not blocking);
+when the plugin is installed but switched off, the note offers to switch it on,
+as AutoCAD loads an application when a drawing holding its objects opens.
+Properties shows the fields read-only, or one row naming the plugin when it is
+not installed. An edit that should have been reviewed but was not marks the
+entry *unreviewed* (saved in both files), so a returning plugin finds what to
+repair with `find(unreviewed=True)`; edits made in other programs cannot be
+marked, so a plugin may rescan by type.
+
+*Data versions.* Each `[[object]]` declares a `data_version` (a whole number,
+1 when left out), stored with every entry it writes, as ObjectARX files its
+version first. A plugin whose declared version is lower than an entry's (an
+older plugin meeting newer data) gets that entry read-only: it can read it,
+and the app refuses its changes to it, so newer data is never overwritten by
+code that does not understand it. Bringing older entries up to date is the
+plugin's own work; a declared field missing from old data shows empty and
+read-only.
+
+*Removing data.* PURGE gets a "Plugin data" branch that removes one owner's
+data from every object, and its drawing-level entry, as one undo step. A
+command for selected objects (working name `PLUGINDATA`, with List and Remove)
+strips the data from those objects only, so a polyline carrier can be turned
+back into a plain polyline without EXPLODE taking it apart into segments. Data
+in a drawing is untrusted input: the app caps and checks its structure, and a
+plugin validates what it reads.
 
 ## Checks before finishing a change
 
