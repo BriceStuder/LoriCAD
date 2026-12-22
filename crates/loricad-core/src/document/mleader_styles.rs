@@ -76,7 +76,8 @@ impl Document {
             .iter()
             .filter_map(|o| match &o.entity {
                 Entity::MLeader(m) if m.style_name.eq_ignore_ascii_case(old_name) => {
-                    let changed = m.restyled(new);
+                    let style = new.clone().at_scale(o.attrs.annotation_scale);
+                    let changed = m.restyled(&style);
                     (changed != **m).then(|| (o.id, Entity::MLeader(Box::new(changed))))
                 }
                 _ => None,
