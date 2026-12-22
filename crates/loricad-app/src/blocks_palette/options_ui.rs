@@ -1,6 +1,6 @@
 //! The insertion options under the thumbnails: scale X and Y (Y follows X
-//! while Uniform is ticked), the angle or Rotate on screen, and Repeat
-//! placement.
+//! while Uniform is ticked), the angle or Rotate on screen, Repeat
+//! placement, and Library layer with the layer the blocks shown go on.
 
 use eframe::egui;
 use rust_i18n::t;
@@ -22,7 +22,8 @@ fn factor(ui: &mut egui::Ui, value: &mut f64, enabled: bool) {
     }
 }
 
-pub fn show(ui: &mut egui::Ui, options: &mut InsertOptions) {
+/// `goes_to` is the layer every block shown goes on, when it is one.
+pub fn show(ui: &mut egui::Ui, options: &mut InsertOptions, goes_to: Option<&str>) {
     ui.horizontal(|ui| {
         ui.label(t!("Scale X"));
         factor(ui, &mut options.scale_x, true);
@@ -48,4 +49,14 @@ pub fn show(ui: &mut egui::Ui, options: &mut InsertOptions) {
         });
     });
     ui.checkbox(&mut options.repeat, t!("Repeat placement"));
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut options.library_layer, t!("Library layer"))
+            .on_hover_text(t!(
+                "Library blocks, and blocks of the drawing with the same name, go on the layer set for their folder in the Content Manager"
+            ));
+        if let Some(name) = goes_to.filter(|_| options.library_layer) {
+            let text = egui::RichText::new(format!("\u{2192} {name}")).weak();
+            ui.add(egui::Label::new(text).truncate());
+        }
+    });
 }

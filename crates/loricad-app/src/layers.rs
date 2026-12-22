@@ -134,9 +134,20 @@ impl AppState {
 
     /// Add a layer with a fresh name and return its id.
     pub fn new_layer(&mut self) -> LayerId {
-        let doc = &mut self.docs[self.active];
-        let id = doc.session.allocate_layer_id();
-        let name = doc.session.document().unused_layer_name();
+        let name = self.session().document().unused_layer_name();
+        self.push_new_layer(name)
+    }
+
+    /// Add a layer called `name` (a valid name), white and continuous, unless
+    /// the drawing has one. The current layer stays.
+    pub fn add_layer_named(&mut self, name: &str) {
+        if !self.session().document().layer_name_taken(name, None) {
+            self.push_new_layer(name.to_owned());
+        }
+    }
+
+    fn push_new_layer(&mut self, name: String) -> LayerId {
+        let id = self.docs[self.active].session.allocate_layer_id();
         self.set_message(Wording::new(
             key!("Created layer %{name}"),
             &[("name", &name)],

@@ -3,8 +3,8 @@
 use loricad_content::blocks_payload::folder;
 use loricad_content::blocks_payload::BlockUuid;
 use loricad_content::library::{
-    CaptureRequest, DimStyles, Library, LibraryError, MLeaderStyles, NameTaken, TableStyles,
-    TextStyles,
+    CaptureRequest, DimStyles, FolderLayer, Library, LibraryError, MLeaderStyles, NameTaken,
+    TableStyles, TextStyles,
 };
 use loricad_core::{BlockId, Document};
 
@@ -61,6 +61,14 @@ pub enum Action {
     NewFolder(String),
     RenameFolder(String, String),
     DeleteFolder(String),
+    /// Show a folder with the field for its layer ready to type in.
+    EditFolderLayer(String),
+    /// Set a folder's layer, or leave it to the folders above it.
+    SetFolderLayer(String, Option<FolderLayer>),
+    /// Set a folder's layer to a new one, which the app adds to the drawing.
+    NewFolderLayer(String, String),
+    /// Show the Layers panel.
+    ShowLayers,
     Restore(Vec<u64>),
     EmptyTrash,
     /// Something done to a hatch pattern.
@@ -154,7 +162,22 @@ impl Window {
                     }
                 }
                 Action::Edit(editing) => self.editing = editing,
-                other => self.change_library(other, env),
+                Action::EditFolderLayer(path) => {
+                    self.go(Place::Mine(path));
+                    self.search.clear();
+                    self.filter = super::filter::Filter::default();
+                    self.folder_layer.ask_focus();
+                }
+                Action::NewFolderLayer(path, name) => {
+                    let set = Action::SetFolderLayer(path, Some(FolderLayer::plain(&name)));
+                    if self.change_library(set, env) {
+                        requests.push(Request::AddLayer(name));
+                    }
+                }
+                Action::ShowLayers => requests.push(Request::ShowLayers),
+                other => {
+                    self.change_library(other, env);
+                }
             }
         }
         requests
@@ -175,13 +198,16 @@ impl Window {
     }
 
     /// The actions that change what the library holds. A failure is said in
-    /// the status line and leaves the library as it was.
-    fn change_library(&mut self, action: Action, env: &Env) {
+    /// the status line and leaves the library as it was. Returns whether it
+    /// was done.
+    fn change_library(&mut self, action: Action, env: &Env) -> bool {
         let result = env.library.with(|lib| self.run(lib, action, env));
+        let done = matches!(result, Ok(Ok(_)));
         self.status = match result {
             Ok(Ok(said)) => said,
             Ok(Err(error)) | Err(error) => crate::content_library::error_text(&error),
         };
+        done
     }
 
     fn run(
@@ -240,6 +266,11 @@ impl Window {
                         self.place = Place::Mine(moved);
                     }
                 }
+                if let Selected::Folder(chosen) = &self.selected {
+                    if let Some(moved) = folder::reroot(chosen, &from, &to) {
+                        self.selected = Selected::Folder(moved);
+                    }
+                }
                 t!("Folder renamed to %{path}.", path = to).into_owned()
             }
             Action::DeleteFolder(path) => {
@@ -251,6 +282,21 @@ impl Window {
                 }
                 self.selected = Selected::Nothing;
                 t!("Folder %{path} moved to the Trash.", path = path).into_owned()
+            }
+            Action::SetFolderLayer(path, layer) => {
+                lib.set_folder_layer(&path, layer.as_ref())?;
+                let said = match layer {
+                    Some(layer) => t!(
+                        "The blocks of %{folder} go on layer %{name}.",
+                        folder = path,
+                        name = layer.name
+                    ),
+                    None => t!(
+                        "The folder %{folder} has no layer of its own.",
+                        folder = path
+                    ),
+                };
+                said.into_owned()
             }
             Action::Restore(ids) => {
                 let done = lib.restore_all(&ids, NameTaken::KeepBoth, now())?;

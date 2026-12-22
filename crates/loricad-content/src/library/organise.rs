@@ -138,6 +138,7 @@ impl Library {
                     )?;
                 }
             }
+            super::folder_layers::moved(tx, &index.folder_layers, from, to)?;
             add_folder(tx, to)
         })
     }

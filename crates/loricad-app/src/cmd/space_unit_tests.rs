@@ -129,7 +129,7 @@ fn the_blocks_palette_counts_in_mm_on_a_layout() {
     let block = doc.block_named("Box").unwrap().clone();
     state.start_command("INSERT", move |ed| {
         let recent = RecentBlock::Drawing(block.name.clone());
-        place(ed, block, Default::default(), recent)
+        place(ed, block, Default::default(), recent, None)
     });
     state.settle_command();
     submit_all(&mut state, &["5,5"]);

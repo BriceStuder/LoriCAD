@@ -12,7 +12,8 @@ use loricad_core::block::FieldText;
 use loricad_core::{BlockId, Document, LibraryPlacement};
 use loricad_ui::key;
 
-use super::place::{again, ask_placement, place, units_of, LiveOptions};
+use super::library_layer::{layer_in, of_block, say_if_hidden};
+use super::place::{again, ask_placement, place, units_of, wanted_layer, LiveOptions};
 use super::recent::{note, RecentBlock};
 use crate::attribute_prompt::ask_values;
 use crate::defaults::EditorDefaults;
@@ -53,6 +54,10 @@ pub fn place_source(
     origin: Origin,
 ) -> Result<(), Cancelled> {
     let defaults = ed.defaults();
+    let folder_layer = match origin {
+        Origin::Library(id) => of_block(&defaults.library, id),
+        Origin::File => None,
+    };
     let Some(def) = source.block(root).cloned() else {
         return Ok(());
     };
@@ -74,22 +79,27 @@ pub fn place_source(
         .into_iter()
         .map(|r| r.value)
         .collect::<Vec<FieldText>>();
-    let placement = LibraryPlacement {
+    let mut placement = LibraryPlacement {
         insertion: placement.at,
         scale_x: placement.scale.0,
         scale_y: placement.scale.1,
         rotation: placement.rotation,
         values: Some(values),
+        layer: None,
     };
+    let on = wanted_layer(&live, folder_layer.as_ref());
+    let layer = on.clone();
     let sink = LibraryInsertSink::default();
-    let action = InsertFromLibrary::new(source, root, choices, placement).reporting(sink.clone());
+    let reporting = sink.clone();
     let guard = sink.clone();
     let step = match origin {
         Origin::Library(_) => "Insert from library",
         Origin::File => "Insert from file",
     };
     let done = ed.transaction(step, move |tx| {
-        tx.perform(action);
+        placement.layer = layer.as_ref().map(|layer| layer_in(tx, layer));
+        let action = InsertFromLibrary::new(source, root, choices, placement);
+        tx.perform(action.reporting(reporting));
         match guard.lock().map_or(None, |r| r.refused) {
             None => {
                 crate::attribute_prompt::save_numbering(tx, &name, &numbering);
@@ -110,6 +120,7 @@ pub fn place_source(
     for warning in &report.warnings {
         ed.say(warning.to_string());
     }
+    say_if_hidden(ed, on.as_ref())?;
     let recent = match origin {
         Origin::Library(id) => {
             // Recent is a courtesy: a failure to note it is not worth saying.
@@ -124,7 +135,7 @@ pub fn place_source(
     }
     let name = report.block_name.clone();
     match ed.read(move |doc| doc.block_named(&name).cloned())? {
-        Some(block) => place(ed, block, live, recent),
+        Some(block) => place(ed, block, live, recent, folder_layer),
         None => Ok(()),
     }
 }

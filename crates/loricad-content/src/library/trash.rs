@@ -108,7 +108,7 @@ impl Library {
             for made in index.folders.iter().filter(|f| folder::is_within(f, path)) {
                 tx.execute("DELETE FROM folders WHERE path = ?1", params![made])?;
             }
-            Ok(())
+            super::folder_layers::forget(tx, &index.folder_layers, path)
         })
     }
 

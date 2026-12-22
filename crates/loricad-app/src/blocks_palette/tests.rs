@@ -285,7 +285,7 @@ fn inserting_a_block_keeps_the_pictures_and_a_changed_block_alone_is_drawn_again
         };
         thumbs.keep_current(&env);
         for tile in lists::drawing_tiles(doc) {
-            if let lists::Tile::Drawing { id, name } = tile {
+            if let lists::Tile::Drawing { id, name, .. } = tile {
                 let _ = thumbs.drawing_block(&ctx, &env, &name, id);
             }
         }

@@ -167,7 +167,7 @@ fn the_blocks_of_a_dxf_with_attributes_import_with_their_attributes() {
         .find(|b| b.has_attributes)
         .map(|b| b.id)
         .expect("one");
-    state.defaults().library.queue_pick(id);
+    state.defaults().library.queue_pick(id, false);
     // The values are answered at the command line (`ATTDIA` 0).
     state
         .defaults()

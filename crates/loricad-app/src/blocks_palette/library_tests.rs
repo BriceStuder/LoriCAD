@@ -14,7 +14,7 @@ use crate::library_add_cmd::library_add;
 use crate::library_cmd_tests::drawing_with_box;
 use crate::state::AppState;
 
-fn info(name: &str, folder: &str) -> BlockInfo {
+pub(super) fn info(name: &str, folder: &str) -> BlockInfo {
     BlockInfo {
         id: BlockUuid::new(),
         name: name.into(),
@@ -148,7 +148,7 @@ fn the_filter_reads_the_name_the_description_and_the_tags() {
     assert_eq!(found("chaise"), 0);
 }
 
-fn inserts(state: &AppState) -> usize {
+pub(super) fn inserts(state: &AppState) -> usize {
     state
         .session()
         .document()

@@ -6,10 +6,12 @@
 use std::sync::{Arc, Mutex};
 
 use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions};
-use loricad_core::{BlockDef, Point};
+use loricad_content::library::FolderLayer;
+use loricad_core::{Attributes, BlockDef, Point};
 use loricad_ui::key;
 use serde::{Deserialize, Serialize};
 
+use super::library_layer::{layer_in, say_if_hidden};
 use super::recent::{note, RecentBlock};
 use crate::attribute_prompt::ask_values;
 use crate::insert_cmd::{get_factor, placed};
@@ -28,6 +30,9 @@ pub struct InsertOptions {
     pub angle: f64,
     /// After each block, the same block is offered again until Enter.
     pub repeat: bool,
+    /// A library block, or the drawing's block of the same name, goes on the
+    /// layer of its folder, if it has one, not on the current layer.
+    pub library_layer: bool,
 }
 
 impl Default for InsertOptions {
@@ -39,6 +44,7 @@ impl Default for InsertOptions {
             rotate_on_screen: false,
             angle: 0.0,
             repeat: false,
+            library_layer: false,
         }
     }
 }
@@ -113,12 +119,14 @@ impl Typed {
 }
 
 /// Places `block` (the drawing's) as the palette's options say, once or
-/// until Enter; each block placed is noted as `recent`.
+/// until Enter; each block placed is noted as `recent`. `folder_layer` is
+/// the layer of its folder in the library, for when Library layer is ticked.
 pub fn place(
     ed: &mut Editor,
     mut block: Arc<BlockDef>,
     live: LiveOptions,
     recent: RecentBlock,
+    folder_layer: Option<FolderLayer>,
 ) -> Result<(), Cancelled> {
     let ratio = units_of(ed, &block)?;
     loop {
@@ -134,11 +142,24 @@ pub fn place(
             values.references,
         );
         let name = block.name.clone();
+        let on = wanted_layer(&live, folder_layer.as_ref());
+        let layer = on.clone();
         ed.transaction("Insert", move |tx| {
-            tx.add(entity);
+            match &layer {
+                Some(layer) => {
+                    let layer = layer_in(tx, layer);
+                    let attrs = Attributes {
+                        layer,
+                        ..tx.document().new_object_attributes()
+                    };
+                    tx.add_with(vec![(entity, attrs)]);
+                }
+                None => tx.add(entity),
+            }
             crate::attribute_prompt::save_numbering(tx, &name, &values.numbering);
             Ok(())
         })?;
+        say_if_hidden(ed, on.as_ref())?;
         note(ed, recent.clone());
         if !again(&live) {
             return Ok(());
@@ -150,6 +171,12 @@ pub fn place(
             block = current;
         }
     }
+}
+
+/// The layer the block being placed goes on: its folder's while Library
+/// layer is ticked, `None` for the current one.
+pub fn wanted_layer(live: &LiveOptions, folder: Option<&FolderLayer>) -> Option<FolderLayer> {
+    folder.filter(|_| now(live).library_layer).cloned()
 }
 
 /// Whether Repeat placement is ticked now.

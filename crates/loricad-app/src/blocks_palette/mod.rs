@@ -9,7 +9,7 @@
 
 use eframe::egui;
 use loricad_content::blocks_payload::BlockUuid;
-use loricad_content::library::BlockInfo;
+use loricad_content::library::{BlockInfo, FolderLayers};
 use loricad_core::BlockId;
 use loricad_ui::{icons, Theme};
 use rust_i18n::t;
@@ -21,6 +21,7 @@ use crate::content_manager::Env as LibraryEnv;
 
 mod from_file;
 pub(crate) mod grid;
+pub(crate) mod library_layer;
 mod library_place;
 pub mod lists;
 mod options_ui;
@@ -109,6 +110,8 @@ pub struct Palette {
     status: String,
     /// The insertion options as shown, which a placement under way reads.
     live: LiveOptions,
+    /// The layer the blocks shown in the last frame go on, when it is one.
+    goes_to: Option<String>,
 }
 
 /// What the palette reads of the library each frame.
@@ -117,6 +120,8 @@ pub struct LibraryRead {
     pub blocks: Vec<BlockInfo>,
     pub folders: Vec<String>,
     pub favourites: Vec<BlockInfo>,
+    /// The layers set on folders.
+    pub layers: FolderLayers,
 }
 
 impl LibraryRead {
@@ -126,6 +131,7 @@ impl LibraryRead {
                 blocks: lib.blocks(),
                 folders: lib.folders(),
                 favourites: lib.favourites(),
+                layers: lib.folder_layers().to_vec(),
             })
             .map_err(|e| e.to_string())
     }
@@ -189,14 +195,18 @@ impl Palette {
                 if !self.status.is_empty() {
                     ui.label(&self.status);
                 }
-                options_ui::show(ui, &mut kept.insert);
+                options_ui::show(ui, &mut kept.insert, self.goes_to.as_deref());
                 self.live(kept.insert);
             });
         egui::CentralPanel::default().frame(frame).show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    let tiles = self.tiles(ui, kept, env, &library, recents);
+                    let mut tiles = self.tiles(ui, kept, env, &library, recents);
+                    if let (true, Ok(read)) = (kept.insert.library_layer, &library) {
+                        tiles = lists::with_layers(tiles, &read.blocks, &read.layers);
+                    }
+                    self.goes_to = lists::common_layer(&tiles);
                     let size = grid::Size::of(kept.large);
                     grid::tiles(ui, theme, env, thumbs, &tiles, size, self, &mut requests);
                 });
@@ -298,6 +308,8 @@ impl Palette {
     }
 }
 
+#[cfg(test)]
+mod library_layer_tests;
 #[cfg(test)]
 mod library_tests;
 #[cfg(test)]

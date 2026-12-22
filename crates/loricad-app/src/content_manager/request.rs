@@ -46,6 +46,10 @@ pub enum Request {
     LoadMLeaderStyle(String, bool),
     /// As `LoadDimStyle`, for a library table style.
     LoadTableStyle(String, bool),
+    /// Add a layer of this name to the drawing, unless it has one.
+    AddLayer(String),
+    /// Show the Layers panel and bring it to the front.
+    ShowLayers,
     /// Run the command of this id (a style manager, from This drawing).
     Run(&'static str),
 }

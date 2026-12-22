@@ -29,7 +29,8 @@ impl Window {
                 blocks.map(|b| Selected::Block(b.id)).collect()
             }
         };
-        let lead = (self.selected != Selected::Nothing).then(|| self.selected.clone());
+        let block = !matches!(self.selected, Selected::Nothing | Selected::Folder(_));
+        let lead = block.then(|| self.selected.clone());
         Choice::new(lead, &self.picks, order)
     }
 

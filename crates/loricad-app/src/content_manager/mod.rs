@@ -25,6 +25,7 @@ mod details;
 mod dim_styles;
 mod drawing;
 mod filter;
+mod folder_layer;
 mod import;
 mod import_folder;
 mod import_window;
@@ -99,6 +100,9 @@ pub enum Selected {
     /// A block of the open drawing, by name.
     Drawing(String),
     Trashed(u64),
+    /// A folder of My blocks shown among the contents, by path. It is never
+    /// one of several chosen.
+    Folder(String),
 }
 
 /// A name being typed: a new folder's, or a folder's, a library block's or
@@ -144,7 +148,9 @@ pub struct Window {
     details: details::Buffers,
     filter: filter::Filter,
     import: Option<import::ImportDraft>,
-    /// The list of units of a drawing block's details is open.
+    /// The layer of the folder shown, as typed.
+    folder_layer: folder_layer::Field,
+    /// A list in the details (units, or a folder's layers) is open.
     unit_menu: bool,
     patterns: patterns::PatternState,
     linetypes: shelf::ShelfState<loricad_core::linetype::LinetypeDef>,
@@ -205,10 +211,11 @@ impl Window {
         });
     }
 
-    /// Whether the window has the keys: a name is being typed (a block's or
-    /// a folder's), or the list of units is open.
+    /// Whether the window has the keys: a name is being typed (a block's, a
+    /// folder's or its layer's), or a list in the details is open.
     pub fn typing_a_name(&self) -> bool {
-        let editing = self.patterns.editing.is_some() || self.typing_in_shelves();
+        let editing =
+            self.patterns.editing.is_some() || self.typing_in_shelves() || self.folder_layer.typing;
         self.open && (self.editing.is_some() || self.unit_menu || editing)
     }
 
@@ -306,6 +313,7 @@ impl Window {
         let snapshot = Snapshot::take(self, env);
         self.visited.note(&self.place);
         self.unit_menu = false;
+        self.folder_layer.next_frame();
         self.thumbs.keep_current(env);
         let mut actions = Vec::new();
         let mut open = true;

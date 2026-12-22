@@ -70,7 +70,8 @@ impl LoriCADApp {
                 // Placing a block or hatching closes the window, which would
                 // hide the drawing the user picks in.
                 Request::Insert(id) => {
-                    defaults.library.queue_pick(id);
+                    let on_folder_layer = self.state.settings.blocks_palette.insert.library_layer;
+                    defaults.library.queue_pick(id, on_folder_layer);
                     self.state.command_dialogs.content.open = false;
                     self.state.start_command("LIBINSERT", library_insert);
                 }
@@ -90,6 +91,11 @@ impl LoriCADApp {
                     self.state.command_dialogs.content.linetype_loaded(answer);
                 }
                 Request::Run(id) => self.run(id),
+                Request::AddLayer(name) => self.state.add_layer_named(&name),
+                Request::ShowLayers => {
+                    let show = crate::dock::LayoutRequest::Show(crate::dock::PanelTab::Layers);
+                    self.state.layout_request = Some(show);
+                }
                 Request::LoadTextStyle(name, replace) => {
                     let answer = self.state.load_library_text_style(&name, replace);
                     let window = &mut self.state.command_dialogs.content;

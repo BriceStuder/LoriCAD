@@ -618,6 +618,7 @@ mod tests {
                     rotate_on_screen: true,
                     angle: 30.0,
                     repeat: true,
+                    library_layer: true,
                 },
                 shelf: "Plumbing".into(),
                 chip: Some("Valves".into()),

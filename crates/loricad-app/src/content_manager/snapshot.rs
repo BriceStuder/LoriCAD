@@ -1,7 +1,7 @@
 //! What the window shows in one frame, read from the library and the drawing
 //! once, so drawing the window never touches either.
 
-use loricad_content::library::{fold, BlockInfo, Library, Query, TrashRecord};
+use loricad_content::library::{fold, BlockInfo, FolderLayers, Library, Query, TrashRecord};
 use loricad_core::BlockId;
 
 use super::{Env, Place, Selected, Window};
@@ -25,6 +25,8 @@ pub struct Snapshot {
     pub problem: Option<String>,
     /// Every folder of My blocks.
     pub folders: Vec<String>,
+    /// The layers set on them.
+    pub folder_layers: FolderLayers,
     /// The folders directly in the place shown (My blocks only).
     pub subfolders: Vec<String>,
     /// The blocks to list: those of the place, or the search's.
@@ -34,6 +36,8 @@ pub struct Snapshot {
     pub favourites: usize,
     pub recents: usize,
     pub selected: Option<BlockInfo>,
+    /// How many folders and blocks the folder chosen holds directly.
+    pub folder_items: Option<usize>,
     /// Tells pictures of the library's blocks whether they are stale.
     pub stamp: u64,
     /// What is listed is the whole library's search or filter result (only
@@ -86,6 +90,7 @@ impl Snapshot {
         let read = env.library.with(|lib| {
             let mut s = Snapshot::default();
             s.folders = lib.folders();
+            s.folder_layers = lib.folder_layers().to_vec();
             s.trash = lib.trash_items();
             s.favourites = lib.favourites().len();
             s.recents = lib.recents().len();
@@ -109,8 +114,13 @@ impl Snapshot {
                     | Place::TableStyles(_) => Vec::new(),
                 }
             };
-            if let Selected::Block(id) = selected {
-                s.selected = lib.block(id);
+            match &selected {
+                Selected::Block(id) => s.selected = lib.block(*id),
+                Selected::Folder(path) => {
+                    let count = lib.subfolders(path).len() + lib.blocks_in(path).len();
+                    s.folder_items = Some(count);
+                }
+                _ => {}
             }
             let all = lib.blocks();
             let names: Vec<String> = all.iter().map(|b| b.name.clone()).collect();
@@ -125,6 +135,7 @@ impl Snapshot {
             Ok((read, names)) => {
                 snap.units = read.units;
                 snap.folders = read.folders;
+                snap.folder_layers = read.folder_layers;
                 snap.subfolders = read.subfolders;
                 snap.shown = read.shown;
                 snap.trash_total = read.trash.len();
@@ -136,6 +147,7 @@ impl Snapshot {
                 snap.favourites = read.favourites;
                 snap.recents = read.recents;
                 snap.selected = read.selected;
+                snap.folder_items = read.folder_items;
                 snap.drawing = env
                     .document
                     .blocks()
@@ -180,10 +192,14 @@ impl Snapshot {
                 _,
             ) => 0,
         };
-        if count == 1 {
-            t!("1 item").into_owned()
-        } else {
-            t!("%{count} items", count = count).into_owned()
-        }
+        items_text(count)
+    }
+}
+
+pub(super) fn items_text(count: usize) -> String {
+    if count == 1 {
+        t!("1 item").into_owned()
+    } else {
+        t!("%{count} items", count = count).into_owned()
     }
 }

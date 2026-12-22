@@ -16,6 +16,7 @@ use loricad_core::{BlockClash, BlockDef, BlockId, BlockNameClash, Document, Libr
 use loricad_ui::key;
 
 use crate::attribute_prompt::ask_values;
+use crate::blocks_palette::library_layer::{layer_in, of_block, say_if_hidden};
 use crate::defaults::EditorDefaults;
 use crate::insert_cmd::{get_factor, placed};
 
@@ -158,11 +159,14 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
         ));
         return Ok(());
     }
-    // The Content Manager names the block when it starts the command.
-    let picked = defaults
-        .library
-        .take_pick()
-        .and_then(|id| blocks.iter().find(|b| b.id == id).cloned());
+    // The Content Manager names the block when it starts the command, and
+    // says whether it goes on its folder's layer.
+    let queued = defaults.library.take_pick();
+    let picked = queued.and_then(|pick| blocks.iter().find(|b| b.id == pick.id).cloned());
+    let on = picked
+        .as_ref()
+        .filter(|_| queued.is_some_and(|pick| pick.on_folder_layer))
+        .and_then(|block| of_block(&defaults.library, block.id));
     let chosen = match picked {
         Some(block) => block,
         None => match choose(ed, &blocks, newest.as_deref())? {
@@ -195,19 +199,23 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
         .into_iter()
         .map(|r| r.value)
         .collect::<Vec<FieldText>>();
-    let placement = LibraryPlacement {
+    let mut placement = LibraryPlacement {
         insertion: at,
         scale_x: scale.0 * units,
         scale_y: scale.1 * units,
         rotation,
         values: Some(values),
+        layer: None,
     };
+    let layer = on.clone();
 
     let sink = LibraryInsertSink::default();
-    let action = InsertFromLibrary::new(source, root, choices, placement).reporting(sink.clone());
+    let reporting = sink.clone();
     let guard = sink.clone();
     let done = ed.transaction("Insert from library", move |tx| {
-        tx.perform(action);
+        placement.layer = layer.as_ref().map(|layer| layer_in(tx, layer));
+        let action = InsertFromLibrary::new(source, root, choices, placement);
+        tx.perform(action.reporting(reporting));
         let refused = guard.lock().map_or(None, |r| r.refused);
         match refused {
             None => {
@@ -248,6 +256,7 @@ pub fn library_insert(ed: &mut Editor) -> Result<(), Cancelled> {
     for warning in &report.warnings {
         ed.say(warning.to_string());
     }
+    say_if_hidden(ed, on.as_ref())?;
     // Recent is a courtesy: a failure to note it is not worth saying.
     let _ = defaults.library.with(|lib| lib.touch_recent(id));
     crate::blocks_palette::recent::note(

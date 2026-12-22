@@ -312,7 +312,7 @@ fn the_window_inserts_through_the_command_the_app_starts() {
         .library
         .with(|l| l.blocks()[0].id)
         .expect("a block");
-    other.defaults().library.queue_pick(id);
+    other.defaults().library.queue_pick(id, false);
     other.start_command("LIBINSERT", crate::library_insert_cmd::library_insert);
     other.settle_command();
     // No name was asked for: the point is.

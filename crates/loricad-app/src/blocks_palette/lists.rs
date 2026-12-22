@@ -1,7 +1,8 @@
 //! What each tab of the palette lists, worked out from the drawing and the
 //! library without drawing anything, so it can be tested.
 
-use loricad_content::library::{fold, BlockInfo};
+use loricad_content::library::{fold, layer_of, BlockInfo, FolderLayer};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use loricad_core::{BlockDef, BlockId, Document};
@@ -14,11 +15,15 @@ pub enum Tile {
     Drawing {
         id: BlockId,
         name: String,
+        /// As for a library block, when the library has one of this name.
+        layer: Option<String>,
     },
     Library {
         info: BlockInfo,
         /// The drawing has a block of this name already.
         in_drawing: bool,
+        /// The layer it goes on (see [`with_layers`]); `None` is the current one.
+        layer: Option<String>,
     },
 }
 
@@ -53,6 +58,44 @@ pub fn filtered(tiles: Vec<Tile>, filter: &str) -> Vec<Tile> {
     tiles.into_iter().filter(|t| t.matches(filter)).collect()
 }
 
+/// Notes on each block the layer its folder in the library says, for when
+/// Library layer is ticked. A block of the drawing is looked for by name
+/// among `library`, the library's blocks.
+pub fn with_layers(
+    mut tiles: Vec<Tile>,
+    library: &[BlockInfo],
+    layers: &[(String, FolderLayer)],
+) -> Vec<Tile> {
+    if layers.is_empty() {
+        return tiles;
+    }
+    let folders: HashMap<String, &str> = library
+        .iter()
+        .map(|b| (b.name.to_lowercase(), b.folder.as_str()))
+        .collect();
+    let named = |folder: &str| layer_of(layers, folder).map(|(_, l)| l.name.clone());
+    for tile in &mut tiles {
+        match tile {
+            Tile::Library { info, layer, .. } => *layer = named(&info.folder),
+            Tile::Drawing { name, layer, .. } => {
+                *layer = folders.get(&name.to_lowercase()).and_then(|f| named(f));
+            }
+        }
+    }
+    tiles
+}
+
+/// The layer all of `tiles` go on, when every one has the same.
+pub fn common_layer(tiles: &[Tile]) -> Option<String> {
+    let mut names = tiles.iter().map(|tile| match tile {
+        Tile::Library { layer, .. } | Tile::Drawing { layer, .. } => layer.as_deref(),
+    });
+    let first = names.next()??;
+    names
+        .all(|name| name.is_some_and(|n| n.eq_ignore_ascii_case(first)))
+        .then(|| first.to_owned())
+}
+
 /// Whether `doc` has a block called `name`, case aside.
 fn drawing_has(doc: &Document, name: &str) -> bool {
     drawing_block(doc, name).is_some()
@@ -66,7 +109,11 @@ fn drawing_block<'a>(doc: &'a Document, name: &str) -> Option<&'a Arc<BlockDef>>
 
 fn library_tile(info: BlockInfo, doc: &Document) -> Tile {
     let in_drawing = drawing_has(doc, &info.name);
-    Tile::Library { info, in_drawing }
+    Tile::Library {
+        info,
+        in_drawing,
+        layer: None,
+    }
 }
 
 /// The named blocks of `doc` (not the anonymous `*` ones, nor the attached
@@ -83,6 +130,7 @@ pub fn drawing_tiles(doc: &Document) -> Vec<Tile> {
         .map(|b| Tile::Drawing {
             id: b.id,
             name: b.name.clone(),
+            layer: None,
         })
         .collect()
 }
@@ -109,6 +157,7 @@ pub fn recent_tiles(recents: &[RecentBlock], library: &[BlockInfo], doc: &Docume
                     None => drawing_block(doc, name).map(|b| Tile::Drawing {
                         id: b.id,
                         name: b.name.clone(),
+                        layer: None,
                     }),
                 }
             }
