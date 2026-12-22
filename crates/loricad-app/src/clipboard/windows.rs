@@ -1,12 +1,11 @@
 //! Windows clipboard formats are read or written under one clipboard lock.
 
-use std::path::{Path, PathBuf};
-
 use clipboard_win::{formats, raw, Clipboard as WinClipboard};
 use loricad_core::{Document, Point};
 
 use crate::clipboard::{
     autocad,
+    autocad_record::{is_format_name, staged_file, CLIP_FORMATS},
     external::{is_vector_file, Payload},
     system::{CopyError, Stamp},
 };
@@ -66,7 +65,11 @@ fn fill(
     if raw::empty().is_err() {
         return Err("The system clipboard could not be cleared.".into());
     }
-    let published = acad.is_none_or(|data| put(autocad::CLIP_FORMAT, data));
+    let published = acad.is_none_or(|data| {
+        // Offer every name, even if one cannot be written.
+        let written = CLIP_FORMATS.map(|name| put(name, data));
+        written.into_iter().all(|done| done)
+    });
     // Native objects stay in a private format so AutoCAD cannot paste JSON as text.
     if raw::set_without_clear(native_format.get(), native.as_bytes()).is_err() {
         return Err("The native drawing could not be written to the system clipboard.".into());
@@ -118,7 +121,7 @@ pub(super) fn vectors() -> Option<Payload> {
         .take(128)
         .filter(|id| is_autocad_format(*id))
     {
-        if let Some(path) = read(format, 64 * 1024).and_then(|bytes| autocad_file(&bytes)) {
+        if let Some(path) = read(format, 64 * 1024).and_then(|bytes| staged_file(&bytes)) {
             return Some(Payload::File(path));
         }
         refused = Some("this AutoCAD clipboard payload does not contain a readable local DWG path");
@@ -166,10 +169,7 @@ pub(super) fn has_vectors() -> bool {
 }
 
 fn is_autocad_format(format: u32) -> bool {
-    raw::format_name_big(format).is_some_and(|name| {
-        name.strip_prefix("AutoCAD.r")
-            .is_some_and(|suffix| !suffix.is_empty() && suffix.bytes().all(|c| c.is_ascii_digit()))
-    })
+    raw::format_name_big(format).is_some_and(|name| is_format_name(&name))
 }
 
 fn read(format: u32, limit: usize) -> Option<Vec<u8>> {
@@ -180,36 +180,4 @@ fn read(format: u32, limit: usize) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(size);
     raw::get_vec(format, &mut out).ok()?;
     Some(out)
-}
-
-/// A CAD clipboard file must be a local temporary DWG. Accept the path at
-/// the start of the payload, in UTF-16 or UTF-8. Ignore opaque variants.
-fn autocad_file(bytes: &[u8]) -> Option<PathBuf> {
-    let wide: Vec<_> = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .copied()
-        .map(u16::from_le_bytes)
-        .take_while(|&ch| ch != 0)
-        .take(1024)
-        .collect();
-    let plain = bytes
-        .split(|&byte| byte == 0)
-        .next()
-        .and_then(|b| std::str::from_utf8(b).ok());
-    let wide = String::from_utf16(&wide).ok();
-    let temp = std::env::temp_dir().canonicalize().ok()?;
-    wide.as_deref().into_iter().chain(plain).find_map(|name| {
-        let path = Path::new(name);
-        if !path.starts_with(std::env::temp_dir())
-            || !path
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("dwg"))
-        {
-            return None;
-        }
-        let path = path.canonicalize().ok()?;
-        path.starts_with(&temp).then_some(path)
-    })
 }
