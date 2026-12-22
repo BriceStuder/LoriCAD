@@ -240,20 +240,18 @@ impl AppState {
         let mut changes = Vec::new();
         let picked = doc.selection.iter().copied();
         for id in crate::viewport_frames::as_shown(doc.session.document(), picked) {
-            let Some(old) = doc.session.document().get(id) else {
+            let Some(object) = doc.session.document().object(id) else {
                 continue;
             };
+            let old = &object.entity;
             if kind.is_some_and(|k| k != old.kind()) {
                 continue;
             }
             // Rows the object does not have, or cannot edit, leave it alone.
-            if !properties::rows(old)
-                .iter()
-                .any(|r| r.field == field && r.editable)
-            {
+            if !properties::can_edit(object, field) {
                 continue;
             }
-            match properties::with_value(old, field, new) {
+            match properties::with_object_value(object, field, new) {
                 Some(next) if next != *old => changes.push((id, next)),
                 Some(_) => {}
                 None => {

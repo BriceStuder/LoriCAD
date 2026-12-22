@@ -24,6 +24,10 @@ pub enum Unit {
     Factor,
     /// A scale written as a ratio, such as 1:50.
     Ratio,
+    /// A size on paper, a plain number in the paper's unit whatever the
+    /// drawing's, and the scale it was drawn for, read only.
+    PaperLength,
+    PaperScale,
     /// Yes or no.
     Flag,
     /// A hatch's fill: pattern, solid or gradient.
@@ -52,9 +56,12 @@ impl Unit {
             },
             Unit::Area if name.is_empty() => String::new(),
             Unit::Area => format!("{name}\u{b2}"),
-            Unit::Count
+            // See `unit_name`.
+            Unit::PaperLength
+            | Unit::Count
             | Unit::Factor
             | Unit::Ratio
+            | Unit::PaperScale
             | Unit::Flag
             | Unit::Fill
             | Unit::Style
@@ -88,6 +95,8 @@ impl Field {
             Field::Closed | Field::Periodic | Field::Rational => Unit::Flag,
             Field::Locked | Field::Shown | Field::Clipped => Unit::Flag,
             Field::ViewScale => Unit::Ratio,
+            Field::PaperHeight => Unit::PaperLength,
+            Field::AnnotationScale => Unit::PaperScale,
             Field::Double | Field::Associative | Field::Dogleg | Field::Frame => Unit::Flag,
             Field::Backward | Field::UpsideDown => Unit::Flag,
             Field::LeaderType => Unit::LeaderType,
@@ -102,6 +111,16 @@ impl Field {
             Field::ScaleX | Field::ScaleY | Field::RadiusRatio | Field::Scale => Unit::Factor,
             _ => Unit::Length,
         }
+    }
+}
+
+/// What follows a value of this kind in `document`: the paper's unit for a
+/// size on paper, else the drawing's ([`Unit::suffix`]).
+pub fn unit_name(document: &Document, unit: Unit) -> String {
+    match unit {
+        Unit::PaperLength if document.sheet_unit_mm() == 1.0 => "mm".to_owned(),
+        Unit::PaperLength => "in".to_owned(),
+        _ => unit.suffix(document.units()),
     }
 }
 
@@ -122,7 +141,9 @@ pub fn format(units: &Units, unit: Unit, value: f64) -> String {
         Unit::Area => format_area(units, value),
         Unit::Count => format!("{value:.0}"),
         Unit::Factor => format!("{value:.p$}", p = usize::from(units.length_precision)),
-        Unit::Ratio => loricad_core::scale_label(value),
+        Unit::Ratio | Unit::PaperScale => loricad_core::scale_label(value),
+        // To four decimals: a drawing in metres may show none.
+        Unit::PaperLength => ((value * 1e4).round() / 1e4).to_string(),
         Unit::Flag if value != 0.0 => t!("Yes").into_owned(),
         Unit::Flag => t!("No").into_owned(),
         Unit::Fill => match value.round() as i64 {
@@ -165,6 +186,7 @@ pub fn parse(units: &Units, unit: Unit, text: &str) -> Option<f64> {
     let plain = |text: &str| text.parse().ok().filter(|v: &f64| v.is_finite());
     match unit {
         Unit::Length => parse_length_in(units, without(name)),
+        Unit::PaperLength => parse_length_in(units, without("mm")),
         Unit::Angle => parse_angle(units, text).map(f64::to_degrees),
         Unit::Area => plain(without(&format!("{name}\u{b2}"))),
         Unit::Count | Unit::Factor => plain(text),
@@ -207,7 +229,7 @@ pub fn parse(units: &Units, unit: Unit, text: &str) -> Option<f64> {
                 _ => plain(text),
             }),
         // Chosen by HATCH or by the style, not typed.
-        Unit::Fill | Unit::Content => None,
+        Unit::Fill | Unit::Content | Unit::PaperScale => None,
     }
 }
 

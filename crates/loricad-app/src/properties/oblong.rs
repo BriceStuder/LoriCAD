@@ -152,10 +152,7 @@ mod tests {
         assert_eq!(title, "Oblong polyline");
         let rows = super::super::polyline::rows(&o);
         assert!(rows.iter().any(|r| r.field == Field::CenterDistance));
-        assert_eq!(
-            super::super::shared_value(&[&o, &o], Field::OblongWidth),
-            Some(4.0)
-        );
+        assert_eq!(super::super::value(&o, Field::OblongWidth), 4.0);
     }
 
     #[test]

@@ -128,7 +128,7 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
 
     // Geometry rows: the ones every shown entity has, so a rectangle's sides
     // only when every polyline shown traces one.
-    let rows = properties::common_rows(&entities);
+    let rows = properties::object_rows(&shown);
     let mut pattern = None;
     let mut reveal = None;
     if !rows.is_empty() {
@@ -137,7 +137,7 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
             pattern = crate::hatch_pattern_row::show(ui, theme, &entities, state, filter);
             let mut edit = None;
             for row in &rows {
-                edit = value_row(ui, theme, state, &entities, row, filter).or(edit);
+                edit = value_row(ui, theme, state, &shown, row, filter).or(edit);
                 if entities.len() > 1 {
                     total_row(ui, theme, document.units(), &entities, row);
                 }

@@ -1,7 +1,7 @@
 //! A row of the Geometry section: a property's value, and the total under it.
 
 use eframe::egui::{self, Align2, FontId, Sense, Ui};
-use loricad_core::{Entity, EntityKind, Units};
+use loricad_core::{Entity, EntityKind, Object, Units};
 use loricad_ui::i18n::tr;
 use loricad_ui::Theme;
 
@@ -49,7 +49,7 @@ pub(super) fn value_row(
     ui: &mut Ui,
     theme: &Theme,
     state: &AppState,
-    entities: &[&Entity],
+    objects: &[&Object],
     row: &Row,
     kind: Option<EntityKind>,
 ) -> Option<Edit> {
@@ -61,7 +61,7 @@ pub(super) fn value_row(
         kind,
     };
     let per = properties::shown_per(document, document.active_layout(), row.unit);
-    let shared = properties::shared_value(entities, row.field);
+    let shared = properties::shared_object_value(document, objects, row.field);
     let shown = shared
         .map(|v| properties::format(document.units(), row.unit, v / per))
         .unwrap_or_default();
@@ -72,7 +72,7 @@ pub(super) fn value_row(
         ui.scope_id().with(("label", row.field)),
         Sense::hover(),
     )
-    .on_hover_text(match row.unit.suffix(document.units()) {
+    .on_hover_text(match properties::unit_name(document, row.unit) {
         suffix if suffix.is_empty() => label.into_owned(),
         suffix => format!("{label} ({suffix})"),
     });

@@ -4513,5 +4513,7 @@
 "Text, dimensions and leaders take their size from the zone they are begun in. Saved in the drawing.": "Les textes, cotes et lignes de repère prennent la taille de la zone où on les commence. Enregistré dans le dessin."
 "Text, dimensions and leaders take their size from the scale zone they are begun in, while the zones are shown: 0 off, 1 on": "Les textes, cotes et lignes de repère prennent la taille de la zone d'échelle où on les commence, tant que les zones sont affichées : 0 non, 1 oui"
 "Scale zone: %{zone}": "Zone d'échelle : %{zone}"
+"Paper height": "Hauteur papier"
+"Annotation scale": "Échelle d'annotation"
 "Specify height on paper": "Spécifiez la hauteur sur le papier"
 "(Height on paper: %{height}, %{scale}) Specify opposite corner": "(Hauteur sur le papier : %{height}, %{scale}) Spécifiez le coin opposé"
