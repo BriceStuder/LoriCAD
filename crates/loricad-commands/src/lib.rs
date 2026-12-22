@@ -27,6 +27,7 @@ mod dim_style_action;
 mod dim_styles_action;
 mod editor;
 mod history;
+mod keyword;
 mod layer_action;
 mod layout_action;
 mod library_action;
@@ -51,6 +52,9 @@ mod viewport_outlines;
 mod wants;
 mod wording;
 mod xref_action;
+mod zone_sizing_action;
+
+pub use zone_sizing_action::SetZoneSizing;
 
 pub use action::{Action, AddCopies, AddEntity, ModifyAttributes, ModifyEntities, RemoveEntities};
 pub use array_action::SetArrays;

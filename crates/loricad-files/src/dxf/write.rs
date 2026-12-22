@@ -430,6 +430,7 @@ mod tests {
                 lineweight: Attr::ByLayer,
                 linetype_scale: 2.5,
                 continuous_generation: true,
+                annotation_scale: None,
             },
         );
         document.add(Entity::Point { at: p(7.5, -2.0) });

@@ -386,6 +386,7 @@ mod tests {
             mtext_of: None,
             single_line: false,
             mtext_cell: None,
+            mtext_paper: None,
             overkill: None,
             attribute_definition: None,
             attribute_editor: None,

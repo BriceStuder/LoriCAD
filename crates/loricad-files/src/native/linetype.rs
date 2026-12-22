@@ -18,9 +18,9 @@ pub(super) struct LinetypeDto {
     flags: u16,
 }
 
-/// How an object's pattern is laid, as one flattened group of optional fields:
-/// a scale of 1 and a generation of false are left out, and files from before
-/// linetype scales read as those.
+/// How an object's pattern is laid and what an annotation was sized for, as one
+/// flattened group of optional fields: a scale of 1, a generation of false and
+/// no annotation scale are left out, and files from before them read as those.
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 pub(super) struct ScaleDto {
@@ -28,6 +28,8 @@ pub(super) struct ScaleDto {
     linetype_scale: f64,
     #[serde(skip_serializing_if = "is_false")]
     continuous_generation: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    annotation_scale: Option<f64>,
 }
 
 impl Default for ScaleDto {
@@ -35,6 +37,7 @@ impl Default for ScaleDto {
         Self {
             linetype_scale: 1.0,
             continuous_generation: false,
+            annotation_scale: None,
         }
     }
 }
@@ -44,14 +47,17 @@ impl ScaleDto {
         Self {
             linetype_scale: attrs.linetype_scale,
             continuous_generation: attrs.continuous_generation,
+            annotation_scale: attrs.annotation_scale,
         }
     }
 
-    /// Set the two fields on `attrs`; a scale that is not above zero is 1.
+    /// Set the fields on `attrs`; a scale that is not above zero is 1, or none
+    /// for the annotation's.
     pub(super) fn apply(&self, attrs: &mut Attributes) {
         let usable = self.linetype_scale.is_finite() && self.linetype_scale > 0.0;
         attrs.linetype_scale = if usable { self.linetype_scale } else { 1.0 };
         attrs.continuous_generation = self.continuous_generation;
+        attrs.annotation_scale = self.annotation_scale.filter(|s| s.is_finite() && *s > 0.0);
     }
 }
 

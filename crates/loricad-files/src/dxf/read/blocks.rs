@@ -71,6 +71,7 @@ impl Importer {
             ("BLOCK_RECORD", "TABLES", "BLOCK_RECORD") => self.blocks.table_record(record),
             ("UCS", "TABLES", "UCS") => self.ucs_record(record),
             ("VPORT", "TABLES", "VPORT") => self.vport_record(record),
+            ("XRECORD", "OBJECTS", _) => self.zone_sizing(record),
             _ => {}
         }
     }

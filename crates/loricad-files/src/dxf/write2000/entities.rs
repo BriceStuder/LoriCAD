@@ -374,7 +374,7 @@ pub(super) fn write_object(
             super::image::entity(out, ids, document, (object.id, i))?;
         }
     }
-    Ok(())
+    crate::dxf::zone_scale::write(out, &object.entity, &object.attrs)
 }
 
 /// A spline's `AcDbSpline` part: flags, counts, tolerances, then every knot,

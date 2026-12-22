@@ -334,6 +334,7 @@ impl Document {
             linetype_scale: self.linetype_scale,
             point_style: self.point_style,
             modify_settings: self.modify_settings,
+            zone_sizing: self.zone_sizing,
             arrays: Vec::new(),
             groups: Default::default(),
             ext: Default::default(),

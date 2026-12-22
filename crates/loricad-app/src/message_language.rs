@@ -213,6 +213,7 @@ mod tests {
         "library_insert_cmd",
         "blocks_palette/library_layer",
         "wblock_cmd",
+        "zone_size",
         "linetype_line",
     ];
 

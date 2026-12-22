@@ -7,7 +7,8 @@ use loricad_core::{Entity, MText, Point};
 use loricad_ui::key;
 
 use crate::defaults::EditorDefaults;
-use crate::draw::{add, MIN_SIZE};
+use crate::draw::{add_sized, MIN_SIZE};
+use crate::zone_size::Paper;
 
 /// Justification names and the attachments they stand for.
 const JUSTIFY: [(&str, MTextAttachment); 9] = [
@@ -56,22 +57,41 @@ fn drag_height(first: Point, second: Point, rotation: f64) -> f64 {
     (-dx * sin + dy * cos).abs()
 }
 
+/// MTEXT's Height: a number or a distance picked, but on paper a number, as a
+/// distance picked in the drawing is not one on paper.
+fn ask_height(ed: &Editor, height: f64, on_paper: bool) -> Result<f64, Cancelled> {
+    if on_paper {
+        return ed.get_number(NumberOptions::new(key!("Specify height on paper")).default(height));
+    }
+    ed.get_distance(NumberOptions::new(key!("Specify height")).default(height))
+}
+
 /// MTEXT: the first corner, the opposite corner (with Height, Justify,
 /// Rotation and Width options), then the text. Enter on an empty line adds
 /// nothing.
 pub fn draw_mtext(ed: &mut Editor) -> Result<(), Cancelled> {
     let first = ed.get_point(key!("Specify first corner"))?;
-    let (mut height, mut attachment) = (
-        ed.defaults().text.get().height,
-        ed.defaults().text.get().attachment,
-    );
+    // In a scale zone the height is the one on paper until the text is made.
+    let paper = Paper::at(ed, first)?;
+    let on_paper = paper.unit.is_some();
+    let memory = ed.defaults().text.get();
+    let mut attachment = memory.attachment;
+    let mut height = memory.height_typed(on_paper);
     // Level with the coordinate system's X axis unless turned.
     let (mut rotation, mut width) = (ed.read(|doc| doc.ccs().angle)?, None);
     let second = loop {
-        let options = PointOptions::worded(
-            key!("(Current height: %{height}) Specify opposite corner"),
-            &[("height", &height.to_string())],
-        )
+        let typed = height.to_string();
+        let options = if on_paper {
+            PointOptions::worded(
+                key!("(Height on paper: %{height}, %{scale}) Specify opposite corner"),
+                &[("height", &typed), ("scale", &paper.scale)],
+            )
+        } else {
+            PointOptions::worded(
+                key!("(Current height: %{height}) Specify opposite corner"),
+                &[("height", &typed)],
+            )
+        }
         .keyword("Height", "H")
         .keyword("Justify", "J")
         .keyword("Rotation", "R")
@@ -81,11 +101,11 @@ pub fn draw_mtext(ed: &mut Editor) -> Result<(), Cancelled> {
             Answer::Value(at) => break at,
             Answer::Keyword(k) => match k.as_str() {
                 "Height" => {
-                    let options = NumberOptions::new(key!("Specify height")).default(height);
-                    let value = ed.get_distance(options)?;
+                    let value = ask_height(ed, height, on_paper)?;
                     if value > MIN_SIZE {
                         height = value;
-                        ed.defaults().text.change(|m| m.height = value);
+                        let text = &ed.defaults().text;
+                        text.change(|m| m.remember_height(value, on_paper));
                     } else {
                         ed.say(key!("Requires a positive value."));
                     }
@@ -117,14 +137,16 @@ pub fn draw_mtext(ed: &mut Editor) -> Result<(), Cancelled> {
     };
     let (insertion, drag_width) = place_in_corners(first, second, rotation, attachment);
     let style = ed.read(|doc| doc.current_text_style())?;
-    let mut text = MText::new(insertion, height, "", style);
+    let mut text = MText::new(insertion, height * paper.factor(), "", style);
     text.direction = Point::new(rotation.cos(), rotation.sin());
     text.attachment = attachment;
     text.reference_width = width.unwrap_or(drag_width);
     text.reference_height = drag_height(first, second, rotation);
-    match ed.edit_mtext(text)?.map(with_characters) {
+    let typed = ed.edit_new_mtext(text, paper.unit)?.map(with_characters);
+    match typed {
         Some(text) if !text.contents.trim().is_empty() => {
-            add(ed, Entity::MText(Box::new(text)), "Multiline Text")
+            let entity = Entity::MText(Box::new(text));
+            add_sized(ed, entity, "Multiline Text", paper.unit)
         }
         _ => Ok(()),
     }

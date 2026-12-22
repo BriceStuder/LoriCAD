@@ -107,3 +107,4 @@ pub(crate) mod xbind_cmd;
 pub(crate) mod xclip_cmd;
 pub(crate) mod xline_cmd;
 pub(crate) mod xref_apply;
+pub(crate) mod zone_size;

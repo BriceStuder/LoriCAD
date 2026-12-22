@@ -130,6 +130,9 @@ pub struct Document {
     point_style: PointStyle,
     /// What FILLET, CHAMFER, OFFSET and LENGTHEN remember (`FILLETRAD`...).
     modify_settings: crate::ModifySettings,
+    /// Whether annotations take their size from the scale zone they are
+    /// begun in (see `layout/zone_pick.rs`).
+    pub(crate) zone_sizing: Option<bool>,
     /// The associative arrays: what is needed to lay their items out again.
     arrays: Vec<crate::ArrayRecord>,
     pub(crate) groups: crate::groups::GroupTable,

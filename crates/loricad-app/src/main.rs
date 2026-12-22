@@ -70,7 +70,7 @@ use cmd::{
     polygon_cmd, polyline_arc, polyline_cmd, purge_cmd, purge_line, rect_variants, rectangle,
     scale_rotate, single_line_text_cmd, space_unit, spell_cmd, spell_scope, spline_cmd, stretch,
     table_cmd, table_edit_cmd, table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames,
-    vpclip_cmd, xbind_cmd, xclip_cmd, xline_cmd, xref_apply,
+    vpclip_cmd, xbind_cmd, xclip_cmd, xline_cmd, xref_apply, zone_size,
 };
 mod array_commands;
 mod array_grip_menu;

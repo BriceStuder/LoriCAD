@@ -14,6 +14,7 @@ use loricad_core::{
 };
 
 pub use crate::answer::{Answer, NumberOrPoint, Picked, Swept};
+pub use crate::keyword::Keyword;
 pub use crate::reply::{BlockDialogButton, Reply, ValuesButton};
 pub use crate::wants::{Hint, Wants};
 pub use crate::wording::Wording;
@@ -30,27 +31,6 @@ impl fmt::Display for Cancelled {
 }
 
 impl std::error::Error for Cancelled {}
-
-/// An option offered at a prompt, like `Undo` in `[Undo]`. Typing `key` (or
-/// the start of the label) picks it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Keyword {
-    pub label: String,
-    pub key: String,
-    /// Tells apart, for translation, two options with the same English label
-    /// and different meanings (TEXT's Fit and SPLINE's Fit).
-    pub context: Option<&'static str>,
-}
-
-impl Keyword {
-    pub fn new(label: impl Into<String>, key: impl Into<String>) -> Self {
-        Self {
-            label: label.into(),
-            key: key.into(),
-            context: None,
-        }
-    }
-}
 
 /// Draws the objects a command is about to make while the user chooses a
 /// point: given the pointer position, returns the entities to show.
@@ -381,6 +361,9 @@ pub struct Prompt {
     /// For [`Wants::MTextEditor`] on a table (`mtext_of`): the cell being edited. Only that
     /// cell's text is left out of the drawing, and a draft emptied of words clears the cell.
     pub mtext_cell: Option<(usize, usize)>,
+    /// For [`Wants::MTextEditor`] on a new text sized by a scale zone: how many drawing
+    /// units make one of paper, for the editor to show heights as they are on paper.
+    pub mtext_paper: Option<f64>,
     /// For [`Wants::OverkillDialog`]: the settings to start from.
     pub overkill: Option<overkill::Settings>,
     /// For [`Wants::AttributeDefinitionDialog`]: what it opens with.
@@ -433,6 +416,7 @@ impl Prompt {
             mtext_of: None,
             single_line: false,
             mtext_cell: None,
+            mtext_paper: None,
             overkill: None,
             attribute_definition: None,
             attribute_editor: None,

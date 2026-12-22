@@ -66,6 +66,9 @@ pub struct CommandDefaults {
     /// The user's list of viewport scales (the setting `viewport_scales`), kept
     /// here for the commands that make a viewport (not saved here).
     pub viewport_scales: Slot<Vec<f64>>,
+    /// Whether the scale zones are shown (the setting `show_scale_zones`): the
+    /// annotation commands take sizes from them only then (not saved here).
+    pub zones_shown: Slot<bool>,
     /// The block library of the Content Manager, opened on first use.
     pub library: crate::content_library::LibraryHandle,
     /// The blocks last inserted, for the Blocks palette's Recent tab.
@@ -95,6 +98,7 @@ impl CommandDefaults {
             trim: Slot::new(trim_memory::load(storage)),
             plot_margins: Slot::default(),
             viewport_scales: Slot::default(),
+            zones_shown: Slot::default(),
             library: Default::default(),
             recent_blocks: Slot::new(crate::blocks_palette::recent::load(storage)),
         }
@@ -129,6 +133,8 @@ impl AppState {
         self.defaults.plot_margins.change(|m| *m = margins);
         let scales = crate::viewport_scale::listed(&settings.viewport_scales);
         self.defaults.viewport_scales.change(|s| *s = scales);
+        let zones = settings.show_scale_zones;
+        self.defaults.zones_shown.change(|z| *z = zones);
         self.settings = settings;
     }
 

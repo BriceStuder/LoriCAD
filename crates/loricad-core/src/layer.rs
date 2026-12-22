@@ -127,6 +127,10 @@ pub struct Attributes {
     /// (AutoCAD's Linetype Generation, DXF group 70 bit 128) instead of
     /// starting it afresh on every segment.
     pub continuous_generation: bool,
+    /// Annotations sized for the paper by a scale zone: how many drawing
+    /// units make one unit of paper there (50 at 1:50 in a drawing in
+    /// millimetres). Their size on paper is their own divided by it.
+    pub annotation_scale: Option<f64>,
 }
 
 impl Attributes {
@@ -139,6 +143,7 @@ impl Attributes {
             lineweight: Attr::ByLayer,
             linetype_scale: 1.0,
             continuous_generation: false,
+            annotation_scale: None,
         }
     }
 }

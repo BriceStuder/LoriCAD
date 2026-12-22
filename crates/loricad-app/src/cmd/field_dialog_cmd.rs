@@ -10,8 +10,9 @@ use loricad_core::{Entity, MText};
 use loricad_ui::key;
 
 use crate::defaults::EditorDefaults;
-use crate::draw::add;
+use crate::draw::add_sized;
 use crate::field_cmd::field_context;
+use crate::zone_size::Paper;
 
 /// The object the user clicks, ready for the dialog; `None` when they back
 /// out with Esc, which returns to the dialog.
@@ -57,11 +58,14 @@ pub(crate) fn place_field_mtext(ed: &mut Editor, field: DataField) -> Result<(),
     let context = field_context(ed);
     let field = ed.read(move |doc| field.evaluated(doc, &context))?;
     let style = ed.read(|doc| doc.current_text_style())?;
-    let mut text = MText::new(at, ed.defaults().text.get().height, "", style);
+    let paper = Paper::at(ed, at)?;
+    let memory = ed.defaults().text.get();
+    let height = memory.height_typed(paper.unit.is_some()) * paper.factor();
+    let mut text = MText::new(at, height, "", style);
     if text.insert_field(0, field).is_none() {
         return Err(Cancelled);
     }
-    add(ed, Entity::MText(Box::new(text)), "Field")
+    add_sized(ed, Entity::MText(Box::new(text)), "Field", paper.unit)
 }
 
 #[cfg(test)]

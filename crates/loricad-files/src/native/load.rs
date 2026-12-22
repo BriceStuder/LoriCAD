@@ -105,6 +105,7 @@ impl DrawingDto {
         self.new_style.load(&mut document);
         self.point_style.load(&mut document);
         self.modify_settings.load(&mut document);
+        document.set_zone_sizing(self.zone_sizing);
         self.rasters.load(&mut document)?;
         self.ccs.load(&mut document)?;
         // What a reference shows is read from its source, never from here: an

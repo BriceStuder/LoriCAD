@@ -290,12 +290,17 @@ fn colour_menu(ui: &mut egui::Ui, theme: &Theme, current: Mixed<TextColor>, edit
 
 fn size_row(ui: &mut egui::Ui, theme: &Theme, editor: &mut MTextEditor, now: f64) {
     let format = editor.format();
-    let nominal = editor.text().nominal_height;
+    // A text a scale zone sized shows its heights as they are on paper.
+    let paper = editor.paper.unwrap_or(1.0);
+    let nominal = editor.text().nominal_height / paper;
     let mut edit = CharEdit::default();
     let height = number(
         ui,
         key!("Height"),
-        format.height,
+        match format.height {
+            Mixed::Uniform(h) => Mixed::Uniform(h / paper),
+            Mixed::Mixed => Mixed::Mixed,
+        },
         nominal,
         1e-6..=1e6,
         0.05 * nominal,
@@ -310,7 +315,7 @@ fn size_row(ui: &mut egui::Ui, theme: &Theme, editor: &mut MTextEditor, now: f64
         0.01,
     );
     let width = number(ui, key!("Width"), format.width, 1.0, 0.1..=10.0, 0.01);
-    (edit.height, edit.oblique) = (height, oblique);
+    (edit.height, edit.oblique) = (height.map(|h| h * paper), oblique);
     (edit.tracking, edit.width) = (tracking, width);
     if editor.uses_stroke_font() {
         // The pen width in percent of the height: the run's own, or the style's.

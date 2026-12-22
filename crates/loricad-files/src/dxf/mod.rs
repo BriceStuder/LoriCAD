@@ -19,6 +19,7 @@ mod model_freeze;
 mod modify_settings;
 mod point_style;
 mod read;
+mod zone_scale;
 use loricad_dwg::{GROUP_TREE_KEY, GROUP_TREE_TAG};
 mod units;
 mod write;
