@@ -1,7 +1,7 @@
 //! Annotations begun in a scale zone, driven as the user does.
 
 use loricad_commands::Wants;
-use loricad_core::{Entity, InsertUnits, Object, Point, Viewport};
+use loricad_core::{Dimension, Entity, EntityId, InsertUnits, Object, Point, Viewport};
 
 use crate::mtext_editor::Outcome;
 use crate::state::AppState;
@@ -40,6 +40,12 @@ fn run(state: &mut AppState, command: &str, answers: &[&str]) {
     }
 }
 
+/// Click the object `id` at `at`.
+fn click(state: &mut AppState, id: EntityId, at: Point) {
+    state.answer_object(at, Some(id), false);
+    state.settle_command();
+}
+
 /// Type `words` in the open text editor and accept it.
 fn type_words(state: &mut AppState, words: &str) {
     assert_eq!(state.waiting().unwrap().wants, Wants::MTextEditor);
@@ -64,6 +70,19 @@ fn height(object: &Object) -> f64 {
         Entity::MText(t) => t.nominal_height,
         other => panic!("a text, not {other:?}"),
     }
+}
+
+fn dimension(object: &Object) -> &Dimension {
+    match &object.entity {
+        Entity::Dimension(d) => d,
+        other => panic!("a dimension, not {other:?}"),
+    }
+}
+
+/// The overall scale of the last dimension and the zone's scale it keeps.
+fn scales(state: &AppState) -> (f64, Option<f64>) {
+    let object = last(state);
+    (dimension(object).style.scale, object.attrs.annotation_scale)
 }
 
 #[test]
@@ -167,6 +186,8 @@ fn hidden_zones_or_the_sizing_off_size_nothing() {
     assert!(!registry.is_enabled("view.zone_sizing", &state), "greyed");
     run(&mut state, "annotate.text_line", &["0,0", "2.5", "0", "A"]);
     assert_eq!(height(last(&state)), 2.5);
+    run(&mut state, "dim.aligned", &["0,0", "1000,0", "0,500"]);
+    assert_eq!(scales(&state), (1.0, None));
 }
 
 #[test]
@@ -180,6 +201,113 @@ fn new_drawings_have_the_sizing_on_and_others_as_they_say() {
     assert!(!state.zone_sizing());
     state.undo();
     assert!(state.zone_sizing(), "an undo step");
+}
+
+#[test]
+fn a_dimension_takes_the_zones_scale_instead_of_its_styles() {
+    for own in [1.0, 100.0] {
+        let mut state = plan();
+        let mut style = state.dim_style();
+        style.scale = own;
+        state.set_dim_style(style);
+        run(&mut state, "dim.linear", &["0,0", "1000,0", "500,800"]);
+        assert_eq!(scales(&state), (50.0, Some(50.0)));
+        assert_eq!(dimension(last(&state)).measurement(), Some(1000.0));
+        assert_eq!(state.dim_style().scale, own, "the style is untouched");
+        run(&mut state, "dim.ordinate", &["5000,0", "5000,300"]);
+        assert_eq!(scales(&state), (20.0, Some(20.0)));
+        run(
+            &mut state,
+            "dim.angular",
+            &["", "0,0", "900,0", "0,900", "500,500"],
+        );
+        assert_eq!(scales(&state), (50.0, Some(50.0)));
+        run(
+            &mut state,
+            "dim.linear",
+            &["50000,0", "51000,0", "50500,800"],
+        );
+        assert_eq!(scales(&state), (own, None));
+    }
+}
+
+#[test]
+fn the_click_on_an_object_says_the_zone_of_its_dimension() {
+    let mut state = plan();
+    state.add_entity(Entity::Circle {
+        center: p(5000.0, 0.0),
+        radius: 4000.0,
+    });
+    state.add_entity(Entity::Line {
+        start: p(0.0, 0.0),
+        end: p(5000.0, 0.0),
+    });
+    let ids: Vec<_> = state
+        .session()
+        .document()
+        .objects()
+        .iter()
+        .rev()
+        .map(|o| o.id)
+        .collect();
+    let (line, circle) = (ids[0], ids[1]);
+    // The circle's edge is out of the detail its centre is in.
+    for command in ["dim.dim", "dim.radius", "dim.diameter"] {
+        run(&mut state, command, &[]);
+        click(&mut state, circle, p(1000.0, 0.0));
+        state.cmd_submit("500,900");
+        state.settle_command();
+        assert_eq!(scales(&state), (50.0, Some(50.0)), "{command}");
+    }
+    run(&mut state, "dim.jogged", &[]);
+    click(&mut state, circle, p(1000.0, 0.0));
+    for answer in ["3000,0", "1500,0", "2000,0"] {
+        state.cmd_submit(answer);
+        state.settle_command();
+    }
+    assert_eq!(scales(&state), (50.0, Some(50.0)));
+    run(&mut state, "dim.dim", &[]);
+    click(&mut state, line, p(4900.0, 0.0));
+    state.cmd_submit("2500,900");
+    state.settle_command();
+    assert_eq!(scales(&state), (20.0, Some(20.0)), "clicked in the detail");
+}
+
+#[test]
+fn a_chain_keeps_the_scale_it_began_at_wherever_it_ends() {
+    for command in ["dim.continue", "dim.baseline"] {
+        let mut state = plan();
+        run(&mut state, "dim.linear", &["4000,0", "4400,0", "4200,800"]);
+        run(&mut state, command, &["5000,0", "50000,0", ""]);
+        assert_eq!(scales(&state), (50.0, Some(50.0)), "{command}");
+    }
+}
+
+#[test]
+fn a_changed_style_reaches_the_dimensions_of_a_zone_at_their_own_scale() {
+    let mut state = plan();
+    run(&mut state, "dim.linear", &["0,0", "1000,0", "500,800"]);
+    let mut style = state.dim_style();
+    style.text_height = 3.5;
+    let name = style.name.clone();
+    state.modify_dim_style(&name, style.clone());
+    let sizes = |state: &AppState| {
+        let style = &dimension(last(state)).style;
+        (style.text_height, style.scale)
+    };
+    assert_eq!(sizes(&state), (3.5, 50.0));
+    // -DIMSTYLE's Apply and DIMOVERRIDE's Clear.
+    style.text_height = 5.0;
+    state.set_dim_style(style);
+    state.docs[state.active].selection = [last(&state).id].into_iter().collect();
+    run(&mut state, "dim.update", &[]);
+    assert_eq!(sizes(&state), (5.0, 50.0));
+    state.docs[state.active].selection = [last(&state).id].into_iter().collect();
+    run(&mut state, "dim.override", &["dimscale", "7", ""]);
+    assert_eq!(sizes(&state), (5.0, 7.0), "what is asked for is done");
+    state.docs[state.active].selection = [last(&state).id].into_iter().collect();
+    run(&mut state, "dim.override", &["c"]);
+    assert_eq!(sizes(&state), (5.0, 50.0));
 }
 
 #[test]
@@ -219,4 +347,6 @@ fn in_a_drawing_in_metres_the_sizes_are_in_metres() {
     state.docs[active].session = loricad_commands::Session::with_document(document);
     run(&mut state, "annotate.text_line", &["0,0", "2.5", "0", "A"]);
     assert_eq!(height(last(&state)), 0.125);
+    run(&mut state, "dim.aligned", &["0,0", "3,0", "0,1"]);
+    assert_eq!(scales(&state), (0.05, Some(0.05)));
 }

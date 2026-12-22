@@ -6,12 +6,11 @@ use loricad_core::dimension::centre_segments;
 use loricad_core::Entity;
 use loricad_ui::key;
 
-use crate::dimension_cmd::{pick, style};
+use crate::dimension_cmd::{pick, style_at};
 
 pub fn dim_centre(ed: &mut Editor) -> Result<(), Cancelled> {
-    let size = style(ed)?.centre_mark * style(ed)?.scale;
     loop {
-        let Some((_, entity)) = pick(ed, key!("Select arc or circle"))? else {
+        let Some((picked, entity)) = pick(ed, key!("Select arc or circle"))? else {
             return Err(Cancelled);
         };
         let (Entity::Circle { center, radius } | Entity::Arc { center, radius, .. }) = entity
@@ -19,6 +18,9 @@ pub fn dim_centre(ed: &mut Editor) -> Result<(), Cancelled> {
             ed.say(key!("Select an arc or a circle."));
             continue;
         };
+        // Plain lines, so nothing says afterwards that a scale zone sized them.
+        let (style, _) = style_at(ed, picked.at)?;
+        let size = style.centre_mark * style.scale;
         let lines = centre_segments(center, radius, size);
         if lines.is_empty() {
             ed.say(key!("The centre mark size (DIMCEN) is zero."));

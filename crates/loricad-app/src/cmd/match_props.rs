@@ -112,8 +112,8 @@ pub fn matched(
 }
 
 /// The target changed by the source's special properties, if they apply and
-/// change it. A text a scale zone sized takes the height of another as it is on
-/// paper.
+/// change it. An annotation a scale zone sized keeps its zone's scale: it takes
+/// the source's sizes as they are on paper.
 fn special(
     document: &Document,
     source: &Object,
@@ -125,7 +125,7 @@ fn special(
     let next = match (&source.entity, target) {
         (Entity::Dimension(s), Entity::Dimension(t)) if matching.has(DIM) => {
             let mut d = (**t).clone();
-            d.style = s.style.clone();
+            d.style = s.style.clone().at_scale(zone);
             Entity::Dimension(Box::new(d))
         }
         (Entity::MText(s), Entity::MText(t)) if matching.has(TEXT) => {

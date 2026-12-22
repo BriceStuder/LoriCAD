@@ -5,7 +5,7 @@
 
 use loricad_commands::{Cancelled, Editor, Wording};
 use loricad_core::layout::scale_label;
-use loricad_core::Point;
+use loricad_core::{DimStyle, Point};
 use loricad_ui::key;
 
 use crate::defaults::EditorDefaults;
@@ -42,6 +42,12 @@ impl Paper {
     /// What a size on paper is multiplied by: 1 outside a zone.
     pub fn factor(&self) -> f64 {
         self.unit.unwrap_or(1.0)
+    }
+
+    /// The current dimension style, at the zone's scale instead of its own.
+    pub fn dim_style(&self, ed: &Editor) -> Result<DimStyle, Cancelled> {
+        let style = ed.read(|doc| doc.dim_style().clone())?;
+        Ok(style.at_scale(self.unit))
     }
 }
 
