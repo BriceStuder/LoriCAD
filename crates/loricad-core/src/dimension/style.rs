@@ -201,6 +201,13 @@ impl Default for DimStyle {
 }
 
 impl DimStyle {
+    /// The style at the overall scale `scale` instead of its own, when there
+    /// is one: that of the scale zone a dimension was made in.
+    pub fn at_scale(mut self, scale: Option<f64>) -> Self {
+        self.scale = scale.unwrap_or(self.scale);
+        self
+    }
+
     /// The style with every value in range: sizes finite and not negative,
     /// codes within their choices, a usable scale.
     pub fn sanitized(mut self) -> Self {

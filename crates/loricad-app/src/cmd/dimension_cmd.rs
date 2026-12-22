@@ -10,7 +10,8 @@ use loricad_core::dimension::{auto_rotation, object_ends};
 use loricad_core::{DimStyle, DimText, Dimension, Entity, Point};
 use loricad_ui::key;
 
-use crate::draw::{add, distance, MIN_SIZE};
+use crate::draw::{add_sized, distance, MIN_SIZE};
+use crate::zone_size::Paper;
 
 /// What the user has changed from the defaults while placing a dimension.
 #[derive(Clone, Default)]
@@ -27,8 +28,12 @@ pub(crate) struct Tweaks {
 
 pub(crate) type Make = Arc<dyn Fn(Point, &Tweaks) -> Option<Dimension> + Send + Sync>;
 
-pub(crate) fn style(ed: &Editor) -> Result<DimStyle, Cancelled> {
-    ed.read(|doc| doc.dim_style().clone())
+/// The style of a dimension begun at `at`, a click on an object or its first
+/// point: the current one, at the scale of the scale zone it is in. The
+/// second value is that scale, to keep on the dimension.
+pub(crate) fn style_at(ed: &Editor, at: Point) -> Result<(DimStyle, Option<f64>), Cancelled> {
+    let paper = Paper::at(ed, at)?;
+    Ok((paper.dim_style(ed)?, paper.unit))
 }
 
 /// Click an object; `None` when the user ends the command with Enter.
@@ -43,13 +48,15 @@ pub(crate) fn pick(ed: &Editor, message: &str) -> Result<Option<(Picked, Entity)
 
 /// Ask where the dimension goes, showing it follow the cursor, with the
 /// given keywords on offer. `sample` is any point, used to word the Text
-/// prompt with the measurement.
+/// prompt with the measurement, and `paper_unit` the scale zone's scale the
+/// dimension was made at.
 pub(crate) fn place(
     ed: &Editor,
     message: &str,
     keywords: &[(&str, &str)],
     sample: Point,
     make: Make,
+    paper_unit: Option<f64>,
 ) -> Result<(), Cancelled> {
     let mut tweaks = Tweaks::default();
     // Horizontal and Vertical are along the coordinate system's axes.
@@ -71,7 +78,8 @@ pub(crate) fn place(
                     ed.say(key!("Those points make no dimension."));
                     continue;
                 };
-                return add(ed, Entity::Dimension(Box::new(dimension)), "Dimension");
+                let entity = Entity::Dimension(Box::new(dimension));
+                return add_sized(ed, entity, "Dimension", paper_unit);
             }
             Answer::Keyword(k) => match k.as_str() {
                 "Text" => tweaks.text = ask_text(ed, &make, sample, &tweaks)?,
@@ -128,21 +136,21 @@ fn ask_text(
 /// where the dimension line goes. A linear dimension runs horizontally or
 /// vertically, whichever way the cursor is, unless told otherwise.
 fn linear(ed: &mut Editor, aligned: bool) -> Result<(), Cancelled> {
-    let style = style(ed)?;
     let options = PointOptions::new(key!(
         "Specify first extension line origin or <select object>"
     ));
-    let (p1, p2) = match ed.ask_point(options)? {
+    let (style, (p1, p2)) = match ed.ask_point(options)? {
         Answer::Value(p1) => {
+            let style = style_at(ed, p1)?;
             let second = PointOptions::new(key!("Specify second extension line origin")).base(p1);
-            (p1, ed.get_point(second)?)
+            (style, (p1, ed.get_point(second)?))
         }
         Answer::Enter => loop {
             let Some((picked, entity)) = pick(ed, key!("Select object to dimension"))? else {
                 return Err(Cancelled);
             };
             match object_ends(&entity, picked.at) {
-                Some(ends) => break ends,
+                Some(ends) => break (style_at(ed, picked.at)?, ends),
                 None => ed.say(key!("Select a line, an arc or a straight segment.")),
             }
         },
@@ -154,7 +162,7 @@ fn linear(ed: &mut Editor, aligned: bool) -> Result<(), Cancelled> {
 /// The dimension line of a linear or aligned dimension between two origins.
 fn place_linear(
     ed: &mut Editor,
-    style: DimStyle,
+    (style, paper_unit): (DimStyle, Option<f64>),
     (p1, p2): (Point, Point),
     aligned: bool,
 ) -> Result<(), Cancelled> {
@@ -195,6 +203,7 @@ fn place_linear(
         keywords,
         sample,
         make,
+        paper_unit,
     )
 }
 
@@ -208,25 +217,25 @@ pub fn dim_linear(ed: &mut Editor) -> Result<(), Cancelled> {
 
 /// DIMRADIUS and DIMDIAMETER: pick an arc or circle, then where the text goes.
 fn radial(ed: &mut Editor, diameter: bool) -> Result<(), Cancelled> {
-    let style = style(ed)?;
-    let (center, radius) = loop {
-        let Some((_, entity)) = pick(ed, key!("Select arc or circle"))? else {
+    let (at, center, radius) = loop {
+        let Some((picked, entity)) = pick(ed, key!("Select arc or circle"))? else {
             return Err(Cancelled);
         };
         match entity {
             Entity::Circle { center, radius } | Entity::Arc { center, radius, .. } => {
-                break (center, radius.abs());
+                break (picked.at, center, radius.abs());
             }
             _ => ed.say(key!("Select an arc or a circle.")),
         }
     };
+    let style = style_at(ed, at)?;
     place_radial(ed, style, (center, radius), diameter)
 }
 
 /// The text position of a radius or diameter dimension of a circle.
 fn place_radial(
     ed: &mut Editor,
-    style: DimStyle,
+    (style, paper_unit): (DimStyle, Option<f64>),
     (center, radius): (Point, f64),
     diameter: bool,
 ) -> Result<(), Cancelled> {
@@ -242,6 +251,7 @@ fn place_radial(
         &[("Text", "T")],
         sample,
         make,
+        paper_unit,
     )
 }
 
@@ -285,13 +295,16 @@ pub fn dim_auto(ed: &mut Editor) -> Result<(), Cancelled> {
         let Some(entity) = ed.read(move |doc| doc.get(id).cloned())? else {
             continue;
         };
-        let style = style(ed)?;
         match &entity {
             Entity::Circle { center, radius } | Entity::Arc { center, radius, .. } => {
+                let style = style_at(ed, picked.at)?;
                 return place_radial(ed, style, (*center, radius.abs()), false);
             }
             _ => match object_ends(&entity, picked.at) {
-                Some(ends) => return place_linear(ed, style, ends, false),
+                Some(ends) => {
+                    let style = style_at(ed, picked.at)?;
+                    return place_linear(ed, style, ends, false);
+                }
                 None => ed.say(key!(
                     "Select a line, a circle, an arc or a straight segment."
                 )),
@@ -317,9 +330,8 @@ fn on_arc(center: Point, on: Point, toward: Point) -> Point {
 
 /// DIMARC: pick an arc, then where the dimension arc goes.
 pub fn dim_arc(ed: &mut Editor) -> Result<(), Cancelled> {
-    let style = style(ed)?;
-    let (center, start, end) = loop {
-        let Some((_, entity)) = pick(ed, key!("Select arc"))? else {
+    let (picked, center, start, end) = loop {
+        let Some((picked, entity)) = pick(ed, key!("Select arc"))? else {
             return Err(Cancelled);
         };
         match entity {
@@ -330,11 +342,12 @@ pub fn dim_arc(ed: &mut Editor) -> Result<(), Cancelled> {
                 end,
             } => {
                 let at = |angle: f64| loricad_core::arc::point_at(center, radius, angle);
-                break (center, at(start), at(end));
+                break (picked.at, center, at(start), at(end));
             }
             _ => ed.say(key!("Select an arc.")),
         }
     };
+    let (style, paper_unit) = style_at(ed, picked)?;
     let make: Make = Arc::new(move |at, tweaks| {
         let (from, to) = match tweaks.partial {
             Some((a, b)) => (on_arc(center, start, a), on_arc(center, start, b)),
@@ -353,6 +366,7 @@ pub fn dim_arc(ed: &mut Editor) -> Result<(), Cancelled> {
         &[("Text", "T"), ("Partial", "P"), ("Leader", "L")],
         start,
         make,
+        paper_unit,
     )
 }
 
