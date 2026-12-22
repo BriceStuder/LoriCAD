@@ -7,6 +7,15 @@ use std::sync::Mutex;
 
 use loricad_content::library::{Library, LibraryError};
 
+/// A block the Content Manager has chosen for the next LIBINSERT.
+#[derive(Clone, Copy, Debug)]
+pub struct Pick {
+    pub id: loricad_content::blocks_payload::BlockUuid,
+    /// It goes on its folder's layer, if that has one (the Blocks palette's
+    /// Library layer).
+    pub on_folder_layer: bool,
+}
+
 #[derive(Default)]
 struct Inner {
     folder: Option<PathBuf>,
@@ -16,8 +25,7 @@ struct Inner {
     /// Counts the times the library was let go, so what is kept about one
     /// library is not taken for another's.
     generation: u32,
-    /// A block the window has chosen for the next LIBINSERT.
-    pick: Option<loricad_content::blocks_payload::BlockUuid>,
+    pick: Option<Pick>,
     /// How LIBINSERT settles a block the drawing has under another
     /// definition, once the user said to keep that answer for the session.
     clash: Option<loricad_core::BlockClash>,
@@ -51,9 +59,17 @@ impl LibraryHandle {
         generation << 32 | revision
     }
 
-    /// The next LIBINSERT places this block without asking for a name.
-    pub fn queue_pick(&self, id: loricad_content::blocks_payload::BlockUuid) {
-        self.lock().pick = Some(id);
+    /// The next LIBINSERT places this block without asking for a name, on the
+    /// layer of its folder if `on_folder_layer` says so and it has one.
+    pub fn queue_pick(
+        &self,
+        id: loricad_content::blocks_payload::BlockUuid,
+        on_folder_layer: bool,
+    ) {
+        self.lock().pick = Some(Pick {
+            id,
+            on_folder_layer,
+        });
     }
 
     /// The answer kept for this session, if the user chose to keep one.
@@ -66,7 +82,7 @@ impl LibraryHandle {
         self.lock().clash = how;
     }
 
-    pub fn take_pick(&self) -> Option<loricad_content::blocks_payload::BlockUuid> {
+    pub fn take_pick(&self) -> Option<Pick> {
         self.lock().pick.take()
     }
 

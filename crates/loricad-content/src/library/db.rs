@@ -64,6 +64,7 @@ pub struct Index {
     pub blocks: Vec<BlockInfo>,
     /// The folders the user made, so one can exist with nothing in it.
     pub folders: Vec<String>,
+    pub folder_layers: super::FolderLayers,
     /// In the order they were made favourites.
     pub favourites: Vec<BlockUuid>,
     /// Most recent first.
@@ -102,6 +103,7 @@ pub(super) fn open(path: &Path) -> Result<Connection, LibraryError> {
             conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
     }
+    super::folder_layers::ensure(&conn)?;
     super::shelf::ensure::<loricad_core::hatch::PatternDef>(&conn)?;
     super::shelf::ensure::<loricad_core::linetype::LinetypeDef>(&conn)?;
     super::shelf::ensure::<super::TextStyleDef>(&conn)?;
@@ -433,6 +435,7 @@ pub(super) fn load(conn: &Connection) -> Result<Index, LibraryError> {
             deleted: u64::try_from(deleted).unwrap_or(0),
         });
     }
+    index.folder_layers = super::folder_layers::load(conn)?;
     index.patterns = super::shelf::load(conn)?;
     index.linetypes = super::shelf::load(conn)?;
     index.text_styles = super::shelf::load(conn)?;

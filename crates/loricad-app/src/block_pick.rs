@@ -170,7 +170,7 @@ fn thumbnails(
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
         for t in tiles {
-            let Tile::Drawing { id, name } = t else {
+            let Tile::Drawing { id, name, .. } = t else {
                 continue;
             };
             let picture = thumbs.drawing_block(ui.ctx(), env, name, *id);

@@ -10,7 +10,7 @@ use loricad_ui::icons;
 use super::actions::Action;
 use super::chrome;
 use super::snapshot::Snapshot;
-use super::{Editing, Place};
+use super::{Editing, Place, Selected};
 use loricad_ui::i18n::tr;
 use loricad_ui::key;
 use rust_i18n::t;
@@ -135,9 +135,28 @@ fn folder_node(
         });
 }
 
+/// What a folder among the contents answers to: a click shows its details,
+/// a double click opens it, and it has the tree's menu and takes blocks.
+pub(super) fn folder_interactions(
+    ui: &egui::Ui,
+    theme: &Theme,
+    response: &egui::Response,
+    path: &str,
+    actions: &mut Vec<Action>,
+) {
+    if response.clicked() || response.secondary_clicked() {
+        actions.push(Action::Select(Selected::Folder(path.to_owned())));
+    }
+    if response.double_clicked() {
+        actions.push(Action::Go(Place::Mine(path.to_owned())));
+    }
+    drop_target(ui, theme, response, path, actions);
+    folder_menu(response, path, actions);
+}
+
 /// Blocks dragged from the contents and dropped on a folder (in the tree or
 /// among the contents) move there.
-pub(super) fn drop_target(
+fn drop_target(
     ui: &egui::Ui,
     theme: &Theme,
     response: &egui::Response,
@@ -173,6 +192,10 @@ fn folder_menu(response: &egui::Response, path: &str, actions: &mut Vec<Action>)
                     path: path.to_owned(),
                     text: folder::name(path).to_owned(),
                 })));
+                ui.close();
+            }
+            if ui.button(t!("Insertion layer…")).clicked() {
+                actions.push(Action::EditFolderLayer(path.to_owned()));
                 ui.close();
             }
             if ui.button(t!("Delete (blocks go to the Trash)")).clicked() {

@@ -157,6 +157,7 @@ fn at(x: f64) -> LibraryPlacement {
         scale_y: 2.0,
         rotation: 0.5,
         values: None,
+        layer: None,
     }
 }
 

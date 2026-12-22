@@ -61,6 +61,7 @@ const MARKED: &[&str] = &[
     "content_manager/details",
     "content_manager/drawing",
     "content_manager/filter",
+    "content_manager/folder_layer",
     "content_manager/import",
     "content_manager/import_folder",
     "content_manager/import_folder/window",

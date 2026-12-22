@@ -47,11 +47,13 @@ pub fn tiles(
         ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
         for t in tiles {
             match t {
-                Tile::Drawing { id, name } => {
+                Tile::Drawing { id, name, layer } => {
                     let picture = thumbs.drawing_block(ui.ctx(), env, name, *id);
                     let picture = picture.ok().flatten().map(|t| t.id());
                     let response = tile(ui, theme, size, name, picture, false);
-                    let response = response.on_hover_text(name.as_str());
+                    let mut tip = vec![name.clone()];
+                    tip.extend(layer.as_deref().map(layer_line));
+                    let response = response.on_hover_text(tip.join(NEWLINE));
                     let editing = palette.renaming.as_ref().is_some_and(|r| r.id == *id);
                     if editing {
                         name_field(ui, size, response.rect, palette, requests);
@@ -60,7 +62,11 @@ pub fn tiles(
                     }
                     response.context_menu(|ui| drawing_menu(ui, *id, name, palette, requests));
                 }
-                Tile::Library { info, in_drawing } => {
+                Tile::Library {
+                    info,
+                    in_drawing,
+                    layer,
+                } => {
                     let picture = thumbs.library_block(ui.ctx(), env, info.id);
                     let picture = picture.ok().flatten().map(|t| t.id());
                     let response = tile(ui, theme, size, &info.name, picture, *in_drawing);
@@ -71,6 +77,7 @@ pub fn tiles(
                     if *in_drawing {
                         tip.push(t!("In the library and in the drawing").into_owned());
                     }
+                    tip.extend(layer.as_deref().map(layer_line));
                     let tip = tip.join(NEWLINE);
                     let response = response.on_hover_text(tip);
                     if response.clicked() {
@@ -81,6 +88,11 @@ pub fn tiles(
             }
         }
     });
+}
+
+/// The tooltip's line for the layer a block goes on.
+fn layer_line(name: &str) -> String {
+    t!("Insertion layer: %{name}", name = name).into_owned()
 }
 
 /// The right-click menu of a library block.

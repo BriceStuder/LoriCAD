@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use super::{Document, Merge, Tables, TransferWarning};
 use crate::block::{BlockDef, BlockId, FieldText, Insert};
-use crate::layer::Attributes;
+use crate::layer::{Attributes, LayerId};
 use crate::layout::LayoutId;
 use crate::{Entity, EntityId, Object, Point};
 
@@ -99,6 +99,8 @@ pub struct LibraryPlacement {
     /// A value for each non-constant attribute definition, in order. `None`
     /// uses the definitions' defaults.
     pub values: Option<Vec<FieldText>>,
+    /// The layer the reference goes on; `None` is the current one.
+    pub layer: Option<LayerId>,
 }
 
 /// An insert made by `insert_from`, with what it took to make it.
@@ -206,7 +208,7 @@ impl Document {
     }
 
     /// Brings block `root` of `src` (see `bring_block`) and adds a reference to
-    /// it, on the current layer of `layout` (`None` for model space).
+    /// it, on the layer of `placement`, in `layout` (`None` for model space).
     pub fn insert_from(
         &mut self,
         src: &Document,
@@ -239,7 +241,7 @@ impl Document {
             dynamic: None,
             is_xref: false,
         };
-        let attrs = Attributes::on_layer(self.current_layer);
+        let attrs = Attributes::on_layer(placement.layer.unwrap_or(self.current_layer));
         let object = Object::new(
             self.allocate_id(),
             Entity::Insert(Box::new(insert)),

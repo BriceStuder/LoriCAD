@@ -108,11 +108,14 @@ impl Window {
                     }
                 }
             }
-            Selected::Nothing => {
-                ui.weak(t!(
-                    "Choose a block to see its details. Double-click a block to insert it."
-                ));
-            }
+            Selected::Nothing | Selected::Folder(_) => match self.folder_shown(snap) {
+                Some(path) => self.folder_details(ui, theme, env, &path, snap, actions),
+                None => {
+                    ui.weak(t!(
+                        "Choose a block to see its details. Double-click a block to insert it."
+                    ));
+                }
+            },
         }
     }
 

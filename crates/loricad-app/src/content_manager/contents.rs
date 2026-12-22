@@ -11,7 +11,7 @@ use super::block_menu::block_interactions;
 use super::list::{empty_state, list_header, list_row, list_widths, shown_folder};
 use super::picks::opened;
 use super::snapshot::Snapshot;
-use super::tree::drop_target;
+use super::tree::folder_interactions;
 use super::{Editing, Env, Place, Selected, View, Window};
 use loricad_ui::i18n::tr;
 use loricad_ui::key;
@@ -155,11 +155,9 @@ impl Window {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
                     for path in folders {
-                        let go = tile(ui, theme, folder::name(path), false, Picture::Folder);
-                        drop_target(ui, theme, &go, path, actions);
-                        if go.double_clicked() {
-                            actions.push(Action::Go(Place::Mine(path.clone())));
-                        }
+                        let on = self.folder_chosen(path);
+                        let tile = tile(ui, theme, folder::name(path), on, Picture::Folder);
+                        folder_interactions(ui, theme, &tile, path, actions);
                     }
                     for block in &snap.shown {
                         let on = choice.has(&Selected::Block(block.id));
@@ -182,14 +180,11 @@ impl Window {
                         ui,
                         theme,
                         widths,
-                        false,
+                        self.folder_chosen(path),
                         [folder::name(path), &kind, ""],
                         Some(icons::CONTENT_FOLDER),
                     );
-                    drop_target(ui, theme, &row, path, actions);
-                    if row.double_clicked() {
-                        actions.push(Action::Go(Place::Mine(path.clone())));
-                    }
+                    folder_interactions(ui, theme, &row, path, actions);
                 }
                 for block in &snap.shown {
                     let on = choice.has(&Selected::Block(block.id));
@@ -198,6 +193,10 @@ impl Window {
                 }
             }
         }
+    }
+
+    fn folder_chosen(&self, path: &str) -> bool {
+        matches!(&self.selected, Selected::Folder(p) if folder::same(p, path))
     }
 
     fn block_tile(

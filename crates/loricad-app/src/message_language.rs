@@ -211,6 +211,7 @@ mod tests {
         "dynamic_visibility_cmd",
         "library_add_cmd",
         "library_insert_cmd",
+        "blocks_palette/library_layer",
         "wblock_cmd",
         "linetype_line",
     ];

@@ -6,8 +6,9 @@ use eframe::egui;
 
 use super::panels::PanelViewer;
 use crate::blocks_palette::recent::RecentBlock;
-use crate::blocks_palette::{place, LiveOptions, Request};
+use crate::blocks_palette::{library_layer, place, LiveOptions, Request};
 use crate::content_manager::Env;
+use crate::defaults::EditorDefaults;
 use crate::state::AppState;
 
 impl PanelViewer<'_> {
@@ -154,7 +155,8 @@ impl AppState {
             match ed.read(move |doc| doc.block_named(&lookup).cloned())? {
                 Some(block) => {
                     let recent = RecentBlock::Drawing(block.name.clone());
-                    place::place(ed, block, options, recent)
+                    let folder_layer = library_layer::of_name(&ed.defaults().library, &block.name);
+                    place::place(ed, block, options, recent, folder_layer)
                 }
                 None => {
                     ed.say(loricad_commands::Wording::new(

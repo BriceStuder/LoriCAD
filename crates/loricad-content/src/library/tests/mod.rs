@@ -7,6 +7,7 @@ use crate::test_support::{drawing_with, drawing_with_nested};
 
 mod capture;
 mod dim_styles;
+mod folder_layers;
 mod linetypes;
 mod mleader_styles;
 mod organise;
