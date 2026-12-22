@@ -8,6 +8,7 @@ use loricad_core::{Document, Point};
 use crate::clipboard::{
     autocad,
     external::{is_vector_file, Payload},
+    system::{CopyError, Stamp},
 };
 
 const NATIVE: &str = "application/x-loricad-clipboard";
@@ -17,36 +18,58 @@ const SVG_NAMES: [&str; 3] = [SVG, "image/x-inkscape-svg", "SVG"];
 const PDF_NAMES: [&str; 2] = ["Portable Document Format", "application/pdf"];
 const MAX_VECTOR_BYTES: usize = 8 * 1024 * 1024;
 
-pub(super) fn write(native: &str, document: &Document, base: Point) -> Option<String> {
-    let sequence = raw::seq_num();
+/// Replace the clipboard with this copy, and say what marks it there.
+pub(super) fn write(native: &str, document: &Document) -> Result<Option<Stamp>, CopyError> {
     let vectors = loricad_files::clipboard_vectors(document);
-    let (acad, mut warning) = match autocad::prepare(document, base) {
-        Ok(prepared) => (prepared, None),
-        Err(reason) => (None, Some(format!("AutoCAD clipboard: {reason}"))),
-    };
+    let lock = lock()?;
+    fill(native, vectors.as_ref(), None)?;
+    drop(lock);
+    Ok(raw::seq_num())
+}
 
+/// Prepare a DWG with AutoCAD's console and write the copy `stamp` marks
+/// again with it. A newer copy, from here or another program, is left alone.
+pub(super) fn add_autocad(
+    native: &str,
+    document: &Document,
+    base: Point,
+    stamp: Stamp,
+) -> Result<(), CopyError> {
+    let Some(prepared) = autocad::prepare(document, base)
+        .map_err(|reason| format!("AutoCAD clipboard: {reason}"))?
+    else {
+        return Ok(());
+    };
+    let vectors = loricad_files::clipboard_vectors(document);
+    let _lock = lock()?;
+    if raw::seq_num() == Some(stamp) {
+        fill(native, vectors.as_ref(), Some(&prepared.data))?;
+        prepared.keep();
+    }
+    Ok(())
+}
+
+fn lock() -> Result<WinClipboard, CopyError> {
+    WinClipboard::new_attempts(3).map_err(|_| "The system clipboard is busy.".into())
+}
+
+/// Empty the clipboard and write every form of a copy, under the caller's
+/// lock. A program may take the first form it knows, so AutoCAD's goes first.
+fn fill(
+    native: &str,
+    vectors: Option<&loricad_files::ClipboardVectors>,
+    acad: Option<&[u8]>,
+) -> Result<(), CopyError> {
     let Some(native_format) = raw::register_format(NATIVE) else {
-        return Some("The system clipboard format could not be registered.".to_owned());
+        return Err("The system clipboard format could not be registered.".into());
     };
-    let Ok(_lock) = WinClipboard::new_attempts(3) else {
-        return Some("The system clipboard is busy.".to_owned());
-    };
-    if sequence.is_some() && sequence != raw::seq_num() {
-        return Some("The system clipboard changed while the copy was prepared.".to_owned());
-    }
     if raw::empty().is_err() {
-        return Some("The system clipboard could not be cleared.".to_owned());
+        return Err("The system clipboard could not be cleared.".into());
     }
-    if let Some(prepared) = acad {
-        if put(autocad::CLIP_FORMAT, &prepared.data) {
-            prepared.keep();
-        } else {
-            warning = Some("The AutoCAD clipboard format could not be published.".to_owned());
-        }
-    }
+    let published = acad.is_none_or(|data| put(autocad::CLIP_FORMAT, data));
     // Native objects stay in a private format so AutoCAD cannot paste JSON as text.
     if raw::set_without_clear(native_format.get(), native.as_bytes()).is_err() {
-        return Some("The native drawing could not be written to the system clipboard.".to_owned());
+        return Err("The native drawing could not be written to the system clipboard.".into());
     }
     if let Some(vectors) = vectors {
         put(SVG, vectors.svg.as_bytes());
@@ -54,7 +77,11 @@ pub(super) fn write(native: &str, document: &Document, base: Point) -> Option<St
             put(name, &vectors.pdf);
         }
     }
-    warning
+    if published {
+        Ok(())
+    } else {
+        Err("The AutoCAD clipboard format could not be published.".into())
+    }
 }
 
 pub(super) fn read_native() -> Option<String> {
