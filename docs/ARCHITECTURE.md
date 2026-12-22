@@ -147,7 +147,9 @@ Rules that follow:
    come from `allocate_id` and are never reused. The selection is a set of
    ids and survives edits, undo and redo (ids that no longer exist drop out).
 2. **Geometry types stay closed** (the enum). Plugins build from built-in
-   entities plus extension data; custom entity types are out of scope.
+   entities plus extension data; custom entity types are out of scope. A
+   plugin's own kind of object is a built-in *carrier* with the plugin's data
+   (see "Plugin objects" under "Plugins"; designed, not built).
 3. **Files are `loricad-files`' job** (see "Files" below). The in-memory types are
    not serialised directly; each format converts to and from its own schema.
 4. Properties shown in the panel come from the entity type plus the common
@@ -2144,6 +2146,257 @@ What the app must keep true so the API is cheap to add later:
    app.
 6. The wire format is versioned from the first release, and plugins declare
    which API version they target in a manifest.
+
+### Plugin objects (designed 22-12-2026; nothing built yet)
+
+What lets a plugin make its own kinds of object, as AutoCAD verticals do (a
+P&ID line, a valve symbol). The stages are `docs/ROADMAP.md`, "Plugin objects";
+what the design leaves out is in `docs/parking_lot.md`, "Plugins". It builds on
+the plugin system, extension data (stage 6d), the MCP batch, associations and
+the file formats as they are; it rewrites none of them.
+
+**Rules every stage keeps.**
+
+1. *No regressions.* New behaviour switches on only for objects that carry
+   plugin data: a drawing with none behaves exactly as before, in every
+   command, and its `.lcad` and DXF are written byte for byte as before (a
+   guard test reads and writes the fixtures). New `.lcad` fields are optional
+   and left out when empty. Existing commands and concepts keep their
+   behaviour; new things go beside them. Changing an existing behaviour needs
+   its own clear case and the maintainer's decision.
+2. *LoriCAD is the platform.* It never guesses what a plugin wants: it applies
+   its own rules uniformly, delivers what plugins need reliably, and applies a
+   plugin's answers exactly as given. Keeping a plugin's objects consistent,
+   repair included, is the plugin's job.
+
+**The model.** A plugin object is a built-in *carrier* (whatever kind fits: a
+polyline for a line, a block reference for a symbol) plus the plugin's
+extension data, plus optional *decorations* (separate objects such as flow
+arrows or a tag). Native editing of the carrier comes for free (grips,
+STRETCH, BREAK, JOIN, snaps), so there is no new entity kind and rule 2 above
+stands. A symbol's labels are block attributes. Decorations are not grouped
+(groups are the user's named selection sets, not ownership): they are linked
+through references (below) and kept in step by the plugin through reviews,
+which stand in for AutoCAD's persistent reactors. Data lives in the drawing; an
+outside store (a project database) is the plugin's own business.
+
+**Compared with ObjectARX.** This covers objects whose appearance can be built
+from built-in objects (symbols, P&ID and electrical lines, outlines, rooms with
+labels, tagged and parametric parts). It does not match ObjectARX's custom
+entities, and does not try to: an object never draws itself (no `worldDraw`,
+so no view-dependent look), never answers geometry queries of its own
+(intersections, extents and offsets are the carrier's), and has snap points and
+grips only as data (below). These limits come with running plugins out of
+process, which is what keeps a crashing plugin from taking the drawing down. In
+return a drawing without the plugin keeps real, editable geometry, where an
+ObjectARX proxy keeps only stored graphics.
+
+**Drawing-level data.** Beside the data on objects, a plugin keeps one entry
+on the drawing itself (a line-number counter, a table of specifications), as
+ObjectARX keeps non-graphical objects: `loricad.drawing_data()` and
+`set_drawing_data(value)`, under the same owner rule, size cap and undo as
+object data. `.lcad` stores it in an optional list beside `ext`; DXF stores it
+as an XRECORD in the named object dictionary, keyed by the plugin, as
+`dxf/block_file.rs` keeps its marker.
+
+**Creating.** A plugin command edits through the MCP batch's `Operation`s
+(`loricad-api/src/write.rs`: add with a `client_ref`, patch, replace, delete)
+with the batch's checks, still as one undo step that Esc leaves undone.
+`set_data` takes an id or a `client_ref`, so an object can be tagged in the
+command that adds it. `NewGeometry::Insert` (block name, insertion, scale,
+rotation, attribute values by tag) is built with the core's insert code; the
+contract is shared, so MCP clients gain it too. Block definitions ship as
+`.lcblock` files named by the manifest's reserved `[content] blocks =
+"blocks/"`, brought into a drawing on first use through `Document::absorb` as
+library insertion does (a different block of the same name: `absorb`'s rule);
+no definitions from raw entities. `cmd.get_object(prompt, kinds=[...])` gives
+an id and the pick point through the `Editor`'s `ask_object`. Limits stay:
+10,000 objects and 64 KiB of data an object.
+
+**References.** Beside its opaque data an entry may hold named lists of
+object ids (`refs={"tag": [id], "arrows": [id, id]}`), declared by the plugin
+and kept by the app, as AutoCAD keeps the pointer codes (330/340) of an
+XRECORD. A reference to an object copied in the same operation points at the
+copy, one to an object not copied keeps the original, paste into another
+drawing drops one whose target was not pasted with it, and one to an erased
+object reads as missing (undo brings it back). Ids inside the opaque data are
+never remapped, which is why references exist: DXF and paste give objects new
+ids.
+
+**What edits do to the data** (the defaults, which stand when a review passes).
+The app copies data verbatim and never interprets it. Move, rotate, scale,
+stretch, grips, PEDIT and attribute edits keep the object, so its data stays.
+COPY, MIRROR keeping the originals, paste and PASTEORIG give each copy all of
+the original's data (in one place: `AddCopies::with_sources` and
+`transplant.rs`), and ARRAY does once it records its sources. BREAK, TRIM and
+a PEDIT split will mark the new piece *derived from* the original, with its
+data (a second wave). JOIN keeps the kept object's data; EXPLODE gives the
+pieces none (the carrier went); BLOCK drops it, as now. Each of these is
+skipped when the drawing has no extension data.
+
+**Reviews.** The plugin hears about an edit's *effect* at the end of a
+transaction, not about command names and arguments: many commands share one
+effect (MOVE, a grip, STRETCH, ALIGN, an MCP patch), a command's arguments are
+prompts, and previews run every frame, which an out-of-process plugin cannot
+answer. Edits run on the UI thread (`Editor::transaction` sends its closure to
+the `Session`), so a plugin is never asked inside one. Instead:
+
+- The edit commits as it does now, association follow-ups included. If the
+  step touched objects carrying a plugin's data, that plugin is asked off the
+  UI thread: for a command or a grip edit on the command's own thread, which
+  does not end until the answer comes; for other edits (the Properties panel,
+  an MCP batch) in the background.
+- The review names the command and, for each of the plugin's own objects,
+  changed, erased, copied from, derived from or `data_changed`. A large edit
+  comes in pages, never capped, so the plugin always knows which copy came from
+  which object. The plugin reads geometry through the read operations; nothing
+  from before the edit is sent, except that an erased object comes with its
+  last data and references (it can no longer be read), so the plugin can
+  remove its decorations.
+- The answer amends that step by its `StepInfo` token while it is still the
+  last one: follow-up edits join it, and a refusal reverts it and shows the
+  plugin's message. If something else has edited since, the answer was worked
+  out against a drawing that has moved on, so it is discarded, whether
+  follow-ups or a refusal, and the objects get the unreviewed mark (below) for
+  the plugin to repair from the current state.
+- The wait has no time limit and never freezes the window (the command thread
+  waits, looking for a cancel every 250 ms as plugin commands do). After a
+  moment the command line says the plugin is being waited for; Esc cancels the
+  edit, as it cancels any command, and so does starting another command during
+  the wait (what typing a command during another does today is to be read
+  first). A plugin that stops ends the wait at once; one that is not running is
+  not asked.
+- A review may read and edit; it may not prompt or show a form, which would
+  wait on the user while the user's command waits on it. Such a call is
+  refused with an error.
+- An edit is not reviewed by the plugin that made it; other plugins whose
+  objects it touched are reviewed as usual. Follow-ups are not reviewed again
+  (no cascades): a follow-up that touches another plugin's objects gives them
+  the unreviewed mark instead. Several plugins on one object are asked in
+  plugin order about their own objects; all follow-ups go in and any refusal
+  reverts the step.
+- Undo and redo are not reviewed (the follow-ups are in the step and come and
+  go with it), but a plugin whose objects they change gets a notice-only
+  event, with no answer, for any state it keeps outside the drawing. Previews
+  stay native, so the native result shows briefly before the amendment.
+- A plugin opts in with a `@loricad.review` handler, as `run()` subscribes to
+  the events it handles. The handler gets `review.command`, `.changed`,
+  `.erased`, `.copied`, `.derived`, the command's edit calls and
+  `review.refuse(message)`.
+- The round trip to a Python plugin is to be measured before this is built.
+
+**In the app.** Object types are declared in `plugin.toml`:
+
+```toml
+[[object]]
+type = "valve"
+name = "Valve"
+carriers = ["block_reference"]
+double_click = "VALVEEDIT"
+allow_absent = []   # effects to allow, or block_absent to block, while it is not running
+
+[[object.field]]
+key = "size"        # a top-level key of the data, which is then a JSON object
+label = "Size"
+kind = "choice"     # text, number, choice or checkbox, with limits
+choices = ["DN25", "DN50", "DN80"]
+```
+
+The type is stored beside the data (`set_data(id, value, type="valve")`); the
+app reads the type and the declared keys, nothing else. Properties lists
+"Valve (3)" and shows the fields as a section above the carrier's own rows; an
+edit is checked against the declaration, is one undo step and is reviewed as
+`data_changed`. The fields are read-only while the plugin is not running. Power
+Select offers the types and fields, `kinds` in `[[menu]]` and `[[ribbon]]`
+accept `"<plugin>:<type>"`, and a double-click on an object of the type runs
+its command. When two plugins give one carrier a type, the selection uses the
+first plugin's name in plugin order, and Properties shows both sections.
+`loricad.find(type=..., unreviewed=...)` returns ids and data in commands,
+reviews and event handlers. LIST shows an object's type name and declared
+fields after the carrier's own lines.
+
+**Snap points and grips as data (a later stage).** These need no call to the
+plugin while the user works. Beside `refs`, an entry may hold `snaps` (points
+with an object snap kind, such as a valve's ports) and `grips` (points with an
+id). The app snaps to the snap points like any other. Dragging a plugin grip
+moves only that point, with a rubber band and no preview of the geometry, and
+the step (one undo step) is reviewed as `data_changed` so the plugin redraws.
+On a block reference the points are in the block's own coordinates, so they
+follow the insert; on other carriers they are in drawing coordinates and the
+plugin refreshes them in its review.
+
+**Files.** The `.lcad` `ext` list gains optional `type`, `data_version`, `refs`
+(and later `snaps` and `grips`) and the unreviewed mark, with no version bump
+while the format is in development. DXF (R2000 and later) gives each carrier an
+extension dictionary holding one XRECORD per plugin: a LoriCAD marker, the
+type, the data version, the mark, the data as chunked text (as
+`dxf/block_file.rs` chunks its marker) and the references as 340 handles,
+resolved on reading as groups are. XRECORD rather than XDATA because AutoCAD
+caps XDATA at about 16 KB an object. A malformed record is ignored. R12 leaves
+the data out, as it does the Model-tab freeze; DWG import of the record is a
+later stage. Other programs see the plain carriers; other applications' XDATA
+is still not imported. Objects inside an external reference are shown with
+their data but are not reviewed or edited (they are not this drawing's);
+binding one follows the paste rules (data copied, references remapped, the
+plugin told of copies if it runs).
+
+**Without the plugin, and over time.** A plugin that is off or not installed
+leaves ordinary objects with data: every native command works and nothing is
+reviewed. Opening such a drawing says so on the command line (not blocking);
+when the plugin is installed but switched off, the note offers to switch it on,
+as AutoCAD loads an application when a drawing holding its objects opens.
+Properties shows the fields read-only, or one row naming the plugin when it is
+not installed. An edit that should have been reviewed but was not marks the
+entry *unreviewed* (saved in both files), so a returning plugin finds what to
+repair with `find(unreviewed=True)`; edits made in other programs cannot be
+marked, so a plugin may rescan by type.
+
+*Edits while the plugin is absent.* The drawing holds only data; what an
+object may undergo is part of its definition, which is the plugin's. So while
+a plugin is not running, the app allows or blocks each *effect* on its objects
+(not each command: STRETCH transforms a block reference wholly inside the
+window but reshapes a polyline whose vertices it catches):
+
+| Effect | For example | Default |
+|---|---|---|
+| Transform | MOVE, ROTATE, SCALE, MIRROR, ALIGN, a moving grip | allowed |
+| Copy | COPY, ARRAY, paste, MIRROR keeping the originals | allowed |
+| Erase | ERASE, cut | allowed |
+| Properties | layer, colour, linetype, lineweight | allowed |
+| Reshape | TRIM, EXTEND, FILLET, CHAMFER, STRETCH on vertices, a vertex grip, BREAK, JOIN, PEDIT, LENGTHEN | blocked |
+| Content | attribute values, text contents | blocked |
+| Explode | EXPLODE | blocked |
+
+A plugin that is installed but off (or failed to start) changes these for its
+types in its manifest (`allow_absent = ["reshape"]`, `block_absent =
+["copy"]` on an `[[object]]`), since the app reads installed manifests whether
+or not they run. For a plugin that is not installed the defaults apply,
+uniformly; nothing about behaviour is copied into the drawing. The app tells
+the effects apart at the same end-of-transaction point as reviews, comparing
+each object before and after (a pure function in `loricad-core`: is the new
+shape the old one moved, rotated, scaled or mirrored?), with EXPLODE recording
+its pieces' source so that it is told from an erase. A step with a blocked
+effect on any plugin object is refused whole, with a message naming the plugin
+and the effect, so one check covers every command and MCP; skipping only the
+blocked objects would mean changing each command. While the plugin runs,
+these rules do not apply: every edit goes to its review.
+
+*Data versions.* Each `[[object]]` declares a `data_version` (a whole number,
+1 when left out), stored with every entry it writes, as ObjectARX files its
+version first. A plugin whose declared version is lower than an entry's (an
+older plugin meeting newer data) gets that entry read-only: it can read it,
+and the app refuses its changes to it, so newer data is never overwritten by
+code that does not understand it. Bringing older entries up to date is the
+plugin's own work; a declared field missing from old data shows empty and
+read-only.
+
+*Removing data.* PURGE gets a "Plugin data" branch that removes one owner's
+data from every object, and its drawing-level entry, as one undo step. A
+command for selected objects (working name `PLUGINDATA`, with List and Remove)
+strips the data from those objects only, so a polyline carrier can be turned
+back into a plain polyline without EXPLODE taking it apart into segments. Data
+in a drawing is untrusted input: the app caps and checks its structure, and a
+plugin validates what it reads.
 
 ## Checks before finishing a change
 
