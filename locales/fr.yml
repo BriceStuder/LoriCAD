@@ -3032,6 +3032,8 @@
 "Change unit": "Changer l'unité"
 "Unit of \"%{name}\": %{unit}. The blocks already placed keep their size.": "Unité de « %{name} » : %{unit}. Les blocs déjà placés gardent leur taille."
 "Unit of %{count} blocks: %{unit}. The blocks already placed keep their size.": "Unité de %{count} blocs : %{unit}. Les blocs déjà placés gardent leur taille."
+"Unit of \"%{name}\": %{unit}.": "Unité de « %{name} » : %{unit}."
+"Unit of %{count} blocks: %{unit}.": "Unité de %{count} blocs : %{unit}."
 "1 external reference left as it was.": "1 référence externe ignorée."
 "%{count} external references left as they were.": "%{count} références externes ignorées."
 "Could not be changed: %{blocks}.": "Non modifiés : %{blocks}."

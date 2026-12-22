@@ -11,7 +11,7 @@ use super::block_menu::{batch_action, is_favourite};
 use super::name_edit::{name_line, NameEdit};
 use super::picks::{batch_buttons, batch_heading};
 use super::snapshot::{DrawingBlock, Snapshot};
-use super::unit_menu::{common_unit, unit_text, unit_with_pencil};
+use super::unit_menu::{unit_with_pencil, Blocks};
 use super::{Editing, Env, Selected, Window};
 use rust_i18n::t;
 
@@ -118,8 +118,7 @@ impl Window {
         }
     }
 
-    /// The details of several blocks: how many, their unit in This drawing,
-    /// and what can be done to them all.
+    /// The details of several blocks: how many, their unit, and what can be done to them all.
     fn several_details(
         &mut self,
         ui: &mut egui::Ui,
@@ -129,16 +128,13 @@ impl Window {
         actions: &mut Vec<Action>,
     ) {
         batch_heading(ui, theme, chosen);
-        let drawn = snap.drawing_blocks(chosen);
-        if !drawn.is_empty() {
+        if let Some((blocks, unit)) = Blocks::among(snap, chosen) {
             ui.horizontal(|ui| {
                 ui.label(t!("Unit"));
-                let unit = common_unit(drawn.iter().map(|b| b.unit));
                 let (picked, open) = unit_with_pencil(ui, theme, unit);
                 self.unit_menu = open;
                 if let Some(unit) = picked {
-                    let ids = drawn.iter().map(|b| b.id).collect();
-                    actions.push(Action::SetDrawingBlockUnits(ids, unit));
+                    actions.push(blocks.put_in(unit));
                 }
             });
         }
@@ -252,18 +248,17 @@ impl Window {
             Some(Editing::RenameBlock { id, text }) if *id == block.id => Some(text),
             _ => None,
         };
-        let line = format!(
-            "{}{}",
-            unit_text(block.unit),
-            match extras(block.dynamic, block.has_attributes) {
-                e if e.is_empty() => e,
-                e => format!(", {e}"),
-            }
-        );
+        let mut chosen = None;
         let facts = |ui: &mut egui::Ui| {
-            ui.weak(line);
+            let (unit, open) = unit_with_pencil(ui, theme, Some(block.unit));
+            (chosen, self.unit_menu) = (unit, open);
+            ui.weak(extras(block.dynamic, block.has_attributes));
         };
-        match name_line(ui, theme, &block.name, facts, typing) {
+        let asked = name_line(ui, theme, &block.name, facts, typing);
+        if let Some(unit) = chosen {
+            actions.push(Action::SetUnits(vec![block.id], unit));
+        }
+        match asked {
             NameEdit::Nothing => {}
             NameEdit::Start => actions.push(Action::Edit(Some(Editing::RenameBlock {
                 id: block.id,

@@ -9,7 +9,7 @@ use super::contents::{tile, Picture};
 use super::list::{empty_state, list_header, list_row, list_widths};
 use super::picks::{batch_buttons, opened, Choice};
 use super::snapshot::{DrawingBlock, Snapshot};
-use super::unit_menu::{common_unit, unit_submenu};
+use super::unit_menu::change_unit_menu;
 use super::{Editing, Env, Selected, View, Window};
 use crate::block_export::Exported;
 use loricad_ui::{key, Theme};
@@ -33,18 +33,13 @@ fn interactions(
     }
     response.context_menu(|ui| {
         let chosen = choice.with(&item);
-        let blocks = snap.drawing_blocks(&chosen);
         if chosen.len() < 2 {
             drawing_menu(ui, block.id, &block.name, actions);
         } else if let Some(what) = batch_buttons(ui, &chosen, |c| is_favourite(snap, c)) {
             actions.push(batch_action(what));
             ui.close();
         }
-        if let Some(unit) = unit_submenu(ui, common_unit(blocks.iter().map(|b| b.unit))) {
-            let ids = blocks.iter().map(|b| b.id).collect();
-            actions.push(Action::SetDrawingBlockUnits(ids, unit));
-            ui.close();
-        }
+        change_unit_menu(ui, snap, &chosen, actions);
     });
 }
 
