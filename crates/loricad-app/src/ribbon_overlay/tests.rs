@@ -131,7 +131,7 @@ fn a_laid_out_tab_is_the_file_with_a_new_button_put_back() {
         .tabs
         .iter()
         .find(|t| t.title == "Annotate")
-        .and_then(|t| t.panels.iter().find(|p| p.title == "Annotation"))
+        .and_then(|t| t.panels.iter().find(|p| p.title == "panel: Text"))
         .expect("the panel");
     assert!(annotation
         .items()

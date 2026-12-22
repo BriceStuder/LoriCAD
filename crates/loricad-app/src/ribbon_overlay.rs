@@ -13,7 +13,7 @@
 //! name = "Annotate"                 # a built-in tab, laid out as the file says; or a new tab
 //!
 //!   [[tab.panel]]
-//!   name = "Annotation"
+//!   name = "panel: Text"
 //!   launcher = "annotate.textstyle" # the dialog launcher in the title strip
 //!   flyout = ["annotate.find"]      # the items under the title
 //!

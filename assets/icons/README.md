@@ -42,7 +42,12 @@ The starting drawings are Lucide's (ISC licence, `LICENSE-Lucide.txt`).
 | ![](annotate-mleader-remove.svg) | `annotate-mleader-remove.svg` | minus | Remove Leader |
 | ![](annotate-mtext.svg) | `annotate-mtext.svg` | type | Multiline Text |
 | ![](annotate-table.svg) | `annotate-table.svg` | table | Table |
-| ![](annotate-tablestyle.svg) | `annotate-tablestyle.svg` | table | Table Style, content_manager/table_styles.rs |
+| ![](annotate-tablestyle.svg) | `annotate-tablestyle.svg` | table | Table Style, content_manager/table_styles.rs, ribbon_style_lists.rs |
+| ![](annotate-table-column.svg) | `annotate-table-column.svg` | columns-3 | Insert or Delete a Column |
+| ![](annotate-table-edit.svg) | `annotate-table-edit.svg` | pencil | Edit Cell |
+| ![](annotate-table-merge.svg) | `annotate-table-merge.svg` | table-cells-merge | Merge Cells |
+| ![](annotate-table-row.svg) | `annotate-table-row.svg` | rows-3 | Insert or Delete a Row |
+| ![](annotate-table-unmerge.svg) | `annotate-table-unmerge.svg` | table-cells-split | Unmerge Cells |
 | ![](annotate-text.svg) | `annotate-text.svg` | text-cursor-input | Single Line, Single Line Text |
 | ![](annotate-textstyle.svg) | `annotate-textstyle.svg` | case-sensitive | Text Style, content_manager/text_styles.rs |
 | ![](annotate-spell.svg) | `annotate-spell.svg` | spell-check | Check Spelling |

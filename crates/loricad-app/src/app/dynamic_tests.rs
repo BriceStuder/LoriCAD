@@ -5,6 +5,7 @@ use loricad_core::Point;
 use super::{dynamic_input::field_id, LoriCADApp};
 use crate::{dock, dynamic_input::Field, state::AppState};
 
+mod annotate_tab;
 mod attribute_editor_height;
 mod attribute_values;
 mod command_line_focus;

@@ -223,6 +223,7 @@ mod ribbon_def;
 mod ribbon_overlay;
 mod ribbon_property_lists;
 mod ribbon_slots;
+mod ribbon_style_lists;
 mod scale_zones;
 mod schema_move;
 mod schema_pick;

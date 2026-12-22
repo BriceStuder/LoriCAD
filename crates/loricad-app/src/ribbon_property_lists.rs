@@ -109,7 +109,7 @@ pub(crate) fn paint_icon(ui: &Ui, theme: &Theme, rect: Rect, icon: char) {
 
 /// The list's icon as a button, framed under the pointer, with `tip`
 /// (English, drawn translated); returns whether it was clicked.
-fn icon_button(
+pub(crate) fn icon_button(
     ui: &mut Ui,
     theme: &Theme,
     id: egui::Id,

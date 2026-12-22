@@ -3,7 +3,8 @@
 //! lineweight and linetype lists. They show the selected objects' values and
 //! change them. With nothing selected the layer list shows and sets the
 //! current layer, and the other lists show and set the colour, linetype and
-//! lineweight new objects are drawn with (ByLayer unless set).
+//! lineweight new objects are drawn with (ByLayer unless set). The other tabs'
+//! controls are drawn from here too, each by its own module.
 
 use std::borrow::Cow;
 
@@ -41,6 +42,8 @@ pub enum SlotEdit {
     Block(crate::block_editor_ribbon::BlockPanelEdit),
     /// The Layout tab's list of viewport scales.
     ViewportScale(crate::viewport_scale::ScaleEdit),
+    /// The Annotate tab: the style to make current.
+    Style(crate::ribbon_style_lists::StylePick),
     /// A command to run, such as the Linetype Manager (run by the app).
     Command(&'static str),
 }
@@ -57,6 +60,7 @@ impl AppState {
             SlotEdit::Hatch(edit) => self.hatch_tab(edit),
             SlotEdit::Block(edit) => self.apply_block_panel_edit(edit),
             SlotEdit::ViewportScale(edit) => self.apply_scale_edit(edit),
+            SlotEdit::Style(pick) => self.pick_current_style(pick),
             SlotEdit::Command(_) => {}
         }
     }
@@ -109,6 +113,9 @@ pub fn show(
             crate::ribbon_def::VIEWPORT_SCALE => {
                 crate::viewport_scale_list::show(&mut child, theme, id, state)
                     .map(SlotEdit::ViewportScale)
+            }
+            _ if crate::ribbon_style_lists::is_style_list(slot) => {
+                crate::ribbon_style_lists::show(&mut child, theme, id, slot, document)
             }
             _ => crate::array_tab_ui::tab_slot(&mut child, theme, id, slot, state),
         };
