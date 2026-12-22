@@ -1,13 +1,18 @@
-//! The unit of the drawing's blocks chosen, in their details, with a pencil
+//! The unit of the blocks chosen, of the drawing or the library, in their details, with a pencil
 //! beside it that opens the list of units: choosing one puts the blocks in
 //! that unit, as the same list in their right-click menu does. And the unit
 //! an import puts the blocks in.
 
 use eframe::egui;
-use loricad_core::InsertUnits;
+use loricad_content::blocks_payload::BlockUuid;
+use loricad_core::{BlockId, InsertUnits};
 use loricad_ui::{icons, Theme};
 
+use super::actions::Action;
 use super::chrome::icon_button;
+use super::picks::library_ids;
+use super::snapshot::Snapshot;
+use super::Selected;
 use crate::block_rename::UnitChange;
 use loricad_ui::{i18n::tr, key};
 use rust_i18n::t;
@@ -22,7 +27,7 @@ pub(super) fn unit_text(unit: InsertUnits) -> String {
 }
 
 /// The unit all of `units` are; `None` when they differ.
-pub(super) fn common_unit(mut units: impl Iterator<Item = InsertUnits>) -> Option<InsertUnits> {
+fn common_unit(mut units: impl Iterator<Item = InsertUnits>) -> Option<InsertUnits> {
     let first = units.next()?;
     units.all(|u| u == first).then_some(first)
 }
@@ -49,7 +54,7 @@ fn unit_list(ui: &mut egui::Ui, unit: Option<InsertUnits>) -> Option<InsertUnits
 }
 
 /// "Change unit" in a right-click menu, opening the list of units.
-pub(super) fn unit_submenu(ui: &mut egui::Ui, unit: Option<InsertUnits>) -> Option<InsertUnits> {
+fn unit_submenu(ui: &mut egui::Ui, unit: Option<InsertUnits>) -> Option<InsertUnits> {
     let config = egui::containers::menu::MenuConfig::new().close_behavior(CLOSE);
     let (_, list) = egui::containers::menu::SubMenuButton::new(t!("Change unit"))
         .config(config)
@@ -77,7 +82,74 @@ pub(super) fn unit_with_pencil(
     (chosen, egui::Popup::is_id_open(ui.ctx(), id))
 }
 
-/// What is said of the blocks `changed`, now in `unit`.
+/// The blocks a unit is chosen for, all of the drawing or all of the library.
+pub(super) enum Blocks {
+    Drawing(Vec<BlockId>),
+    Library(Vec<BlockUuid>),
+}
+
+impl Blocks {
+    /// The blocks among `chosen` and the unit they share; `None` when there
+    /// are none (what is chosen is in the Trash).
+    pub(super) fn among(
+        snap: &Snapshot,
+        chosen: &[Selected],
+    ) -> Option<(Self, Option<InsertUnits>)> {
+        let drawn = snap.drawing_blocks(chosen);
+        if !drawn.is_empty() {
+            let ids = drawn.iter().map(|b| b.id).collect();
+            let unit = common_unit(drawn.iter().map(|b| b.unit));
+            return Some((Self::Drawing(ids), unit));
+        }
+        let ids = library_ids(chosen);
+        let kept = || snap.shown.iter().filter(|b| ids.contains(&b.id));
+        let unit = common_unit(kept().map(|b| b.unit));
+        let ids: Vec<BlockUuid> = kept().map(|b| b.id).collect();
+        (!ids.is_empty()).then_some((Self::Library(ids), unit))
+    }
+
+    /// The action that puts them in `unit`.
+    pub(super) fn put_in(self, unit: InsertUnits) -> Action {
+        match self {
+            Self::Drawing(ids) => Action::SetDrawingBlockUnits(ids, unit),
+            Self::Library(ids) => Action::SetUnits(ids, unit),
+        }
+    }
+}
+
+/// "Change unit" in the right-click menu of the blocks `chosen`.
+pub(super) fn change_unit_menu(
+    ui: &mut egui::Ui,
+    snap: &Snapshot,
+    chosen: &[Selected],
+    actions: &mut Vec<Action>,
+) {
+    let Some((blocks, unit)) = Blocks::among(snap, chosen) else {
+        return;
+    };
+    if let Some(unit) = unit_submenu(ui, unit) {
+        actions.push(blocks.put_in(unit));
+        ui.close();
+    }
+}
+
+/// What is said once `count` blocks of the library are in `unit`; `name` is
+/// the one block's when there is only one.
+pub(super) fn library_text(count: usize, name: &str, unit: InsertUnits) -> String {
+    let unit = unit_text(unit);
+    if count > 1 {
+        t!(
+            "Unit of %{count} blocks: %{unit}.",
+            count = count,
+            unit = unit
+        )
+        .into_owned()
+    } else {
+        t!("Unit of \"%{name}\": %{unit}.", name = name, unit = unit).into_owned()
+    }
+}
+
+/// What is said of the drawing's blocks `changed`, now in `unit`.
 fn changed_text(changed: &[String], unit: InsertUnits) -> String {
     let unit = unit_text(unit);
     match changed {

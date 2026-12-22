@@ -351,3 +351,22 @@ fn blocks_of_the_drawing_are_put_in_a_unit_together_from_their_menu() {
     desk.find("2 items selected");
     desk.find("Millimeters");
 }
+
+#[test]
+fn blocks_of_the_library_are_put_in_a_unit_together_from_their_menu() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (mut desk, names) = three_blocks(dir.path());
+    let mm = loricad_core::InsertUnits::from_code(4).expect("millimetres");
+    desk.click(&names[0], Modifiers::NONE);
+    desk.click(&names[2], Modifiers::COMMAND);
+    desk.find("Unit");
+    desk.menu(&names[0]);
+    desk.click("Change unit", Modifiers::NONE);
+    desk.click("Millimeters", Modifiers::NONE);
+    assert_eq!(desk.win.status, "Unit of 2 blocks: Millimeters.");
+    desk.find("2 items selected");
+    let library = &desk.state.defaults().library;
+    let units = library.with(|l| l.blocks_in("").iter().map(|b| b.unit == mm).collect());
+    let units: Vec<bool> = units.expect("opens");
+    assert_eq!(units, [true, false, true]);
+}
