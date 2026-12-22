@@ -292,3 +292,7 @@ mod more;
 mod forms;
 // The bundled gears plugin.
 mod gears;
+// Changing and tagging objects: plugin.edit and references.
+mod edits;
+// The bundled P&ID reference plugin, a stage at a time.
+mod pid;

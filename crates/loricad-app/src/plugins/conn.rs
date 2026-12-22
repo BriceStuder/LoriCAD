@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use loricad_api::plugin_ops::{
-    self as ops, AddArgs, ExtGetArgs, ExtSetArgs, FinishArgs, FormArgs, NextCallArgs,
+    self as ops, AddArgs, EditArgs, ExtGetArgs, ExtSetArgs, FinishArgs, FormArgs, NextCallArgs,
     PanelRemoveArgs, PanelSetArgs, PromptArgs, RegisterArgs, RibbonVisibleArgs, SayArgs,
     StatusRemoveArgs, StatusSetArgs, SubscribeArgs, ENTITIES_MAX, NEXT_CALL_WAIT_MAX_MS,
 };
@@ -110,9 +110,26 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
             }
             port.step(args.call_id, What::Add(args.entities))
         }
+        ops::EDIT => {
+            let args: EditArgs = arguments(request)?;
+            if !port.can_write {
+                return Err(ApiError::new(
+                    ErrorCode::ScopeDenied,
+                    "This plugin did not ask to change drawings (permissions.write in plugin.toml).",
+                ));
+            }
+            if args.operations.len() > ENTITIES_MAX {
+                return Err(ApiError::new(
+                    ErrorCode::PayloadTooLarge,
+                    format!("A command may make at most {ENTITIES_MAX} edits."),
+                ));
+            }
+            port.step(args.call_id, What::Edit(args.operations))
+        }
         ops::EXT_GET => {
             let args: ExtGetArgs = arguments(request)?;
-            port.step(args.call_id, What::ExtGet(args.entity_id))
+            let target = args.target()?;
+            port.step(args.call_id, What::ExtGet(target))
         }
         ops::EXT_SET => {
             let args: ExtSetArgs = arguments(request)?;
@@ -122,7 +139,8 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
                     "This plugin did not ask to change drawings (permissions.write in plugin.toml).",
                 ));
             }
-            port.step(args.call_id, What::ExtSet(args.entity_id, args.value))
+            let target = args.target()?;
+            port.step(args.call_id, What::ExtSet(target, args.value))
         }
         ops::FORM => {
             let args: FormArgs = arguments(request)?;

@@ -61,6 +61,15 @@ loricad.run()                        # always the last line
   `get_keyword`, or several answers at once with `cmd.form`.
 - Draw with `add_line`, `add_circle`, `add_polyline`, `add_rectangle`, or `add` for a ready-made entity.
   Extra keyword arguments (`color`, `layer_id`, `linetype`, `lineweight`) are the object's attributes.
+- Each `add_*` returns a `Ref`: a name for the new object until the command ends (it has no id
+  before then). Change objects with `patch`, `replace` and `delete`, and keep your own data on one
+  with `set_data` (read it with `get_data`); each takes an id or a `Ref`, so you can draw an object
+  and tag it in the same command:
+
+  ```python
+  line = cmd.add_polyline([start, end])
+  cmd.set_data(line, {"service": "cooling water"})
+  ```
 - `loricad.data_dir()` is a folder you may write to, kept across updates. `loricad.plugin_dir()` is
   your own read-only package.
 

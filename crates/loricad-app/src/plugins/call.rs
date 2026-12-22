@@ -5,20 +5,17 @@
 //! the drawing as **one undo step** when the plugin says it is done, so
 //! cancelling (Esc) or a failing plugin leaves the drawing as it was.
 
-use std::collections::HashMap;
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::Arc;
 use std::time::Duration;
 
-use loricad_api::convert::{attributes_from, entity_from_new};
-use loricad_api::ids::WireId;
-use loricad_api::plugin_ops::{FormArgs, PromptArgs, PromptKind, ENTITIES_MAX, EXT_SETS_MAX};
-use loricad_api::write::{NewEntity, NewGeometry};
+use loricad_api::plugin_ops::{FormArgs, PromptArgs, PromptKind};
 use loricad_api::{ApiError, ErrorCode};
-use loricad_commands::{Cancelled, Editor, Options, SetExt};
-use loricad_core::{EntityId, Point, EXT_VALUE_MAX};
+use loricad_commands::{Cancelled, Editor, Options};
+use loricad_core::Point;
 use serde_json::{json, Value};
 
+use super::call_edits::{commit, Pending};
 use super::form;
 use super::hub::Registered;
 use super::port::{Port, Step, What};
@@ -61,15 +58,6 @@ pub fn run(ed: &mut Editor, command: Registered) -> Result<(), Cancelled> {
     }
 }
 
-/// What the plugin has asked for so far: put in the drawing together when it
-/// says it is done.
-#[derive(Default)]
-struct Pending {
-    added: Vec<NewEntity>,
-    /// Extension data to keep (`Some`) or forget (`None`), in the order asked.
-    sets: Vec<(EntityId, Option<String>)>,
-}
-
 enum Flow {
     Go,
     Done(Result<(), Cancelled>),
@@ -94,17 +82,23 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
             }
         },
         What::Add(list) => {
-            let result = collect(ed, &mut pending.added, list);
-            let count = pending.added.len();
+            let result = pending.add(ed, list);
+            let count = pending.added();
             let _ = reply.send(result.map(|()| json!({ "pending": count })));
             Flow::Go
         }
-        What::ExtGet(id) => {
-            let _ = reply.send(ext_get(ed, pending, &command.port.id, id));
+        What::Edit(ops) => {
+            let result = pending.edit(ed, ops);
+            let count = pending.added();
+            let _ = reply.send(result.map(|()| json!({ "pending": count })));
             Flow::Go
         }
-        What::ExtSet(id, value) => {
-            let _ = reply.send(ext_set(ed, pending, id, value).map(|()| json!({})));
+        What::ExtGet(target) => {
+            let _ = reply.send(pending.ext_get(ed, &command.port.id, target));
+            Flow::Go
+        }
+        What::ExtSet(target, value) => {
+            let _ = reply.send(pending.ext_set(ed, target, value).map(|()| json!({})));
             Flow::Go
         }
         What::Form(args) => match form(ed, &command.port, args) {
@@ -128,9 +122,9 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
             Flow::Done(Ok(()))
         }
         What::Finish(None) => {
-            let count = pending.added.len();
+            let count = pending.added();
             let done = commit(ed, label, &command.port.id, std::mem::take(pending));
-            let _ = reply.send(done.map(|()| json!({ "added": count })));
+            let _ = reply.send(done.map(|ids| json!({ "added": count, "ids": ids })));
             Flow::Done(Ok(()))
         }
     }
@@ -156,119 +150,6 @@ fn form(ed: &Editor, port: &Port, args: FormArgs) -> Result<Value, Cancelled> {
             }
         }
     }
-}
-
-/// Check what the plugin wants added now, so a mistake is the plugin's to
-/// hear about at once, and keep it for the end.
-fn collect(ed: &Editor, added: &mut Vec<NewEntity>, list: Vec<NewEntity>) -> Result<(), ApiError> {
-    if added.len() + list.len() > ENTITIES_MAX {
-        return Err(ApiError::new(
-            ErrorCode::PayloadTooLarge,
-            format!("A command may add at most {ENTITIES_MAX} entities."),
-        ));
-    }
-    let check = list.clone();
-    ed.read(move |doc| {
-        check.iter().try_for_each(|e| {
-            if matches!(e.geometry, NewGeometry::Hatch { .. }) {
-                return Err(ApiError::new(
-                    ErrorCode::InvalidArguments,
-                    "A plugin cannot add hatches yet.",
-                ));
-            }
-            entity_from_new(doc, &e.geometry)?;
-            if let Some(input) = &e.attributes {
-                attributes_from(doc, doc.new_object_attributes(), input)?;
-            }
-            Ok(())
-        })
-    })
-    .map_err(|Cancelled| cancelled())??;
-    added.extend(list);
-    Ok(())
-}
-
-/// What the plugin keeps on `id`: the last thing it asked to keep in this
-/// command, else what the drawing has. `null` when there is none.
-fn ext_get(ed: &Editor, pending: &Pending, owner: &str, id: WireId) -> Result<Value, ApiError> {
-    let id = EntityId(id.0);
-    let text = match pending.sets.iter().rev().find(|(i, _)| *i == id) {
-        Some((_, value)) => value.clone(),
-        None => {
-            let owner = owner.to_owned();
-            ed.read(move |doc| doc.ext_get(id, &owner).map(str::to_owned))
-                .map_err(|Cancelled| cancelled())?
-        }
-    };
-    let value = text
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .unwrap_or(Value::Null);
-    Ok(json!({ "value": value }))
-}
-
-/// Check a change to what the plugin keeps on an object, and hold it for the
-/// end of the command.
-fn ext_set(
-    ed: &Editor,
-    pending: &mut Pending,
-    id: WireId,
-    value: Option<Value>,
-) -> Result<(), ApiError> {
-    let id = EntityId(id.0);
-    if pending.sets.len() >= EXT_SETS_MAX {
-        return Err(ApiError::new(
-            ErrorCode::PayloadTooLarge,
-            format!("A command may change the data of at most {EXT_SETS_MAX} objects."),
-        ));
-    }
-    let text = match value {
-        None | Some(Value::Null) => None,
-        Some(value) => {
-            let text = value.to_string();
-            if text.len() > EXT_VALUE_MAX {
-                return Err(ApiError::new(
-                    ErrorCode::PayloadTooLarge,
-                    format!("What a plugin keeps on an object is at most {EXT_VALUE_MAX} bytes."),
-                ));
-            }
-            Some(text)
-        }
-    };
-    let there = ed
-        .read(move |doc| doc.contains(id))
-        .map_err(|Cancelled| cancelled())?;
-    if !there {
-        return Err(ApiError::new(
-            ErrorCode::InvalidArguments,
-            "There is no object with that id in this drawing.",
-        ));
-    }
-    pending.sets.push((id, text));
-    Ok(())
-}
-
-fn commit(ed: &Editor, label: &'static str, owner: &str, pending: Pending) -> Result<(), ApiError> {
-    let Pending { added: list, sets } = pending;
-    if list.is_empty() && sets.is_empty() {
-        return Ok(());
-    }
-    let owner = owner.to_owned();
-    ed.transaction(label, move |tx| {
-        let known = HashMap::new();
-        for entity in &list {
-            crate::automation::add_new_entity(tx, entity, &known).map_err(|_| Cancelled)?;
-        }
-        for (id, value) in sets {
-            tx.perform(SetExt::new(id, &owner, value));
-        }
-        Ok(())
-    })
-    .map_err(|Cancelled| {
-        ApiError::new(
-            ErrorCode::OperationFailed,
-            "The entities could not be added; nothing was changed.",
-        )
-    })
 }
 
 fn point_of(value: &Value) -> Option<Point> {

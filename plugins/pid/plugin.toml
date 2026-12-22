@@ -1,0 +1,17 @@
+# The reference plugin of "Plugin objects" (docs/ARCHITECTURE.md): a P&ID line and, in later
+# stages, a valve symbol that sits on it. It grows with the stages in docs/ROADMAP.md, and each
+# stage's exit test runs against it, so it shows what plugin objects can do at each point.
+format = 1
+id = "pid"
+name = "P&ID (reference)"
+version = "0.1.0"
+api = 1
+entry = "main.py"
+author = "LoriCAD project"
+description = "The reference plugin for plugin objects, in development: PIDLINE draws a process line and keeps its data on it. More of a P&ID comes with each stage."
+licence = "GPL-3.0-or-later"
+repository = "https://github.com/OpenEngineeringSoftware/LoriCAD"
+categories = ["example", "piping"]
+
+[permissions]
+write = true

@@ -8,13 +8,16 @@
 use serde::Deserialize;
 
 use crate::entity::PointDto;
+use crate::error::{ApiError, ErrorCode};
 use crate::ids::WireId;
-use crate::write::NewEntity;
+use crate::write::{NewEntity, Operation, Target};
 
 pub const REGISTER_COMMAND: &str = "plugin.register_command";
 pub const NEXT_CALL: &str = "plugin.next_call";
 pub const PROMPT: &str = "plugin.prompt";
 pub const ADD: &str = "plugin.add";
+/// Add, patch, replace and delete entities, with the batch's operations.
+pub const EDIT: &str = "plugin.edit";
 pub const SAY: &str = "plugin.say";
 pub const FINISH: &str = "plugin.finish";
 pub const SUBSCRIBE: &str = "plugin.subscribe";
@@ -85,7 +88,8 @@ pub const NEXT_CALL_WAIT_MAX_MS: u64 = 25_000;
 pub const COMMANDS_MAX: usize = 32;
 pub const NAME_MAX: usize = 32;
 pub const LABEL_MAX: usize = 40;
-/// Most entities a command may have added before it finishes.
+/// Most entities a command may have added, and operations it may have made
+/// with `plugin.edit`, before it finishes.
 pub const ENTITIES_MAX: usize = 10_000;
 
 /// Whether `operation` is one of these.
@@ -302,18 +306,61 @@ pub struct AddArgs {
 #[serde(deny_unknown_fields)]
 pub struct ExtGetArgs {
     pub call_id: u64,
-    pub entity_id: WireId,
+    /// An object in the drawing, or (`client_ref`) one this command added.
+    #[serde(default)]
+    pub entity_id: Option<WireId>,
+    #[serde(default)]
+    pub client_ref: Option<String>,
+}
+
+impl ExtGetArgs {
+    pub fn target(&self) -> Result<Target, ApiError> {
+        target_of(self.entity_id, self.client_ref.as_deref())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExtSetArgs {
     pub call_id: u64,
-    pub entity_id: WireId,
+    /// An object in the drawing, or (`client_ref`) one this command added.
+    #[serde(default)]
+    pub entity_id: Option<WireId>,
+    #[serde(default)]
+    pub client_ref: Option<String>,
     /// Any JSON, kept as text up to `loricad_core::EXT_VALUE_MAX`; `null`
     /// removes what the plugin kept.
     #[serde(default)]
     pub value: Option<serde_json::Value>,
+}
+
+impl ExtSetArgs {
+    pub fn target(&self) -> Result<Target, ApiError> {
+        target_of(self.entity_id, self.client_ref.as_deref())
+    }
+}
+
+/// Exactly one of an id and a name from this command.
+fn target_of(entity_id: Option<WireId>, client_ref: Option<&str>) -> Result<Target, ApiError> {
+    match (entity_id, client_ref) {
+        (Some(entity_id), None) => Ok(Target::Id { entity_id }),
+        (None, Some(client_ref)) => Ok(Target::Ref {
+            client_ref: client_ref.to_owned(),
+        }),
+        _ => Err(ApiError::new(
+            ErrorCode::InvalidArguments,
+            "Give either entity_id or client_ref.",
+        )),
+    }
+}
+
+/// `plugin.edit`: the operations of `entities.apply_batch`, held with the
+/// rest of the command's changes until it finishes.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EditArgs {
+    pub call_id: u64,
+    pub operations: Vec<Operation>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -331,4 +378,34 @@ pub struct FinishArgs {
     /// the user is told.
     #[serde(default)]
     pub error: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(json: serde_json::Value) -> ExtSetArgs {
+        serde_json::from_value(json).unwrap()
+    }
+
+    #[test]
+    fn data_is_set_on_an_id_or_on_a_name_from_the_command_but_not_both() {
+        let by_id = set(serde_json::json!({"call_id": 1, "entity_id": "7", "value": 1}));
+        assert_eq!(
+            by_id.target().unwrap(),
+            Target::Id {
+                entity_id: WireId(7)
+            }
+        );
+        let by_ref = set(serde_json::json!({"call_id": 1, "client_ref": "r1"}));
+        assert_eq!(
+            by_ref.target().unwrap(),
+            Target::Ref {
+                client_ref: "r1".into()
+            }
+        );
+        let both = set(serde_json::json!({"call_id": 1, "entity_id": "7", "client_ref": "r1"}));
+        assert!(both.target().is_err());
+        assert!(set(serde_json::json!({"call_id": 1})).target().is_err());
+    }
 }

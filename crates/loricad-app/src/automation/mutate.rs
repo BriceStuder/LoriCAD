@@ -3,7 +3,7 @@
 //! first; the edits then run in a checked transaction that validates the
 //! whole drawing before recording and reverts if it is not valid.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::mem::discriminant;
 
 use loricad_api::convert::{
@@ -66,98 +66,6 @@ fn followed_by_hatch(document: &Document, id: EntityId) -> bool {
     })
 }
 
-/// Which existing object an operation names, checked against the drawing
-/// and the batch so far. Returns `None` for a reference to an earlier add
-/// (resolved while running).
-fn check_targets(document: &Document, ops: &[Operation]) -> Result<(), ApiError> {
-    let mut refs: HashSet<&str> = HashSet::new();
-    let mut touched: HashSet<u64> = HashSet::new();
-    let mut gone_refs: HashSet<&str> = HashSet::new();
-    for (index, op) in ops.iter().enumerate() {
-        let at = |e: ApiError| e.detail("operation", index);
-        let target = match op {
-            Operation::Add { client_ref, entity } => {
-                if client_ref.is_empty() || client_ref.len() > 64 {
-                    return Err(at(refuse(
-                        ErrorCode::InvalidArguments,
-                        "client_ref must be 1 to 64 characters.",
-                    )));
-                }
-                if let NewGeometry::Hatch { boundary, .. } = &entity.geometry {
-                    for target in boundary {
-                        match target {
-                            Target::Id { entity_id }
-                                if document.object(EntityId(entity_id.0)).is_none() =>
-                            {
-                                return Err(at(refuse(
-                                    ErrorCode::EntityNotFound,
-                                    "A boundary entity is not there.",
-                                )
-                                .detail("entity_id", entity_id)));
-                            }
-                            Target::Ref { client_ref: named }
-                                if !refs.contains(named.as_str())
-                                    || gone_refs.contains(named.as_str()) =>
-                            {
-                                return Err(at(refuse(
-                                    ErrorCode::InvalidReference,
-                                    format!(
-                                        "client_ref {named:?} is not added earlier in this batch."
-                                    ),
-                                )));
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-                if !refs.insert(client_ref) {
-                    return Err(at(refuse(
-                        ErrorCode::InvalidArguments,
-                        format!("client_ref {client_ref:?} is used twice."),
-                    )));
-                }
-                continue;
-            }
-            Operation::Patch { target, .. }
-            | Operation::Replace { target, .. }
-            | Operation::Delete { target } => target,
-        };
-        match target {
-            Target::Id { entity_id } => {
-                if document.object(EntityId(entity_id.0)).is_none() {
-                    return Err(at(refuse(ErrorCode::EntityNotFound, "No such entity.")
-                        .detail("entity_id", entity_id)));
-                }
-                if !touched.insert(entity_id.0) {
-                    return Err(at(refuse(
-                        ErrorCode::InvalidArguments,
-                        "An existing entity can be the target of only one operation per batch.",
-                    )
-                    .detail("entity_id", entity_id)));
-                }
-            }
-            Target::Ref { client_ref } => {
-                if !refs.contains(client_ref.as_str()) {
-                    return Err(at(refuse(
-                        ErrorCode::InvalidReference,
-                        format!("client_ref {client_ref:?} is not added earlier in this batch."),
-                    )));
-                }
-                if gone_refs.contains(client_ref.as_str()) {
-                    return Err(at(refuse(
-                        ErrorCode::InvalidReference,
-                        format!("{client_ref:?} was deleted earlier in this batch."),
-                    )));
-                }
-                if matches!(op, Operation::Delete { .. }) {
-                    gone_refs.insert(client_ref);
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
 fn layout_of(
     document: &Document,
     space: &Option<SpaceFilter>,
@@ -175,7 +83,7 @@ fn layout_of(
     }
 }
 
-pub(super) fn resolve(
+pub(crate) fn resolve(
     target: &Target,
     added: &HashMap<String, EntityId>,
 ) -> Result<EntityId, ApiError> {
@@ -216,7 +124,7 @@ pub(crate) fn add(
         .ok_or_else(|| refuse(ErrorCode::InternalError, "The new entity vanished."))
 }
 
-fn run_operation(
+pub(crate) fn run_operation(
     tx: &mut loricad_commands::Transaction,
     op: &Operation,
     added: &mut HashMap<String, EntityId>,
@@ -338,7 +246,7 @@ pub fn apply_batch(
             expected_revision: args.expected_revision.0,
             label: args.label.as_deref(),
         },
-        |document| check_targets(document, &args.operations),
+        |document| super::batch_targets::check_all(document, &args.operations),
         |tx| {
             let mut added = HashMap::new();
             for (index, op) in args.operations.iter().enumerate() {
