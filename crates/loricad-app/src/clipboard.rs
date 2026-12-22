@@ -25,6 +25,8 @@ const MARK: &str = "loricad-clipboard";
 
 #[cfg(all(windows, not(test)))]
 mod autocad;
+#[cfg(windows)]
+mod autocad_record;
 mod external;
 mod keys;
 pub use keys::shortcut;
