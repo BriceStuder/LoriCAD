@@ -6,6 +6,7 @@
 mod audit;
 #[cfg(test)]
 mod audit_tests;
+mod batch_targets;
 #[cfg(test)]
 mod budget_tests;
 #[cfg(test)]
@@ -92,6 +93,7 @@ mod ui_tests;
 
 pub use self::core::{fresh_instance_id, AutomationCore, InProcess};
 pub use self::grants::Coverage;
+pub(crate) use batch_targets::Targets;
 pub use consent::{answer_consent, consent_text};
 pub use events::EventLog;
 pub use file_state::FileOps;
@@ -100,6 +102,7 @@ pub use host::SocketServer;
 pub use idempotency::Replays;
 pub(crate) use mutate::add as add_new_entity;
 pub use mutate::apply_batch;
+pub(crate) use mutate::{resolve as resolve_target, run_operation};
 pub use policy::classified;
 pub use read::handle_read;
 pub(crate) use selection_request::withdraw as withdraw_selection_requests;

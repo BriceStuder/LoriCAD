@@ -2098,8 +2098,9 @@ connection and never from a request. `SetExt` is the undoable `Action`
 (reported as the object having changed, so an edit is never empty); a plugin's
 changes are held with its added entities and go in on `plugin.finish` in the
 same transaction, so one command is one undo step and a cancel or a raise
-changes nothing. In Python, `cmd.get_data(entity_id)` and
-`cmd.set_data(entity_id, value)` (`None` forgets), usable only inside a command
+changes nothing. In Python, `cmd.get_data(target)` and
+`cmd.set_data(target, value)` (`None` forgets; the target is an id or the
+`Ref` an add of the same command returned, see "Plugin objects"), usable only inside a command
 (a read sees the command's own earlier changes; setting needs write
 permission, and the object must exist). The `.lcad` file gets an optional `ext`
 list of `{entity, owner, data}` that is left out when empty, with no version
@@ -2147,13 +2148,37 @@ What the app must keep true so the API is cheap to add later:
 6. The wire format is versioned from the first release, and plugins declare
    which API version they target in a manifest.
 
-### Plugin objects (designed 22-12-2026; nothing built yet)
+### Plugin objects (designed 22-12-2026; stage 1 built)
 
 What lets a plugin make its own kinds of object, as AutoCAD verticals do (a
 P&ID line, a valve symbol). The stages are `docs/ROADMAP.md`, "Plugin objects";
 what the design leaves out is in `docs/parking_lot.md`, "Plugins". It builds on
 the plugin system, extension data (stage 6d), the MCP batch, associations and
 the file formats as they are; it rewrites none of them.
+
+**Built so far.** Stage 1 (`plugins/call_edits.rs`,
+`automation/batch_targets.rs`, `loricad-api/src/plugin_ops.rs`): a plugin
+command edits through the batch's operations. `plugin.edit` takes
+`entities.apply_batch`'s `Operation`s (add with a `client_ref`, patch,
+replace, delete); `plugin.add` is kept as it was. `plugin.ext_get` and
+`plugin.ext_set` take an `entity_id` or a `client_ref` (exactly one). Each step
+is checked as it arrives, against the drawing and the steps before it, by the
+batch's own target check (`Targets`, which the batch now runs one operation at
+a time as well), so a refused step changes nothing that is held and the
+command goes on; a hatch is still refused. On `plugin.finish` everything
+runs, in the order asked, through the batch's `run_operation` and then the
+data changes, as one `ed.transaction`; data set on an object the command then
+deleted is dropped, and the reply carries the ids the names stand for. A
+failure says its own message, not a generic one. In Python, `add` and the
+`add_*` helpers return a `Ref` (`r1`, `r2`... for that run), and `set_data`,
+`get_data`, `patch`, `replace` and `delete` take a `Ref` or an id; the SDK
+sends `add` as `plugin.edit`. The reference plugin `plugins/pid/` has
+`PIDLINE` (a polyline tagged in the same command). The guard of rule 1 is
+`loricad-files/tests/unused_plugin_data.rs`: each ezdxf fixture is written as
+`.lcad` and DXF as read, and again after plugin data was kept on an object and
+taken off; the two must be equal byte for byte (and each fixture is checked to
+write the same twice, so the comparison means something). Later stages add
+their paths to it.
 
 **Rules every stage keeps.**
 

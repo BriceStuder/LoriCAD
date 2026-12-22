@@ -85,6 +85,7 @@ SCOPES = {
     "plugin.next_call": _READ,
     "plugin.prompt": _READ,
     "plugin.add": _READ,
+    "plugin.edit": _READ,
     "plugin.say": _READ,
     "plugin.finish": _READ,
     "plugin.subscribe": _READ,
@@ -277,6 +278,7 @@ class Command:
     def __init__(self, connection, call_id):
         self._connection = connection
         self._id = call_id
+        self._refs = 0
 
     def _ask(self, kind, message, **extra):
         arguments = {"call_id": self._id, "kind": kind, "message": message}
@@ -332,43 +334,132 @@ class Command:
         """Print a line on the command line."""
         self._connection.call("plugin.say", {"call_id": self._id, "text": str(text)})
 
-    def get_data(self, entity_id):
-        """What this plugin keeps on the object ``entity_id`` (an id from
-        ``entities()``): any JSON value, or ``None`` when there is nothing. Data
-        is the plugin's own, saved in the drawing's file, and goes with the
-        object. A change made earlier in this command is seen."""
-        reply = self._connection.call(
-            "plugin.ext_get", {"call_id": self._id, "entity_id": str(entity_id)}
-        )
-        return reply["value"]
+    def get_data(self, target):
+        """What this plugin keeps on an object: ``target`` is an id from
+        ``entities()``, or the ``Ref`` an ``add`` of this command returned. Any
+        JSON value, or ``None`` when there is nothing. Data is the plugin's own,
+        saved in the drawing's file, and goes with the object. A change made
+        earlier in this command is seen."""
+        arguments = {"call_id": self._id}
+        arguments.update(_target(target))
+        return self._connection.call("plugin.ext_get", arguments)["value"]
 
-    def set_data(self, entity_id, value):
-        """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on the
-        object ``entity_id``. It is saved with the drawing, with the rest of
-        this command's changes as one undo step. Needs write permission."""
-        self._connection.call(
-            "plugin.ext_set",
-            {"call_id": self._id, "entity_id": str(entity_id), "value": value},
-        )
+    def set_data(self, target, value):
+        """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on an
+        object: an id, or the ``Ref`` an ``add`` of this command returned, so
+        an object can be tagged in the command that draws it. It is saved with
+        the drawing, with the rest of this command's changes as one undo step.
+        Needs write permission."""
+        arguments = {"call_id": self._id, "value": value}
+        arguments.update(_target(target))
+        self._connection.call("plugin.ext_set", arguments)
+
+    def _edit(self, operations):
+        self._connection.call("plugin.edit", {"call_id": self._id, "operations": operations})
 
     def add(self, *entities):
         """Add entities, each a dict as ``entities.apply_batch`` takes:
-        ``{"geometry": {"type": "line", ...}, "attributes": {...}}``."""
-        self._connection.call("plugin.add", {"call_id": self._id, "entities": list(entities)})
+        ``{"geometry": {"type": "line", ...}, "attributes": {...}}``. Returns a
+        list with a ``Ref`` for each, to tag, change or delete it later in this
+        command."""
+        refs = []
+        operations = []
+        for entity in entities:
+            self._refs += 1
+            ref = Ref("r%d" % self._refs)
+            refs.append(ref)
+            operations.append({"op": "add", "client_ref": ref.name, "entity": entity})
+        self._edit(operations)
+        return refs
+
+    def patch(self, target, geometry=None, **attributes):
+        """Change some fields of an object (an id or a ``Ref``): ``geometry``
+        is a dict of the fields to change with the object's ``type`` (as
+        ``entities.apply_batch`` takes it, for example ``{"type": "line",
+        "end": (5, 0)}``), and keyword arguments are attributes (``color``,
+        ``layer_id``...)."""
+        patch = {}
+        if geometry is not None:
+            patch["geometry"] = _points(geometry)
+        if attributes:
+            patch["attributes"] = attributes
+        self._edit([{"op": "patch", "target": _target(target), "patch": patch}])
+
+    def replace(self, target, entity):
+        """Put a new entity (a dict as ``add`` takes) in place of an object
+        (an id or a ``Ref``); its kind may change."""
+        self._edit([{"op": "replace", "target": _target(target), "entity": entity}])
+
+    def delete(self, target):
+        """Erase an object (an id or a ``Ref``) when the command finishes."""
+        self._edit([{"op": "delete", "target": _target(target)}])
 
     def add_line(self, start, end, **attributes):
-        self.add(_entity({"type": "line", "start": _wire(start), "end": _wire(end)}, attributes))
+        """Add a line; returns its ``Ref``."""
+        return self.add(_entity({"type": "line", "start": _wire(start), "end": _wire(end)}, attributes))[0]
 
     def add_circle(self, center, radius, **attributes):
-        self.add(_entity({"type": "circle", "center": _wire(center), "radius": radius}, attributes))
+        """Add a circle; returns its ``Ref``."""
+        geometry = {"type": "circle", "center": _wire(center), "radius": radius}
+        return self.add(_entity(geometry, attributes))[0]
 
     def add_polyline(self, points, closed=False, **attributes):
+        """Add a polyline; returns its ``Ref``."""
         geometry = {"type": "polyline", "points": [_wire(p) for p in points], "closed": closed}
-        self.add(_entity(geometry, attributes))
+        return self.add(_entity(geometry, attributes))[0]
 
     def add_rectangle(self, corner, opposite, **attributes):
+        """Add a rectangle; returns its ``Ref``."""
         geometry = {"type": "rectangle", "min": _wire(corner), "max": _wire(opposite)}
-        self.add(_entity(geometry, attributes))
+        return self.add(_entity(geometry, attributes))[0]
+
+
+class Ref:
+    """An object a command added: it has no id until the command finishes, so
+    the command names it with this to tag, change or delete it."""
+
+    __slots__ = ("name",)
+
+    def __init__(self, name):
+        self.name = name
+
+    def __repr__(self):
+        return "Ref(%r)" % self.name
+
+    def __eq__(self, other):
+        return isinstance(other, Ref) and other.name == self.name
+
+    def __hash__(self):
+        return hash(("Ref", self.name))
+
+
+def _target(target):
+    """An object by id, or by the ``Ref`` an add of this command returned."""
+    if isinstance(target, Ref):
+        return {"client_ref": target.name}
+    return {"entity_id": str(target)}
+
+
+def _is_pair(value):
+    return (
+        isinstance(value, (tuple, list))
+        and len(value) == 2
+        and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)
+    )
+
+
+def _points(geometry):
+    """A geometry dict with each (x, y) pair, alone or in a list, written as
+    the wire's point."""
+
+    def convert(value):
+        if _is_pair(value):
+            return _wire(value)
+        if isinstance(value, list) and value and all(_is_pair(v) for v in value):
+            return [_wire(v) for v in value]
+        return value
+
+    return {key: convert(value) for key, value in geometry.items()}
 
 
 def _entity(geometry, attributes):
