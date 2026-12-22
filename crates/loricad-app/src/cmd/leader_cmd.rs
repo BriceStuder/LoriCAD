@@ -97,22 +97,19 @@ pub fn draw_leader(ed: &mut Editor) -> Result<(), Cancelled> {
             Answer::Enter => return Err(Cancelled),
         }
     }
-    let text = MText::new(
-        Point::default(),
-        style.text_height * style.scale,
-        "",
-        style.text_style,
-    );
+    // The text is typed where it will stand, at the end of the leader.
+    let (with_text, at, attachment) = build(&style, points.clone(), true);
+    let mut text = MText::new(at, style.text_height * style.scale, "", style.text_style);
+    text.attachment = attachment;
     let typed = match ed.edit_new_mtext(text, paper.unit)? {
         Some(t) if !t.contents.trim().is_empty() => Some(t),
         _ => None,
     };
-    let (mut leader, at, attachment) = build(&style, points, typed.is_some());
-    let Some(mut text) = typed else {
+    let Some(text) = typed else {
+        let (leader, ..) = build(&style, points, false);
         return add_sized(ed, Entity::Leader(Box::new(leader)), "Leader", paper.unit);
     };
-    text.insertion = at;
-    text.attachment = attachment;
+    let mut leader = with_text;
     let bounds = Entity::MText(Box::new(text.clone())).bounds();
     leader.annotation_size = (bounds.max.y - bounds.min.y, bounds.max.x - bounds.min.x);
     ed.transaction("Leader", move |tx| {
@@ -206,6 +203,26 @@ mod tests {
         assert_eq!(state.session().document().len(), 0, "both go at once");
         state.redo();
         assert_eq!(state.session().document().len(), 2);
+    }
+
+    #[test]
+    fn the_text_is_typed_where_it_will_stand() {
+        for (points, attachment) in [
+            (["100,100", "110,110", ""], MTextAttachment::MiddleLeft),
+            (["100,100", "90,102", ""], MTextAttachment::MiddleRight),
+        ] {
+            let mut state = AppState::new();
+            start(&mut state);
+            submit(&mut state, &points);
+            let ask = state.waiting().unwrap();
+            let shown = ask.mtext.as_deref().unwrap().clone();
+            assert_eq!(shown.attachment, attachment);
+            finish_text(&mut state, "Note", Outcome::Accept);
+            let (id, _) = leaders(&state).remove(0);
+            let made = state.session().document().leader_annotation(id).unwrap();
+            assert_eq!(made.insertion, shown.insertion);
+            assert!(shown.insertion.x > 80.0, "not at the origin");
+        }
     }
 
     #[test]
