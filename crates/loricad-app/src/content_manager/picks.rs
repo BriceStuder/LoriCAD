@@ -261,13 +261,8 @@ pub fn batch_buttons<T: Pickable>(
     asked
 }
 
-/// The details pane while several `items` are chosen.
-pub fn batch_details<T: Pickable>(
-    ui: &mut egui::Ui,
-    theme: &Theme,
-    items: &[T],
-    favourite: impl Fn(&T) -> bool,
-) -> Option<Batch<T>> {
+/// What the details pane says first while several `items` are chosen.
+pub fn batch_heading<T: Pickable>(ui: &mut egui::Ui, theme: &Theme, items: &[T]) {
     ui.label(
         egui::RichText::new(t!("%{count} items selected", count = items.len()))
             .size(theme.font_size_heading)
@@ -276,6 +271,16 @@ pub fn batch_details<T: Pickable>(
     if library_ids(items).len() == items.len() {
         ui.weak(t!("Drag them onto a folder to move them there."));
     }
+}
+
+/// The details pane while several `items` are chosen.
+pub fn batch_details<T: Pickable>(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    items: &[T],
+    favourite: impl Fn(&T) -> bool,
+) -> Option<Batch<T>> {
+    batch_heading(ui, theme, items);
     ui.horizontal(|ui| batch_buttons(ui, items, favourite))
         .inner
 }

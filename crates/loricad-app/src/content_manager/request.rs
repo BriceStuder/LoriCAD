@@ -18,9 +18,9 @@ pub enum Request {
     /// Rename a block of the open drawing (one undo step); the answer comes
     /// back through [`super::Window::drawing_block_renamed`].
     RenameDrawingBlock(BlockId, String),
-    /// Put a block of the open drawing in another unit (one undo step); the
-    /// answer comes back through [`super::Window::drawing_block_changed`].
-    SetDrawingBlockUnit(BlockId, loricad_core::InsertUnits),
+    /// Put blocks of the open drawing in another unit (one undo step); the
+    /// answer comes back through [`super::Window::drawing_units_changed`].
+    SetDrawingBlockUnits(Vec<BlockId>, loricad_core::InsertUnits),
     /// Ask where to write this block and write it, as WBLOCK does.
     Export(crate::block_export::Exported),
     /// Start HATCH with the pattern of this name.

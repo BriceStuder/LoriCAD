@@ -628,9 +628,38 @@ mod guard_tests {
         let (mut state, root, _layer) = attached();
         assert!(state.rename_block(root, "other").is_err());
         assert!(state
-            .set_block_unit(root, loricad_core::InsertUnits::from_code(4).unwrap())
+            .set_block_units(&[root], loricad_core::InsertUnits::from_code(4).unwrap())
             .is_err());
         assert_eq!(state.session().document().validate(), Ok(()));
+    }
+
+    #[test]
+    fn a_reference_among_blocks_given_a_unit_is_left_and_counted() {
+        let (mut state, root, _layer) = attached();
+        let mut site = (**state.session().document().block(root).unwrap()).clone();
+        site.id = loricad_core::BlockId(root.0 + 1);
+        site.name = "Site".to_owned();
+        site.entities.clear();
+        let change = state.session().document().redefined_blocks(site).unwrap();
+        let session = &mut state.docs[0].session;
+        let added = session.transaction("Block", |tx| {
+            tx.perform(loricad_commands::SetBlocks::new("Block", change.blocks));
+            Ok::<(), ()>(())
+        });
+        assert_eq!(added, Ok(()));
+        let doc = state.session().document();
+        let site = doc.block_named("Site").expect("made").id;
+        let theirs = doc.block(root).unwrap().unit;
+        let cm = loricad_core::InsertUnits::from_code(5).unwrap();
+        let done = state.set_block_units(&[root, site], cm).expect("one done");
+        assert_eq!(
+            (done.changed.as_slice(), done.xrefs),
+            (&["Site".to_owned()][..], 1)
+        );
+        let doc = state.session().document();
+        assert_eq!(doc.block(site).unwrap().unit, cm);
+        assert_eq!(doc.block(root).unwrap().unit, theirs);
+        assert_eq!(doc.validate(), Ok(()));
     }
 }
 

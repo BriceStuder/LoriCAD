@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use loricad_core::{BlockDef, BlockId, Entity, Insert, Point};
 
+use super::UnitChange;
 use crate::library_cmd_tests::drawing_with_box;
 use crate::state::AppState;
 
@@ -116,13 +117,13 @@ fn a_block_put_in_another_unit_is_one_undo_step_and_survives_dxf() {
             .collect()
     };
     let before = scales(&state);
-    let said = state.set_block_unit(id, mm).expect("changed");
-    assert_eq!(
-        said.as_deref(),
-        Some("\"Box\" is now in millimeters; the blocks already placed keep their size.")
-    );
+    let done = state.set_block_units(&[id], mm).expect("changed");
+    assert_eq!(done.changed, ["Box"]);
     assert_eq!(scales(&state), before, "placed blocks keep their size");
-    assert_eq!(state.set_block_unit(id, mm), Ok(None), "unchanged");
+    let revision = state.session().revision();
+    let again = state.set_block_units(&[id], mm);
+    assert_eq!(again, Ok(UnitChange::default()), "unchanged");
+    assert_eq!(state.session().revision(), revision);
 
     let path = dir.path().join("unit.dxf");
     loricad_files::save(&path, state.session().document()).expect("saves");
@@ -132,4 +133,41 @@ fn a_block_put_in_another_unit_is_one_undo_step_and_survives_dxf() {
     assert_eq!(state.undo().as_deref(), Some("Block unit"));
     let unit = state.session().document().block(id).map(|b| b.unit);
     assert_ne!(unit, Some(mm));
+}
+
+#[test]
+fn several_blocks_one_inside_another_change_unit_in_one_undo_step() {
+    use crate::library_cmd_tests::submit_all;
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (mut state, inner) = two_boxes(dir.path());
+    state.select_all();
+    state.start_command("BLOCK", crate::block_cmd::define_block);
+    state.settle_command();
+    submit_all(&mut state, &["Crate", "0,0"]);
+    let mm = loricad_core::InsertUnits::from_code(4).expect("millimetres");
+    let doc = state.session().document();
+    let outer = doc.block_named("Crate").expect("made").id;
+    let before = (
+        doc.block(inner).unwrap().unit,
+        doc.block(outer).unwrap().unit,
+    );
+
+    let done = state.set_block_units(&[inner, outer], mm).expect("changed");
+    assert_eq!(done.changed, ["Box", "Crate"]);
+    let doc = state.session().document();
+    let crate_now = doc.block(outer).expect("kept");
+    assert_eq!((doc.block(inner).unwrap().unit, crate_now.unit), (mm, mm));
+    let held = crate_now.entities.iter().find_map(|e| match &e.entity {
+        Entity::Insert(i) => Some(i.block.unit),
+        _ => None,
+    });
+    assert_eq!(held, Some(mm), "the crate holds the new box");
+
+    assert_eq!(state.undo().as_deref(), Some("Block unit"));
+    let doc = state.session().document();
+    let after = (
+        doc.block(inner).unwrap().unit,
+        doc.block(outer).unwrap().unit,
+    );
+    assert_eq!(after, before);
 }

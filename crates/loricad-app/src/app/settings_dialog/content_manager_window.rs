@@ -148,12 +148,12 @@ impl LoriCADApp {
                     let window = &mut self.state.command_dialogs.content;
                     window.drawing_block_renamed(result, &name, (before, after));
                 }
-                Request::SetDrawingBlockUnit(id, unit) => {
+                Request::SetDrawingBlockUnits(ids, unit) => {
                     let before = self.state.session().revision();
-                    let result = self.state.set_block_unit(id, unit);
+                    let result = self.state.set_block_units(&ids, unit);
                     let after = self.state.session().revision();
                     let window = &mut self.state.command_dialogs.content;
-                    window.drawing_block_changed(result, (before, after));
+                    window.drawing_units_changed(result, unit, (before, after));
                 }
             }
         }
