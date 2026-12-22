@@ -107,19 +107,22 @@ pub fn matched(
     if matching.has(POLYLINE) && has_outline(&source.entity) && has_outline(&target.entity) {
         attrs.continuous_generation = source.attrs.continuous_generation;
     }
-    let entity = special(document, &source.entity, &target.entity, matching);
+    let entity = special(document, source, target, matching);
     (attrs != target.attrs || entity.is_some()).then_some((attrs, entity))
 }
 
 /// The target changed by the source's special properties, if they apply and
-/// change it.
+/// change it. A text a scale zone sized takes the height of another as it is on
+/// paper.
 fn special(
     document: &Document,
-    source: &Entity,
-    target: &Entity,
+    source: &Object,
+    target: &Object,
     matching: &Matching,
 ) -> Option<Entity> {
-    let next = match (source, target) {
+    let zone = target.attrs.annotation_scale;
+    let (from, target) = (source.attrs.annotation_scale, &target.entity);
+    let next = match (&source.entity, target) {
         (Entity::Dimension(s), Entity::Dimension(t)) if matching.has(DIM) => {
             let mut d = (**t).clone();
             d.style = s.style.clone();
@@ -128,7 +131,10 @@ fn special(
         (Entity::MText(s), Entity::MText(t)) if matching.has(TEXT) => {
             Entity::MText(Box::new(MText {
                 style: s.style,
-                nominal_height: s.nominal_height,
+                nominal_height: match (from, zone) {
+                    (Some(from), Some(zone)) => s.nominal_height / from * zone,
+                    _ => s.nominal_height,
+                },
                 ..(**t).clone()
             }))
         }

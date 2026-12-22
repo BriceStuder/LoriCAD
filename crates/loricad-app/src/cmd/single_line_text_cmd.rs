@@ -10,7 +10,8 @@ use loricad_core::{Entity, Point, SingleLineText, TextAlignmentMode, TextStyleId
 use loricad_ui::key;
 
 use crate::defaults::EditorDefaults;
-use crate::draw::{add, MIN_SIZE};
+use crate::draw::{add_sized, MIN_SIZE};
+use crate::zone_size::Paper;
 use loricad_commands::Wording;
 
 const JUSTIFY: [(&str, &str, TextHorizontal, TextVertical); 13] = [
@@ -94,6 +95,8 @@ struct Start {
     style: TextStyleId,
     mode: PlacementMode,
     second: Option<Point>,
+    /// The scale zone the start point is in, which its height is taken in.
+    paper: Paper,
 }
 
 /// The start point (with the Justify and Style options) and, for Align and
@@ -114,6 +117,7 @@ fn ask_start(ed: &Editor) -> Result<Start, Cancelled> {
             Answer::Enter => return Err(Cancelled),
         }
     };
+    let paper = Paper::at(ed, at)?;
     let second = if matches!(mode, PlacementMode::Aligned(_)) {
         Some(loop {
             let point =
@@ -131,29 +135,43 @@ fn ask_start(ed: &Editor) -> Result<Start, Cancelled> {
         style,
         mode,
         second,
+        paper,
     })
 }
 
+/// The height last typed, on paper in a scale zone.
+fn remembered(ed: &Editor, paper: &Paper) -> f64 {
+    let memory = ed.defaults().text.get();
+    memory.height_typed(paper.unit.is_some())
+}
+
 /// The text height, unless the style fixes it or Align works it out. The
-/// answer is a plain number (`base` draws a rubber band to the pointer).
+/// answer is a plain number (`base` draws a rubber band to the pointer). In a
+/// scale zone it is the height on paper, so it is typed, never picked.
 fn ask_height(ed: &Editor, start: &Start, rubber_band: bool) -> Result<f64, Cancelled> {
     let style = start.style;
     let fixed = ed.read(move |doc| doc.text_style(style).and_then(|s| s.fixed_height))?;
     let needs_height = !matches!(start.mode, PlacementMode::Aligned(TextAlignmentMode::Align));
+    let (factor, on_paper) = (start.paper.factor(), start.paper.unit.is_some());
     match (needs_height, fixed) {
         (false, _) => Ok(1.0),
-        (true, Some(height)) => Ok(height),
+        (true, Some(height)) => Ok(height * factor),
         (true, None) => loop {
-            let remembered = ed.defaults().text.get().height;
-            let options = NumberOptions::new(key!("Specify height")).default(remembered);
-            let height = if rubber_band {
+            let options = if on_paper {
+                NumberOptions::new(key!("Specify height on paper"))
+            } else {
+                NumberOptions::new(key!("Specify height"))
+            };
+            let options = options.default(remembered(ed, &start.paper));
+            let height = if rubber_band && !on_paper {
                 ed.get_distance(options.base(start.at))?
             } else {
                 ed.get_number(options)?
             };
             if height > MIN_SIZE {
-                ed.defaults().text.change(|m| m.height = height);
-                return Ok(height);
+                let text = &ed.defaults().text;
+                text.change(|m| m.remember_height(height, on_paper));
+                return Ok(height * factor);
             }
             ed.say(key!("Requires a positive value."));
         },
@@ -217,7 +235,8 @@ fn add_text(
                 })?;
         }
     }
-    add(ed, Entity::Text(Box::new(text)), "Single-line Text")
+    let entity = Entity::Text(Box::new(text));
+    add_sized(ed, entity, "Single-line Text", start.paper.unit)
 }
 
 /// TEXT: the start point (or Justify/Style), then the rotation as a second
@@ -240,7 +259,7 @@ pub fn draw_text(ed: &mut Editor) -> Result<(), Cancelled> {
     // Align works its height out afterwards; the draft shows at the usual one.
     let aligns = matches!(start.mode, PlacementMode::Aligned(TextAlignmentMode::Align));
     let shown = if aligns {
-        ed.defaults().text.get().height
+        remembered(ed, &start.paper) * start.paper.factor()
     } else {
         height
     };

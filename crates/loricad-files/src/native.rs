@@ -297,6 +297,9 @@ struct DrawingDto {
     /// The image definitions and the raster display settings.
     #[serde(flatten)]
     rasters: raster::TableDto,
+    /// Annotations take their size from scale zones; absent when never chosen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    zone_sizing: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -416,6 +419,7 @@ impl DrawingDto {
             new_style: new_style::NewStyleDto::of(document),
             point_style: point_style::PointStyleDto::of(document),
             modify_settings: modify_settings::ModifySettingsDto::of(document),
+            zone_sizing: document.zone_sizing(),
             ccs: ccs::TableDto::of(document),
             arrays: array::TableDto::of(document),
             groups: document
@@ -644,6 +648,7 @@ mod tests {
                 lineweight: Attr::Set(Lineweight(100)),
                 linetype_scale: 2.5,
                 continuous_generation: true,
+                annotation_scale: Some(50.0),
             },
         );
         document

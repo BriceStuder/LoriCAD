@@ -122,6 +122,7 @@ const EDITOR_ONLY: &[&str] = &[
     "xclip_cmd.rs",
     "xline_cmd.rs",
     "xref_apply.rs",
+    "zone_size.rs",
 ];
 
 const MIXED: &[&str] = &[

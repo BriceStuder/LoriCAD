@@ -25,6 +25,7 @@ pub(super) fn write_objects(
     let (root, groups, layout_dict, plot_settings, plot_styles) =
         (h.next(), h.next(), h.next(), h.next(), h.next());
     let marker = marker.map(|text| (h.next(), text));
+    let sizing = document.zone_sizing().map(|on| (h.next(), on));
     out.section("OBJECTS");
     let dictionary = |out: &mut Out, handle: u32, owner: u32, entries: &[(String, u32)]| {
         out.pair(0, "DICTIONARY");
@@ -52,6 +53,9 @@ pub(super) fn write_objects(
     if let Some((handle, _)) = marker {
         entries.push((crate::dxf::block_file::MARKER_KEY.to_owned(), handle));
     }
+    if let Some((handle, _)) = sizing {
+        entries.push((crate::dxf::zone_scale::SIZING_KEY.to_owned(), handle));
+    }
     entries.extend([
         ("ACAD_PLOTSETTINGS".to_owned(), plot_settings),
         ("ACAD_PLOTSTYLENAME".to_owned(), plot_styles),
@@ -61,6 +65,9 @@ pub(super) fn write_objects(
     ids.groups.write(out, document, groups, root);
     if let Some((handle, text)) = marker {
         crate::dxf::block_file::write_marker(out, handle, root, text);
+    }
+    if let Some((handle, on)) = sizing {
+        crate::dxf::zone_scale::write_sizing(out, handle, root, on);
     }
     let mut entries = vec![("Model".to_owned(), ids.model_layout)];
     entries.extend(

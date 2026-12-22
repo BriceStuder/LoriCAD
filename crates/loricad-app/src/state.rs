@@ -327,6 +327,7 @@ impl AppState {
         let mut plot = document.model_plot().clone();
         plot.margins_mm = [self.settings.plot_margins_mm; 4];
         document.set_model_plot(plot);
+        document.set_zone_sizing(Some(true));
         self.push_document(title, Session::with_document(document));
     }
 

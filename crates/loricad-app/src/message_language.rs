@@ -212,6 +212,7 @@ mod tests {
         "library_add_cmd",
         "library_insert_cmd",
         "wblock_cmd",
+        "zone_size",
         "linetype_line",
     ];
 
