@@ -9,10 +9,13 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::sync::Arc;
 use std::time::Duration;
 
+use loricad_api::ids::WireId;
+use loricad_api::plugin_data_ops::kinds_of;
 use loricad_api::plugin_ops::{FormArgs, PromptArgs, PromptKind};
 use loricad_api::{ApiError, ErrorCode};
-use loricad_commands::{Cancelled, Editor, Options};
+use loricad_commands::{Answer, Cancelled, Editor, Options, Picked};
 use loricad_core::Point;
+use loricad_ui::key;
 use serde_json::{json, Value};
 
 use super::call_edits::{commit, Pending};
@@ -97,8 +100,21 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
             let _ = reply.send(pending.ext_get(ed, &command.port.id, target));
             Flow::Go
         }
-        What::ExtSet(target, value) => {
-            let _ = reply.send(pending.ext_set(ed, target, value).map(|()| json!({})));
+        What::ExtSet(target, value, object_type) => {
+            let result = pending.ext_set(ed, target, value, object_type);
+            let _ = reply.send(result.map(|()| json!({})));
+            Flow::Go
+        }
+        What::Find(object_type, offset) => {
+            let _ = reply.send(pending.find(ed, &command.port.id, object_type, offset));
+            Flow::Go
+        }
+        What::DrawingGet => {
+            let _ = reply.send(pending.drawing_get(ed, &command.port.id));
+            Flow::Go
+        }
+        What::DrawingSet(value) => {
+            let _ = reply.send(pending.drawing_set(value).map(|()| json!({})));
             Flow::Go
         }
         What::Form(args) => match form(ed, &command.port, args) {
@@ -195,6 +211,37 @@ fn prompt(ed: &Editor, args: &PromptArgs) -> Result<Value, Cancelled> {
             }
             options.default = text.map(str::to_owned);
             Ok(json!({ "keyword": ed.get_keyword(options)? }))
+        }
+        PromptKind::Object => object(ed, args),
+    }
+}
+
+/// Ask for an object of one of the prompt's kinds (any, when it names none),
+/// asking again after a pick of another kind. Enter answers `entity_id: null`.
+fn object(ed: &Editor, args: &PromptArgs) -> Result<Value, Cancelled> {
+    // The kinds were checked when the request arrived.
+    let kinds = kinds_of(&args.kinds).unwrap_or_default();
+    loop {
+        let mut options = Options::<Picked>::new(&args.message);
+        for word in &args.keywords {
+            options = options.keyword(word.clone(), word.clone());
+        }
+        let picked = match ed.ask_object(options)? {
+            Answer::Value(picked) => picked,
+            Answer::Keyword(word) => return Ok(json!({ "keyword": word })),
+            Answer::Enter => return Ok(json!({ "entity_id": null })),
+        };
+        let id = picked.id;
+        let kind = ed.read(move |doc| doc.object(id).map(|o| o.entity.kind()))?;
+        match kind {
+            Some(kind) if kinds.is_empty() || kinds.contains(&kind) => {
+                return Ok(json!({
+                    "entity_id": WireId(id.0),
+                    "point": { "x": picked.at.x, "y": picked.at.y },
+                    "kind": kind.wire_name(),
+                }));
+            }
+            _ => ed.say(key!("That kind of object cannot be selected here.")),
         }
     }
 }

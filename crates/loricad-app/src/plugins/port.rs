@@ -44,8 +44,15 @@ pub enum What {
     Edit(Vec<Operation>),
     /// What this plugin keeps on an object, or on one this command added.
     ExtGet(Target),
-    /// Keep (or, with `None`, forget) it, when the command finishes.
-    ExtSet(Target, Option<Value>),
+    /// Keep (or, with `None`, forget) it, with its type (`None` keeps the
+    /// type it has), when the command finishes.
+    ExtSet(Target, Option<Value>, Option<String>),
+    /// A page of the objects carrying the plugin's data: of a type, from an
+    /// offset.
+    Find(Option<String>, usize),
+    /// What the plugin keeps on the drawing, and keeping it.
+    DrawingGet,
+    DrawingSet(Option<Value>),
     Say(String),
     /// Show a form and wait for the user to answer it.
     Form(loricad_api::plugin_ops::FormArgs),

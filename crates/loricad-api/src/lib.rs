@@ -30,6 +30,7 @@ pub mod limits;
 pub mod measure;
 pub mod ops;
 pub mod paths;
+pub mod plugin_data_ops;
 pub mod plugin_ops;
 pub mod session_ops;
 pub mod version;

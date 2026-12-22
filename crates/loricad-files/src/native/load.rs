@@ -207,13 +207,7 @@ impl DrawingDto {
         }
         document.reserve_layout_id(self.next_layout_id);
         document.set_groups(self.groups.into_iter().map(Into::into).collect());
-        for entry in self.ext {
-            if entry.owner.chars().count() <= loricad_core::EXT_OWNER_MAX
-                && entry.data.len() <= loricad_core::EXT_VALUE_MAX
-            {
-                document.set_ext(EntityId(entry.entity), &entry.owner, Some(entry.data));
-            }
-        }
+        super::ext::load(&mut document, self.ext, self.drawing_ext);
         super::table_styles::load(&mut document, self.table_styles, &self.current_table_style);
         document.set_layer_states(self.layer_states.into_iter().map(Into::into).collect());
         document.finish_bulk_load();

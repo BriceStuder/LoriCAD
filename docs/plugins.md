@@ -58,7 +58,8 @@ loricad.run()                        # always the last line
 - Everything added with `cmd.add_*` goes into the drawing as one undo step when the function returns.
   An exception, or Esc at a prompt, leaves the drawing as it was.
 - Ask with `get_point`, `get_distance`, `get_angle` (radians), `get_number`, `get_string`,
-  `get_keyword`, or several answers at once with `cmd.form`.
+  `get_keyword`, `get_object` (a click on an object, optionally of some `kinds` such as
+  `["line", "polyline"]`), or several answers at once with `cmd.form`.
 - Draw with `add_line`, `add_circle`, `add_polyline`, `add_rectangle`, or `add` for a ready-made entity.
   Extra keyword arguments (`color`, `layer_id`, `linetype`, `lineweight`) are the object's attributes.
 - Each `add_*` returns a `Ref`: a name for the new object until the command ends (it has no id
@@ -68,8 +69,14 @@ loricad.run()                        # always the last line
 
   ```python
   line = cmd.add_polyline([start, end])
-  cmd.set_data(line, {"service": "cooling water"})
+  cmd.set_data(line, {"service": "cooling water"}, type="line")
   ```
+
+  `type` is your name for what the object is (letters, digits, `_` or `-`); left out, the object
+  keeps the type it has. `cmd.find(type="line")` lists every object carrying your data (of that
+  type), with this command's own changes, and `cmd.drawing_data()` and `set_drawing_data(value)`
+  keep one entry of your own on the drawing itself, such as a numbering counter. The `pid` plugin
+  (`plugins/pid/`) uses all of these.
 - `loricad.data_dir()` is a folder you may write to, kept across updates. `loricad.plugin_dir()` is
   your own read-only package.
 

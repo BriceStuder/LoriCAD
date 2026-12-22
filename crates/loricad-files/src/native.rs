@@ -52,6 +52,7 @@ mod ccs;
 mod dimension;
 mod dimension_style;
 mod entity;
+mod ext;
 mod groups;
 mod hatch;
 mod hatch_fill;
@@ -282,9 +283,11 @@ struct DrawingDto {
     arrays: array::TableDto,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     groups: Vec<groups::GroupDto>,
-    /// What plugins keep on objects.
+    /// What plugins keep on objects, and on the drawing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    ext: Vec<groups::ExtDto>,
+    ext: Vec<ext::ExtDto>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    drawing_ext: Vec<ext::DrawingExtDto>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     table_styles: Vec<table_styles::TableStyleDto>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -423,15 +426,8 @@ impl DrawingDto {
                 .iter()
                 .map(groups::GroupDto::from)
                 .collect(),
-            ext: document
-                .ext_entries()
-                .into_iter()
-                .map(|(id, owner, data)| groups::ExtDto {
-                    entity: id.0,
-                    owner: owner.to_owned(),
-                    data: data.to_owned(),
-                })
-                .collect(),
+            ext: ext::of_objects(document),
+            drawing_ext: ext::of_drawing(document),
             table_styles,
             current_table_style,
             layer_states: document.layer_states().iter().map(Into::into).collect(),

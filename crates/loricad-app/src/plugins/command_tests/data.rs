@@ -1,0 +1,124 @@
+//! A plugin's own data beyond one object: the type kept beside it, `find`,
+//! drawing-level data and the object prompt's refusals.
+
+use super::*;
+
+/// Run `name` to its end, answering any point prompt with the origin.
+fn run(rig: &mut Rig, name: &str) {
+    rig.type_command(name);
+    rig.answer_points(&[Point::new(0.0, 0.0)]);
+}
+
+fn said(rig: &Rig) -> Vec<String> {
+    rig.state.cmdline.shown_log().collect()
+}
+
+fn heard(rig: &Rig, text: &str) -> bool {
+    said(rig).iter().any(|l| l.contains(text))
+}
+
+#[test]
+fn find_sees_this_commands_changes_and_pages_through_a_large_drawing() {
+    let script = r#"
+import loricad
+
+@loricad.command("MANY", "Many")
+def many(cmd):
+    refs = cmd.add(*[{"geometry": {"type": "circle", "center": {"x": i, "y": 0}, "radius": 0.25}} for i in range(1005)])
+    for i, ref in enumerate(refs):
+        cmd.set_data(ref, {"n": i}, type="dot" if i % 2 else "odd")
+    cmd.delete(refs[3])
+    found = cmd.find(type="dot")
+    cmd.say("held %d %s" % (len(found), type(found[0].target).__name__))
+
+@loricad.command("COUNT", "Count")
+def count(cmd):
+    dots = cmd.find(type="dot")
+    every = cmd.find()
+    first = dots[0].target
+    cmd.set_data(first, {"n": -1})
+    cmd.delete(dots[1].target)
+    after = cmd.find(type="dot")
+    cmd.say("dots %d all %d after %d kept %s %s" % (
+        len(dots), len(every), len(after), cmd.get_type(first), cmd.get_data(first)["n"]))
+
+loricad.run()
+"#;
+    let Some(mut rig) = rig("find", "[permissions]\nwrite = true\n", script) else {
+        return;
+    };
+    run(&mut rig, "MANY");
+    // 502 odd numbers below 1005, less the one deleted (3); seen as Refs.
+    assert!(heard(&rig, "held 501 Ref"), "{:?}", said(&rig));
+    run(&mut rig, "COUNT");
+    // Over one page (1,000), by id now; a set without a type keeps it.
+    assert!(
+        heard(&rig, "dots 501 all 1004 after 500 kept dot -1"),
+        "{:?}",
+        said(&rig)
+    );
+}
+
+#[test]
+fn drawing_data_is_seen_in_the_command_kept_with_it_and_undone_with_it() {
+    let script = r#"
+import loricad
+
+@loricad.command("BUMP", "Bump")
+def bump(cmd):
+    before = cmd.drawing_data()
+    cmd.set_drawing_data({"n": (before or {}).get("n", 0) + 1})
+    cmd.say("was %s now %s" % (before, cmd.drawing_data()))
+
+loricad.run()
+"#;
+    let Some(mut rig) = rig("drawing", "[permissions]\nwrite = true\n", script) else {
+        return;
+    };
+    run(&mut rig, "BUMP");
+    run(&mut rig, "BUMP");
+    assert!(heard(&rig, "was None now {'n': 1}"), "{:?}", said(&rig));
+    assert!(heard(&rig, "was {'n': 1} now {'n': 2}"), "{:?}", said(&rig));
+    let doc = rig.state.session().document();
+    assert_eq!(doc.drawing_ext("plug"), Some(r#"{"n":2}"#));
+    rig.state.undo();
+    let doc = rig.state.session().document();
+    assert_eq!(doc.drawing_ext("plug"), Some(r#"{"n":1}"#));
+}
+
+#[test]
+fn a_bad_type_a_bad_kind_and_drawing_data_without_permission_are_refused() {
+    let script = r#"
+import loricad
+
+@loricad.command("BAD", "Bad")
+def bad(cmd):
+    for name, attempt in [
+        ("type", lambda: cmd.set_data(cmd.add_line((0, 0), (1, 0)), 1, type="pid:line")),
+        ("kind", lambda: cmd.get_object("Pick", kinds=["pipe"])),
+        ("find", lambda: cmd.find(type="a b")),
+        ("drawing", lambda: cmd.set_drawing_data(1)),
+    ]:
+        try:
+            attempt()
+            cmd.say("%s allowed" % name)
+        except loricad.LoriCADError as e:
+            cmd.say("%s refused: %s" % (name, e.code))
+
+loricad.run()
+"#;
+    // Without write permission the add and the drawing data are refused.
+    let Some(mut rig) = rig("refused", "", script) else {
+        return;
+    };
+    run(&mut rig, "BAD");
+    for line in [
+        "type refused: scope_denied",
+        "kind refused: invalid_arguments",
+        "find refused: invalid_arguments",
+        "drawing refused: scope_denied",
+    ] {
+        assert!(heard(&rig, line), "{line}: {:?}", said(&rig));
+    }
+    assert!(!rig.state.session().document().has_ext());
+}

@@ -24,8 +24,11 @@ __all__ = [
     "Command",
     "Connection",
     "Event",
+    "Found",
     "LoriCADError",
+    "Picked",
     "Point",
+    "Ref",
     "call",
     "command",
     "connect",
@@ -91,6 +94,9 @@ SCOPES = {
     "plugin.subscribe": _READ,
     "plugin.ext_get": _READ,
     "plugin.ext_set": _READ,
+    "plugin.find": _READ,
+    "plugin.drawing_get": _READ,
+    "plugin.drawing_set": _READ,
     "plugin.panel_set": _READ,
     "plugin.panel_remove": _READ,
     "plugin.panel_show": _READ,
@@ -315,6 +321,25 @@ class Command:
         """Ask the user to pick one of ``keywords``; returns the chosen one."""
         return self._ask("keyword", message, keywords=list(keywords), default=default)["keyword"]
 
+    def get_object(self, message, kinds=None, keywords=None):
+        """Ask the user to click an object. ``kinds`` limits it to some kinds
+        (``"line"``, ``"polyline"``, ``"block_reference"``...; any by
+        default): a click on another kind says so and asks again. Returns a
+        ``Picked`` (``entity_id``, ``point`` clicked, ``kind``), the keyword
+        when one of ``keywords`` is answered, or ``None`` for Enter."""
+        answer = self._ask(
+            "object",
+            message,
+            kinds=list(kinds) if kinds else None,
+            keywords=list(keywords) if keywords else None,
+        )
+        if "keyword" in answer:
+            return answer["keyword"]
+        if answer.get("entity_id") is None:
+            return None
+        point = Point(answer["point"]["x"], answer["point"]["y"])
+        return Picked(answer["entity_id"], point, answer["kind"])
+
     def form(self, title, items, buttons=None):
         """Show a form and wait for the user to answer it. ``items`` are the
         panel items (``checkbox``, ``text_input``, ``number``, ``slider``,
@@ -344,15 +369,54 @@ class Command:
         arguments.update(_target(target))
         return self._connection.call("plugin.ext_get", arguments)["value"]
 
-    def set_data(self, target, value):
+    def get_type(self, target):
+        """The type this plugin gave an object with ``set_data``, or ``None``."""
+        arguments = {"call_id": self._id}
+        arguments.update(_target(target))
+        return self._connection.call("plugin.ext_get", arguments)["type"]
+
+    def set_data(self, target, value, type=None):
         """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on an
         object: an id, or the ``Ref`` an ``add`` of this command returned, so
-        an object can be tagged in the command that draws it. It is saved with
-        the drawing, with the rest of this command's changes as one undo step.
-        Needs write permission."""
+        an object can be tagged in the command that draws it. ``type`` is the
+        plugin's name for what the object is (``"valve"``: letters, digits,
+        ``_`` or ``-``), which ``find`` looks for; left out, the object keeps
+        the type it has. It is saved with the drawing, with the rest of this
+        command's changes as one undo step. Needs write permission."""
         arguments = {"call_id": self._id, "value": value}
+        if type is not None:
+            arguments["type"] = type
         arguments.update(_target(target))
         self._connection.call("plugin.ext_set", arguments)
+
+    def find(self, type=None):
+        """Every object carrying this plugin's data (of ``type``, if given),
+        as the drawing will be when this command finishes: a list of
+        ``Found`` (``target``: an id, or the ``Ref`` of an object this command
+        added; ``type``; ``value``)."""
+        found = []
+        offset = 0
+        while offset is not None:
+            arguments = {"call_id": self._id, "offset": offset}
+            if type is not None:
+                arguments["type"] = type
+            page = self._connection.call("plugin.find", arguments)
+            for item in page["objects"]:
+                target = Ref(item["client_ref"]) if "client_ref" in item else item["entity_id"]
+                found.append(Found(target, item["type"], item["value"]))
+            offset = page["next"]
+        return found
+
+    def drawing_data(self):
+        """What this plugin keeps on the drawing itself (a counter, a table),
+        or ``None``. A change made earlier in this command is seen."""
+        return self._connection.call("plugin.drawing_get", {"call_id": self._id})["value"]
+
+    def set_drawing_data(self, value):
+        """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on the
+        drawing, saved with it and undone with this command's other changes.
+        Needs write permission."""
+        self._connection.call("plugin.drawing_set", {"call_id": self._id, "value": value})
 
     def _edit(self, operations):
         self._connection.call("plugin.edit", {"call_id": self._id, "operations": operations})
@@ -412,6 +476,35 @@ class Command:
         """Add a rectangle; returns its ``Ref``."""
         geometry = {"type": "rectangle", "min": _wire(corner), "max": _wire(opposite)}
         return self.add(_entity(geometry, attributes))[0]
+
+
+class Picked:
+    """An object the user clicked: its id, the point clicked and its kind."""
+
+    __slots__ = ("entity_id", "point", "kind")
+
+    def __init__(self, entity_id, point, kind):
+        self.entity_id = entity_id
+        self.point = point
+        self.kind = kind
+
+    def __repr__(self):
+        return "Picked(%r, %r, %r)" % (self.entity_id, self.point, self.kind)
+
+
+class Found:
+    """An object ``find`` returned: ``target`` (an id, or a ``Ref``), the
+    ``type`` the plugin gave it and the ``value`` it keeps on it."""
+
+    __slots__ = ("target", "type", "value")
+
+    def __init__(self, target, type, value):
+        self.target = target
+        self.type = type
+        self.value = value
+
+    def __repr__(self):
+        return "Found(%r, %r, %r)" % (self.target, self.type, self.value)
 
 
 class Ref:
