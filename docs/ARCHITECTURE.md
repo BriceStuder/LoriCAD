@@ -2290,6 +2290,7 @@ type = "valve"
 name = "Valve"
 carriers = ["block_reference"]
 double_click = "VALVEEDIT"
+allow_absent = []   # effects to allow, or block_absent to block, while it is not running
 
 [[object.field]]
 key = "size"        # a top-level key of the data, which is then a JSON object
@@ -2346,6 +2347,36 @@ not installed. An edit that should have been reviewed but was not marks the
 entry *unreviewed* (saved in both files), so a returning plugin finds what to
 repair with `find(unreviewed=True)`; edits made in other programs cannot be
 marked, so a plugin may rescan by type.
+
+*Edits while the plugin is absent.* The drawing holds only data; what an
+object may undergo is part of its definition, which is the plugin's. So while
+a plugin is not running, the app allows or blocks each *effect* on its objects
+(not each command: STRETCH transforms a block reference wholly inside the
+window but reshapes a polyline whose vertices it catches):
+
+| Effect | For example | Default |
+|---|---|---|
+| Transform | MOVE, ROTATE, SCALE, MIRROR, ALIGN, a moving grip | allowed |
+| Copy | COPY, ARRAY, paste, MIRROR keeping the originals | allowed |
+| Erase | ERASE, cut | allowed |
+| Properties | layer, colour, linetype, lineweight | allowed |
+| Reshape | TRIM, EXTEND, FILLET, CHAMFER, STRETCH on vertices, a vertex grip, BREAK, JOIN, PEDIT, LENGTHEN | blocked |
+| Content | attribute values, text contents | blocked |
+| Explode | EXPLODE | blocked |
+
+A plugin that is installed but off (or failed to start) changes these for its
+types in its manifest (`allow_absent = ["reshape"]`, `block_absent =
+["copy"]` on an `[[object]]`), since the app reads installed manifests whether
+or not they run. For a plugin that is not installed the defaults apply,
+uniformly; nothing about behaviour is copied into the drawing. The app tells
+the effects apart at the same end-of-transaction point as reviews, comparing
+each object before and after (a pure function in `loricad-core`: is the new
+shape the old one moved, rotated, scaled or mirrored?), with EXPLODE recording
+its pieces' source so that it is told from an erase. A step with a blocked
+effect on any plugin object is refused whole, with a message naming the plugin
+and the effect, so one check covers every command and MCP; skipping only the
+blocked objects would mean changing each command. While the plugin runs,
+these rules do not apply: every edit goes to its review.
 
 *Data versions.* Each `[[object]]` declares a `data_version` (a whole number,
 1 when left out), stored with every entry it writes, as ObjectARX files its
