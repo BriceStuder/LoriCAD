@@ -41,7 +41,7 @@ impl ZoneFollowing {
 
 /// Looser than `same_scale`: a scale read from a file another program wrote
 /// is still the same one.
-fn same_unit(a: f64, b: f64) -> bool {
+pub(super) fn same_unit(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-6 * a.abs().max(b.abs())
 }
 
@@ -143,7 +143,7 @@ impl Document {
 
     /// The arrowhead of the leader each text belongs to: the two were begun
     /// at one point, and go together.
-    fn leader_tips(&self) -> HashMap<EntityId, Point> {
+    pub(super) fn leader_tips(&self) -> HashMap<EntityId, Point> {
         let leaders = self.objects().iter().filter_map(|o| match &o.entity {
             Entity::Leader(l) => Some((l.annotation?, *l.vertices.first()?)),
             _ => None,
@@ -167,7 +167,11 @@ impl ZoneFollowing {
     }
 }
 
-fn resized(object: &Object, from: f64, to: f64) -> Option<(EntityId, Entity, Attributes)> {
+pub(super) fn resized(
+    object: &Object,
+    from: f64,
+    to: f64,
+) -> Option<(EntityId, Entity, Attributes)> {
     let entity = object.entity.at_paper_unit(from, to)?;
     let attrs = Attributes {
         annotation_scale: Some(to),
@@ -177,7 +181,7 @@ fn resized(object: &Object, from: f64, to: f64) -> Option<(EntityId, Entity, Att
 }
 
 /// The point an annotation was begun at, which said what zone it is in.
-fn begun_at(entity: &Entity) -> Option<Point> {
+pub(super) fn begun_at(entity: &Entity) -> Option<Point> {
     match entity {
         Entity::Text(t) => Some(t.position()),
         Entity::MText(t) => Some(t.insertion),

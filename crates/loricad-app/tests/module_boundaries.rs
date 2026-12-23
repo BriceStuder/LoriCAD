@@ -123,6 +123,7 @@ const EDITOR_ONLY: &[&str] = &[
     "xclip_cmd.rs",
     "xline_cmd.rs",
     "xref_apply.rs",
+    "zone_scale_cmd.rs",
     "zone_size.rs",
 ];
 

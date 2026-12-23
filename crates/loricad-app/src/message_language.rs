@@ -177,6 +177,7 @@ mod tests {
         "layout_cmd",
         "vpclip_cmd",
         "vpscale_cmd",
+        "zone_scale_cmd",
         "layouts",
         "leader_cmd",
         "linetype_vars",

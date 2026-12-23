@@ -72,23 +72,9 @@ fn rescaled(document: &Document, changes: &[(EntityId, Entity)]) -> Vec<(EntityI
 /// What became of the annotations: how many follow, and why others do not.
 fn report(following: &ZoneFollowing, scale: &str) -> Vec<Wording> {
     let mut said = Vec::new();
-    let mut say = |count: usize, one: &str, many: &str, values: &[(&str, &str)]| {
-        if count > 0 {
-            let mut line = Wording::count(count, one, many);
-            let values = values.iter();
-            line.values
-                .extend(values.map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
-            said.push(line);
-        }
-    };
-    say(
-        following.resized.len(),
-        key!("%{count} annotation resized for %{scale}."),
-        key!("%{count} annotations resized for %{scale}."),
-        &[("scale", scale)],
-    );
+    said.extend(resized(following.resized.len(), scale));
     for held in &following.held {
-        say(
+        said.extend(counted(
             held.count,
             key!("%{count} annotation unchanged: still shown at %{scale} in %{layout}."),
             key!("%{count} annotations unchanged: still shown at %{scale} in %{layout}."),
@@ -96,21 +82,50 @@ fn report(following: &ZoneFollowing, scale: &str) -> Vec<Wording> {
                 ("scale", &scale_label(held.scale)),
                 ("layout", &held.layout),
             ],
-        );
+        ));
     }
-    say(
-        following.locked,
+    said.extend(left(following.locked, following.fixed));
+    said
+}
+
+/// A line that counts annotations, or nothing for none.
+pub(crate) fn counted(
+    count: usize,
+    one: &str,
+    many: &str,
+    values: &[(&str, &str)],
+) -> Option<Wording> {
+    let mut line = Wording::count(count, one, many);
+    let values = values.iter();
+    line.values
+        .extend(values.map(|(k, v)| ((*k).to_owned(), (*v).to_owned())));
+    (count > 0).then_some(line)
+}
+
+pub(crate) fn resized(count: usize, scale: &str) -> Option<Wording> {
+    counted(
+        count,
+        key!("%{count} annotation resized for %{scale}."),
+        key!("%{count} annotations resized for %{scale}."),
+        &[("scale", scale)],
+    )
+}
+
+/// Those that could not be resized: on a locked layer, or of a fixed size.
+pub(crate) fn left(locked: usize, fixed: usize) -> impl Iterator<Item = Wording> {
+    let locked = counted(
+        locked,
         key!("%{count} annotation unchanged: its layer is locked."),
         key!("%{count} annotations unchanged: their layer is locked."),
         &[],
     );
-    say(
-        following.fixed,
+    let fixed = counted(
+        fixed,
         key!("%{count} annotation unchanged: its size cannot be changed."),
         key!("%{count} annotations unchanged: their size cannot be changed."),
         &[],
     );
-    said
+    locked.into_iter().chain(fixed)
 }
 
 impl AppState {

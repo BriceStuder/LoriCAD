@@ -46,14 +46,32 @@ impl Document {
     /// smallest that holds the point (the larger scale of two as large).
     /// None on a sheet, outside every zone, or with the sizing off.
     pub fn annotation_zone(&self, p: Point) -> Option<ScaleZone> {
-        if self.zone_sizing != Some(true) || self.active_layout().is_some() {
+        if self.zone_sizing != Some(true) {
             return None;
         }
-        if let Some((layout, id)) = self.active_viewport() {
-            let viewport = self.viewport(id).filter(|v| v.is_valid())?;
-            return Some(self.zone_of(layout, viewport));
+        self.zone_at(&self.zones_here(), p).cloned()
+    }
+
+    /// The zones an annotation of the space being worked in can be in: that
+    /// of the viewport worked through, or all of them; none on a sheet.
+    pub(super) fn zones_here(&self) -> Vec<ScaleZone> {
+        if self.active_layout().is_some() {
+            return Vec::new();
         }
-        let holding = self.scale_zones().into_iter().filter(|z| z.contains(p));
+        let Some((layout, id)) = self.active_viewport() else {
+            return self.scale_zones();
+        };
+        let viewport = self.viewport(id).filter(|v| v.is_valid());
+        let own = viewport.map(|v| self.zone_of(layout, v));
+        own.into_iter().collect()
+    }
+
+    /// The one of `zones` (`zones_here`) an annotation begun at `p` is in.
+    pub(super) fn zone_at<'a>(&self, zones: &'a [ScaleZone], p: Point) -> Option<&'a ScaleZone> {
+        if self.active_viewport().is_some() {
+            return zones.first();
+        }
+        let holding = zones.iter().filter(|z| z.contains(p));
         holding.min_by(|a, b| {
             if same_scale(a.area(), b.area()) {
                 b.scale.total_cmp(&a.scale)
