@@ -150,8 +150,7 @@ impl Snapshot {
                 snap.folder_items = read.folder_items;
                 snap.drawing = env
                     .document
-                    .blocks()
-                    .iter()
+                    .own_blocks()
                     .filter(|b| has_words(&b.name, &words))
                     .map(|b| DrawingBlock {
                         id: b.id,

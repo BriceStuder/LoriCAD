@@ -244,7 +244,7 @@ fn all() -> Vec<Command<AppState>> {
         editor_command!("block.purge_all", "-PURGE", "-PURGE", purge_prompt),
         // The Block Editor (`block_editor.rs`).
         cmd("block.edit", "Edit Block", |s| s.bedit())
-            .when(|s| !s.in_block_editor() && !s.session().document().blocks().is_empty())
+            .when(|s| !s.in_block_editor() && s.session().document().own_blocks().next().is_some())
             .checked(|s| s.is_running("BEDIT"))
             .transparent(),
         cmd("block.save", "Save Block", |s| {

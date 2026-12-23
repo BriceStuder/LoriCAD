@@ -23,8 +23,7 @@ pub(crate) fn choose_source(
     if !selected.is_empty() {
         return from_objects(ed, selected);
     }
-    let names: Vec<String> =
-        ed.read(|doc| doc.blocks().iter().map(|b| b.name.clone()).collect())?;
+    let names: Vec<String> = ed.read(|doc| doc.own_blocks().map(|b| b.name.clone()).collect())?;
     loop {
         let mut options = Options::new(prompt).keyword("Objects", "O");
         for name in names.iter().take(20) {
@@ -46,7 +45,7 @@ pub(crate) fn choose_source(
         }
         let lookup = name.clone();
         let found = ed.read(move |doc| {
-            let block = doc.block_named(&lookup)?;
+            let block = doc.own_block_named(&lookup)?;
             Some((doc.extract(&[]), block.id, block.holds_xref()))
         })?;
         match found {

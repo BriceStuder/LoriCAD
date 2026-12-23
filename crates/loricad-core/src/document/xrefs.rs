@@ -90,6 +90,19 @@ impl Document {
         self.xref(block).is_some()
     }
 
+    /// The drawing's own blocks. The table also holds the root of each
+    /// external reference, which is never shown as a block: whatever lists or
+    /// offers blocks to the user reads them here, not in `blocks`.
+    pub fn own_blocks(&self) -> impl DoubleEndedIterator<Item = &Arc<BlockDef>> {
+        self.blocks().iter().filter(|b| !self.is_xref_block(b.id))
+    }
+
+    /// The drawing's own block called `name`; an external reference of that
+    /// name is not one.
+    pub fn own_block_named(&self, name: &str) -> Option<&Arc<BlockDef>> {
+        self.block_named(name).filter(|b| !self.is_xref_block(b.id))
+    }
+
     pub fn is_xref_insert(&self, id: EntityId) -> bool {
         self.xref_for_object(id).is_some()
     }

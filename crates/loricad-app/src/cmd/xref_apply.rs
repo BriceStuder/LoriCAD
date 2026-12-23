@@ -549,7 +549,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod guard_tests {
+pub(crate) mod guard_tests {
     use std::sync::atomic::AtomicBool;
 
     use loricad_core::{Attributes, Document, Entity, Layer, LayerId, Point, XrefLoadRequest};
@@ -560,7 +560,7 @@ mod guard_tests {
     use super::*;
 
     /// A drawing with `base` attached; the source has a layer "Walls".
-    fn attached() -> (AppState, BlockId, LayerId) {
+    pub(crate) fn attached() -> (AppState, BlockId, LayerId) {
         let mut source = Document::default();
         let walls = source.allocate_layer_id();
         source.push_layer(Layer::new(walls, "Walls"));
