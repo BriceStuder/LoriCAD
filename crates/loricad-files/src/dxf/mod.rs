@@ -8,6 +8,7 @@ pub(crate) mod block_file;
 mod blocks;
 mod caret;
 pub(crate) mod ccs;
+mod current_layer;
 mod dimensions;
 pub(crate) mod dimstyle_codec;
 mod gradient_record;
