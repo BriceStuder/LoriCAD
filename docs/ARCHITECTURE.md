@@ -1557,7 +1557,7 @@ Spec: `private_material/mcp_server_specification.md`. An AI client talks MCP to 
 - **Shipping it.** `scripts/package.sh` builds release and assembles `dist/LoriCAD-<version>-<os>/` (the app, `loricad-mcp` beside it, the licence, the readme and `docs/mcp.md` as `MCP.md`) plus a `.zip` (Windows, via the system `tar.exe` so names use forward slashes) or `.tar.gz`; `.github/workflows/release.yml` runs it on both systems for a `v*` tag or by hand and attaches the packages to the release (the workflow has not been run). The app finds the program by looking beside its own executable (`automation/setup.rs`); Settings > Automation shows that path and copies the `mcpServers` JSON for it. `loricad-mcp --check` (`loricad-mcp/src/doctor.rs`) connects, says what the connection may do, and exits 0 only if an app can be used. User documentation is `docs/mcp.md` (setup per assistant, switches, safety, troubleshooting, versions). Streamable HTTP is deliberately not built: it needs the OAuth, TLS and threat-model work the specification gates it on.
 - **Measured (release, 16-10-2026).** On a 10,000-object drawing: a 100-entity page 0.63 ms at p95 (budget 16), one entity 0.01 ms (budget 5), a 1,000-operation add batch 11 ms in all, a full validation 0.4 ms (`cargo test --release -p loricad-app budget -- --ignored --nocapture`). `loricad-mcp` idles at 6.9 MiB with no CPU (budget 50 MiB); the app is 17.6 MB and the program 3.4 MB.
 - **Tool catalogue.** `loricad_api::catalogue` is the one list of tools: each is a name, a description, the operation it calls, an `Effect` hint and a schema, with `input_schema` adding the `idempotency_key` where `idempotency::supports` says. It knows nothing of MCP or a model vendor, so `loricad-mcp` (which turns each `ToolDef` into an `rmcp::Tool` with its annotations, adds `wait_seconds` to `operations_get`, and answers the one tool only it can, `loricad_instances_list`) and the in-app assistant read the same list. `take_pictures` splits a render result into its picture and the rest for both. Moving it out of `loricad-mcp` changed nothing a client sees: `tools/list` was checked byte for byte before and after.
-- **Tool schemas.** Generated from the `loricad-api` argument types with sub-schemas inline (some hosts reject `$ref`), titles, null defaults and number formats (`double`, `uint32` and the `minimum: 0` that goes with them) dropped. `tools/list` is about 64 KB (30 tools; about 14 KB less if sub-schemas were shared with `$defs` instead of inlined; `the_listing_stays_small` fails at 66 KB, an alarm to raise on purpose when a tool is added; enum variants in a schema are plain comments, not docs, because their text is repeated in the listing), of which `loricad_entities_apply_batch` is about 20 KB because the attribute and geometry unions repeat per operation; if that is too much context, move shared parts to `$defs` or split add/patch/replace into separate tools.
+- **Tool schemas.** Generated from the `loricad-api` argument types with sub-schemas inline (some hosts reject `$ref`), titles, null defaults and number formats (`double`, `uint32` and the `minimum: 0` that goes with them) dropped. `tools/list` is about 66 KB (30 tools; about 14 KB less if sub-schemas were shared with `$defs` instead of inlined; `the_listing_stays_small` fails at 67 KB, an alarm to raise on purpose when a tool or a writable kind is added, last raised from 66 KB for block references on 23-12-2026; enum variants in a schema are plain comments, not docs, because their text is repeated in the listing), of which `loricad_entities_apply_batch` is about 25 KB because the attribute and geometry unions repeat per operation; if that is too much context, move shared parts to `$defs` or split add/patch/replace into separate tools.
 - **Using it.** Build `cargo build --release -p loricad-app -p loricad-mcp`. In LoriCAD turn on Settings > Automation, and tick Allow changes for the connection to let it edit. Point the MCP client at the `loricad-mcp` executable (stdio, no arguments; `--instance <id>` if several apps run), e.g. Claude Desktop `{"mcpServers": {"loricad": {"command": "C:\\path\\to\\loricad-mcp.exe"}}}`. Turning the setting off drops every connection. Drawing text reaches the model as data: tool descriptions never include it.
 
 ## Embedded assistant (design decisions; the harness, the app side, a Mistral provider and the first panel are built)
@@ -1692,9 +1692,10 @@ JavaScript, Rhai and Rust dynamic libraries (no stable ABI).
 - **Extra content.** A plugin finds its own read-only files with
   `loricad.plugin_dir()` and keeps what it writes in `loricad.data_dir()`, which
   is in the profile's data folder and not in the plugin's folder, so updating or
-  reinstalling never wipes a user's settings. Reserved for later: a `[content]`
-  table that names folders the app itself reads (for example
-  `blocks = "blocks/"`, whose `.lcblock` files the Content Manager would offer).
+  reinstalling never wipes a user's settings. A `[content]` table names
+  folders the app itself reads: `blocks` is built (a plugin's own blocks,
+  see "Plugin objects"); still for later: offering those blocks in the
+  Content Manager, and other kinds of content.
 - **Install safety.** The unpacker refuses `..` and absolute paths and
   symlinks (zip-slip), and caps the file count, the unpacked size and the
   compression ratio. Install shows a "runs as you, with no sandbox" warning with
@@ -2145,7 +2146,7 @@ What the app must keep true so the API is cheap to add later:
 6. The wire format is versioned from the first release, and plugins declare
    which API version they target in a manifest.
 
-### Plugin objects (designed 22-12-2026; stages 1 and 2 built)
+### Plugin objects (designed 22-12-2026; stages 1, 2 and 3 built)
 
 What lets a plugin make its own kinds of object, as AutoCAD verticals do (a
 P&ID line, a valve symbol). The stages are `docs/ROADMAP.md`, "Plugin objects";
@@ -2204,6 +2205,26 @@ another kind, answering the id, the point clicked and the kind, a keyword, or
 `get_type`, `find`, `drawing_data` and `set_drawing_data`. `pid` numbers its
 lines from a drawing counter and adds `PIDTAG` and `PIDLIST`.
 
+Stage 3 (`loricad-api/src/insert_new.rs`, `plugins/blocks.rs`): `insert` is a
+new geometry kind for `add` and `apply_batch` (block by name, case ignored;
+insertion, uniform `scale` (not 0; the block's units to those of the space it
+goes in are converted on top of it, as INSERT does, `LAYOUTMM` included:
+`automation/mutate.rs`, `build`), `rotation` and attribute `values` by tag,
+at most 1,000 (`VALUES_MAX`); an unknown or constant tag, an anonymous or
+xref block, or a missing block is refused). It is not patched or
+replaced: delete it and add another. A manifest's
+`[content] blocks = "blocks/"` names a folder inside the plugin; when a
+command adds an insert of a block the drawing lacks, the host reads
+`<name>.lcblock` from it (file name case ignored; a file whose block has
+another name is refused), checks the insert against that definition, and at
+commit brings the block in with `BringBlocks` in the same undo step, nested
+blocks the drawing already has kept as they are. The drawing's own block of
+a name always wins, so a block is brought once and never redefined. In
+Python: `add_block(name, at, scale=, rotation=, values=)`. `pid` ships
+`blocks/PID_VALVE.lcblock` and adds `PIDVALVE` (a valve tagged V-n from a
+drawing counter, with a size). The `tools/list` alarm went from 66 KB to
+67 KB for the new kind.
+
 **Rules every stage keeps.**
 
 1. *No regressions.* New behaviour switches on only for objects that carry
@@ -2255,10 +2276,10 @@ with the batch's checks, still as one undo step that Esc leaves undone.
 command that adds it. `NewGeometry::Insert` (block name, insertion, scale,
 rotation, attribute values by tag) is built with the core's insert code; the
 contract is shared, so MCP clients gain it too. Block definitions ship as
-`.lcblock` files named by the manifest's reserved `[content] blocks =
-"blocks/"`, brought into a drawing on first use through `Document::absorb` as
-library insertion does (a different block of the same name: `absorb`'s rule);
-no definitions from raw entities. `cmd.get_object(prompt, kinds=[...])` gives
+`.lcblock` files in the folder the manifest's `[content] blocks = "blocks/"`
+names, brought into a drawing on first use through `Document::bring_block`
+as library insertion does; the drawing's own block of a name always wins
+(nested blocks too), as a paste's does; no definitions from raw entities. `cmd.get_object(prompt, kinds=[...])` gives
 an id and the pick point through the `Editor`'s `ask_object`. Limits stay:
 10,000 objects and 64 KiB of data an object.
 

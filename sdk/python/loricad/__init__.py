@@ -472,6 +472,20 @@ class Command:
         geometry = {"type": "polyline", "points": [_wire(p) for p in points], "closed": closed}
         return self.add(_entity(geometry, attributes))[0]
 
+    def add_block(self, name, at, scale=1.0, rotation=0.0, values=None, **attributes):
+        """Insert block ``name`` at ``at``: one the drawing has or, if it has
+        none of that name, one of this plugin's own (the ``.lcblock`` files in
+        the folder ``[content] blocks`` names in ``plugin.toml``), brought
+        into the drawing with this command. ``scale`` 1 is the block's true
+        size: a block in millimetres is converted in a drawing in inches, as
+        INSERT does (no units on either: no change). ``rotation`` is radians;
+        ``values`` gives attribute values by tag (``{"TAG": "V-1"}``), the
+        rest keeping their defaults. Returns its ``Ref``."""
+        geometry = {"type": "insert", "block": name, "insertion": _wire(at), "scale": scale, "rotation": rotation}
+        if values:
+            geometry["values"] = {str(k): str(v) for k, v in values.items()}
+        return self.add(_entity(geometry, attributes))[0]
+
     def add_rectangle(self, corner, opposite, **attributes):
         """Add a rectangle; returns its ``Ref``."""
         geometry = {"type": "rectangle", "min": _wire(corner), "max": _wire(opposite)}

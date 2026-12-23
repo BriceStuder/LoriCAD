@@ -62,6 +62,12 @@ loricad.run()                        # always the last line
   `["line", "polyline"]`), or several answers at once with `cmd.form`.
 - Draw with `add_line`, `add_circle`, `add_polyline`, `add_rectangle`, or `add` for a ready-made entity.
   Extra keyword arguments (`color`, `layer_id`, `linetype`, `lineweight`) are the object's attributes.
+- Place a block with `add_block(name, at, scale=1.0, rotation=0.0, values={"TAG": "V-1"})`, the
+  values being its attributes by tag. The block can be one the drawing has, or your own: put
+  `[content] blocks = "blocks/"` in `plugin.toml` and a `<name>.lcblock` file (saved with WBLOCK,
+  named after its block) in that folder, and it is brought into the drawing the first time it is
+  used. A block the drawing already has of that name is always used instead. Give your block its
+  units: at scale 1 it then keeps its true size in a drawing in other units, as with INSERT.
 - Each `add_*` returns a `Ref`: a name for the new object until the command ends (it has no id
   before then). Change objects with `patch`, `replace` and `delete`, and keep your own data on one
   with `set_data` (read it with `get_data`); each takes an id or a `Ref`, so you can draw an object

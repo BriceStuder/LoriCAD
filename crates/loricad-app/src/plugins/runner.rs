@@ -274,7 +274,11 @@ fn launch(
             &manifest.name,
             scopes.contains(&loricad_api::Scope::DrawingWrite),
         )
-        .reading(scopes.contains(&loricad_api::Scope::DrawingRead)),
+        .reading(scopes.contains(&loricad_api::Scope::DrawingRead))
+        .with_blocks(
+            (!manifest.content.blocks.is_empty())
+                .then(|| plugin.dir.join(&manifest.content.blocks)),
+        ),
     );
     let socket =
         SocketServer::start_plugin(run_dir, core, scopes, Arc::clone(&port), Arc::clone(hub))

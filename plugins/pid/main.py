@@ -14,18 +14,25 @@ Stage 2: each line gets the next number from a counter the plugin keeps on the
 drawing itself (`drawing_data`). PIDTAG asks for an existing line or polyline
 (`get_object` with kinds) and makes it a P&ID line; PIDLIST finds every line
 (`find`).
+
+Stage 3: PIDVALVE places a valve, a block reference, from the plugin's own
+block (`blocks/PID_VALVE.lcblock`, named in plugin.toml's `[content]`), with
+its TAG and SIZE attributes filled in, and keeps the valve's data on it.
 """
 
 import loricad
 
 LINE = "line"
+VALVE = "valve"
+VALVE_BLOCK = "PID_VALVE"
+SIZES = ["DN25", "DN50", "DN80"]
 
 
-def next_number(cmd):
-    """Take the next line number from the drawing's counter."""
+def next_number(cmd, key="next_line"):
+    """Take the next number from one of the drawing's counters."""
     counter = cmd.drawing_data() or {}
-    number = counter.get("next_line", 1)
-    counter["next_line"] = number + 1
+    number = counter.get(key, 1)
+    counter[key] = number + 1
     cmd.set_drawing_data(counter)
     return number
 
@@ -70,6 +77,15 @@ def pid_list(cmd):
         return
     tags = sorted((f.value.get("tag", "?") for f in found), key=lambda t: (len(t), t))
     cmd.say("%d P&ID line%s: %s" % (len(found), "" if len(found) == 1 else "s", ", ".join(tags)))
+
+
+@loricad.command("PIDVALVE", "P&ID valve")
+def pid_valve(cmd):
+    at = cmd.get_point("Specify insertion point")
+    size = cmd.get_keyword("Enter valve size", SIZES, default="DN50")
+    name = "V-%d" % next_number(cmd, "next_valve")
+    valve = cmd.add_block(VALVE_BLOCK, at, values={"TAG": name, "SIZE": size})
+    cmd.set_data(valve, {"tag": name, "size": size}, type=VALVE)
 
 
 loricad.run()
