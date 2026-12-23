@@ -182,7 +182,7 @@ impl Runner {
 
     /// Like `poll`, for a command that asks for one thing right after another,
     /// as one waiting for a plugin does: requests that come at once are all
-    /// served, within [`BRISK`].
+    /// served, within `BRISK`.
     pub fn poll_briskly(&mut self, session: &mut Session) {
         let until = Instant::now() + BRISK;
         while matches!(self.state, State::Running) && Instant::now() < until {
