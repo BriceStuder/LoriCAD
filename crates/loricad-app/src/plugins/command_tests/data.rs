@@ -25,11 +25,15 @@ import loricad
 @loricad.command("MANY", "Many")
 def many(cmd):
     refs = cmd.add(*[{"geometry": {"type": "circle", "center": {"x": i, "y": 0}, "radius": 0.25}} for i in range(1005)])
-    for i, ref in enumerate(refs):
+    # Tagged last to first, so the tagging order is neither the order added
+    # nor the order of the names (r10 before r2).
+    for i, ref in reversed(list(enumerate(refs))):
         cmd.set_data(ref, {"n": i}, type="dot" if i % 2 else "odd")
     cmd.delete(refs[3])
     found = cmd.find(type="dot")
-    cmd.say("held %d %s" % (len(found), type(found[0].target).__name__))
+    tagged = [r for i, r in reversed(list(enumerate(refs))) if i % 2 and i != 3]
+    in_order = [f.target for f in found] == tagged
+    cmd.say("held %d %s in order %s" % (len(found), type(found[0].target).__name__, in_order))
 
 @loricad.command("COUNT", "Count")
 def count(cmd):
@@ -49,7 +53,11 @@ loricad.run()
     };
     run(&mut rig, "MANY");
     // 502 odd numbers below 1005, less the one deleted (3); seen as Refs.
-    assert!(heard(&rig, "held 501 Ref"), "{:?}", said(&rig));
+    assert!(
+        heard(&rig, "held 501 Ref in order True"),
+        "{:?}",
+        said(&rig)
+    );
     run(&mut rig, "COUNT");
     // Over one page (1,000), by id now; a set without a type keeps it.
     assert!(
@@ -121,4 +129,61 @@ loricad.run()
         assert!(heard(&rig, line), "{line}: {:?}", said(&rig));
     }
     assert!(!rig.state.session().document().has_ext());
+}
+
+const PICK: &str = r#"
+import loricad
+
+@loricad.command("PICK", "Pick")
+def pick(cmd):
+    cmd.add_line((0, 0), (1, 0))
+    picked = cmd.get_object("Select an object")
+    cmd.say("picked %r" % (picked,))
+
+loricad.run()
+"#;
+
+fn at_the_object_prompt(rig: &mut Rig) {
+    rig.type_command("PICK");
+    until("the object prompt", || {
+        rig.state.pump_command();
+        rig.state
+            .waiting()
+            .is_some_and(|a| a.message == "Select an object")
+    });
+}
+
+#[test]
+fn enter_at_the_object_prompt_answers_none_and_the_command_goes_on() {
+    let Some(mut rig) = rig("enter", "[permissions]\nwrite = true\n", PICK) else {
+        return;
+    };
+    at_the_object_prompt(&mut rig);
+    rig.state.answer_enter();
+    until("the command to end", || {
+        rig.state.pump_command();
+        !rig.state.command_running()
+    });
+    assert!(heard(&rig, "picked None"), "{:?}", said(&rig));
+    assert_eq!(rig.entities().len(), 1, "what it drew before is kept");
+}
+
+#[test]
+fn esc_at_the_object_prompt_cancels_the_command_and_keeps_nothing() {
+    let Some(mut rig) = rig("esc", "[permissions]\nwrite = true\n", PICK) else {
+        return;
+    };
+    at_the_object_prompt(&mut rig);
+    rig.state.cancel_command();
+    assert!(!rig.state.command_running());
+    assert!(rig.entities().is_empty());
+    assert!(!heard(&rig, "picked"), "{:?}", said(&rig));
+    // The plugin gave up that run and answers the next.
+    at_the_object_prompt(&mut rig);
+    rig.state.answer_enter();
+    until("the command to end", || {
+        rig.state.pump_command();
+        !rig.state.command_running()
+    });
+    assert!(heard(&rig, "picked None"), "{:?}", said(&rig));
 }

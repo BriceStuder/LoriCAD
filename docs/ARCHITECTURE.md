@@ -2190,7 +2190,9 @@ data kept. `plugin.ext_set` takes an optional `type` (left out, the object
 keeps its type) and `plugin.ext_get` answers it beside the value.
 `plugin.find` lists the plugin's objects, of a type if asked, as the drawing
 will be when the command finishes (its held data, deletes and added objects,
-by `client_ref`, included), in pages of at most 1,000 objects and 4 MiB of
+by `client_ref`, included): objects in the drawing by id, then those the
+command added in the order it first tagged them, in pages of at most 1,000
+objects and 4 MiB of
 data (`FIND_PAGE_MAX`, `FIND_PAGE_BYTES`) by offset; the SDK's `find` reads
 every page. `plugin.drawing_get` and `plugin.drawing_set` read and hold the
 drawing entry with the command's other changes (setting it needs write

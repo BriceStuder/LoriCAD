@@ -62,11 +62,12 @@ fn parsed(text: &str) -> Value {
     serde_json::from_str(text).unwrap_or(Value::Null)
 }
 
-/// An object `find` lists: in the drawing, or added by this command.
+/// An object `find` lists: in the drawing, or added by this command (with
+/// when the command first tagged it, which orders them).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum Found {
     Id(u64),
-    Ref(String),
+    Ref(usize, String),
 }
 
 /// Where a found entry's data is: still only in the drawing (how long it is),
@@ -140,7 +141,8 @@ impl HeldData {
 
     /// One page of the objects carrying the plugin's data (of `object_type`,
     /// if given) as the drawing will be when the command finishes: objects
-    /// in the drawing by id, then those this command added, by name.
+    /// in the drawing by id, then those this command added, in the order it
+    /// first tagged them.
     pub(super) fn find(
         &self,
         ed: &Editor,
@@ -150,12 +152,24 @@ impl HeldData {
         object_type: Option<String>,
         offset: usize,
     ) -> Result<Value, ApiError> {
-        let held: BTreeSet<Found> = self.sets.iter().map(|s| found(&s.target)).collect();
+        let mut first: HashMap<&str, usize> = HashMap::new();
+        let held: BTreeSet<Found> = self
+            .sets
+            .iter()
+            .map(|set| match &set.target {
+                Target::Id { entity_id } => Found::Id(entity_id.0),
+                Target::Ref { client_ref } => {
+                    let order = first.len();
+                    let order = *first.entry(client_ref.as_str()).or_insert(order);
+                    Found::Ref(order, client_ref.clone())
+                }
+            })
+            .collect();
         let held_ids: Vec<u64> = held
             .iter()
             .filter_map(|key| match key {
                 Found::Id(id) => Some(*id),
-                Found::Ref(_) => None,
+                Found::Ref(..) => None,
             })
             .collect();
         let who = owner.to_owned();
@@ -187,13 +201,13 @@ impl HeldData {
                     },
                     before.get(id).cloned(),
                 ),
-                Found::Ref(name) if targets.is_live(name) => (
+                Found::Ref(_, name) if targets.is_live(name) => (
                     Target::Ref {
                         client_ref: name.clone(),
                     },
                     None,
                 ),
-                Found::Ref(_) => continue,
+                Found::Ref(..) => continue,
             };
             if let Some(entry) = self.over(&target, start) {
                 all.push((key, entry.object_type.clone(), Source::Held(entry)));
@@ -242,13 +256,15 @@ impl HeldData {
                     (Found::Id(id), Source::Drawing(_)) => {
                         texts.get(id).map_or(Value::Null, |t| parsed(t))
                     }
-                    (Found::Ref(_), Source::Drawing(_)) => Value::Null,
+                    (Found::Ref(..), Source::Drawing(_)) => Value::Null,
                 };
                 match key {
                     Found::Id(id) => {
                         json!({ "entity_id": WireId(*id), "type": kind, "value": value })
                     }
-                    Found::Ref(name) => json!({ "client_ref": name, "type": kind, "value": value }),
+                    Found::Ref(_, name) => {
+                        json!({ "client_ref": name, "type": kind, "value": value })
+                    }
                 }
             })
             .collect();
@@ -297,12 +313,5 @@ impl HeldData {
             }
         }
         Ok(())
-    }
-}
-
-fn found(target: &Target) -> Found {
-    match target {
-        Target::Id { entity_id } => Found::Id(entity_id.0),
-        Target::Ref { client_ref } => Found::Ref(client_ref.clone()),
     }
 }
