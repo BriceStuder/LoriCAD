@@ -13,13 +13,13 @@ use loricad_commands::{AddCopies, ModifyEntities, Transaction};
 use loricad_core::{array, Attributes, Entity, EntityId, LayoutId, Point};
 
 mod shapes;
+mod turn_scale;
 
 use super::construct_support::{name_ok, number, point, refuse, Source};
 use super::guard::Caller;
 use super::mutate::{run_edit, Edit};
 use super::read::parse;
 use crate::state::AppState;
-use crate::viewport_frames::record_turn;
 
 pub fn construct(
     state: &mut AppState,
@@ -111,11 +111,7 @@ impl Run {
                 let center = point("The centre", center)?;
                 let angle = number("angle", *angle)?;
                 if copy_as.is_none() {
-                    // A viewport's outline turns the viewport, view and all.
-                    let sources = self.sources(tx, targets)?;
-                    let ids: Vec<EntityId> = sources.iter().map(|s| s.id).collect();
-                    record_turn(tx, "Modify", &ids, (center, angle), false);
-                    return Ok(());
+                    return self.turn(tx, targets, center, angle);
                 }
                 self.each(tx, targets, copy_as, |e| Ok(e.rotated(center, angle)))
             }
@@ -133,9 +129,11 @@ impl Run {
                         "factor must be above 0.",
                     ));
                 }
-                self.each(tx, targets, copy_as, |e| match e.scale_refusal() {
-                    Some(why) => Err(refuse(ErrorCode::InvalidGeometry, why)),
-                    None => Ok(e.scaled(base, factor)),
+                if copy_as.is_none() {
+                    return self.scale(tx, targets, base, factor);
+                }
+                self.each(tx, targets, copy_as, |e| {
+                    turn_scale::scaled(e, base, factor)
                 })
             }
             Step::Mirror {

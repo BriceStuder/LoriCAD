@@ -5,13 +5,13 @@ use loricad_commands::{
     Answer, Cancelled, Editor, NumberOptions, NumberOrPoint, Options, PointOptions,
 };
 use loricad_core::array_motion::Motion;
-use loricad_core::{Entity, EntityId, Object, Point};
+use loricad_core::{Entity, Point};
 use loricad_ui::key;
 
 use crate::array_carry::carry_arrays;
-use crate::modify::{entities_of, objects_of};
+use crate::modify::entities_of;
 use crate::units_state::angle_message;
-use crate::viewport_frames::{as_turned, record_turn};
+use crate::viewport_frames::{as_turned, record_scale, record_turn};
 use loricad_commands::Wording;
 
 /// Scale factors at or below this are refused.
@@ -23,34 +23,6 @@ fn distance(a: Point, b: Point) -> f64 {
 
 fn direction(a: Point, b: Point) -> f64 {
     (b.y - a.y).atan2(b.x - a.x)
-}
-
-/// Apply `change` to the objects, or to copies of them when `copy` is set.
-fn apply(
-    ed: &Editor,
-    name: &'static str,
-    objects: Vec<Object>,
-    copy: bool,
-    motion: Motion,
-    change: impl Fn(&Entity) -> Entity + Send + 'static,
-) -> Result<(), Cancelled> {
-    ed.transaction(name, move |tx| {
-        if copy {
-            tx.add_with(
-                objects
-                    .iter()
-                    .map(|o| (change(&o.entity), o.attrs.clone()))
-                    .collect(),
-            );
-        } else {
-            for o in &objects {
-                tx.modify(o.id, |e| change(e));
-            }
-            let ids: Vec<EntityId> = objects.iter().map(|o| o.id).collect();
-            carry_arrays(tx, &ids, motion);
-        }
-        Ok(())
-    })
 }
 
 /// The factor that takes a reference length to a new one: both are typed,
@@ -102,10 +74,10 @@ fn reference_factor(ed: &Editor, base: Point, originals: &[Entity]) -> Result<f6
 
 /// SCALE: enlarge or shrink objects about a base point by a typed factor, by
 /// the distance from the base point to a picked point (relative to 1), or by
-/// a reference length and a new one. Copy keeps the originals.
+/// a reference length and a new one. Copy keeps the originals. A layout
+/// viewport's view scales with it.
 pub fn scale_objects(ed: &mut Editor) -> Result<(), Cancelled> {
     let ids = ed.pickset_or_select(key!("Select objects"))?;
-    let objects = objects_of(ed, &ids)?;
     let originals = entities_of(ed, &ids)?;
     if let Some(why) = originals.iter().find_map(Entity::scale_refusal) {
         ed.say(why);
@@ -141,13 +113,14 @@ pub fn scale_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         }
         ed.say(key!("Requires a positive value."));
     };
-    let count = crate::text::objects(objects.len());
-    let motion = Motion::Scale {
-        about: base,
-        factor,
-    };
-    apply(ed, "Scale", objects, copy, motion, move |e| {
-        e.scaled(base, factor)
+    let count = crate::text::objects(originals.len());
+    ed.transaction("Scale", move |tx| {
+        record_scale(tx, "Scale", &ids, (base, factor), copy);
+        if !copy {
+            let about = base;
+            carry_arrays(tx, &ids, Motion::Scale { about, factor });
+        }
+        Ok(())
     })?;
     let said = Wording::new(key!("Scaled %{objects} by %{factor}"), &[]);
     ed.say(

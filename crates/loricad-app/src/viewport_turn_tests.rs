@@ -27,7 +27,7 @@ fn turned(before: &Viewport, degrees: f64) -> Point {
 }
 
 /// A layout entered, with its one plain viewport.
-fn plain() -> (AppState, LayoutId, ViewportId) {
+pub(crate) fn plain() -> (AppState, LayoutId, ViewportId) {
     let (mut state, layout, id, outline) = clipped_by(square);
     let clipped = viewports(&state, layout)[0].clone();
     replace_first(

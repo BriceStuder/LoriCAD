@@ -266,6 +266,25 @@ fn move_rotate_and_scale_change_a_shape_in_place_exactly() {
 }
 
 #[test]
+fn scale_takes_a_viewport_and_its_view_along_with_its_outline() {
+    use crate::viewport_follow_tests::{clipped_by, round, viewports};
+    let (mut state, layout, _, outline) = clipped_by(round);
+    let before = viewports(&state, layout)[0].clone();
+    construct(
+        &mut state,
+        json!([{"op": "scale", "targets": [outline.0.to_string()],
+                "base": {"x": 0, "y": 0}, "factor": 2}]),
+    )
+    .unwrap();
+    let after = viewports(&state, layout)[0].clone();
+    assert!(near(after.scale, 2.0 * before.scale));
+    assert!(near(after.center.x, 2.0 * before.center.x));
+    assert_eq!(after.clip, Some(outline));
+    state.undo();
+    assert_eq!(viewports(&state, layout)[0], before);
+}
+
+#[test]
 fn an_offset_makes_a_parallel_copy_on_the_side_given() {
     let mut state = AppState::new();
     let ids = draw(&mut state, json!([circle("c", 0.0, 0.0, 10.0)]));

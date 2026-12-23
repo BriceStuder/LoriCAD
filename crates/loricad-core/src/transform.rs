@@ -364,9 +364,7 @@ impl Entity {
             Entity::MLeader(m) => Entity::MLeader(Box::new(m.scaled(base, factor))),
             Entity::Leader(l) => Entity::Leader(Box::new(l.scaled(base, factor))),
             Entity::Table(t) => Entity::Table(Box::new(t.scaled(base, factor))),
-            Entity::Viewport(v) => {
-                Entity::Viewport(Box::new(v.reshaped(|p| p.scaled(base, factor))))
-            }
+            Entity::Viewport(v) => Entity::Viewport(Box::new(v.scaled(base, factor))),
             Entity::Insert(i) => Entity::Insert(Box::new(i.scaled(base, factor))),
             Entity::AttributeDefinition(d) => {
                 Entity::AttributeDefinition(Box::new(d.scaled(base, factor)))
