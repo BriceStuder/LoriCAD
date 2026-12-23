@@ -239,11 +239,11 @@ impl crate::state::AppState {
             .selection
             .iter()
             .filter_map(|id| document.object(*id))
-            .map(|o| (std::mem::discriminant(&o.entity), o.attrs.layer))
+            .map(|o| (o.entity.kind(), o.attrs.layer))
             .collect();
         let similar: Vec<_> = document
             .selectable_objects()
-            .filter(|o| kinds.contains(&(std::mem::discriminant(&o.entity), o.attrs.layer)))
+            .filter(|o| kinds.contains(&(o.entity.kind(), o.attrs.layer)))
             .map(|o| o.id)
             .collect();
         let similar = self.group_selection_hits(similar);
