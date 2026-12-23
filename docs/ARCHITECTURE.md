@@ -164,6 +164,12 @@ Rules that follow:
   diff-friendly on purpose, and the schema (`loricad-files/src/native.rs`) is
   separate from the in-memory types so refactoring cannot change what is on
   disk by accident.
+- **Opening starts ByLayer (#721):** the current colour, linetype and
+  lineweight go back to ByLayer (`Document::new_objects_by_layer`) whenever a
+  drawing, a template, a `.lcblock` or a recovery copy is opened, whatever the
+  file says, before its `Session` is made, so it is neither an undo step nor a
+  change to save. The readers still return what the file holds: the clipboard
+  uses them too. A new way of opening a drawing makes the same call.
 - **Fuzzing:** `fuzz/` (outside the workspace; nightly and `cargo-fuzz`) has one
   target per reader, `fuzz_lcad`, `fuzz_dxf` and `fuzz_dwg`, each feeding bytes
   to `FileFormat::read` (so DWG goes through the whole conversion to a
