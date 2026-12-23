@@ -215,6 +215,9 @@ pub struct CanvasOutput {
     pub enter_viewport: Option<ViewportId>,
     /// Double-click outside the active viewport.
     pub leave_viewport: bool,
+    /// Double-click on a scale zone's label, where there is no object: the
+    /// zone's viewports.
+    pub zone_label: Option<Vec<ViewportId>>,
 }
 
 /// A view change asked for, done on the next frame.

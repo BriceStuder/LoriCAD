@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use loricad_core::{Document, EntityId, LayerId, LayoutId, ModifySettings, ViewportId};
 
+mod active_zone;
 mod moved;
 mod opened;
 

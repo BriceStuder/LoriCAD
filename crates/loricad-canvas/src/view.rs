@@ -96,8 +96,7 @@ pub struct View {
     point_style: loricad_core::PointStyle,
     /// Lines are drawn at their lineweight (`LWDISPLAY`), not all alike.
     lineweights: bool,
-    /// See `zone_paint.rs`.
-    scale_zones: bool,
+    scale_zones: zone_paint::Shown,
     /// The coordinate system in force this frame.
     ccs: loricad_core::Ccs,
     /// A Ctrl+middle-drag or a drag of the gizmo's arrow turning the view.
@@ -330,8 +329,7 @@ impl View {
         let mut prompted = None;
         let mut picked = None;
         let mut path = None;
-        let mut prompt_enter = false;
-        let mut snap_menu = None;
+        let (mut prompt_enter, mut snap_menu) = (false, None);
         let mut context_menu = None;
         let sweeps = picking && self.point_prompt.as_ref().is_some_and(|p| p.sweep);
         if !sweeps {
@@ -354,6 +352,7 @@ impl View {
                 tolerance,
                 shift,
                 taken: swallow || on_grip,
+                over_grip: grip_hover.is_some(),
             };
             selected = self.select_frame(ui, &response, rect, document, press);
         } else {
@@ -445,6 +444,7 @@ impl View {
                 .enter_viewport
                 .filter(|_| double_click.is_none()),
             leave_viewport: layout_input.leave_viewport,
+            zone_label: selected.zone_label,
         }
     }
 }

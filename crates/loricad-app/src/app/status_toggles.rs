@@ -180,6 +180,30 @@ fn snap_row(
     response.clicked()
 }
 
+/// The active zone, ticked: a click releases it. Without one, how to choose it.
+fn active_zone_row(ui: &mut egui::Ui, state: &mut crate::state::AppState) {
+    let open = state.has_drawings();
+    let label = open.then(|| state.active_zone_label()).flatten();
+    let mut on = label.is_some();
+    let words = match &label {
+        Some(zone) => t!("Active zone: %{zone}", zone = zone),
+        None => t!("No active zone"),
+    };
+    let shown = state.settings.show_scale_zones;
+    let enabled = on && shown && !state.command_running();
+    let help = match shown {
+        true => t!("Double-click a zone's label to make it the active one: it is used even where a smaller zone overlaps it. Double-click it again to release it."),
+        false => t!("Show the scale zones first."),
+    };
+    let row = ui
+        .add_enabled(enabled, egui::Checkbox::new(&mut on, words))
+        .on_hover_text(t!("Untick to release it."))
+        .on_disabled_hover_text(help);
+    if row.clicked() {
+        state.release_active_zone();
+    }
+}
+
 impl LoriCADApp {
     /// Mode buttons, lit when on (like AutoCAD's status bar); dimmed while
     /// the command is disabled. Returns the command clicked. The layout adds
@@ -205,7 +229,11 @@ impl LoriCADApp {
                     format!("{}\n{}", tr(tip), t!("Right-click: drafting settings"))
                 }
                 Menu::ScaleZones => {
-                    format!("{}\n{}", tr(tip), t!("Right-click: automatic sizing"))
+                    format!(
+                        "{}\n{}",
+                        tr(tip),
+                        t!("Right-click: automatic sizing and active zone")
+                    )
                 }
                 _ => tr(tip).to_string(),
             };
@@ -263,8 +291,9 @@ impl LoriCADApp {
         });
     }
 
-    /// Whether the drawing's annotations take their size from the zones,
-    /// opened by a right-click on their button. It stays open when ticked, to
+    /// Whether the drawing's annotations take their size from the zones, and
+    /// the active zone, to release it when its label is out of sight; opened
+    /// by a right-click on their button. It stays open when ticked, to
     /// show what it did, and cannot be while the zones are hidden.
     fn scale_zone_menu(
         &mut self,
@@ -287,6 +316,7 @@ impl LoriCADApp {
             if row.clicked() {
                 *clicked = Some(SIZING);
             }
+            active_zone_row(ui, &mut app.state);
             false
         });
     }
