@@ -169,13 +169,14 @@ pub(super) fn entity_head(
                         .or_else(|| ids.clip_handles(id).map(|handles| handles.insert))
                         .or_else(|| ids.outlines.objects.get(&id).map(|o| o.0))
                         .or_else(|| ids.images.entity(id))
-                        .or_else(|| ids.outlines.viewports.get(&id).map(|v| v.0))
+                        .or_else(|| ids.scales.viewport(id))
                 })
                 .flatten()
         })
         .unwrap_or_else(|| h.next());
     out.pair(5, hex(handle));
     super::clip::extension(out, ids, id, kind);
+    ids.scales.extension(out, id);
     let shapes = drawing_object
         .then(|| ids.outlines.objects.get(&id).map(|o| o.1))
         .flatten();
