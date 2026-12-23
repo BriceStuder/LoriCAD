@@ -136,8 +136,11 @@ impl AppState {
         let document = self.session().document();
         let stored = scale * document.viewport_real_size(target.layout);
         let changed: Vec<_> = (target.unlocked.iter())
-            .filter(|id| (document.viewport(**id)).is_some_and(|v| !same_scale(v.scale, stored)))
-            .filter_map(|id| Some((*id, with_viewport(document, *id, |v| v.scale = stored)?)))
+            .filter(|id| {
+                (document.viewport(**id))
+                    .is_some_and(|v| v.given_scale.is_some() || !same_scale(v.scale, stored))
+            })
+            .filter_map(|id| Some((*id, with_viewport(document, *id, |v| v.give_scale(stored))?)))
             .collect();
         if !changed.is_empty() {
             self.interrupt_command();

@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use super::{LayoutId, ScaleZone, Viewport, ViewportId};
+use super::{same_scale, LayoutId, ScaleZone, Viewport, ViewportId};
 use crate::{Attributes, DimKind, Document, Entity, EntityId, LayerId, Object, Point};
 
 /// What a change of scale does to the annotations made at the old one.
@@ -52,13 +52,37 @@ struct Sight<'a> {
 }
 
 impl Sight<'_> {
+    /// Whether `unit` is the viewport's scale, or the one it was given before
+    /// it was zoomed.
     fn is_at(&self, unit: f64) -> bool {
+        let given = self.viewport.given_scale.map(|g| self.viewport.scale / g);
         same_unit(self.zone.paper_unit, unit)
+            || given.is_some_and(|k| same_unit(self.zone.paper_unit * k, unit))
+    }
+
+    /// The scale an annotation of this paper unit reads as on the sheet.
+    fn read_at(&self, unit: f64) -> f64 {
+        self.zone.scale * self.zone.paper_unit / unit
     }
 
     /// Whether the annotation at `p` is seen: a layer frozen here is not.
     fn shows(&self, p: Point, layer: LayerId) -> bool {
         !self.viewport.is_frozen(layer) && self.zone.contains(p)
+    }
+}
+
+impl Viewport {
+    /// This view, reached by panning or zooming in `before`: a scale it takes
+    /// so was not given to it, and the one that was is remembered.
+    pub fn zoomed_from(mut self, before: &Viewport) -> Viewport {
+        let given = before.given_scale.unwrap_or(before.scale);
+        self.given_scale = (!same_scale(given, self.scale)).then_some(given);
+        self
+    }
+
+    /// Give it the scale `scale`, the model point at its middle staying there.
+    pub fn give_scale(&mut self, scale: f64) {
+        (self.scale, self.given_scale) = (scale, None);
     }
 }
 
@@ -97,7 +121,7 @@ impl Document {
             };
             let holder = (after.iter()).find(|s| s.is_at(unit) && s.shows(p, layer));
             if let Some(holder) = holder {
-                out.hold(&holder.zone);
+                out.hold(&holder.zone, holder.read_at(unit));
             } else if self.layer(layer).is_some_and(|l| l.locked) {
                 out.locked += 1;
             } else if let Some(next) = resized(object, unit, to.zone.paper_unit) {
@@ -129,14 +153,14 @@ impl Document {
 }
 
 impl ZoneFollowing {
-    fn hold(&mut self, zone: &ScaleZone) {
+    fn hold(&mut self, zone: &ScaleZone, scale: f64) {
         let layout = zone.layouts.first().cloned().unwrap_or_default();
-        let same = |h: &&mut Held| h.layout == layout && same_unit(h.scale, zone.scale);
+        let same = |h: &&mut Held| h.layout == layout && same_unit(h.scale, scale);
         match self.held.iter_mut().find(same) {
             Some(held) => held.count += 1,
             None => self.held.push(Held {
                 layout,
-                scale: zone.scale,
+                scale,
                 count: 1,
             }),
         }

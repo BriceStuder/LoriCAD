@@ -98,3 +98,22 @@ fn nothing_follows_with_the_zones_hidden_or_the_sizing_off() {
     assert_eq!(shown(&state, id), (0.01, 125.0, Some(50.0)));
     assert_eq!(state.cmdline.log.len(), lines, "nothing to say");
 }
+
+#[test]
+fn zooming_in_a_viewport_resizes_nothing_until_a_scale_is_given() {
+    let (mut state, id) = sheet();
+    state.mspace();
+    let mut zoomed = state.session().document().viewport(id).unwrap().clone();
+    for scale in [0.021, 0.0229] {
+        zoomed.scale = scale;
+        state.apply_viewport_edit(zoomed.clone());
+    }
+    assert_eq!(shown(&state, id), (0.0229, 125.0, Some(50.0)));
+    state.apply_scale_edit(ScaleEdit::Apply(0.05));
+    assert_eq!(shown(&state, id), (0.05, 50.0, Some(20.0)));
+    state.undo();
+    assert_eq!(shown(&state, id), (0.0229, 125.0, Some(50.0)));
+    // Undone, the viewport still knows the scale it was given.
+    state.apply_scale_edit(ScaleEdit::Apply(0.01));
+    assert_eq!(shown(&state, id), (0.01, 250.0, Some(100.0)));
+}

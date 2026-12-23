@@ -29,6 +29,9 @@ pub(super) struct ViewportDto {
     /// The id of the sheet object whose shape the window takes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     clip: Option<u64>,
+    /// The scale it was given, when zooming has since changed it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    given_scale: Option<f64>,
 }
 
 fn is_zero(v: &f64) -> bool {
@@ -49,6 +52,7 @@ impl ViewportDto {
             ccs: super::ccs::CcsDto::unless_world(v.ccs),
             twist: v.twist,
             clip: v.clip.map(|id| id.0),
+            given_scale: v.given_scale,
         }
     }
 
@@ -69,6 +73,7 @@ impl ViewportDto {
             },
             twist: self.twist.rem_euclid(std::f64::consts::TAU),
             clip: self.clip.map(EntityId),
+            given_scale: self.given_scale.filter(|s| s.is_finite() && *s > 0.0),
         };
         if !viewport.is_valid() {
             return invalid("a viewport has no usable size or scale".to_owned());

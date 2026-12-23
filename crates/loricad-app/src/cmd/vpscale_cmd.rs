@@ -45,7 +45,7 @@ pub fn vpscale(ed: &mut Editor, layout: LayoutId, viewport: ViewportId) -> Resul
     let said = ed.transaction("VPSCALE", move |tx| {
         let doc = tx.document();
         let stored = new_scale * doc.viewport_real_size(layout);
-        let changed = with_viewport(doc, viewport, |v| v.scale = stored);
+        let changed = with_viewport(doc, viewport, |v| v.give_scale(stored));
         Ok(changed.map(|e| zone_follow::modify(tx, "VPSCALE", vec![(viewport, e)], shown)))
     })?;
     match said {

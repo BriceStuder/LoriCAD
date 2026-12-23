@@ -93,6 +93,9 @@ pub struct Viewport {
     /// The sheet object whose shape the window takes (non-rectangular
     /// viewport), else its rectangle. See `Document::viewport_outline`.
     pub clip: Option<crate::EntityId>,
+    /// The scale it was last given, while zooming in it has taken its view
+    /// to another: its annotations are still sized for this one.
+    pub given_scale: Option<f64>,
 }
 
 impl Viewport {
@@ -111,6 +114,7 @@ impl Viewport {
             ccs: crate::ccs::Ccs::WORLD,
             twist: 0.0,
             clip: None,
+            given_scale: None,
         };
         if let Some(b) = model {
             vp.view_center = Point::new((b.min.x + b.max.x) / 2.0, (b.min.y + b.max.y) / 2.0);
@@ -439,6 +443,7 @@ mod tests {
         let vp = Viewport {
             twist: std::f64::consts::FRAC_PI_2,
             clip: None,
+            given_scale: None,
             scale: 0.5,
             view_center: Point::new(100.0, 0.0),
             center: Point::new(50.0, 40.0),
@@ -505,6 +510,7 @@ mod tests {
             ccs: crate::ccs::Ccs::WORLD,
             twist: 0.0,
             clip: None,
+            given_scale: None,
         }
     }
 

@@ -53,7 +53,8 @@ pub(crate) fn modify(
     said
 }
 
-/// The viewports among `changes` whose scale is another than it was.
+/// The viewports among `changes` given a scale: another than theirs, or that
+/// which zooming had taken them to.
 fn rescaled(document: &Document, changes: &[(EntityId, Entity)]) -> Vec<(EntityId, Viewport)> {
     let new = changes.iter().filter_map(|(id, entity)| match entity {
         Entity::Viewport(new) => Some((*id, (**new).clone())),
@@ -61,7 +62,9 @@ fn rescaled(document: &Document, changes: &[(EntityId, Entity)]) -> Vec<(EntityI
     });
     new.filter(|(id, new)| {
         let old = document.viewport(*id);
-        old.is_some_and(|old| !same_scale(old.scale, new.scale))
+        old.is_some_and(|old| {
+            !same_scale(old.scale, new.scale) || old.given_scale != new.given_scale
+        })
     })
     .collect()
 }

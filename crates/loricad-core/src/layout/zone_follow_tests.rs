@@ -261,3 +261,37 @@ fn a_multileader_resized_is_the_one_its_style_makes_at_that_scale() {
     assert!(near(now.nominal_height, want.nominal_height));
     assert!(near(now.insertion.x, want.insertion.x) && near(now.insertion.y, want.insertion.y));
 }
+
+#[test]
+fn a_viewport_zoomed_before_it_is_given_a_scale_still_takes_its_annotations() {
+    let (mut doc, vp) = plan();
+    let made = add(&mut doc, text(p(0.0, 0.0), 125.0), Some(50.0));
+    let since = add(&mut doc, text(p(0.0, 0.0), 100.0), Some(40.0));
+    let before = doc.viewport(vp[0]).unwrap().clone();
+    let zoomed = |scale: f64, from: &Viewport| {
+        let mut v = from.clone();
+        v.scale = scale;
+        v.zoomed_from(from)
+    };
+    // Notch by notch, it is the scale it was given that is remembered.
+    let now = zoomed(0.025, &zoomed(0.022, &before));
+    assert_eq!(now.given_scale, Some(0.02));
+    assert_eq!(zoomed(0.02, &now), before, "back where it was");
+
+    doc.replace(vp[0], Entity::Viewport(Box::new(now)));
+    let give = |scale: f64| {
+        let mut v = doc.viewport(vp[0]).unwrap().clone();
+        v.give_scale(scale);
+        doc.annotations_following(&[(vp[0], v)])
+    };
+    assert_eq!(ids(&give(0.05)), [made, since]);
+    assert_eq!(ids(&give(0.02)), [since], "the scale it was given");
+    assert_eq!(ids(&give(0.025)), [made], "the scale it was zoomed to");
+
+    // It still holds for another sheet what was made at the scale given.
+    let other = sheet(&mut doc, "A3", &[window(p(0.0, 0.0), 400.0, 0.02)])[0];
+    let following = doc.annotations_following(&[at(&doc, other, 0.01)]);
+    assert!(following.resized.is_empty());
+    assert_eq!(following.held.len(), 1);
+    assert!((following.held[0].scale - 0.02).abs() < 1e-12);
+}
