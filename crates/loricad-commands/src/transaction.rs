@@ -31,6 +31,10 @@ impl Action for Batch {
         Changes::merged(self.actions.iter().map(|a| a.changes()))
     }
 
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        self.actions.iter().flat_map(|a| a.copied()).collect()
+    }
+
     fn move_reference_paths(&mut self, moved: &PathMove) {
         for action in &mut self.actions {
             action.move_reference_paths(moved);

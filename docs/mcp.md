@@ -117,6 +117,7 @@ Every tool that changes something (edits, undo and redo, running or starting a c
 - Only successes are remembered. A request that failed changed nothing, so asking again just runs it.
 - A key is remembered per connection and per tool, and only the last 256 are kept; an older key simply runs again.
 - If the connection drops while a change is being made, the program does **not** retry it on its own (the reply may be what was lost). It reports `instance_gone` with `outcome_unknown`, and the assistant should read the drawing's revision, or repeat the request with the same key.
+- When an edit touches objects a plugin keeps data on, the plugin may follow it with changes of its own just after the reply, or take the edit back. The drawing's revision then moves again, so a next edit that names the old revision is refused as `stale_revision`: read, then retry.
 
 ## Stopping and revoking
 

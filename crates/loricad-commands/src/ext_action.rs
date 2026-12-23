@@ -27,11 +27,13 @@ impl Action for SetExt {
     }
 
     fn apply(&mut self, doc: &mut Document) {
-        self.entry = doc.set_ext(self.id, &self.owner, self.entry.take());
+        self.revert(doc);
+        // Whoever writes the entry has seen to its object.
+        doc.clear_unreviewed(self.id, &self.owner);
     }
 
     fn revert(&mut self, doc: &mut Document) {
-        self.apply(doc);
+        self.entry = doc.set_ext(self.id, &self.owner, self.entry.take());
     }
 
     /// Reported as the object having changed, which is true of what a plugin
@@ -85,6 +87,11 @@ impl Action for CopyExt {
             plugin_data: true,
             ..Changes::default()
         }
+    }
+
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        let pairs = self.runs.iter().flatten();
+        pairs.map(|(from, copy)| (Some(*from), *copy)).collect()
     }
 }
 

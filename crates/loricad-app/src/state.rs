@@ -276,6 +276,13 @@ impl AppState {
     }
 
     pub fn undo(&mut self) -> Option<String> {
+        // An edit still waiting for a plugin goes with its command: that is
+        // the undo, not the step before it too.
+        if self.command_running() && self.docs[self.active].session.awaits_review() {
+            let step = self.docs[self.active].session.history().undo_name();
+            self.interrupt_command();
+            return step;
+        }
         self.interrupt_command();
         let doc = &mut self.docs[self.active];
         let step = doc.session.undo();

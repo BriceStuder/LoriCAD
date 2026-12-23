@@ -7,13 +7,18 @@
 
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use loricad_core::EntityId;
 
 use crate::editor::Request;
 use crate::prompt::{Cancelled, Prompt, Reply};
 use crate::{Context, Editor, Session};
+
+/// How long `poll_briskly` serves a command at most, and waits for its next
+/// request: together a fraction of a frame.
+const BRISK: Duration = Duration::from_millis(8);
+const AT_ONCE: Duration = Duration::from_millis(1);
 
 /// How a command ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,6 +163,8 @@ impl Runner {
     pub fn cancel_and_settle(&mut self, session: &mut Session, patience: Duration) {
         self.cancel();
         self.pump(session, Some(patience));
+        // An edit a plugin was still being asked about goes with the command.
+        session.cancel_review();
     }
 
     /// Do the drawing work the command has asked for and stop at its next
@@ -171,6 +178,20 @@ impl Runner {
     /// is there in the same frame.
     pub fn poll_for(&mut self, session: &mut Session, patience: Duration) {
         self.pump(session, Some(patience));
+    }
+
+    /// Like `poll`, for a command that asks for one thing right after another,
+    /// as one waiting for a plugin does: requests that come at once are all
+    /// served, within [`BRISK`].
+    pub fn poll_briskly(&mut self, session: &mut Session) {
+        let until = Instant::now() + BRISK;
+        while matches!(self.state, State::Running) && Instant::now() < until {
+            let Ok(request) = self.requests.recv_timeout(AT_ONCE) else {
+                break;
+            };
+            self.serve(request, session);
+        }
+        self.pump(session, Some(Duration::ZERO));
     }
 
     /// Like `poll`, but waits for the command to ask or end. For tests and
@@ -192,33 +213,42 @@ impl Runner {
                 }),
             };
             match request {
-                Ok(Request::Run(job)) => {
-                    // The job is the command's code running on our thread. A
-                    // panic in it must end that command, not the application.
-                    let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        job(session);
-                    }));
-                    if ran.is_err() {
-                        self.replies = None;
-                        self.state = State::Finished(Outcome::Crashed);
-                        self.join();
-                    }
-                }
-                Ok(Request::Say(text)) => self.said.push(text),
-                Ok(Request::Select { ids, remove }) => self.selections.push((ids, remove)),
-                Ok(Request::Ask(prompt)) => self.state = State::Waiting(prompt),
-                Ok(Request::Done(result)) => {
-                    self.state = State::Finished(match result {
-                        Ok(()) => Outcome::Completed,
-                        Err(Cancelled) => Outcome::Cancelled,
-                    });
-                    self.join();
-                }
+                Ok(request) => self.serve(request, session),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
+                    session.forget_review();
                     self.state = State::Finished(Outcome::Crashed);
                     self.join();
                 }
+            }
+        }
+    }
+
+    /// Do one thing the command asked for.
+    fn serve(&mut self, request: Request, session: &mut Session) {
+        match request {
+            Request::Run(job) => {
+                // The job is the command's code running on our thread. A
+                // panic in it must end that command, not the application.
+                let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    job(session);
+                }));
+                if ran.is_err() {
+                    session.forget_review();
+                    self.replies = None;
+                    self.state = State::Finished(Outcome::Crashed);
+                    self.join();
+                }
+            }
+            Request::Say(text) => self.said.push(text),
+            Request::Select { ids, remove } => self.selections.push((ids, remove)),
+            Request::Ask(prompt) => self.state = State::Waiting(prompt),
+            Request::Done(result) => {
+                self.state = State::Finished(match result {
+                    Ok(()) => Outcome::Completed,
+                    Err(Cancelled) => Outcome::Cancelled,
+                });
+                self.join();
             }
         }
     }

@@ -29,6 +29,8 @@ __all__ = [
     "Picked",
     "Point",
     "Ref",
+    "Review",
+    "Reviewed",
     "call",
     "command",
     "connect",
@@ -48,6 +50,7 @@ __all__ = [
     "value",
     "on",
     "plugin_dir",
+    "review",
     "run",
     "selection",
     "separator",
@@ -95,6 +98,9 @@ SCOPES = {
     "plugin.ext_get": _READ,
     "plugin.ext_set": _READ,
     "plugin.find": _READ,
+    "plugin.reviews": _READ,
+    "plugin.review_page": _READ,
+    "plugin.refuse": _READ,
     "plugin.drawing_get": _READ,
     "plugin.drawing_set": _READ,
     "plugin.panel_set": _READ,
@@ -274,86 +280,29 @@ def _wire(point):
     return {"x": float(x), "y": float(y)}
 
 
-class Command:
-    """One run of a command: what the function receives. It asks the user
-    through the ``get_*`` methods (each waits for the answer) and adds to the
-    drawing with ``add``; everything added is put in the drawing as one undo
-    step when the function returns, and nothing is kept if it is cancelled or
-    raises."""
+class _Run:
+    """What a command and a review share: reading and keeping the plugin's
+    data, and changing the drawing. Every change is held until the function
+    returns, and then made at once. ``document_id`` is the drawing."""
 
-    def __init__(self, connection, call_id):
+    def __init__(self, connection, call):
         self._connection = connection
-        self._id = call_id
+        self._id = call["call_id"]
+        self.document_id = call.get("document_id")
         self._refs = 0
 
-    def _ask(self, kind, message, **extra):
-        arguments = {"call_id": self._id, "kind": kind, "message": message}
-        arguments.update({k: v for k, v in extra.items() if v is not None})
-        return self._connection.call("plugin.prompt", arguments)
-
-    def get_point(self, message, base=None, default=None):
-        """Ask for a point; returns a ``Point``. ``base`` draws a rubber band."""
-        answer = self._ask(
-            "point",
-            message,
-            base=_wire(base) if base is not None else None,
-            default=_wire(default) if default is not None else None,
-        )
-        return Point(answer["point"]["x"], answer["point"]["y"])
-
-    def get_distance(self, message, base=None, default=None):
-        """Ask for a length (typed, or two points); returns a float."""
-        base = _wire(base) if base is not None else None
-        return self._ask("distance", message, base=base, default=default)["value"]
-
-    def get_angle(self, message, base=None, default=None):
-        """Ask for an angle; returns radians, counter-clockwise."""
-        base = _wire(base) if base is not None else None
-        return self._ask("angle", message, base=base, default=default)["value"]
-
-    def get_number(self, message, default=None):
-        return self._ask("number", message, default=default)["value"]
-
-    def get_string(self, message, default=None):
-        return self._ask("string", message, default=default)["value"]
-
-    def get_keyword(self, message, keywords, default=None):
-        """Ask the user to pick one of ``keywords``; returns the chosen one."""
-        return self._ask("keyword", message, keywords=list(keywords), default=default)["keyword"]
-
-    def get_object(self, message, kinds=None, keywords=None):
-        """Ask the user to click an object. ``kinds`` limits it to some kinds
-        (``"line"``, ``"polyline"``, ``"block_reference"``...; any by
-        default): a click on another kind says so and asks again. Returns a
-        ``Picked`` (``entity_id``, ``point`` clicked, ``kind``), the keyword
-        when one of ``keywords`` is answered, or ``None`` for Enter."""
-        answer = self._ask(
-            "object",
-            message,
-            kinds=list(kinds) if kinds else None,
-            keywords=list(keywords) if keywords else None,
-        )
-        if "keyword" in answer:
-            return answer["keyword"]
-        if answer.get("entity_id") is None:
-            return None
-        point = Point(answer["point"]["x"], answer["point"]["y"])
-        return Picked(answer["entity_id"], point, answer["kind"])
-
-    def form(self, title, items, buttons=None):
-        """Show a form and wait for the user to answer it. ``items`` are the
-        panel items (``checkbox``, ``text_input``, ``number``, ``slider``,
-        ``dropdown``, ``heading``, ``text``, ``value``, ``progress``, ``row``,
-        ``separator``; not ``button``); ``buttons`` are the labels, left to
-        right, the last one the default (Enter); the default is OK and Cancel.
-        Returns ``(button, values)``: the label of the button pressed, or
-        ``None`` when the form was closed with Esc, and a dict of every
-        control's value by id."""
-        reply = self._connection.call(
-            "plugin.form",
-            {"call_id": self._id, "title": title, "items": list(items), "buttons": buttons or []},
-        )
-        return reply["button"], reply["values"]
+    def entities(self, ids):
+        """The objects ``ids`` as they are now, before the changes
+        this function makes: a dict of what ``entities()`` gives, by id. One that is not in
+        the drawing is left out."""
+        ids = [str(i) for i in ids]
+        found = {}
+        for start in range(0, len(ids), 1000):
+            arguments = {"document_id": self.document_id, "ids": ids[start : start + 1000]}
+            for entity in self._connection.call("entities.get", arguments)["entities"]:
+                if entity is not None:
+                    found[entity["id"]] = entity
+        return found
 
     def say(self, text):
         """Print a line on the command line."""
@@ -406,20 +355,27 @@ class Command:
         arguments.update(_target(target))
         self._connection.call("plugin.ext_set", arguments)
 
-    def find(self, type=None):
+    def find(self, type=None, unreviewed=False):
         """Every object carrying this plugin's data (of ``type``, if given),
         as the drawing will be when this command finishes: a list of
         ``Found`` (``target``: an id, or the ``Ref`` of an object this command
-        added; ``type``; ``value``; ``refs``, as ``get_refs`` gives them)."""
+        added; ``type``; ``value``; ``refs``, as ``get_refs`` gives them;
+        ``unreviewed``). With ``unreviewed=True``, only those edited while this
+        plugin was not there to review the edit, or was too late. The mark goes
+        when ``set_data`` keeps something on the object, so set its data again
+        once it is put right."""
         found = []
         offset = 0
         while offset is not None:
             arguments = {"call_id": self._id, "offset": offset}
             if type is not None:
                 arguments["type"] = type
+            if unreviewed:
+                arguments["unreviewed"] = True
             page = self._connection.call("plugin.find", arguments)
             for item in page["objects"]:
-                found.append(Found(_named(item), item["type"], item["value"], _refs(item["refs"])))
+                refs = _refs(item["refs"])
+                found.append(Found(_named(item), item["type"], item["value"], refs, item["unreviewed"]))
             offset = page["next"]
         return found
 
@@ -508,6 +464,141 @@ class Command:
         return self.add(_entity(geometry, attributes))[0]
 
 
+class Command(_Run):
+    """One run of a command: what the function receives. It asks the user
+    through the ``get_*`` methods (each waits for the answer) and adds to the
+    drawing with ``add``; everything added is put in the drawing as one undo
+    step when the function returns, and nothing is kept if it is cancelled or
+    raises."""
+
+    def _ask(self, kind, message, **extra):
+        arguments = {"call_id": self._id, "kind": kind, "message": message}
+        arguments.update({k: v for k, v in extra.items() if v is not None})
+        return self._connection.call("plugin.prompt", arguments)
+
+    def get_point(self, message, base=None, default=None):
+        """Ask for a point; returns a ``Point``. ``base`` draws a rubber band."""
+        answer = self._ask(
+            "point",
+            message,
+            base=_wire(base) if base is not None else None,
+            default=_wire(default) if default is not None else None,
+        )
+        return Point(answer["point"]["x"], answer["point"]["y"])
+
+    def get_distance(self, message, base=None, default=None):
+        """Ask for a length (typed, or two points); returns a float."""
+        base = _wire(base) if base is not None else None
+        return self._ask("distance", message, base=base, default=default)["value"]
+
+    def get_angle(self, message, base=None, default=None):
+        """Ask for an angle; returns radians, counter-clockwise."""
+        base = _wire(base) if base is not None else None
+        return self._ask("angle", message, base=base, default=default)["value"]
+
+    def get_number(self, message, default=None):
+        return self._ask("number", message, default=default)["value"]
+
+    def get_string(self, message, default=None):
+        return self._ask("string", message, default=default)["value"]
+
+    def get_keyword(self, message, keywords, default=None):
+        """Ask the user to pick one of ``keywords``; returns the chosen one."""
+        return self._ask("keyword", message, keywords=list(keywords), default=default)["keyword"]
+
+    def get_object(self, message, kinds=None, keywords=None):
+        """Ask the user to click an object. ``kinds`` limits it to some kinds
+        (``"line"``, ``"polyline"``, ``"block_reference"``...; any by
+        default): a click on another kind says so and asks again. Returns a
+        ``Picked`` (``entity_id``, ``point`` clicked, ``kind``), the keyword
+        when one of ``keywords`` is answered, or ``None`` for Enter."""
+        answer = self._ask(
+            "object",
+            message,
+            kinds=list(kinds) if kinds else None,
+            keywords=list(keywords) if keywords else None,
+        )
+        if "keyword" in answer:
+            return answer["keyword"]
+        if answer.get("entity_id") is None:
+            return None
+        point = Point(answer["point"]["x"], answer["point"]["y"])
+        return Picked(answer["entity_id"], point, answer["kind"])
+
+    def form(self, title, items, buttons=None):
+        """Show a form and wait for the user to answer it. ``items`` are the
+        panel items (``checkbox``, ``text_input``, ``number``, ``slider``,
+        ``dropdown``, ``heading``, ``text``, ``value``, ``progress``, ``row``,
+        ``separator``; not ``button``); ``buttons`` are the labels, left to
+        right, the last one the default (Enter); the default is OK and Cancel.
+        Returns ``(button, values)``: the label of the button pressed, or
+        ``None`` when the form was closed with Esc, and a dict of every
+        control's value by id."""
+        reply = self._connection.call(
+            "plugin.form",
+            {"call_id": self._id, "title": title, "items": list(items), "buttons": buttons or []},
+        )
+        return reply["button"], reply["values"]
+
+
+class Review(_Run):
+    """An edit to objects carrying this plugin's data, for the function
+    ``@loricad.review`` registers. The edit is in the drawing already;
+    ``command`` is the name of its undo step (``"Stretch"``). What it did is in four lists of ``Reviewed``:
+
+    ``changed``   objects whose geometry or properties are different now
+    ``erased``    objects that are gone, with their last ``value`` and ``refs``
+    ``copied``    copies, which have their original's data (``source``)
+    ``replaced``  objects that took the place of ``source``, which is gone (the
+                  items of an array that was laid out again)
+
+    Change what has to follow with the same methods a command has (``patch``,
+    ``set_data``, ``add_line``...): it becomes part of the same undo step. Or
+    ``refuse`` the edit. A review cannot ask the user anything."""
+
+    def __init__(self, connection, review):
+        super().__init__(connection, review)
+        self.command = review["command"]
+        self.changed = []
+        self.erased = []
+        self.copied = []
+        self.replaced = []
+        lists = {"changed": self.changed, "erased": self.erased, "copied": self.copied, "replaced": self.replaced}
+        offset = 0
+        while offset is not None:
+            page = connection.call("plugin.review_page", {"call_id": self._id, "offset": offset})
+            for item in page["objects"]:
+                # An effect a later LoriCAD adds is not one this knows.
+                if item["effect"] in lists:
+                    lists[item["effect"]].append(Reviewed(item))
+            offset = page["next"]
+
+    def refuse(self, message):
+        """Take the edit back and tell the user why (up to 300 characters).
+        The function ends here: this raises ``Cancelled``. Needs write
+        permission."""
+        self._connection.call("plugin.refuse", {"call_id": self._id, "message": str(message)})
+        raise Cancelled("cancelled", "the edit was refused")
+
+
+class Reviewed:
+    """What an edit did to one object: its ``entity_id``, the ``type``,
+    ``value`` and ``refs`` this plugin keeps on it, and the ``source`` it is a
+    copy of or stands in for (``None`` when there is none in this drawing)."""
+
+    __slots__ = ("entity_id", "source", "type", "value", "refs")
+
+    def __init__(self, item):
+        self.entity_id = item["entity_id"]
+        self.source = item["from"]
+        self.type = item["type"]
+        self.value = item["value"]
+        self.refs = _refs(item["refs"])
+
+    def __repr__(self):
+        return "Reviewed(%r, %r, %r)" % (self.entity_id, self.type, self.value)
+
+
 class Picked:
     """An object the user clicked: its id, the point clicked and its kind."""
 
@@ -524,16 +615,17 @@ class Picked:
 
 class Found:
     """An object ``find`` returned: ``target`` (an id, or a ``Ref``), the
-    ``type`` the plugin gave it, the ``value`` it keeps on it and the ``refs``
-    of that value (lists of objects by name)."""
+    ``type`` the plugin gave it, the ``value`` it keeps on it, the ``refs`` of
+    that value (lists of objects by name) and whether it is ``unreviewed``."""
 
-    __slots__ = ("target", "type", "value", "refs")
+    __slots__ = ("target", "type", "value", "refs", "unreviewed")
 
-    def __init__(self, target, type, value, refs):
+    def __init__(self, target, type, value, refs, unreviewed=False):
         self.target = target
         self.type = type
         self.value = value
         self.refs = refs
+        self.unreviewed = unreviewed
 
     def __repr__(self):
         return "Found(%r, %r, %r)" % (self.target, self.type, self.value)
@@ -634,8 +726,11 @@ def on(name):
     The events are ``document.opened`` (title), ``document.closed``,
     ``document.activated``, ``document.saved`` (the drawing had unsaved
     changes and has none), ``selection.changed`` (count), ``command.started``
-    and ``command.ended`` (name). Each carries ``document_id`` where it is
-    about a drawing. The plugin must have read permission. Handlers run one at
+    and ``command.ended`` (name), and ``objects.undone`` (``ids``: undo or redo
+    touched these objects carrying this plugin's data, which are not reviewed;
+    ``more`` when there are others). Each carries ``document_id`` where it is
+    about a drawing. The plugin must have read permission, but for
+    ``objects.undone``. Handlers run one at
     a time, on the plugin's one thread, so an event that happens while a
     command is running is heard when the command's function returns.
     """
@@ -827,12 +922,57 @@ def command(name, label=None):
     return register
 
 
+_reviewers = []
+
+
+def review(function):
+    """Call the function when an edit touches objects carrying this plugin's
+    data, with a ``Review``::
+
+        @loricad.review
+        def check(review):
+            for pipe in review.changed:
+                ...
+
+    It hears of every command, grip, palette and automation edit, but not of
+    this plugin's own, nor of undo and redo. The user's command waits for the
+    function to return, so do only what the edit needs. Edits made while the
+    plugin is not running leave a mark: ``cmd.find(unreviewed=True)``."""
+    _reviewers.append(function)
+    return function
+
+
+def _run_review(connection, raw):
+    try:
+        edit = Review(connection, raw)
+        for reviewer in _reviewers:
+            reviewer(edit)
+    except Cancelled:
+        return  # refused, or the edit was cancelled or overtaken by another
+    except Exception as error:  # a plugin's bug must not stop the plugin
+        traceback.print_exc(file=sys.stderr)
+        _finish(connection, raw["call_id"], error=str(error) or type(error).__name__)
+        return
+    _finish(connection, raw["call_id"])
+
+
+def _finish(connection, call_id, **arguments):
+    """End a review. LoriCAD has told the user of anything that went wrong."""
+    try:
+        connection.call("plugin.finish", {"call_id": call_id, **arguments})
+    except LoriCADError as error:
+        if error.code == "instance_gone":
+            raise
+        if error.code not in ("cancelled", "stale_revision"):
+            print(error, file=sys.stderr)
+
+
 def _run_call(connection, call):
     entry = _commands.get(call["command"].upper())
     if entry is None:
         connection.call("plugin.finish", {"call_id": call["call_id"], "error": "unknown command"})
         return
-    cmd = Command(connection, call["call_id"])
+    cmd = Command(connection, call)
     try:
         entry[1](cmd)
     except Cancelled:
@@ -866,6 +1006,8 @@ def run():
         connection.call("plugin.register_command", {"name": name, "label": label})
     if _handlers:
         connection.call("plugin.subscribe", {"events": sorted(_handlers)})
+    if _reviewers:
+        connection.call("plugin.reviews", {"on": True})
     while True:
         try:
             reply = connection.call("plugin.next_call", {"wait_ms": 20000})
@@ -875,5 +1017,7 @@ def run():
             raise
         if reply.get("call"):
             _run_call(connection, reply["call"])
+        elif reply.get("review"):
+            _run_review(connection, reply["review"])
         elif reply.get("event"):
             _run_event(reply["event"])

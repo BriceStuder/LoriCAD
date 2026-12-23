@@ -100,6 +100,8 @@ pub struct Absorbed {
     objects: Vec<Object>,
     copies: Vec<crate::ObjectGroup>,
     ext: Vec<crate::ExtCopy>,
+    /// Each object of the source with the one made of it.
+    pairs: Vec<(EntityId, EntityId)>,
     /// What did not carry over exactly, once each.
     pub warnings: Vec<TransferWarning>,
 }
@@ -108,6 +110,12 @@ impl Absorbed {
     /// The ids of the objects it added.
     pub fn ids(&self) -> Vec<EntityId> {
         self.objects.iter().map(|o| o.id).collect()
+    }
+
+    /// Each object of the source with the one made of it; none when they
+    /// went into a block.
+    pub fn pairs(&self) -> &[(EntityId, EntityId)] {
+        &self.pairs
     }
 
     pub fn has_groups(&self) -> bool {
@@ -286,8 +294,9 @@ impl Document {
         self.push_many(objects.clone());
         let mut copies = Vec::new();
         let mut ext = Vec::new();
+        let mut pairs = Vec::new();
         if matches!(placement, Placement::Loose { .. }) {
-            let pairs: Vec<(EntityId, EntityId)> = source
+            pairs = source
                 .objects()
                 .iter()
                 .zip(&objects)
@@ -312,6 +321,7 @@ impl Document {
             objects,
             copies,
             ext,
+            pairs,
             warnings,
         }
     }

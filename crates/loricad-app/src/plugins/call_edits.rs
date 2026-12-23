@@ -14,13 +14,14 @@ use loricad_api::insert_new::insert_of;
 use loricad_api::plugin_ops::ENTITIES_MAX;
 use loricad_api::write::{NewEntity, NewGeometry, Operation, Target};
 use loricad_api::{ApiError, ErrorCode};
-use loricad_commands::{Cancelled, Editor};
+use loricad_commands::{AmendError, Cancelled, Editor, Transaction};
 use loricad_core::{BlockDef, Document, EntityId};
 use serde_json::Value;
 
 use super::blocks::{named_in, PluginBlocks};
 use super::call_data::{ExtChange, HeldData};
 use super::call_refs::Alive;
+use super::port::Wanted;
 use crate::automation::{add_new_entity, run_operation, Targets};
 use crate::space_unit::LayoutsInMm;
 
@@ -192,15 +193,8 @@ impl Pending {
     }
 
     /// A page of the objects carrying the plugin's data.
-    pub(super) fn find(
-        &self,
-        ed: &Editor,
-        owner: &str,
-        object_type: Option<String>,
-        offset: usize,
-    ) -> Result<Value, ApiError> {
-        self.data
-            .find(ed, owner, &self.alive(), object_type, offset)
+    pub(super) fn find(&self, ed: &Editor, owner: &str, wanted: Wanted) -> Result<Value, ApiError> {
+        self.data.find(ed, owner, &self.alive(), wanted)
     }
 
     pub(super) fn drawing_get(&self, ed: &Editor, owner: &str) -> Result<Value, ApiError> {
@@ -307,12 +301,21 @@ fn check_op(
     }
 }
 
-/// Put everything held in the drawing as one undo step named `label`, and
-/// return the ids the plugin's names stand for. Nothing changes if any of it
-/// fails.
+/// Where held changes go.
+#[derive(Clone, Copy)]
+pub(super) enum Into {
+    /// An undo step of their own, with this name.
+    Step(&'static str),
+    /// The step with this token, which is being reviewed.
+    Reviewed(u64),
+}
+
+/// Put everything held in the drawing, as one undo step or as part of the one
+/// reviewed, and return the ids the plugin's names stand for. Nothing changes
+/// if any of it fails.
 pub(super) fn commit(
     ed: &Editor,
-    label: &'static str,
+    to: Into,
     owner: &str,
     pending: Pending,
 ) -> Result<BTreeMap<String, WireId>, ApiError> {
@@ -325,26 +328,47 @@ pub(super) fn commit(
     if edits.is_empty() && data.is_empty() {
         return Ok(BTreeMap::new());
     }
-    let owner = owner.to_owned();
+    let maker = owner.to_owned();
+    let in_mm = LayoutsInMm::of(ed);
+    let run = move |tx: &mut Transaction| -> Result<HashMap<String, EntityId>, ApiError> {
+        blocks.bring(tx)?;
+        let mut added = HashMap::new();
+        for held in &edits {
+            match held {
+                Held::Add(entity) => {
+                    add_new_entity(tx, entity, &added, in_mm)?;
+                }
+                Held::Op(op) => run_operation(tx, op, &mut added, in_mm)?,
+            }
+        }
+        data.apply(tx, &maker, &added)?;
+        Ok(added)
+    };
+    let label = match to {
+        Into::Step(label) => label,
+        Into::Reviewed(token) => {
+            return match ed
+                .amend(token, owner, run)
+                .map_err(|Cancelled| cancelled())?
+            {
+                Ok(added) => Ok(named(added)),
+                Err(AmendError::Edit(error)) => Err(error),
+                Err(AmendError::Moved) => Err(ApiError::new(
+                    ErrorCode::StaleRevision,
+                    "The drawing has been edited since, so nothing was changed.",
+                )),
+                Err(AmendError::Invalid(why)) => Err(ApiError::new(
+                    ErrorCode::DocumentInvalid,
+                    "That would leave the drawing invalid, so nothing was changed.",
+                )
+                .detail("reason", why)),
+            }
+        }
+    };
     let why: Arc<Mutex<Option<ApiError>>> = Arc::default();
     let failed = Arc::clone(&why);
-    let in_mm = LayoutsInMm::of(ed);
-    let done = ed.transaction(label, move |tx| {
-        let run = || -> Result<HashMap<String, EntityId>, ApiError> {
-            blocks.bring(tx)?;
-            let mut added = HashMap::new();
-            for held in &edits {
-                match held {
-                    Held::Add(entity) => {
-                        add_new_entity(tx, entity, &added, in_mm)?;
-                    }
-                    Held::Op(op) => run_operation(tx, op, &mut added, in_mm)?,
-                }
-            }
-            data.apply(tx, &owner, &added)?;
-            Ok(added)
-        };
-        run().map_err(|error| {
+    let done = ed.transaction_by(label, Some(owner), move |tx| {
+        run(tx).map_err(|error| {
             if let Ok(mut slot) = failed.lock() {
                 *slot = Some(error);
             }
@@ -352,10 +376,7 @@ pub(super) fn commit(
         })
     });
     match done {
-        Ok(added) => Ok(added
-            .into_iter()
-            .map(|(name, id)| (name, WireId(id.0)))
-            .collect()),
+        Ok(added) => Ok(named(added)),
         Err(Cancelled) => Err(why
             .lock()
             .ok()
@@ -363,8 +384,14 @@ pub(super) fn commit(
             .unwrap_or_else(|| {
                 ApiError::new(
                     ErrorCode::OperationFailed,
-                    "The entities could not be added; nothing was changed.",
+                    "The edit was cancelled, or refused by another plugin; nothing was changed.",
                 )
             })),
     }
+}
+
+/// The ids as the wire writes them, by the plugin's names.
+fn named(added: HashMap<String, EntityId>) -> BTreeMap<String, WireId> {
+    let ids = added.into_iter();
+    ids.map(|(name, id)| (name, WireId(id.0))).collect()
 }

@@ -2146,7 +2146,7 @@ What the app must keep true so the API is cheap to add later:
 6. The wire format is versioned from the first release, and plugins declare
    which API version they target in a manifest.
 
-### Plugin objects (designed 22-12-2026; stages 1 to 4 built)
+### Plugin objects (designed 22-12-2026; stages 1 to 5 built)
 
 What lets a plugin make its own kinds of object, as AutoCAD verticals do (a
 P&ID line, a valve symbol). The stages are `docs/ROADMAP.md`, "Plugin objects";
@@ -2251,6 +2251,51 @@ has; each an `entity_id` or a `client_ref`, checked when it arrives), and
 refs={"arrows": [a, b]})`, `get_refs` and `Found.refs`. `pid` draws a flow
 arrow on each `PIDLINE`, linked both ways, and `PIDINFO` follows the links.
 
+Stage 5, reviews. In `loricad-commands`, which knows no plugins:
+`review.rs` works out a step's `Effects` from its `Changes` and the new
+`Action::copied` (changed, erased, copied, or *replaced*: a copy whose original
+went in the same step, as an array's items do when it is laid out again), and
+`Editor::transaction` waits for the `Reviewer` in the command's `Context`
+before it returns (`transaction_by` names the plugin that made the edit, which
+is not asked). A step without plugin objects costs one comparison. A new
+action that copies objects with their data answers `copied`.
+`session/reviews.rs` has `amend` (more edits join the step; validated in every build,
+and the step's token stays while its history position moves, so a drawing
+saved before the answer counts as changed), `withdraw` (the step is gone, with
+nothing to redo) and the marks. Both need the step to be the last thing that
+happened, with nothing undone since. `Runner::cancel_and_settle` withdraws a
+step still under review, which is what makes Esc, another command and Undo take
+the edit back.
+
+In the app, `plugins/review.rs` asks each plugin about its own objects, one
+after another in id order, and amends as each finishes; the first refusal
+withdraws the step. `plugins/review_watch.rs` looks each frame for steps no
+command had reviewed (the Properties panel, an MCP batch) and asks from a
+`Runner` of its own, one a step; the user goes on working, Esc does not reach
+it, and an edit on top overtakes it. After one second either says on the
+command line what is waited for. `Runner::poll_briskly` serves a command that
+waits for a review for up to 8 ms a frame, since a frame for each request
+would add up. On the wire (`loricad-api/src/plugin_review_ops.rs`):
+`plugin.reviews` opts in, `plugin.next_call` answers a `review` (before any
+waiting command or event), `plugin.review_page` gives what the step did in
+pages of the size of `plugin.find`'s, `plugin.refuse` takes it back, and
+`plugin.finish` amends; reads and edits are those of a command. A call and a
+review carry `document_id`.
+
+The *unreviewed* mark is a set beside the entries, not in the undo history: it
+is put on when a review begins and taken off when the plugin has dealt with
+the step, so a save meanwhile has it. It stays when the plugin is absent, too
+late, stopped or failed, and goes when the plugin next writes the entry
+(`SetExt`). An erased object cannot be marked, so the live objects it referred
+to are. Copies do not inherit it. `.lcad` writes an entry's optional
+`unreviewed`, and `plugin.find` takes `unreviewed` and says it of each object.
+A plugin that runs without a review handler is not asked and leaves no mark.
+Undo and redo send `objects.undone` (at most 1,000 ids) to the plugin that
+subscribed. In Python: `@loricad.review` with a `Review`, `entities(ids)` and
+`document_id` on commands and reviews, `find(unreviewed=True)`. `pid` keeps
+arrows in the middle of their lines, numbers copies, erases an arrow with its
+line, and `PIDCHECK` puts right what was edited while it was off.
+
 **Rules every stage keeps.**
 
 1. *No regressions.* New behaviour switches on only for objects that carry
@@ -2343,7 +2388,8 @@ the `Session`), so a plugin is never asked inside one. Instead:
   does not end until the answer comes; for other edits (the Properties panel,
   an MCP batch) in the background.
 - The review names the command and, for each of the plugin's own objects,
-  changed, erased, copied from, derived from or `data_changed`. A large edit
+  changed, erased, copied from, replaced, or (later stages) derived from or
+  `data_changed`. A large edit
   comes in pages, never capped, so the plugin always knows which copy came from
   which object. The plugin reads geometry through the read operations; nothing
   from before the edit is sent, except that an erased object comes with its
@@ -2359,8 +2405,7 @@ the `Session`), so a plugin is never asked inside one. Instead:
   waits, looking for a cancel every 250 ms as plugin commands do). After a
   moment the command line says the plugin is being waited for; Esc cancels the
   edit, as it cancels any command, and so does starting another command during
-  the wait (what typing a command during another does today is to be read
-  first). A plugin that stops ends the wait at once; one that is not running is
+  the wait. A plugin that stops ends the wait at once; one that is not running is
   not asked.
 - A review may read and edit; it may not prompt or show a form, which would
   wait on the user while the user's command waits on it. Such a call is
@@ -2377,9 +2422,8 @@ the `Session`), so a plugin is never asked inside one. Instead:
   stay native, so the native result shows briefly before the amendment.
 - A plugin opts in with a `@loricad.review` handler, as `run()` subscribes to
   the events it handles. The handler gets `review.command`, `.changed`,
-  `.erased`, `.copied`, `.derived`, the command's edit calls and
+  `.erased`, `.copied`, `.replaced`, the command's edit calls and
   `review.refuse(message)`.
-- The round trip to a Python plugin is to be measured before this is built.
 
 **In the app.** Object types are declared in `plugin.toml`:
 

@@ -18,7 +18,7 @@ use loricad_core::Point;
 use loricad_ui::key;
 use serde_json::{json, Value};
 
-use super::call_edits::{commit, Pending};
+use super::call_edits::{commit, Into, Pending};
 use super::form;
 use super::hub::Registered;
 use super::port::{Port, Step, What};
@@ -26,8 +26,11 @@ use super::port::{Port, Step, What};
 /// How often a command waiting on its plugin looks to see it was cancelled.
 const LOOK: Duration = Duration::from_millis(250);
 
+/// The uid of the drawing a command was started in, in its context.
+pub struct Drawing(pub u64);
+
 /// Ends the call when the command thread does, however it ends.
-struct Ending<'a>(&'a Port, u64);
+pub(super) struct Ending<'a>(pub(super) &'a Port, pub(super) u64);
 
 impl Drop for Ending<'_> {
     fn drop(&mut self) {
@@ -38,7 +41,8 @@ impl Drop for Ending<'_> {
 /// Run `command` of a plugin as the active command.
 pub fn run(ed: &mut Editor, command: Registered) -> Result<(), Cancelled> {
     let port = Arc::clone(&command.port);
-    let Some((call_id, steps)) = port.begin(&command.name) else {
+    let drawing = ed.context().get::<Drawing>().map_or(0, |d| d.0);
+    let Some((call_id, steps)) = port.begin(drawing, &command.name) else {
         ed.say("The plugin is not running.");
         return Ok(());
     };
@@ -84,39 +88,6 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
                 Flow::Done(Err(Cancelled))
             }
         },
-        What::Add(list) => {
-            let result = pending.add(ed, list);
-            let count = pending.added();
-            let _ = reply.send(result.map(|()| json!({ "pending": count })));
-            Flow::Go
-        }
-        What::Edit(ops) => {
-            let result = pending.edit(ed, ops);
-            let count = pending.added();
-            let _ = reply.send(result.map(|()| json!({ "pending": count })));
-            Flow::Go
-        }
-        What::ExtGet(target) => {
-            let _ = reply.send(pending.ext_get(ed, &command.port.id, target));
-            Flow::Go
-        }
-        What::ExtSet(target, change) => {
-            let result = pending.ext_set(ed, target, change);
-            let _ = reply.send(result.map(|()| json!({})));
-            Flow::Go
-        }
-        What::Find(object_type, offset) => {
-            let _ = reply.send(pending.find(ed, &command.port.id, object_type, offset));
-            Flow::Go
-        }
-        What::DrawingGet => {
-            let _ = reply.send(pending.drawing_get(ed, &command.port.id));
-            Flow::Go
-        }
-        What::DrawingSet(value) => {
-            let _ = reply.send(pending.drawing_set(value).map(|()| json!({})));
-            Flow::Go
-        }
         What::Form(args) => match form(ed, &command.port, args) {
             Ok(value) => {
                 let _ = reply.send(Ok(value));
@@ -127,11 +98,6 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
                 Flow::Done(Err(Cancelled))
             }
         },
-        What::Say(text) => {
-            ed.say(text);
-            let _ = reply.send(Ok(json!({})));
-            Flow::Go
-        }
         What::Finish(Some(error)) => {
             ed.say(format!("{label}: {error}"));
             let _ = reply.send(Ok(json!({ "added": 0 })));
@@ -139,10 +105,58 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
         }
         What::Finish(None) => {
             let count = pending.added();
-            let done = commit(ed, label, &command.port.id, std::mem::take(pending));
+            let held = std::mem::take(pending);
+            let done = commit(ed, Into::Step(label), &command.port.id, held);
             let _ = reply.send(done.map(|ids| json!({ "added": count, "ids": ids })));
             Flow::Done(Ok(()))
         }
+        other => {
+            let _ = reply.send(hold(ed, pending, &command.port.id, other));
+            Flow::Go
+        }
+    }
+}
+
+/// Answer what a command and a review alike may ask: reading and holding
+/// changes, and saying something.
+pub(super) fn hold(
+    ed: &Editor,
+    pending: &mut Pending,
+    owner: &str,
+    what: What,
+) -> Result<Value, ApiError> {
+    match what {
+        What::Add(list) => {
+            pending.add(ed, list)?;
+            Ok(json!({ "pending": pending.added() }))
+        }
+        What::Edit(ops) => {
+            pending.edit(ed, ops)?;
+            Ok(json!({ "pending": pending.added() }))
+        }
+        What::ExtGet(target) => pending.ext_get(ed, owner, target),
+        What::ExtSet(target, change) => {
+            pending.ext_set(ed, target, change)?;
+            Ok(json!({}))
+        }
+        What::Find(wanted) => pending.find(ed, owner, wanted),
+        What::DrawingGet => pending.drawing_get(ed, owner),
+        What::DrawingSet(value) => {
+            pending.drawing_set(value)?;
+            Ok(json!({}))
+        }
+        What::Say(text) => {
+            ed.say(text);
+            Ok(json!({}))
+        }
+        What::ReviewPage(_) | What::Refuse(_) => Err(ApiError::new(
+            ErrorCode::InvalidArguments,
+            "That is for reviewing an edit; this is a command.",
+        )),
+        What::Prompt(_) | What::Form(_) | What::Finish(_) => Err(ApiError::new(
+            ErrorCode::InvalidArguments,
+            "A review cannot ask the user anything: the user is waiting for it.",
+        )),
     }
 }
 
