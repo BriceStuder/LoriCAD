@@ -46,11 +46,15 @@ pub(crate) fn choose_source(
         }
         let lookup = name.clone();
         let found = ed.read(move |doc| {
-            let id = doc.block_named(&lookup)?.id;
-            Some((doc.extract(&[]), id))
+            let block = doc.block_named(&lookup)?;
+            Some((doc.extract(&[]), block.id, block.holds_xref()))
         })?;
         match found {
-            Some(source) => return Ok(Some(source)),
+            Some((_, _, true)) => ed.say(Wording::new(
+                key!("Block \"%{name}\" holds an external reference: it cannot be taken out of this drawing."),
+                &[("name", &name)],
+            )),
+            Some((source, id, false)) => return Ok(Some((source, id))),
             None => ed.say(Wording::new(
                 key!("Block \"%{name}\" not found."),
                 &[("name", &name)],
@@ -95,6 +99,9 @@ fn scratch_block(
     let id = scratch.allocate_block_id();
     let mut def = BlockDef::from_objects(id, name, base, scratch.objects());
     def.unit = unit;
+    if def.holds_xref() {
+        return Err(crate::block_cmd::XREF_SELECTED.to_owned());
+    }
     let change = scratch.redefined_blocks(def).map_err(str::to_owned)?;
     scratch.set_blocks(change.blocks);
     Ok((scratch, id))

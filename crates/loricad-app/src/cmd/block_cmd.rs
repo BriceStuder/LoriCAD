@@ -12,6 +12,12 @@ use loricad_ui::key;
 use crate::text::plural;
 use loricad_commands::Wording;
 
+/// Why the selected objects cannot become a block. An external reference is
+/// only placed in the drawing itself: a block that held one could not be
+/// saved, and in a file of its own it would lose the drawing it comes from.
+pub(crate) const XREF_SELECTED: &str =
+    key!("A block cannot hold an external reference. Leave it out of the selection.");
+
 /// The block names with how often each is inserted, for the `?` option.
 pub(crate) fn list_blocks(doc: &Document) -> Vec<String> {
     if doc.blocks().is_empty() {
@@ -167,6 +173,9 @@ pub(crate) fn make_block(ed: &Editor, made: Made) -> Result<Option<BlockId>, Can
             next += 1;
             id
         });
+        if def.holds_xref() {
+            return Ok(Err(XREF_SELECTED.to_owned()));
+        }
         let count = def.entities.len();
         let change = match doc.redefined_blocks(def) {
             Ok(change) => change,
