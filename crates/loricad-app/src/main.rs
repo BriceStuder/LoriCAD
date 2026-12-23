@@ -274,6 +274,8 @@ mod view_twist_cmd;
 mod viewport_follow_tests;
 mod viewport_scale;
 mod viewport_scale_list;
+#[cfg(test)]
+mod viewport_turn_tests;
 mod vp_switch;
 mod vpclip_commands;
 mod wblock_cmd;
