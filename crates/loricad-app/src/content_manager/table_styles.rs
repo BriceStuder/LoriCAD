@@ -28,10 +28,6 @@ impl ShelfKind for TableStyles {
     const WORDS: Words = Words {
         heading: key!("Table styles"),
         mine: key!("My table styles"),
-        built_in: UNUSED,
-        favourites: key!("Favourite table styles"),
-        recent: key!("Table styles loaded recently"),
-        trash: key!("Table styles in the Trash"),
         empty_mine: key!("Nothing here yet. Add a table style from This drawing with Add to library."),
         empty_favourites: key!("No favourites yet: pick a table style and choose Favourite."),
         empty_recent: key!("No table style loaded yet: the table styles you load come here."),
@@ -50,7 +46,6 @@ impl ShelfKind for TableStyles {
         tick: UNUSED,
         imported: UNUSED,
         moved_to_mine: key!("Moved to My table styles."),
-        drawing: key!("Table styles of this drawing"),
         empty_drawing: UNUSED,
         built_in_same: UNUSED,
         built_in_differs: UNUSED,
