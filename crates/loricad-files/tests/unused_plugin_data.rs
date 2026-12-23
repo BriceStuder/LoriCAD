@@ -46,6 +46,7 @@ fn data_kept_and_taken_off_again_leaves_no_trace_in_any_file() {
             data: r#"{"n":1}"#.into(),
             object_type: Some("guarded".into()),
             refs: [("self".to_owned(), vec![first])].into(),
+            data_version: 2,
         };
         touched.set_ext(first, "guard.plugin", Some(typed));
         touched.set_drawing_ext("guard.plugin", Some(r#"{"next":2}"#.into()));

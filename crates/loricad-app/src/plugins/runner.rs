@@ -276,6 +276,7 @@ fn launch(
         )
         .reading(scopes.contains(&loricad_api::Scope::DrawingRead))
         .in_instance(core.instance_id())
+        .with_objects(&manifest.object)
         .with_blocks(
             (!manifest.content.blocks.is_empty())
                 .then(|| plugin.dir.join(&manifest.content.blocks)),

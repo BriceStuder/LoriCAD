@@ -52,7 +52,7 @@ fn the_same_block_or_a_kind_that_is_not_shown_changes_nothing() {
     state.select_ids([id], false);
     let before = state.session().revision();
     state.replace_block(BlockId(1), None);
-    state.replace_block(BlockId(2), Some(EntityKind::Line));
+    state.replace_block(BlockId(2), Some(EntityKind::Line.into()));
     state.replace_block(BlockId(99), None);
     assert_eq!(state.session().revision(), before);
 }

@@ -15,7 +15,7 @@ pub const EXT_OWNER_MAX: usize = 64;
 pub const EXT_TYPE_MAX: usize = 64;
 
 /// What one plugin keeps on one object.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtEntry {
     /// The plugin's own text (JSON, by the plugin's choice).
     pub data: String,
@@ -23,6 +23,20 @@ pub struct ExtEntry {
     pub object_type: Option<String>,
     /// The objects it refers to, in lists the plugin names (`ext_refs.rs`).
     pub refs: ExtRefs,
+    /// The version of the plugin's data for this type that `data` was written
+    /// in, counted from 1: an older plugin must not write over a newer one's.
+    pub data_version: u32,
+}
+
+impl Default for ExtEntry {
+    fn default() -> Self {
+        Self {
+            data: String::new(),
+            object_type: None,
+            refs: ExtRefs::new(),
+            data_version: 1,
+        }
+    }
 }
 
 impl ExtEntry {

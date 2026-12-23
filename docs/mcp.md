@@ -84,7 +84,7 @@ If more than one LoriCAD is running, add `"args": ["--instance", "<id>"]` with a
 | `loricad_commands_list` | which commands automation may run or start | nothing |
 | `loricad_events_poll` | what changed in the app since the last look (drawings, commands, the selection) | nothing |
 | `loricad_operations_get`, `_operations_cancel` | watch (optionally waiting up to 30 seconds for the end) or stop a file operation, started command or selection request of its own | nothing |
-| `loricad_entities_apply_batch` | add, patch, replace and delete lines, circles, arcs, rectangles, polylines, ellipses and text, add block references (to a block the drawing has, by name, with attribute values by tag), and add hatches (filled from closed shapes by id or added just before, with a named pattern or solid), as one undo step | Allow changes |
+| `loricad_entities_apply_batch` | add, patch, replace and delete lines, circles, arcs, rectangles, polylines, ellipses and text, add block references (to a block the drawing has, by name, with attribute values by tag) and patch their place, rotation and attribute values, and add hatches (filled from closed shapes by id or added just before, with a named pattern or solid), as one undo step | Allow changes |
 | `loricad_entities_construct` | exact drafting operations on shapes, as one undo step: a line, a regular polygon, a tangent arc (a bend that leaves the end of a line or arc without a corner), move, rotate, scale, mirror, offset, rectangular and polar arrays (each optionally making copies); you say what to do and to what, it computes the coordinates | Allow changes |
 | `loricad_layers_apply_batch` | create layers, change them, set the current one | Allow changes |
 | `loricad_selection_set` | change what is selected | Allow changes |
@@ -94,7 +94,7 @@ If more than one LoriCAD is running, add `"args": ["--instance", "<id>"]` with a
 | `loricad_commands_start_interactive` | start Line, Move, Trim and so on **for you to finish** in the app | Allow commands |
 | `loricad_files_open`, `_files_save`, `_files_save_as`, `_files_export` | open, save, DXF or PDF/SVG export | Allow files |
 
-Splines, dimensions and hatches can be read and measured but not written yet; block references can be added, but not patched. An added block's scale is on top of the conversion from its units to the drawing's, as with INSERT; reading it back gives the resulting scale.
+Splines, dimensions and hatches can be read and measured but not written yet; block references can be added, and their place, rotation and attribute values patched (not their scale). An added block's scale is on top of the conversion from its units to the drawing's, as with INSERT; reading it back gives the resulting scale.
 
 **Looking without changing anything.** `loricad_drawing_audit` finds things a person would tidy up with OVERKILL and PURGE, but only reports them: it never deletes or changes anything, and it also sees objects on locked layers. It can look at one layer, one space or one window at a time, which a very large drawing needs (more than 20,000 objects at once are not compared for duplicates and overlaps; the answer says so and how to narrow it). To check layer names, the assistant passes the names your standard allows (for example `A-WALL-*`); layer 0 and Defpoints always pass. Unused linetypes are not reported, because a new drawing carries the standard set. Names and text in the results come from the drawing and are passed to the assistant as data.
 
@@ -166,4 +166,4 @@ Per request: 1,000 operations in a batch, 1,000 entities per page, 200 entities 
 
 ## Not available yet
 
-Streamable HTTP (remote use), resource and event subscriptions (events are polled; pan and zoom are not events), asking you for typed numbers or choices (only for objects so far), writing splines, block definitions, dimensions and hatches, patching block references, and a log of what assistants did. Linux is untested for this feature.
+Streamable HTTP (remote use), resource and event subscriptions (events are polled; pan and zoom are not events), asking you for typed numbers or choices (only for objects so far), writing splines, block definitions, dimensions and hatches, changing a block reference's scale, and a log of what assistants did. Linux is untested for this feature.

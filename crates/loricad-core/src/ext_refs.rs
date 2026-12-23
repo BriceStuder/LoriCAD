@@ -44,6 +44,7 @@ impl ExtEntry {
             data: self.data.clone(),
             object_type: self.object_type.clone(),
             refs,
+            data_version: self.data_version,
         }
     }
 }
@@ -124,6 +125,7 @@ mod tests {
                 .iter()
                 .map(|(name, ids)| ((*name).to_owned(), ids.to_vec()))
                 .collect(),
+            data_version: 2,
         }
     }
 

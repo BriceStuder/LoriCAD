@@ -2146,7 +2146,7 @@ What the app must keep true so the API is cheap to add later:
 6. The wire format is versioned from the first release, and plugins declare
    which API version they target in a manifest.
 
-### Plugin objects (designed 22-12-2026; stages 1 to 5 built)
+### Plugin objects (designed 22-12-2026; stages 1 to 6 built)
 
 What lets a plugin make its own kinds of object, as AutoCAD verticals do (a
 P&ID line, a valve symbol). The stages are `docs/ROADMAP.md`, "Plugin objects";
@@ -2211,8 +2211,9 @@ insertion, uniform `scale` (not 0; the block's units to those of the space it
 goes in are converted on top of it, as INSERT does, `LAYOUTMM` included:
 `automation/mutate.rs`, `build`), `rotation` and attribute `values` by tag,
 at most 1,000 (`VALUES_MAX`); an unknown or constant tag, an anonymous or
-xref block, or a missing block is refused). It is not patched or
-replaced: delete it and add another. A manifest's
+xref block, or a missing block is refused). A patch changes its insertion,
+rotation and attribute values (stage 6), not its scale; it is not replaced:
+delete it and add another. A manifest's
 `[content] blocks = "blocks/"` names a folder inside the plugin; when a
 command adds an insert of a block the drawing lacks, the host reads
 `<name>.lcblock` from it (file name case ignored; a file whose block has
@@ -2295,6 +2296,32 @@ subscribed. In Python: `@loricad.review` with a `Review`, `entities(ids)` and
 `document_id` on commands and reviews, `find(unreviewed=True)`. `pid` keeps
 arrows in the middle of their lines, numbers copies, erases an arrow with its
 line, and `PIDCHECK` puts right what was edited while it was off.
+
+Stage 6, declared types. `plugins/object_decl.rs` reads and checks `[[object]]`
+(`type`, `name`, `carriers`, `data_version`, `[[object.field]]` with `key`,
+`label`, `kind`, `choices`, `min`, `max`, `max_length`; an unknown key is
+refused, so `double_click` and `allow_absent` wait for their stages).
+`plugins/catalogue.rs` keeps the types of every installed plugin, running or
+not. `ExtEntry::data_version` (1 when left out, and then not written to
+`.lcad`) is set from the declaration on every write by the plugin. An entry
+with a higher one is read-only to it: `call_set.rs` refuses the change when it
+is asked for and again at commit, replies say `data_version` and `read_only`,
+and a review of such an entry leaves the mark on for the newer version. A type
+newly given to an object of a kind that is not among its `carriers` fails the
+command. A failed commit is told to the user and does not stop the plugin.
+In the Properties panel the selector groups by `object_group::Group` (a
+declared type whatever the carrier, else the built-in kind), and every edit
+narrowed to a group goes through `object_group::takes`. `plugin_rows.rs` shows
+a section above General for each type that all shown objects have and that
+declares fields; what it works out is kept by draw token, selection and
+catalogue stamp, and only a drawing with plugin data pays for it. A row can be
+changed when the plugin is running, every object has a value of the field's
+kind and none is newer than declared; hovering says why not. The change keeps
+the other keys and the entry's version, and is one undo step of
+`SetExt::by_user`, which reports `Action::data_changed`: the review calls it
+`data_changed` and an older unreviewed mark stays. `pid` declares its line,
+arrow and valve, keeps a valve's attributes and data the same whichever was
+edited, numbers copied valves, and refuses a tag that is taken.
 
 **Rules every stage keeps.**
 
@@ -2388,9 +2415,8 @@ the `Session`), so a plugin is never asked inside one. Instead:
   does not end until the answer comes; for other edits (the Properties panel,
   an MCP batch) in the background.
 - The review names the command and, for each of the plugin's own objects,
-  changed, erased, copied from, replaced, or (later stages) derived from or
-  `data_changed`. A large edit
-  comes in pages, never capped, so the plugin always knows which copy came from
+  changed, erased, copied from, replaced, `data_changed` or (a later stage)
+  derived from. A large edit comes in pages, never capped, so the plugin always knows which copy came from
   which object. The plugin reads geometry through the read operations; nothing
   from before the edit is sent, except that an erased object comes with its
   last data and references (it can no longer be read), so the plugin can
@@ -2422,7 +2448,7 @@ the `Session`), so a plugin is never asked inside one. Instead:
   stay native, so the native result shows briefly before the amendment.
 - A plugin opts in with a `@loricad.review` handler, as `run()` subscribes to
   the events it handles. The handler gets `review.command`, `.changed`,
-  `.erased`, `.copied`, `.replaced`, the command's edit calls and
+  `.erased`, `.copied`, `.replaced`, `.data_changed`, the command's edit calls and
   `review.refuse(message)`.
 
 **In the app.** Object types are declared in `plugin.toml`:
@@ -2432,8 +2458,8 @@ the `Session`), so a plugin is never asked inside one. Instead:
 type = "valve"
 name = "Valve"
 carriers = ["block_reference"]
-double_click = "VALVEEDIT"
-allow_absent = []   # effects to allow, or block_absent to block, while it is not running
+double_click = "VALVEEDIT"   # stage 7
+allow_absent = []   # stage 9: effects to allow, or block_absent to block, while it is not running
 
 [[object.field]]
 key = "size"        # a top-level key of the data, which is then a JSON object

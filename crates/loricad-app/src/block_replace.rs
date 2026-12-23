@@ -2,17 +2,19 @@
 //! the Properties panel's Name row (see `block_pick`): one undo step.
 
 use loricad_commands::{ModifyEntities, Wording};
-use loricad_core::{BlockId, Entity, EntityKind};
+use loricad_core::{BlockId, Entity};
 use loricad_ui::key;
 
+use crate::object_group::{takes, Group};
 use crate::state::AppState;
 
 impl AppState {
     /// Make every selected block reference (of `kind`, when the panel is
     /// narrowed to one) a reference of `block`. A reference of `block`
     /// already, or an external reference, is left alone.
-    pub fn replace_block(&mut self, block: BlockId, kind: Option<EntityKind>) {
+    pub fn replace_block(&mut self, block: BlockId, kind: Option<Group>) {
         self.interrupt_command();
+        let catalogue = &self.automation.plugin_objects;
         let doc = &mut self.docs[self.active];
         let document = doc.session.document();
         let Some(def) = document.block(block).cloned() else {
@@ -23,7 +25,7 @@ impl AppState {
             .iter()
             .filter_map(|&id| {
                 let object = document.object(id)?;
-                if kind.is_some_and(|k| object.entity.kind() != k) {
+                if !takes(kind, catalogue, document, object) {
                     return None;
                 }
                 let Entity::Insert(insert) = &object.entity else {

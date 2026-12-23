@@ -31,8 +31,16 @@ again; a copied line gets the next number and, if it was copied without its
 arrow, one of its own; an erased line takes its arrow with it. All of it is
 part of the user's own undo step. Edits made while the plugin is off leave a
 mark on the objects, and PIDCHECK puts those right.
+
+Stage 6: plugin.toml says what the types are (`[[object]]`), so the Properties
+panel shows a valve as a "Valve" with its tag and size. A size changed there
+reaches the review in `data_changed`, and the valve's SIZE text follows; an
+attribute edited in the drawing goes into the data the same way. A number that
+is taken is refused. Data a newer version of this plugin wrote is `read_only`,
+and left alone.
 """
 
+import collections
 import math
 
 import loricad
@@ -155,6 +163,44 @@ def pid_valve(cmd):
     cmd.set_data(valve, {"tag": name, "size": size}, type=VALVE)
 
 
+def show_valve(run, valve, value, shown):
+    """Make the valve's attributes say what its data says."""
+    wanted = {"TAG": value.get("tag", ""), "SIZE": value.get("size", "")}
+    if any(shown.get(key) != text for key, text in wanted.items()):
+        run.patch(valve, {"type": "insert", "values": wanted})
+
+
+def shown_by(run, valves):
+    """The attributes of each of `valves` that is there, by tag."""
+    return {
+        valve: {a["tag"]: a["value"] for a in entity["geometry"].get("attributes", [])}
+        for valve, entity in run.entities(valves).items()
+    }
+
+
+def put_valves_right(run, valves, copies=()):
+    """Keep in the data what the attributes of `valves` (ids) were edited to
+    say, and give each of those in `copies` the next number."""
+    for valve, shown in shown_by(run, valves).items():
+        value = dict(run.get_data(valve))
+        value["tag"] = shown.get("TAG", value["tag"])
+        if shown.get("SIZE") in SIZES:
+            value["size"] = shown["SIZE"]
+        if valve in copies:
+            value["tag"] = "V-%d" % next_number(run, "next_valve")
+        show_valve(run, valve, value, shown)
+        run.set_data(valve, value)
+
+
+def refuse_taken(review, kind, ids):
+    """Refuse the edit if one of `ids` has the tag of another object."""
+    tags = [(f.target, f.value.get("tag")) for f in review.find(type=kind)]
+    count = collections.Counter(name for _, name in tags)
+    for target, name in tags:
+        if target in ids and name and count[name] > 1:
+            review.refuse("%s is already the tag of another %s." % (name, kind))
+
+
 def longest_run(entity):
     """The ends of the longest straight run of a line or polyline."""
     geometry = entity["geometry"]
@@ -218,12 +264,12 @@ def put_right(run, lines, copies=()):
 @loricad.review
 def follow(review):
     """Keep lines and arrows together after the user's edits."""
-    here = review.changed + review.copied + review.replaced
+    here = [o for o in review.changed + review.copied + review.replaced if not o.read_only]
     lines = [o.entity_id for o in here if o.type == LINE]
     copies = {o.entity_id for o in review.copied if o.type == LINE}
     for arrow in (o for o in here if o.type == ARROW):
         for line in arrow.refs.get("line", []):
-            if line in lines:
+            if line in lines or review.is_read_only(line):
                 continue
             if arrow in review.copied:
                 # Copied without its line: an ordinary triangle from now on.
@@ -231,34 +277,60 @@ def follow(review):
             else:
                 lines.append(line)
     put_right(review, lines, copies)
-    for line in (o for o in review.erased if o.type == LINE):
+    follow_valves(review, [o for o in here if o.type == VALVE])
+    for line in (o for o in review.erased if o.type == LINE and not o.read_only):
         for arrow in line.refs.get("arrows", []):
             if review.get_refs(arrow).get("line", []) == []:
                 review.delete(arrow)
 
 
+def follow_valves(review, valves):
+    """Keep the data and the attributes of valves the same, whichever the user
+    changed, and every tag one object's."""
+    edited = [o for o in review.data_changed if not o.read_only]
+    typed = {o.entity_id: o.value for o in edited if o.type == VALVE}
+    for valve, shown in shown_by(review, typed).items():
+        show_valve(review, valve, typed[valve], shown)
+    copied = {o.entity_id for o in review.copied}
+    ids = [o.entity_id for o in valves]
+    put_valves_right(review, ids, copied)
+    changed = {o.entity_id for o in review.changed if o.type == VALVE}
+    if typed or changed:
+        refuse_taken(review, VALVE, changed.union(typed))
+    renamed = {o.entity_id for o in edited if o.type == LINE}
+    if renamed:
+        refuse_taken(review, LINE, renamed)
+
+
+def repeated(cmd, kind, marked):
+    """Those of `marked` whose tag another object of `kind` has too: the
+    later ones, which were copied."""
+    seen = {f.value["tag"] for f in cmd.find(type=kind) if f.target not in marked}
+    copies = set()
+    for target in marked:
+        name = cmd.get_data(target)["tag"]
+        if name in seen:
+            copies.add(target)
+        seen.add(name)
+    return copies
+
+
 @loricad.command("PIDCHECK", "Check the P&ID")
 def pid_check(cmd):
     """See to what was edited while the plugin was not running."""
-    marked = cmd.find(unreviewed=True)
+    marked = [f for f in cmd.find(unreviewed=True) if not f.read_only]
     lines = [f.target for f in marked if f.type == LINE]
     for arrow in (f for f in marked if f.type == ARROW):
         on = arrow.refs.get("line", [])
         if not on:
             cmd.delete(arrow.target)
-        elif on[0] not in lines:
+        elif on[0] not in lines and not cmd.is_read_only(on[0]):
             lines.append(on[0])
-    for valve in (f for f in marked if f.type == VALVE):
-        cmd.set_data(valve.target, valve.value)  # nothing of it has to follow
-    # Two lines with one number: the later was copied.
-    seen = {f.value["tag"] for f in cmd.find(type=LINE) if f.target not in lines}
-    copies = set()
-    for line in lines:
-        name = cmd.get_data(line)["tag"]
-        if name in seen:
-            copies.add(line)
-        seen.add(name)
-    put_right(cmd, lines, copies)
+    valves = [f.target for f in marked if f.type == VALVE]
+    put_valves_right(cmd, valves)
+    copies = repeated(cmd, VALVE, valves)
+    put_valves_right(cmd, copies, copies)
+    put_right(cmd, lines, repeated(cmd, LINE, lines))
     count = len(lines)
     cmd.say("Checked %d P&ID line%s." % (count, "" if count == 1 else "s"))
 

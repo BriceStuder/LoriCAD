@@ -21,6 +21,7 @@ fn extension_data_survives_the_native_format_and_only_for_objects_that_remain() 
         object_type: Some("valve".into()),
         // What refers to an erased object is not saved.
         refs: [("on".into(), vec![c, b]), ("gone".into(), vec![b])].into(),
+        data_version: 3,
     };
     doc.set_ext(a, "acme.tags", Some(valve.clone()));
     doc.set_ext(a, "other", Some(ExtEntry::untyped("2")));
@@ -84,6 +85,7 @@ fn a_type_that_is_not_a_plain_word_is_dropped_and_the_data_kept() {
         data: "1".into(),
         object_type: Some("pid:valve".into()),
         refs: [("two words".into(), vec![a])].into(),
+        ..ExtEntry::default()
     };
     doc.set_ext(a, "acme", Some(odd));
     let dir = tempfile::tempdir().expect("a folder");

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use loricad_core::{Document, EntityId, ExtEntry};
 
-use crate::{Cancelled, Changes, Editor, Provenance};
+use crate::{Action, Cancelled, Editor, Provenance};
 
 /// What happened to one object that carries a plugin's data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +22,8 @@ pub enum EffectKind {
     /// It took the place of an object erased in the same step, with its data:
     /// an item of an array that was laid out again.
     Replaced,
+    /// The user changed the plugin's data on it.
+    DataChanged,
 }
 
 /// One effect of a step, with the entry the plugin keeps on the object.
@@ -68,25 +70,30 @@ pub trait Reviewer: Send + Sync {
 /// The reviewer, as a command finds it in its [`Context`](crate::Context).
 pub struct Reviews(pub Arc<dyn Reviewer>);
 
-/// What `changes` (with the copies made, as `Action::copied` gives them) did
-/// to objects carrying plugin data, as `doc` is after them.
-pub(crate) fn effects(
-    doc: &Document,
-    changes: &Changes,
-    copied: &[(Option<EntityId>, EntityId)],
-) -> Effects {
+/// What the step `action` did to objects carrying plugin data, as `doc` is
+/// after it.
+pub(crate) fn effects(doc: &Document, action: &dyn Action) -> Effects {
     let mut effects = Effects::new();
     if !doc.has_ext() {
         return effects;
     }
+    let (changes, copied) = (action.changes(), action.copied());
+    let by_user: HashSet<(EntityId, String)> = action.data_changed().into_iter().collect();
     let mut note = |kind, id, from| {
         for (owner, entry) in doc.ext_on(id) {
             let entry = ExtEntry {
                 refs: doc.live_refs(entry),
                 ..entry.clone()
             };
+            let its_data = kind == EffectKind::Changed
+                && !by_user.is_empty()
+                && by_user.contains(&(id, owner.to_owned()));
             effects.entry(owner.to_owned()).or_default().push(Effect {
-                kind,
+                kind: if its_data {
+                    EffectKind::DataChanged
+                } else {
+                    kind
+                },
                 id,
                 from,
                 entry,
@@ -99,7 +106,7 @@ pub(crate) fn effects(
     let removed: HashSet<EntityId> = changes.removed.iter().copied().collect();
     let mut replaced = HashSet::new();
     let mut seen = HashSet::new();
-    for (from, copy) in copied {
+    for (from, copy) in &copied {
         if !doc.contains(*copy) || !seen.insert(*copy) {
             continue;
         }

@@ -24,6 +24,8 @@ use super::call::{hold, Ending};
 use super::call_data::parsed;
 use super::call_edits::{commit, Into, Pending};
 use super::call_refs::size;
+use super::call_set::is_newer;
+use super::object_decl::ObjectDecl;
 use super::port::{Port, Step, What};
 use super::Hub;
 
@@ -124,7 +126,7 @@ impl PluginReviewer {
 
     fn wait(&self, ed: &Editor, asked: &Asked, steps: &Receiver<Step>) -> Result<Said, Cancelled> {
         let name = &asked.port.name;
-        let mut pending = Pending::new(asked.port.blocks.clone());
+        let mut pending = Pending::new(asked.port);
         let begun = Instant::now();
         let mut told = false;
         loop {
@@ -177,6 +179,20 @@ struct Asked<'a> {
 }
 
 impl Asked<'_> {
+    /// The plugin is done. It cannot have seen to data a newer version of it
+    /// wrote, so the marks stay for that version (those it did see to have
+    /// lost theirs with the data it set).
+    fn dealt_with(&self) -> Said {
+        let newer = |e: &Effect| {
+            let kind = e.entry.object_type.as_deref();
+            is_newer(&self.port.objects, kind, e.entry.data_version)
+        };
+        match self.effects.iter().any(newer) {
+            true => Said::Not,
+            false => Said::Done,
+        }
+    }
+
     /// Do what the plugin asks. An answer when that ends the review.
     fn serve(
         &self,
@@ -187,7 +203,7 @@ impl Asked<'_> {
         let Step { what, reply } = step;
         let name = &self.port.name;
         let (answer, said) = match what {
-            What::ReviewPage(offset) => (Ok(page(self.effects, offset)), None),
+            What::ReviewPage(offset) => (Ok(page(self.effects, offset, &self.port.objects)), None),
             What::Refuse(message) => {
                 let refused = ed.withdraw_step(self.token)?;
                 if refused {
@@ -204,7 +220,10 @@ impl Asked<'_> {
                 let held = std::mem::take(pending);
                 let to = Into::Reviewed(self.token);
                 match commit(ed, to, &self.port.id, held) {
-                    Ok(ids) => (Ok(json!({ "applied": true, "ids": ids })), Some(Said::Done)),
+                    Ok(ids) => {
+                        let said = self.dealt_with();
+                        (Ok(json!({ "applied": true, "ids": ids })), Some(said))
+                    }
                     Err(error) => {
                         if error.code != ErrorCode::StaleRevision {
                             ed.say(format!("{name}: {}", error.message));
@@ -226,11 +245,13 @@ fn wire(kind: EffectKind) -> &'static str {
         EffectKind::Erased => "erased",
         EffectKind::Copied => "copied",
         EffectKind::Replaced => "replaced",
+        EffectKind::DataChanged => "data_changed",
     }
 }
 
-/// One page of what the step did to the plugin's objects.
-fn page(effects: &[Effect], offset: usize) -> Value {
+/// One page of what the step did to the objects of a plugin that declares
+/// `declared`.
+fn page(effects: &[Effect], offset: usize, declared: &[ObjectDecl]) -> Value {
     let id = |id: EntityId| WireId(id.0);
     let mut objects = Vec::new();
     let mut bytes = 0;
@@ -255,6 +276,8 @@ fn page(effects: &[Effect], offset: usize) -> Value {
             "type": entry.object_type,
             "value": parsed(&entry.data),
             "refs": refs,
+            "data_version": entry.data_version,
+            "read_only": is_newer(declared, entry.object_type.as_deref(), entry.data_version),
         }));
     }
     let end = offset + objects.len();
@@ -279,7 +302,7 @@ mod tests {
             .collect();
         let (mut offset, mut seen, mut pages) = (Some(0), 0, 0);
         while let Some(at) = offset {
-            let page = page(&effects, at);
+            let page = page(&effects, at, &[]);
             let objects = page["objects"].as_array().unwrap();
             assert_eq!(objects[0]["entity_id"], json!(WireId(seen)));
             seen += objects.len() as u64;
@@ -287,6 +310,9 @@ mod tests {
             offset = page["next"].as_u64().map(|n| n as usize);
         }
         assert_eq!((seen, pages), (2_500, 3));
-        assert_eq!(page(&effects[..1], 0)["objects"][0]["effect"], "copied");
+        assert_eq!(
+            page(&effects[..1], 0, &[])["objects"][0]["effect"],
+            "copied"
+        );
     }
 }

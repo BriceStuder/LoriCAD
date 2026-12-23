@@ -333,6 +333,14 @@ class _Run:
         arguments.update(_target(target))
         return _refs(self._connection.call("plugin.ext_get", arguments)["refs"])
 
+    def is_read_only(self, target):
+        """Whether a newer version of this plugin wrote the data on ``target``
+        (its type's ``data_version`` is above the one this ``plugin.toml``
+        declares): it can be read, and ``set_data`` refuses to change it."""
+        arguments = {"call_id": self._id}
+        arguments.update(_target(target))
+        return self._connection.call("plugin.ext_get", arguments)["read_only"]
+
     def set_data(self, target, value, type=None, refs=None):
         """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on an
         object: an id, or the ``Ref`` an ``add`` of this command returned, so
@@ -346,7 +354,9 @@ class _Run:
         drawing, which it cannot do for ids inside ``value``; left out, the
         object keeps the references it has, and ``{}`` forgets them. It is
         saved with the drawing, with the rest of this
-        command's changes as one undo step. Needs write permission."""
+        command's changes as one undo step. The data gets the ``data_version``
+        that ``plugin.toml`` declares for its type; data with a higher one is
+        read-only (``is_read_only``). Needs write permission."""
         arguments = {"call_id": self._id, "value": value}
         if type is not None:
             arguments["type"] = type
@@ -360,7 +370,7 @@ class _Run:
         as the drawing will be when this command finishes: a list of
         ``Found`` (``target``: an id, or the ``Ref`` of an object this command
         added; ``type``; ``value``; ``refs``, as ``get_refs`` gives them;
-        ``unreviewed``). With ``unreviewed=True``, only those edited while this
+        ``unreviewed``; ``data_version`` and ``read_only``). With ``unreviewed=True``, only those edited while this
         plugin was not there to review the edit, or was too late. The mark goes
         when ``set_data`` keeps something on the object, so set its data again
         once it is put right."""
@@ -375,7 +385,10 @@ class _Run:
             page = self._connection.call("plugin.find", arguments)
             for item in page["objects"]:
                 refs = _refs(item["refs"])
-                found.append(Found(_named(item), item["type"], item["value"], refs, item["unreviewed"]))
+                one = Found(_named(item), item["type"], item["value"], refs, item["unreviewed"])
+                one.data_version = item["data_version"]
+                one.read_only = item["read_only"]
+                found.append(one)
             offset = page["next"]
         return found
 
@@ -413,7 +426,9 @@ class _Run:
         is a dict of the fields to change with the object's ``type`` (as
         ``entities.apply_batch`` takes it, for example ``{"type": "line",
         "end": (5, 0)}``), and keyword arguments are attributes (``color``,
-        ``layer_id``...)."""
+        ``layer_id``...). Of a block reference, ``insertion``, ``rotation``
+        and attribute ``values`` can be changed: ``{"type": "insert",
+        "values": {"SIZE": "DN80"}}``."""
         patch = {}
         if geometry is not None:
             patch["geometry"] = _points(geometry)
@@ -544,13 +559,17 @@ class Command(_Run):
 class Review(_Run):
     """An edit to objects carrying this plugin's data, for the function
     ``@loricad.review`` registers. The edit is in the drawing already;
-    ``command`` is the name of its undo step (``"Stretch"``). What it did is in four lists of ``Reviewed``:
+    ``command`` is the name of its undo step (``"Stretch"``). What it did is in
+    these lists of ``Reviewed``:
 
     ``changed``   objects whose geometry or properties are different now
     ``erased``    objects that are gone, with their last ``value`` and ``refs``
     ``copied``    copies, which have their original's data (``source``)
     ``replaced``  objects that took the place of ``source``, which is gone (the
                   items of an array that was laid out again)
+    ``data_changed``  objects whose data the user changed in the Properties
+                  panel (``[[object.field]]`` in ``plugin.toml``); ``value``
+                  is the new data
 
     Change what has to follow with the same methods a command has (``patch``,
     ``set_data``, ``add_line``...): it becomes part of the same undo step. Or
@@ -563,7 +582,14 @@ class Review(_Run):
         self.erased = []
         self.copied = []
         self.replaced = []
-        lists = {"changed": self.changed, "erased": self.erased, "copied": self.copied, "replaced": self.replaced}
+        self.data_changed = []
+        lists = {
+            "changed": self.changed,
+            "erased": self.erased,
+            "copied": self.copied,
+            "replaced": self.replaced,
+            "data_changed": self.data_changed,
+        }
         offset = 0
         while offset is not None:
             page = connection.call("plugin.review_page", {"call_id": self._id, "offset": offset})
@@ -584,9 +610,11 @@ class Review(_Run):
 class Reviewed:
     """What an edit did to one object: its ``entity_id``, the ``type``,
     ``value`` and ``refs`` this plugin keeps on it, and the ``source`` it is a
-    copy of or stands in for (``None`` when there is none in this drawing)."""
+    copy of or stands in for (``None`` when there is none in this drawing).
+    ``data_version`` is the version the data is in, and ``read_only`` whether
+    that is newer than this plugin's, which then must leave it alone."""
 
-    __slots__ = ("entity_id", "source", "type", "value", "refs")
+    __slots__ = ("entity_id", "source", "type", "value", "refs", "data_version", "read_only")
 
     def __init__(self, item):
         self.entity_id = item["entity_id"]
@@ -594,6 +622,8 @@ class Reviewed:
         self.type = item["type"]
         self.value = item["value"]
         self.refs = _refs(item["refs"])
+        self.data_version = item["data_version"]
+        self.read_only = item["read_only"]
 
     def __repr__(self):
         return "Reviewed(%r, %r, %r)" % (self.entity_id, self.type, self.value)
@@ -616,9 +646,11 @@ class Picked:
 class Found:
     """An object ``find`` returned: ``target`` (an id, or a ``Ref``), the
     ``type`` the plugin gave it, the ``value`` it keeps on it, the ``refs`` of
-    that value (lists of objects by name) and whether it is ``unreviewed``."""
+    that value (lists of objects by name) and whether it is ``unreviewed``.
+    ``data_version`` is the version the data is in, and ``read_only`` whether
+    that is newer than this plugin's."""
 
-    __slots__ = ("target", "type", "value", "refs", "unreviewed")
+    __slots__ = ("target", "type", "value", "refs", "unreviewed", "data_version", "read_only")
 
     def __init__(self, target, type, value, refs, unreviewed=False):
         self.target = target
@@ -626,6 +658,8 @@ class Found:
         self.value = value
         self.refs = refs
         self.unreviewed = unreviewed
+        self.data_version = 1
+        self.read_only = False
 
     def __repr__(self):
         return "Found(%r, %r, %r)" % (self.target, self.type, self.value)
@@ -957,7 +991,7 @@ def _run_review(connection, raw):
 
 
 def _finish(connection, call_id, **arguments):
-    """End a review. LoriCAD has told the user of anything that went wrong."""
+    """End a command or a review. LoriCAD has told the user of anything that went wrong."""
     try:
         connection.call("plugin.finish", {"call_id": call_id, **arguments})
     except LoriCADError as error:
@@ -984,10 +1018,7 @@ def _run_call(connection, call):
         except Cancelled:
             pass
         return
-    try:
-        connection.call("plugin.finish", {"call_id": call["call_id"]})
-    except Cancelled:
-        pass
+    _finish(connection, call["call_id"])
 
 
 def _run_event(raw):

@@ -17,11 +17,12 @@ use crate::automation::{resolve_target, Targets};
 const REF_BYTES: usize = 32;
 
 /// An entry, with its references as the plugin names them.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub(super) struct Entry {
     pub(super) data: String,
     pub(super) object_type: Option<String>,
     pub(super) refs: RefLists,
+    pub(super) data_version: u32,
 }
 
 impl Entry {
@@ -36,6 +37,7 @@ impl Entry {
             refs: (doc.live_refs(entry).into_iter())
                 .map(|(name, ids)| (name, ids.into_iter().map(target).collect()))
                 .collect(),
+            data_version: entry.data_version,
         }
     }
 

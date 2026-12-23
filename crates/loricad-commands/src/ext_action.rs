@@ -9,6 +9,8 @@ pub struct SetExt {
     owner: String,
     /// What to put there on `apply`; after it, what was there before.
     entry: Option<ExtEntry>,
+    /// The user changed it, not the plugin whose it is.
+    by_user: bool,
 }
 
 impl SetExt {
@@ -17,6 +19,16 @@ impl SetExt {
             id,
             owner: owner.to_owned(),
             entry,
+            by_user: false,
+        }
+    }
+
+    /// The user changed the plugin's data (in the Properties panel): the
+    /// plugin has yet to hear of it, and has seen to nothing.
+    pub fn by_user(id: EntityId, owner: &str, entry: ExtEntry) -> Self {
+        Self {
+            by_user: true,
+            ..Self::new(id, owner, Some(entry))
         }
     }
 }
@@ -28,8 +40,10 @@ impl Action for SetExt {
 
     fn apply(&mut self, doc: &mut Document) {
         self.revert(doc);
-        // Whoever writes the entry has seen to its object.
-        doc.clear_unreviewed(self.id, &self.owner);
+        // A plugin that writes the entry has seen to its object.
+        if !self.by_user {
+            doc.clear_unreviewed(self.id, &self.owner);
+        }
     }
 
     fn revert(&mut self, doc: &mut Document) {
@@ -43,6 +57,11 @@ impl Action for SetExt {
             changed: vec![self.id],
             ..Changes::default()
         }
+    }
+
+    fn data_changed(&self) -> Vec<(EntityId, String)> {
+        let mine = self.by_user.then(|| (self.id, self.owner.clone()));
+        mine.into_iter().collect()
     }
 }
 

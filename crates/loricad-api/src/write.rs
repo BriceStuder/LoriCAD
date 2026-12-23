@@ -199,6 +199,15 @@ pub enum GeometryPatch {
         #[serde(default)]
         style_id: Option<WireId>,
     },
+    /// A block reference: `values` are the attributes to change, by tag.
+    Insert {
+        #[serde(default)]
+        insertion: Option<PointDto>,
+        #[serde(default)]
+        rotation: Option<f64>,
+        #[serde(default)]
+        values: BTreeMap<String, String>,
+    },
 }
 
 /// Display properties to set; fields left out are not changed (on add, they

@@ -10,9 +10,10 @@ use eframe::egui::{self, Align2, FontId, Ui};
 use loricad_commands::ModifyEntities;
 use loricad_core::block::attribute::normalized_tag;
 use loricad_core::block::{prompt_value, typed_value, AttributeReference};
-use loricad_core::{Entity, EntityKind, Insert};
+use loricad_core::{Entity, Insert};
 use loricad_ui::Theme;
 
+use crate::object_group::{takes, Group};
 use crate::properties_ui::{row_frame, text_cell};
 use crate::state::AppState;
 use loricad_commands::Wording;
@@ -123,8 +124,9 @@ pub fn show(ui: &mut Ui, theme: &Theme, rows: &[Row]) -> Option<(String, String)
 impl AppState {
     /// Give the attribute `tag` of every selected block reference (of `kind`,
     /// when the panel is narrowed to one) the value `value`: one undo step.
-    pub fn set_attribute_value(&mut self, tag: &str, value: &str, kind: Option<EntityKind>) {
+    pub fn set_attribute_value(&mut self, tag: &str, value: &str, kind: Option<Group>) {
         self.interrupt_command();
+        let catalogue = &self.automation.plugin_objects;
         let doc = &mut self.docs[self.active];
         let document = doc.session.document();
         let changes: Vec<_> = doc
@@ -132,7 +134,7 @@ impl AppState {
             .iter()
             .filter_map(|&id| {
                 let object = document.object(id)?;
-                if kind.is_some_and(|k| object.entity.kind() != k) {
+                if !takes(kind, catalogue, document, object) {
                     return None;
                 }
                 let Entity::Insert(insert) = &object.entity else {
@@ -239,7 +241,7 @@ mod tests {
         // The same value again is no edit; a kind that is not selected is none.
         let before = state.session().revision();
         state.set_attribute_value("A", "from the panel", None);
-        state.set_attribute_value("B", "x", Some(EntityKind::Line));
+        state.set_attribute_value("B", "x", Some(loricad_core::EntityKind::Line.into()));
         assert_eq!(state.session().revision(), before);
         state.undo();
         assert_eq!(values(&state, id), ["dflt", "dflt"]);

@@ -26,6 +26,9 @@ impl LoriCADApp {
                 crate::dock::PanelTab::PluginPanels,
             ));
         }
+        let automation = &mut self.state.automation;
+        let hub = &automation.plugin_hub;
+        automation.plugin_objects.update(&self.plugins_known, hub);
         self.update_plugin_tabs();
         self.update_plugin_bindings();
         self.plugin_events.update(

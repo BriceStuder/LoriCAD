@@ -5,11 +5,13 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use loricad_core::block::FieldText;
+use loricad_core::block::{typed_value, FieldText};
 use loricad_core::{BlockDef, Document, Entity, Insert, Point};
 
+use crate::convert::is_writable;
 use crate::entity::PointDto;
 use crate::limits::STRING_BYTES_MAX;
+use crate::write::GeometryPatch;
 use crate::{ApiError, ErrorCode};
 
 /// Most attribute values one insert may be given.
@@ -80,19 +82,9 @@ pub fn insert_of(
     if !rotation.is_finite() {
         return Err(refuse("The rotation must be a number."));
     }
-    if values.len() > VALUES_MAX {
-        return Err(refuse(format!(
-            "An insert may be given at most {VALUES_MAX} attribute values."
-        )));
-    }
+    check_sizes(values)?;
     let definitions: Vec<_> = block.attribute_definitions().map(|(_, d)| d).collect();
-    for (tag, value) in values {
-        if value.len() > STRING_BYTES_MAX {
-            return Err(ApiError::new(
-                ErrorCode::PayloadTooLarge,
-                format!("The value of {tag} is longer than {STRING_BYTES_MAX} bytes."),
-            ));
-        }
+    for tag in values.keys() {
         match definitions.iter().find(|d| d.tag.eq_ignore_ascii_case(tag)) {
             None => {
                 return Err(
@@ -122,6 +114,75 @@ pub fn insert_of(
                 |(_, v)| FieldText::from(v.as_str()),
             )
     });
+    Ok(Entity::Insert(Box::new(insert)))
+}
+
+/// Whether the API can change some fields of its shape: what it can build,
+/// and a block reference, which it cannot replace.
+pub fn is_patchable(entity: &Entity) -> bool {
+    is_writable(entity) || matches!(entity, Entity::Insert(_))
+}
+
+/// Attribute values by tag.
+type Values = BTreeMap<String, String>;
+
+/// Not too many values, nor one too long.
+fn check_sizes(values: &Values) -> Result<(), ApiError> {
+    if values.len() > VALUES_MAX {
+        return Err(refuse(format!(
+            "An insert may be given at most {VALUES_MAX} attribute values."
+        )));
+    }
+    match values.iter().find(|(_, v)| v.len() > STRING_BYTES_MAX) {
+        Some((tag, _)) => Err(ApiError::new(
+            ErrorCode::PayloadTooLarge,
+            format!("The value of {tag} is longer than {STRING_BYTES_MAX} bytes."),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// `old` moved, turned or with other attribute values (`GeometryPatch::Insert`).
+/// A tag names one attribute the insert has; one holding a data field is not
+/// written over, as in the Properties panel.
+pub fn patched(old: &Insert, patch: &GeometryPatch) -> Result<Entity, ApiError> {
+    let GeometryPatch::Insert {
+        insertion,
+        rotation,
+        values,
+    } = patch
+    else {
+        return Err(refuse("Only an \"insert\" patch fits a block reference."));
+    };
+    check_sizes(values)?;
+    let mut insert = old.clone();
+    if let Some(at) = insertion {
+        if !at.x.is_finite() || !at.y.is_finite() {
+            return Err(refuse("The insertion point is not a usable point."));
+        }
+        insert.insertion = Point::new(at.x, at.y);
+    }
+    if let Some(rotation) = *rotation {
+        if !rotation.is_finite() {
+            return Err(refuse("The rotation must be a number."));
+        }
+        insert.rotation = rotation;
+    }
+    for (tag, value) in values {
+        let wrong = |why: &str| {
+            let block = &old.block.name;
+            refuse(format!("Block {block:?} {why} attribute {tag:?}.")).detail("tag", tag)
+        };
+        let mut named = (insert.attributes.iter_mut()).filter(|a| a.tag.eq_ignore_ascii_case(tag));
+        let attribute = named.next().ok_or_else(|| wrong("has no"))?;
+        if named.next().is_some() {
+            return Err(wrong("has more than one"));
+        }
+        if attribute.value.has_fields() {
+            return Err(wrong("has a data field in"));
+        }
+        attribute.value = typed_value(value, attribute.text.lines.is_some());
+    }
     Ok(Entity::Insert(Box::new(insert)))
 }
 
@@ -194,6 +255,31 @@ mod tests {
             got,
             [("TAG".into(), "-".into()), ("SIZE".into(), "DN50".into())]
         );
+    }
+
+    #[test]
+    fn a_patch_changes_only_what_it_names() {
+        let patch = |rotation, pairs| GeometryPatch::Insert {
+            insertion: None,
+            rotation,
+            values: values(pairs),
+        };
+        let at = PointDto { x: 5.0, y: 1.0 };
+        let Entity::Insert(old) =
+            insert_of(&valve(), &at, 2.0, 0.5, &values(&[("TAG", "V-1")])).unwrap()
+        else {
+            panic!("an insert")
+        };
+        let Entity::Insert(new) = patched(&old, &patch(Some(0.0), &[("size", "DN80")])).unwrap()
+        else {
+            panic!("an insert")
+        };
+        assert_eq!((new.insertion, new.scale_x), (old.insertion, 2.0));
+        assert_eq!(new.rotation, 0.0);
+        let got: Vec<_> = new.attributes.iter().map(|a| a.value.display()).collect();
+        assert_eq!(got, ["V-1", "DN80"]);
+        assert!(patched(&old, &patch(None, &[("COLOUR", "red")])).is_err());
+        assert!(patched(&old, &patch(Some(f64::NAN), &[])).is_err());
     }
 
     #[test]

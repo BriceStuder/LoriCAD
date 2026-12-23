@@ -47,7 +47,7 @@ pub struct Content {
     pub blocks: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     /// The package schema (see [`FORMAT`]); left out means 1.
@@ -101,6 +101,9 @@ pub struct Manifest {
     pub menu: Vec<super::menu_decl::MenuItem>,
     #[serde(default)]
     pub content: Content,
+    /// The types of object it makes (see `object_decl.rs`).
+    #[serde(default)]
+    pub object: Vec<super::object_decl::ObjectDecl>,
 }
 
 fn first_format() -> u32 {
@@ -214,6 +217,7 @@ impl Manifest {
         super::ribbon_decl::check(&self.ribbon)?;
         super::binding_decl::check(&self.alias, &self.shortcut)?;
         super::menu_decl::check(&self.menu)?;
+        super::object_decl::check(&self.object)?;
         if !relative_path(&self.entry) {
             return Err(ManifestError(format!(
                 "The entry \"{}\" must be a file inside the plugin's folder",

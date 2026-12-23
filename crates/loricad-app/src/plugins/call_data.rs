@@ -11,61 +11,17 @@ use loricad_api::plugin_ops::EXT_SETS_MAX;
 use loricad_api::write::Target;
 use loricad_api::{ApiError, ErrorCode};
 use loricad_commands::{Cancelled, Editor, SetDrawingExt, SetExt, Transaction};
-use loricad_core::{Document, EntityId, ExtEntry, EXT_VALUE_MAX};
+use loricad_core::{EntityId, EXT_VALUE_MAX};
 use serde_json::{json, Value};
 
-use super::call_refs::{resolved, size, Alive, Entry};
+use super::call_refs::{size, Alive, Entry};
+use super::call_set::{is_newer, Set};
+use super::object_decl::ObjectDecl;
 use super::port::Wanted;
 use crate::automation::resolve_target;
 
 fn cancelled() -> ApiError {
     ApiError::new(ErrorCode::Cancelled, "The user cancelled the command.")
-}
-
-/// A held change of what the plugin keeps on one object.
-struct Set {
-    target: Target,
-    /// `None` forgets the entry.
-    data: Option<String>,
-    /// `None` keeps the type the object has.
-    object_type: Option<String>,
-    /// `None` keeps the references it has.
-    refs: Option<RefLists>,
-}
-
-impl Set {
-    /// `entry` as it is after this change.
-    fn over(&self, entry: Option<Entry>) -> Option<Entry> {
-        let data = self.data.clone()?;
-        let before = entry.unwrap_or_default();
-        Some(Entry {
-            data,
-            object_type: self.object_type.clone().or(before.object_type),
-            refs: self.refs.clone().unwrap_or(before.refs),
-        })
-    }
-
-    /// The same for the entry in the drawing. References kept as they are
-    /// keep even those to erased objects, which an undo may bring back.
-    fn kept(
-        &self,
-        before: Option<&ExtEntry>,
-        doc: &Document,
-        added: &HashMap<String, EntityId>,
-    ) -> Result<Option<ExtEntry>, ApiError> {
-        let Some(data) = self.data.clone() else {
-            return Ok(None);
-        };
-        let before = before.cloned().unwrap_or_default();
-        Ok(Some(ExtEntry {
-            data,
-            object_type: self.object_type.clone().or(before.object_type),
-            refs: match &self.refs {
-                Some(refs) => resolved(refs, doc, added)?,
-                None => before.refs,
-            },
-        }))
-    }
 }
 
 /// What a plugin asks to keep on an object.
@@ -118,6 +74,8 @@ enum Source {
 /// The data changes a command holds.
 #[derive(Default)]
 pub(super) struct HeldData {
+    /// What the plugin's manifest declares.
+    objects: Vec<ObjectDecl>,
     sets: Vec<Set>,
     /// `Some` once the command changed its drawing entry (`Some(None)`
     /// removes it).
@@ -125,6 +83,25 @@ pub(super) struct HeldData {
 }
 
 impl HeldData {
+    /// Nothing held yet, for a plugin that declares `objects`.
+    pub(super) fn new(objects: &[ObjectDecl]) -> Self {
+        Self {
+            objects: objects.to_vec(),
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn objects(&self) -> &[ObjectDecl] {
+        &self.objects
+    }
+
+    /// The version `entry` is in and whether that is too new to change.
+    fn version(&self, entry: &Entry) -> (u32, bool) {
+        let version = entry.data_version;
+        let newer = is_newer(&self.objects, entry.object_type.as_deref(), version);
+        (version, newer)
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.sets.is_empty() && self.drawing.is_none()
     }
@@ -134,12 +111,12 @@ impl HeldData {
         self.sets
             .iter()
             .filter(|set| set.target == *target)
-            .fold(entry, |entry, set| set.over(entry))
+            .fold(entry, |entry, set| set.over(entry, &self.objects))
     }
 
     /// What the plugin keeps on an object (`live` already checked a name),
-    /// as `{value, type, refs}`; `null`, `null` and no references when there
-    /// is none.
+    /// as `{value, type, refs, data_version, read_only}`; `null` and no
+    /// references when there is none.
     pub(super) fn get(
         &self,
         ed: &Editor,
@@ -156,12 +133,19 @@ impl HeldData {
             }
         };
         Ok(match self.over(&target, kept) {
-            Some(entry) => json!({
-                "value": parsed(&entry.data),
-                "type": entry.object_type,
-                "refs": alive.refs(&entry.refs),
+            Some(entry) => {
+                let (data_version, read_only) = self.version(&entry);
+                json!({
+                    "value": parsed(&entry.data),
+                    "type": entry.object_type,
+                    "refs": alive.refs(&entry.refs),
+                    "data_version": data_version,
+                    "read_only": read_only,
+                })
+            }
+            None => json!({
+                "value": null, "type": null, "refs": {}, "data_version": null, "read_only": false,
             }),
-            None => json!({ "value": null, "type": null, "refs": {} }),
         })
     }
 
@@ -320,7 +304,10 @@ impl HeldData {
                     (Found::Id(id), Source::Drawing(_)) => read.get(id),
                     (Found::Ref(..), Source::Drawing(_)) => None,
                 };
+                let (data_version, read_only) = entry.map_or((1, false), |e| self.version(e));
                 let mut item = json!({
+                    "data_version": data_version,
+                    "read_only": read_only,
                     "type": kind,
                     "unreviewed": unreviewed,
                     "value": entry.map_or(Value::Null, |e| parsed(&e.data)),
@@ -369,7 +356,7 @@ impl HeldData {
             // An object the command deleted after tagging keeps nothing.
             if tx.document().contains(id) {
                 let doc = tx.document();
-                let entry = set.kept(doc.ext_entry(id, owner), doc, added)?;
+                let entry = set.kept((id, owner), &self.objects, doc, added)?;
                 tx.perform(SetExt::new(id, owner, entry));
             }
         }

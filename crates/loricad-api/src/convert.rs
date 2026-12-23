@@ -377,6 +377,7 @@ pub fn patch_entity(
             check_text(&m)?;
             Ok(Entity::MText(Box::new(m)))
         }
+        (Entity::Insert(old), patch) => crate::insert_new::patched(old, patch),
         (old, _) if !is_writable(old) => Err(unsupported(old)),
         (old, GeometryPatch::Line { .. }) => Err(mismatch(old, "line")),
         (old, GeometryPatch::Circle { .. }) => Err(mismatch(old, "circle")),
@@ -385,6 +386,7 @@ pub fn patch_entity(
         (old, GeometryPatch::Polyline { .. }) => Err(mismatch(old, "polyline")),
         (old, GeometryPatch::Ellipse { .. }) => Err(mismatch(old, "ellipse")),
         (old, GeometryPatch::Mtext { .. }) => Err(mismatch(old, "mtext")),
+        (old, GeometryPatch::Insert { .. }) => Err(mismatch(old, "insert")),
     }
 }
 

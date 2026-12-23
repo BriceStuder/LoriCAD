@@ -1,8 +1,8 @@
 //! What plugins keep in a drawing: an entry on an object (`ext`, with the
 //! plugin's type for it when it gave one) and one on the drawing itself
 //! (`drawing_ext`). Both lists, and an entry's `type`, `refs` (the objects it
-//! refers to, those still in the drawing) and `unreviewed` mark, are left out
-//! when empty, so a drawing without plugin data is written as it was before
+//! refers to, those still in the drawing), `data_version` (when it is not 1)
+//! and `unreviewed` mark, are left out when empty, so a drawing without plugin data is written as it was before
 //! them.
 
 use std::collections::BTreeMap;
@@ -23,9 +23,19 @@ pub(super) struct ExtDto {
     data: String,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     refs: BTreeMap<String, Vec<u64>>,
+    #[serde(default = "first", skip_serializing_if = "is_first")]
+    data_version: u32,
     /// The object was edited and the plugin has not looked at it since.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     unreviewed: bool,
+}
+
+fn first() -> u32 {
+    1
+}
+
+fn is_first(version: &u32) -> bool {
+    *version == first()
 }
 
 /// What a plugin keeps on the drawing.
@@ -47,6 +57,7 @@ pub(super) fn of_objects(document: &Document) -> Vec<ExtDto> {
             refs: (document.live_refs(entry).into_iter())
                 .map(|(name, ids)| (name, ids.into_iter().map(|id| id.0).collect()))
                 .collect(),
+            data_version: entry.data_version,
             unreviewed: document.is_unreviewed(id, owner),
         })
         .collect()
@@ -98,6 +109,7 @@ pub(super) fn load(document: &mut Document, objects: Vec<ExtDto>, drawing: Vec<D
                 data: entry.data,
                 object_type,
                 refs: refs_from(document, entry.refs),
+                data_version: entry.data_version.max(first()),
             };
             let id = EntityId(entry.entity);
             document.set_ext(id, &entry.owner, Some(value));

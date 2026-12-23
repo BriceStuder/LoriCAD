@@ -8,6 +8,7 @@ use crate::cmdline::CommandLine;
 use crate::defaults::CommandDefaults;
 use crate::dock::LayoutRequest;
 use crate::io::Io;
+use crate::object_group::{takes, Group};
 use crate::picker::FilePicker;
 use crate::properties::{self, Field};
 use crate::recent::RecentFiles;
@@ -15,7 +16,7 @@ use crate::settings::Settings;
 use loricad_canvas::View;
 use loricad_commands::Wording;
 use loricad_commands::{Action, ModifyEntities, Runner, Session};
-use loricad_core::{EntityId, EntityKind};
+use loricad_core::EntityId;
 use loricad_ui::key;
 
 /// One open drawing.
@@ -234,18 +235,19 @@ impl AppState {
     /// Set one property on every selected entity (one undo step). Entities
     /// keep their positions, so the selection survives the edit. `kind`
     /// limits the edit to one kind of entity (the panel's type filter).
-    pub fn set_property(&mut self, field: Field, label: &str, new: f64, kind: Option<EntityKind>) {
+    pub fn set_property(&mut self, field: Field, label: &str, new: f64, kind: Option<Group>) {
         self.interrupt_command();
+        let catalogue = &self.automation.plugin_objects;
         let doc = &mut self.docs[self.active];
         let mut changes = Vec::new();
         let picked = doc.selection.iter().copied();
         for id in crate::viewport_frames::as_shown(doc.session.document(), picked) {
-            let Some(old) = doc.session.document().get(id) else {
+            let document = doc.session.document();
+            let object = document.object(id);
+            let Some(object) = object.filter(|o| takes(kind, catalogue, document, o)) else {
                 continue;
             };
-            if kind.is_some_and(|k| k != old.kind()) {
-                continue;
-            }
+            let old = &object.entity;
             // Rows the object does not have, or cannot edit, leave it alone.
             if !properties::rows(old)
                 .iter()
@@ -482,11 +484,16 @@ mod tests {
             end: Point::new(1.0, 0.0),
         });
         state.select_all();
-        state.set_property(Field::Radius, "Radius", 9.0, Some(EntityKind::Circle));
+        state.set_property(
+            Field::Radius,
+            "Radius",
+            9.0,
+            Some(loricad_core::EntityKind::Circle.into()),
+        );
         let objects = state.session().document().objects();
         assert_eq!(properties::value(&objects[0].entity, Field::Radius), 9.0);
         assert_eq!(properties::value(&objects[1].entity, Field::Radius), 9.0);
-        assert_eq!(objects[2].entity.kind(), EntityKind::Line);
+        assert_eq!(objects[2].entity.kind(), loricad_core::EntityKind::Line);
     }
 
     #[test]

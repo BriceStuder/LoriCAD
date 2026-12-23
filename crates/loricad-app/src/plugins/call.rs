@@ -47,7 +47,7 @@ pub fn run(ed: &mut Editor, command: Registered) -> Result<(), Cancelled> {
         return Ok(());
     };
     let _ending = Ending(&port, call_id);
-    let mut pending = Pending::new(command.port.blocks.clone());
+    let mut pending = Pending::new(&command.port);
     loop {
         match steps.recv_timeout(LOOK) {
             Ok(step) => {
@@ -107,6 +107,13 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
             let count = pending.added();
             let held = std::mem::take(pending);
             let done = commit(ed, Into::Step(label), &command.port.id, held);
+            if let Some(error) = done
+                .as_ref()
+                .err()
+                .filter(|e| e.code != ErrorCode::Cancelled)
+            {
+                ed.say(format!("{label}: {}", error.message));
+            }
             let _ = reply.send(done.map(|ids| json!({ "added": count, "ids": ids })));
             Flow::Done(Ok(()))
         }
@@ -136,7 +143,7 @@ pub(super) fn hold(
         }
         What::ExtGet(target) => pending.ext_get(ed, owner, target),
         What::ExtSet(target, change) => {
-            pending.ext_set(ed, target, change)?;
+            pending.ext_set(ed, owner, target, change)?;
             Ok(json!({}))
         }
         What::Find(wanted) => pending.find(ed, owner, wanted),

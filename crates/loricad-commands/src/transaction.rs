@@ -35,6 +35,10 @@ impl Action for Batch {
         self.actions.iter().flat_map(|a| a.copied()).collect()
     }
 
+    fn data_changed(&self) -> Vec<(EntityId, String)> {
+        self.actions.iter().flat_map(|a| a.data_changed()).collect()
+    }
+
     fn move_reference_paths(&mut self, moved: &PathMove) {
         for action in &mut self.actions {
             action.move_reference_paths(moved);

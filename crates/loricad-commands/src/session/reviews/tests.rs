@@ -31,6 +31,7 @@ fn drawing() -> (Session, [EntityId; 3]) {
             data: "{}".into(),
             object_type: None,
             refs: [("to".to_owned(), vec![to])].into(),
+            ..ExtEntry::default()
         };
         session.perform(SetExt::new(id, "pid", Some(entry)));
     }
@@ -244,6 +245,23 @@ fn run_with(
     }
     let asked = fixed.1.lock().unwrap().len();
     (runner.outcome().expect("ended"), asked)
+}
+
+#[test]
+fn data_the_user_changed_is_reviewed_as_that_and_keeps_an_older_mark() {
+    let (mut session, [pipe, ..]) = drawing();
+    session.document_mut().mark_unreviewed(pipe, "pid");
+    let entry = ExtEntry::untyped("{\"size\":2}");
+    session.perform(SetExt::by_user(pipe, "pid", entry.clone()));
+    assert!(session.document().is_unreviewed(pipe, "pid"));
+    let steps = session.take_unreviewed_steps();
+    assert_eq!(kinds(&steps[0]), [(EffectKind::DataChanged, pipe, None)]);
+    assert_eq!(steps[0].effects["pid"][0].entry, entry);
+    session.end_review(steps[0].token, &["pid".into()]);
+    assert!(
+        session.document().is_unreviewed(pipe, "pid"),
+        "the plugin has yet to see to what it missed before"
+    );
 }
 
 #[test]
