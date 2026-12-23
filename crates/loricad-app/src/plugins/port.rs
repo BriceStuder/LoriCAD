@@ -13,18 +13,30 @@ use std::time::Duration;
 use loricad_api::plugin_ops::{PromptArgs, EVENTS_QUEUE_MAX};
 use loricad_api::write::{NewEntity, Operation, Target};
 use loricad_api::{ApiError, ErrorCode};
+use loricad_core::{EntityId, EntityKind, Point};
 use serde_json::Value;
 
 use super::call_data::ExtChange;
 use super::object_decl::ObjectDecl;
 
+/// The object the user started a command on, by double-clicking it or from the
+/// right-click menu with it alone selected.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PickedObject {
+    pub id: EntityId,
+    /// Where it was clicked.
+    pub at: Point,
+    pub kind: EntityKind,
+}
+
 /// The user ran one of the plugin's commands.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Call {
     pub call_id: u64,
     /// The drawing, by the uid it has while it is open.
     pub document: u64,
     pub command: String,
+    pub picked: Option<PickedObject>,
 }
 
 /// An edit touched objects carrying the plugin's data.
@@ -226,12 +238,18 @@ impl Port {
 
     /// The user ran `command`: queue it for the plugin and return the call's
     /// id with the steps the plugin will send. `None` once the plugin is gone.
-    pub fn begin(&self, document: u64, command: &str) -> Option<(u64, Receiver<Step>)> {
+    pub fn begin(
+        &self,
+        document: u64,
+        command: &str,
+        picked: Option<PickedObject>,
+    ) -> Option<(u64, Receiver<Step>)> {
         self.open(|state, call_id| {
             state.pending.push_back(Call {
                 call_id,
                 document,
                 command: command.to_owned(),
+                picked,
             });
         })
     }
@@ -335,7 +353,7 @@ mod tests {
     #[test]
     fn a_call_reaches_the_plugin_and_its_steps_reach_the_command() {
         let port = Arc::new(Port::new("p", "P", true));
-        let (id, steps) = port.begin(1, "HELLO").unwrap();
+        let (id, steps) = port.begin(1, "HELLO", None).unwrap();
         let call = port.next_call(Duration::from_secs(1)).unwrap();
         assert_eq!((call.call_id, call.command.as_str()), (id, "HELLO"));
         let plugin = {
@@ -364,7 +382,7 @@ mod tests {
         port.subscribe(vec!["document.opened".into(), "selection.changed".into()]);
         port.publish("command.started", &serde_json::json!({}));
         port.publish("document.opened", &serde_json::json!({"n": 1}));
-        let (id, _steps) = port.begin(1, "X").unwrap();
+        let (id, _steps) = port.begin(1, "X", None).unwrap();
         // The call comes before the event that happened first.
         assert!(
             matches!(port.next(Duration::from_secs(1)), Some(Next::Call(c)) if c.call_id == id)
@@ -396,13 +414,13 @@ mod tests {
         std::thread::sleep(Duration::from_millis(50));
         port.close();
         assert!(waiter.join().unwrap().is_none());
-        assert!(port.begin(1, "X").is_none());
+        assert!(port.begin(1, "X", None).is_none());
     }
 
     #[test]
     fn a_step_for_a_call_that_ended_is_cancelled_not_a_hang() {
         let port = Port::new("p", "P", true);
-        let (id, steps) = port.begin(1, "X").unwrap();
+        let (id, steps) = port.begin(1, "X", None).unwrap();
         port.end(id);
         let error = port.step(id, What::Say("late".into())).unwrap_err();
         assert_eq!(error.code, ErrorCode::Cancelled);
@@ -413,7 +431,7 @@ mod tests {
     #[test]
     fn closing_the_port_ends_a_waiting_step() {
         let port = Arc::new(Port::new("p", "P", true));
-        let (id, steps) = port.begin(1, "X").unwrap();
+        let (id, steps) = port.begin(1, "X", None).unwrap();
         let plugin = {
             let port = Arc::clone(&port);
             std::thread::spawn(move || port.step(id, What::Say("x".into())))

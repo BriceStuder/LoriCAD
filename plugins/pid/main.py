@@ -38,6 +38,11 @@ reaches the review in `data_changed`, and the valve's SIZE text follows; an
 attribute edited in the drawing goes into the data the same way. A number that
 is taken is refused. Data a newer version of this plugin wrote is `read_only`,
 and left alone.
+
+Stage 7: the types can be used outside the plugin. Power Select finds every
+DN50 valve, a right click offers PIDEDIT when only lines and valves are
+selected (`kinds = ["pid:line", "pid:valve"]`), and a double-click on one runs
+it (`double_click`). Both give the object in `cmd.picked`.
 """
 
 import collections
@@ -199,6 +204,40 @@ def refuse_taken(review, kind, ids):
     for target, name in tags:
         if target in ids and name and count[name] > 1:
             review.refuse("%s is already the tag of another %s." % (name, kind))
+
+
+@loricad.command("PIDEDIT", "Edit P&ID data")
+def pid_edit(cmd):
+    picked = cmd.picked or cmd.get_object("Select a P&ID line or valve")
+    if picked is None:
+        return
+    target = picked.entity_id
+    kind = cmd.get_type(target)
+    if kind not in (LINE, VALVE):
+        cmd.say("That is not a P&ID line or valve.")
+        return
+    if cmd.is_read_only(target):
+        cmd.say("A newer version of the P&ID plugin wrote this.")
+        return
+    value = dict(cmd.get_data(target))
+    items = [loricad.text_input("tag", "Tag", value["tag"])]
+    if kind == VALVE:
+        items.append(loricad.dropdown("size", "Size", SIZES, value["size"]))
+    else:
+        items.append(loricad.text_input("service", "Service", value["service"]))
+        items.append(loricad.text_input("size", "Size", value["size"]))
+    button, values = cmd.form("Edit P&ID data", items, ["Cancel", "OK"])
+    if button != "OK":
+        return
+    value.update({item["id"]: values[item["id"]] for item in items})
+    others = [f for f in cmd.find(type=kind) if f.target != target]
+    if value["tag"] and any(f.value.get("tag") == value["tag"] for f in others):
+        cmd.say("%s is already the tag of another %s." % (value["tag"], kind))
+        return
+    cmd.set_data(target, value)
+    if kind == VALVE:
+        for valve, shown in shown_by(cmd, [target]).items():
+            show_valve(cmd, valve, value, shown)
 
 
 def longest_run(entity):

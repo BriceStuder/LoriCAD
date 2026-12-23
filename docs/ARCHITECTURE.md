@@ -2146,7 +2146,7 @@ What the app must keep true so the API is cheap to add later:
 6. The wire format is versioned from the first release, and plugins declare
    which API version they target in a manifest.
 
-### Plugin objects (designed 22-12-2026; stages 1 to 6 built)
+### Plugin objects (designed 22-12-2026; stages 1 to 7 built)
 
 What lets a plugin make its own kinds of object, as AutoCAD verticals do (a
 P&ID line, a valve symbol). The stages are `docs/ROADMAP.md`, "Plugin objects";
@@ -2323,6 +2323,27 @@ the other keys and the entry's version, and is one undo step of
 arrow and valve, keeps a valve's attributes and data the same whichever was
 edited, numbers copied valves, and refuses a tag that is taken.
 
+Stage 7, the types in the rest of the app. All of it reads the `Catalogue`, so
+Power Select and LIST work with the plugin off. *Power Select*: Object type
+lists the plugins' types after the built-in kinds, and a type's fields come
+first among its properties (`Prop::Data`, read in `power_select/read.rs`). A
+built-in kind still takes every object of it (a valve is a block reference
+too), unlike the Properties selector, which puts each object in one group. An
+object without the field matches only Not Equal and Select All. The Value list
+is kept by draw token, selection and catalogue stamp, since it reads each
+object's data. *Menus and ribbon*: `kinds` takes `"<plugin>:<type>"`
+(`menu_decl.rs`, `Selected`); a type of the plugin's own must be declared,
+another plugin's may be missing. *Double-click*: `double_click` of an
+`[[object]]` names a command of the same plugin (`AppState::plugin_double_click`,
+first plugin in order), which starts with the object in `cmd.picked`; while it
+cannot run, the double-click does what it does on the carrier. A `[[menu]]`
+item gets the object the same way when just one is selected. *LIST*
+(`cmd/list_cmd.rs`; `LI`, `LS`; new with this stage, as there was none) writes
+the selected objects to the command line, at most 50: kind and layer, the
+properties that are not ByLayer, the Properties rows, a block's name and
+attributes or a text's contents, then each plugin's type and fields. The
+commands get the catalogue through their context. `pid` adds `PIDEDIT`.
+
 **Rules every stage keeps.**
 
 1. *No regressions.* New behaviour switches on only for objects that carry
@@ -2458,7 +2479,7 @@ the `Session`), so a plugin is never asked inside one. Instead:
 type = "valve"
 name = "Valve"
 carriers = ["block_reference"]
-double_click = "VALVEEDIT"   # stage 7
+double_click = "VALVEEDIT"
 allow_absent = []   # stage 9: effects to allow, or block_absent to block, while it is not running
 
 [[object.field]]

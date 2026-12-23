@@ -8,10 +8,9 @@
 use loricad_ui::icons;
 use loricad_ui::ribbon::{Column, Item, Panel, Ribbon, Tab};
 
-use loricad_core::EntityKind;
-
 use super::discover::Plugin;
 use super::hub::Hub;
+use super::menu_decl::Selected;
 use super::ribbon_decl::{RibbonItem, Size};
 
 /// The start of the id a plugin's button reports.
@@ -40,13 +39,13 @@ pub fn follows_selection(known: &[Plugin], enabled: &[String]) -> bool {
 
 /// The buttons of the plugins in `enabled` that can run here and show now, in
 /// the order the plugins and their records are listed: those for the selection
-/// (`selected` kinds, empty for nothing) that the plugin has not hidden, or
+/// (what is `selected`, empty for nothing) that the plugin has not hidden, or
 /// has not left hidden (`overrides` are what plugins showed or hid at runtime,
 /// as (plugin id, tab, visible)).
 pub fn declared(
     known: &[Plugin],
     enabled: &[String],
-    selected: &[EntityKind],
+    selected: &[Selected],
     overrides: &[(String, String, bool)],
 ) -> Vec<Declared> {
     let mut found = Vec::new();
@@ -165,6 +164,8 @@ fn columns(entries: &[&Declared], keep: &dyn Fn(&str) -> &'static str) -> Vec<Co
 
 #[cfg(test)]
 mod tests {
+    use loricad_core::EntityKind;
+
     use super::*;
 
     fn declare(
@@ -299,7 +300,7 @@ mod tests {
         let on = ["p".to_string()];
         assert!(follows_selection(&known, &on));
         assert!(!follows_selection(&known, &[]));
-        let commands = |sel: &[EntityKind], over: &[(String, String, bool)]| -> Vec<String> {
+        let commands = |sel: &[Selected], over: &[(String, String, bool)]| -> Vec<String> {
             declared(&known, &on, sel, over)
                 .into_iter()
                 .map(|d| d.item.command)
@@ -307,12 +308,12 @@ mod tests {
         };
         // Nothing selected: the circle button is not there, and B starts hidden.
         assert!(commands(&[], &[]).is_empty());
-        assert_eq!(commands(&[EntityKind::Circle], &[]), ["A"]);
-        assert!(commands(&[EntityKind::Line], &[]).is_empty());
+        assert_eq!(commands(&[EntityKind::Circle.into()], &[]), ["A"]);
+        assert!(commands(&[EntityKind::Line.into()], &[]).is_empty());
         let shown = [("p".to_string(), "Later".to_string(), true)];
         assert_eq!(commands(&[], &shown), ["B"]);
         let hidden = [("p".to_string(), "Circles".to_string(), false)];
-        assert!(commands(&[EntityKind::Circle], &hidden).is_empty());
+        assert!(commands(&[EntityKind::Circle.into()], &hidden).is_empty());
     }
 
     #[test]

@@ -1,12 +1,16 @@
 //! The data of `pid`'s objects changed by the user: in the Properties panel,
 //! and by editing what the plugin draws from it.
 
+use loricad_api::plugin_ops::PanelItem;
 use loricad_commands::{ModifyEntities, SetExt};
 use loricad_core::{EntityId, ExtEntry};
 
+use super::super::form::FormAnswer;
 use super::pid::{assert_in_the_middle, last_pair, pid_rig, points_of, tag_of, values_of, Pick};
 use super::*;
+use crate::object_group::Group;
 use crate::plugin_rows::FieldEdit;
+use crate::power_select::{Draft, Operator, Scope, Search};
 
 fn edit(kind: &'static str, key: &str, typed: &str) -> FieldEdit {
     FieldEdit {
@@ -199,4 +203,100 @@ fn a_type_goes_on_its_carriers_in_its_version_and_newer_data_cannot_be_set() {
     assert!(rig.has_said("True 4"), "{:?}", rig.said());
     assert!(rig.has_said("can only read it"), "{:?}", rig.said());
     assert_eq!(*rig.entry(id), newer);
+}
+
+/// What Power Select finds of a type by one of its fields.
+fn search(state: &AppState, operator: Operator, value: &str) -> Vec<EntityId> {
+    let search = Search {
+        document: state.session().document(),
+        catalogue: &state.automation.plugin_objects,
+        selection: state.selection(),
+    };
+    let kinds = search.kinds_in(Scope::Drawing);
+    assert!(kinds.contains(&Group::Type("plug:valve")), "{kinds:?}");
+    let kind = Some(Group::Type("plug:valve"));
+    let props = search.props_for(Scope::Drawing, kind);
+    let size = props.iter().find(|(_, label)| label == "Size");
+    let draft = Draft {
+        kind,
+        prop: size.expect("a field").0,
+        operator,
+        value: value.into(),
+        ..Draft::default()
+    };
+    let units = search.document.units();
+    assert_eq!(search.values_present(units, &draft), ["DN50", "DN80"]);
+    search.run(units, &draft)
+}
+
+#[test]
+fn stage_7_power_select_finds_every_dn50_valve() {
+    let Some(mut rig) = pid_rig("use1") else {
+        return;
+    };
+    rig.draw_line();
+    let valves = [(0.0, "DN50"), (20.0, "DN80"), (40.0, "DN50")];
+    let [a, b, c] = valves.map(|(x, size)| rig.place_valve(x, size));
+    let state = &rig.state;
+    assert_eq!(search(state, Operator::Equals, "DN50"), [a, c]);
+    assert_eq!(search(state, Operator::NotEqual, "DN50"), [b]);
+    assert_eq!(search(state, Operator::Wildcard, "dn8*"), [b]);
+    assert_eq!(search(state, Operator::All, ""), [a, b, c]);
+}
+
+#[test]
+fn stage_7_list_writes_out_what_plugins_say_after_the_objects_own_lines() {
+    let Some(mut rig) = pid_rig("use2") else {
+        return;
+    };
+    let valve = rig.place_valve(0.0, "DN50");
+    rig.runner.stop("plug");
+    rig.select_only(&[valve]);
+    rig.run("LIST", crate::list_cmd::list_objects, &[]);
+    let said = rig.said();
+    let at = |text: &str| said.iter().position(|l| l == text);
+    let first = at("Block reference, on layer 0").expect("the kind");
+    let own = at("Valve (Plug)").expect("the type");
+    assert!(first < own, "{said:?}");
+    assert_eq!(said[own + 1..], ["  Tag: V-1", "  Size: DN50"]);
+}
+
+#[test]
+fn stage_7_a_double_click_runs_the_plugins_command_on_the_object() {
+    let Some(mut rig) = pid_rig("use3") else {
+        return;
+    };
+    let valve = rig.place_valve(0.0, "DN50");
+    let (line, arrow) = rig.draw_line();
+    assert!(rig.state.plugin_double_click(arrow).is_none());
+    for (id, title) in [(valve, "V-1"), (line, "L-1")] {
+        let (command, picked) = rig.state.plugin_double_click(id).expect("PIDEDIT");
+        rig.state.start_plugin_command_on(command, Some(picked));
+        let hub = Arc::clone(&rig.state.automation.plugin_hub);
+        until("the form", || {
+            rig.tick();
+            hub.open_form().is_some()
+        });
+        let (port, view) = hub.open_form().unwrap();
+        let mut items = view.items.clone();
+        for item in &mut items {
+            match item {
+                PanelItem::TextInput { id, value, .. } if id == "tag" => value.push('A'),
+                PanelItem::Dropdown { value, .. } => *value = "DN80".into(),
+                _ => {}
+            }
+        }
+        let button = Some(1); // OK
+        (port.form).answer(view.serial, FormAnswer { button, items });
+        rig.answer(&[]);
+        assert_eq!(rig.data(id)["tag"], format!("{title}A"), "{:?}", rig.said());
+    }
+    assert_eq!(rig.texts(valve), ["V-1A", "DN80"]);
+    rig.runner.stop("plug");
+    assert!(rig.state.plugin_double_click(valve).is_none());
+    // The right-click menu's items start on the one object selected.
+    rig.select_only(&[valve]);
+    assert_eq!(rig.state.one_selected().map(|p| p.id), Some(valve));
+    rig.select_only(&[valve, line]);
+    assert!(rig.state.one_selected().is_none());
 }

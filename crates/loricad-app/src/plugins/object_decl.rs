@@ -7,6 +7,7 @@
 //! name = "Valve"                    # shown for it in the Properties panel
 //! carriers = ["block_reference"]    # optional: the kinds of object it may be on
 //! data_version = 2                  # optional, 1 when left out
+//! double_click = "VALVEEDIT"        # optional: the plugin's command a double-click runs
 //!
 //! [[object.field]]                  # a row of the Properties panel
 //! key = "size"                      # a key of the data, which is a JSON object
@@ -72,6 +73,9 @@ pub struct ObjectDecl {
     pub carriers: Vec<String>,
     #[serde(default = "first")]
     pub data_version: u32,
+    /// The plugin's command that a double-click on such an object runs.
+    #[serde(default)]
+    pub double_click: Option<String>,
     #[serde(default)]
     pub field: Vec<FieldDecl>,
 }
@@ -194,6 +198,10 @@ impl ObjectDecl {
         }
         if self.data_version == 0 {
             return wrong("the data_version is 1 or more");
+        }
+        if let Some(name) = (self.double_click.iter()).find(|n| super::hub::clean_name(n).is_err())
+        {
+            return wrong(format!("\"{name}\" is not a command name"));
         }
         let fields = &self.field;
         if fields.len() > FIELDS_MAX {

@@ -21,7 +21,7 @@ use serde_json::{json, Value};
 use super::call_edits::{commit, Into, Pending};
 use super::form;
 use super::hub::Registered;
-use super::port::{Port, Step, What};
+use super::port::{PickedObject, Port, Step, What};
 
 /// How often a command waiting on its plugin looks to see it was cancelled.
 const LOOK: Duration = Duration::from_millis(250);
@@ -38,11 +38,16 @@ impl Drop for Ending<'_> {
     }
 }
 
-/// Run `command` of a plugin as the active command.
-pub fn run(ed: &mut Editor, command: Registered) -> Result<(), Cancelled> {
+/// Run `command` of a plugin as the active command, on the object `picked` if
+/// it was started on one.
+pub fn run(
+    ed: &mut Editor,
+    command: Registered,
+    picked: Option<PickedObject>,
+) -> Result<(), Cancelled> {
     let port = Arc::clone(&command.port);
     let drawing = ed.context().get::<Drawing>().map_or(0, |d| d.0);
-    let Some((call_id, steps)) = port.begin(drawing, &command.name) else {
+    let Some((call_id, steps)) = port.begin(drawing, &command.name, picked) else {
         ed.say("The plugin is not running.");
         return Ok(());
     };

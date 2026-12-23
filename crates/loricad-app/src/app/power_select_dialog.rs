@@ -4,12 +4,14 @@
 use std::collections::BTreeSet;
 
 use eframe::egui;
-use loricad_core::{EntityId, EntityKind};
+use loricad_core::EntityId;
 use loricad_ui::i18n::tr;
 use loricad_ui::key;
 use loricad_ui::{icons, widgets};
 
 use super::LoriCADApp;
+use crate::object_group::Group;
+use crate::plugins::object_decl::FieldKind;
 use crate::power_select::{self as ps, Operator, Prop, Scope};
 use crate::text::plural;
 use rust_i18n::t;
@@ -46,28 +48,31 @@ impl LoriCADApp {
         let units = self.state.units();
         let selection: BTreeSet<EntityId> = self.state.selection().clone();
         let mut dialog = std::mem::take(&mut self.state.command_dialogs.power_select);
-        let document = self.state.session().document();
+        let catalogue = self.state.automation.plugin_objects.clone();
+        let doc = &self.state.docs[self.state.active];
+        let search = ps::Search {
+            document: doc.session.document(),
+            catalogue: &catalogue,
+            selection: &selection,
+        };
+        let key = crate::plugin_rows::key_of(doc, &catalogue);
+        let ps::Lists {
+            kinds,
+            props,
+            values,
+        } = dialog.lists(&search, &units, key);
         let draft = &mut dialog.draft;
-        if selection.is_empty() {
-            draft.scope = Scope::Drawing;
-        }
-        let kinds = ps::kinds_in(document, draft.scope, &selection);
-        if draft.kind.is_some_and(|k| !kinds.contains(&k)) {
-            draft.kind = None;
-        }
-        let props = ps::props_for(document, draft.scope, &selection, draft.kind);
-        if !props.iter().any(|(p, _)| *p == draft.prop) {
-            draft.prop = props.first().map_or(Prop::Layer, |(p, _)| *p);
-        }
-        if !draft.prop.operators().contains(&draft.operator) {
-            draft.operator = Operator::Equals;
-        }
-        let values = ps::values_present(document, &units, draft, &selection);
-        let now = (draft.scope, draft.kind, draft.prop);
-        if dialog.shown != Some(now) {
-            dialog.shown = Some(now);
-            draft.value = values.first().cloned().unwrap_or_default();
-        }
+        let kind_name = |kind: Option<Group>| match kind {
+            None => t!("Multiple").into_owned(),
+            Some(Group::Kind(kind)) => tr(kind.title()).into_owned(),
+            Some(Group::Type(id)) => catalogue.get(id).map_or(id, |k| &k.decl.name).to_owned(),
+        };
+        // A plugin's own words are shown as they are; the rest is translated.
+        let own = |prop: Prop, text: &str| match prop {
+            Prop::Data(_, FieldKind::Checkbox) => tr(text).into_owned(),
+            _ if prop.is_plugins() => text.to_owned(),
+            _ => tr(text).into_owned(),
+        };
         let usable = ps::value_is_usable(&units, draft);
         let (mut open, mut ok, mut pick, mut cancel) = (true, false, false, false);
         let theme = &self.theme;
@@ -106,11 +111,15 @@ impl LoriCADApp {
                     ui.label(t!("Object type:"));
                     egui::ComboBox::from_id_salt("ps_kind")
                         .width(COMBO)
-                        .selected_text(tr(draft.kind.map_or(key!("Multiple"), EntityKind::title)))
+                        .selected_text(kind_name(draft.kind))
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut draft.kind, None, t!("Multiple"));
+                            ui.selectable_value(&mut draft.kind, None, kind_name(None));
                             for kind in &kinds {
-                                ui.selectable_value(&mut draft.kind, Some(*kind), tr(kind.title()));
+                                ui.selectable_value(
+                                    &mut draft.kind,
+                                    Some(*kind),
+                                    kind_name(Some(*kind)),
+                                );
                             }
                         });
                     ui.end_row();
@@ -129,7 +138,11 @@ impl LoriCADApp {
                                         egui::Layout::top_down_justified(egui::Align::LEFT);
                                     ui.with_layout(layout, |ui| {
                                         for (prop, label) in &props {
-                                            ui.selectable_value(&mut draft.prop, *prop, tr(label));
+                                            let label = match prop.is_plugins() {
+                                                true => label.clone(),
+                                                false => tr(label).into_owned(),
+                                            };
+                                            ui.selectable_value(&mut draft.prop, *prop, label);
                                         }
                                     });
                                 });
@@ -155,10 +168,11 @@ impl LoriCADApp {
                         } else {
                             egui::ComboBox::from_id_salt("ps_value")
                                 .width(COMBO)
-                                .selected_text(tr(&draft.value).into_owned())
+                                .selected_text(own(draft.prop, &draft.value))
                                 .show_ui(ui, |ui| {
                                     for v in &values {
-                                        ui.selectable_value(&mut draft.value, v.clone(), tr(v));
+                                        let shown = own(draft.prop, v);
+                                        ui.selectable_value(&mut draft.value, v.clone(), shown);
                                     }
                                 });
                         }
@@ -188,11 +202,8 @@ impl LoriCADApp {
         });
         open &= !cancel;
         if ok {
-            let document = self.state.session().document();
-            let mut found: BTreeSet<EntityId> =
-                ps::run(document, &units, &dialog.draft, &selection)
-                    .into_iter()
-                    .collect();
+            let found = search.run(&units, &dialog.draft);
+            let mut found: BTreeSet<EntityId> = found.into_iter().collect();
             if dialog.draft.append {
                 found.extend(selection.iter().copied());
             }

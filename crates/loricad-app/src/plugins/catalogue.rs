@@ -2,7 +2,10 @@
 //! runs or not: what lets the Properties panel name an object and show its
 //! data with the plugin off.
 
-use loricad_core::{Document, EntityId};
+use std::sync::Arc;
+
+use loricad_core::{Document, EntityId, ExtEntry};
+use serde_json::{Map, Value};
 
 use super::object_decl::ObjectDecl;
 use super::{Hub, Plugin};
@@ -18,10 +21,26 @@ pub struct ObjectKind {
     pub decl: ObjectDecl,
 }
 
+impl ObjectKind {
+    /// What the plugin keeps on `id`, if the object is of this type to it.
+    pub fn on<'a>(&self, document: &'a Document, id: EntityId) -> Option<&'a ExtEntry> {
+        let entry = document.ext_entry(id, &self.plugin)?;
+        (entry.object_type.as_deref() == Some(&self.decl.object_type)).then_some(entry)
+    }
+}
+
+/// The data of `entry`, when it is a JSON object as declared fields need.
+pub fn data_of(entry: &ExtEntry) -> Option<Map<String, Value>> {
+    match serde_json::from_str(&entry.data) {
+        Ok(Value::Object(map)) => Some(map),
+        _ => None,
+    }
+}
+
 /// The declared types, in the order of the plugins and of their records.
 #[derive(Clone, Debug, Default)]
 pub struct Catalogue {
-    kinds: Vec<ObjectKind>,
+    kinds: Arc<Vec<ObjectKind>>,
     stamp: usize,
 }
 
@@ -49,7 +68,7 @@ impl Catalogue {
             id: hub.keep_text(&format!("{plugin}:{}", decl.object_type)),
             decl: decl.clone(),
         });
-        self.kinds = kinds.collect();
+        self.kinds = Arc::new(kinds.collect());
         self.stamp += 1;
     }
 
@@ -62,16 +81,19 @@ impl Catalogue {
     }
 
     /// What `id` is to the first plugin that gave it a declared type.
-    pub fn of(&self, document: &Document, id: EntityId) -> Option<&ObjectKind> {
-        if self.kinds.is_empty() || !document.has_ext() {
-            return None;
-        }
-        let on: Vec<(&str, &str)> = document
-            .ext_on(id)
-            .filter_map(|(owner, entry)| Some((owner, entry.object_type.as_deref()?)))
-            .collect();
-        let mut kinds = self.kinds.iter();
-        kinds.find(|k| on.contains(&(k.plugin.as_str(), k.decl.object_type.as_str())))
+    pub fn of<'a>(&'a self, document: &'a Document, id: EntityId) -> Option<&'a ObjectKind> {
+        self.all_of(document, id).next()
+    }
+
+    /// Every declared type `id` is of: one a plugin at most.
+    pub fn all_of<'a>(
+        &'a self,
+        document: &'a Document,
+        id: EntityId,
+    ) -> impl Iterator<Item = &'a ObjectKind> {
+        let any = document.has_ext() && document.ext_on(id).next().is_some();
+        let kinds = if any { &self.kinds[..] } else { &[] };
+        kinds.iter().filter(move |k| k.on(document, id).is_some())
     }
 
     /// Which list this is: another after a change of the plugins.

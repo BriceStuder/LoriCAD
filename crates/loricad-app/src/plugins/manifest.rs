@@ -218,6 +218,9 @@ impl Manifest {
         super::binding_decl::check(&self.alias, &self.shortcut)?;
         super::menu_decl::check(&self.menu)?;
         super::object_decl::check(&self.object)?;
+        let menu = self.menu.iter().flat_map(|i| &i.kinds);
+        let kinds = menu.chain(self.ribbon.iter().flat_map(|i| &i.kinds));
+        super::menu_decl::check_own_types(&self.id, &self.object, kinds)?;
         if !relative_path(&self.entry) {
             return Err(ManifestError(format!(
                 "The entry \"{}\" must be a file inside the plugin's folder",
@@ -238,7 +241,7 @@ impl Manifest {
     }
 }
 
-fn valid_id(id: &str) -> bool {
+pub fn valid_id(id: &str) -> bool {
     let mut chars = id.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_lowercase())
         && id.len() <= 64

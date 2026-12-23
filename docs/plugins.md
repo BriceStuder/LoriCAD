@@ -123,6 +123,7 @@ loricad.run()                        # always the last line
   name = "Valve"                     # what the user sees
   carriers = ["block_reference"]     # the kinds of object it may go on; left out: any
   data_version = 1
+  double_click = "VALVEEDIT"         # optional: your command that a double-click on one runs
 
   [[object.field]]
   key = "size"                       # a key of the data, which must be a JSON object
@@ -136,6 +137,13 @@ loricad.run()                        # always the last line
   change is in the data already when your review gets it in `review.data_changed`: redraw what shows
   it (`review.patch(valve.entity_id, {"type": "insert", "values": {"SIZE": valve.value["size"]}})`),
   or refuse it.
+- The declared types work elsewhere in the app too. **Power Select** finds objects by type and field
+  (every DN50 valve), and `LIST` writes the fields out. In `[[menu]]` and `[[ribbon]]`, `kinds` takes
+  `"<plugin id>:<type>"` beside the built-in kinds, so a button or menu item shows only when valves
+  are selected: `kinds = ["pid:valve"]`. A command started by a double-click, or from the
+  right-click menu with one object selected, has the object in `cmd.picked` (otherwise `None`, and it
+  may be of any kind the menu item allows), so start it with
+  `picked = cmd.picked or cmd.get_object("Select a valve")`.
 - Raise `data_version` when the shape of your data changes. An older version of your plugin can then
   read the newer data and not change it: skip what is `read_only` in a review or `find` (or ask
   `cmd.is_read_only(id)`), since `set_data` on it fails. Older data is yours to bring up to date: its

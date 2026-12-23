@@ -41,6 +41,7 @@ impl AppState {
         let drawing = self.docs[self.active].uid;
         let context = Context::default()
             .with(Arc::new(crate::plugins::Drawing(drawing)))
+            .with(Arc::new(self.automation.plugin_objects.clone()))
             .with(Arc::clone(self.defaults()))
             .with(Arc::new(self.group_selection.clone()))
             .with(Arc::new(crate::space_unit::LayoutsInMm(

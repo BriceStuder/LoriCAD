@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 use crate::attr_rows::{cell_combo, VARIES};
 use crate::object_group::{takes, Group};
 use crate::plugins::object_decl::{FieldDecl, FieldKind};
-use crate::plugins::{Catalogue, Hub, ObjectKind};
+use crate::plugins::{data_of, Catalogue, Hub, ObjectKind};
 use crate::properties_ui::{flag_cell, row_frame, section, text_cell};
 use crate::state::{AppState, Doc};
 
@@ -58,20 +58,6 @@ pub struct FieldEdit {
     pub typed: String,
 }
 
-/// What `kind`'s plugin keeps on `id`, if the object is of that type to it.
-fn entry_on<'a>(document: &'a Document, id: EntityId, kind: &ObjectKind) -> Option<&'a ExtEntry> {
-    let mut on = document.ext_on(id);
-    let (_, entry) = on.find(|(owner, _)| *owner == kind.plugin)?;
-    (entry.object_type.as_deref() == Some(&kind.decl.object_type)).then_some(entry)
-}
-
-fn object_of(entry: &ExtEntry) -> Option<Map<String, Value>> {
-    match serde_json::from_str(&entry.data) {
-        Ok(Value::Object(map)) => Some(map),
-        _ => None,
-    }
-}
-
 fn row_of(field: &FieldDecl, data: &[Map<String, Value>]) -> Row {
     let values = || data.iter().map(|map| map.get(&field.key));
     let first = values().next().flatten();
@@ -95,9 +81,9 @@ fn sections_of(catalogue: &Catalogue, document: &Document, shown: &[EntityId]) -
         .filter(|k| !k.decl.field.is_empty());
     with_fields
         .filter_map(|kind| {
-            let entries = shown.iter().map(|id| entry_on(document, *id, kind));
+            let entries = shown.iter().map(|id| kind.on(document, *id));
             let entries: Vec<&ExtEntry> = entries.collect::<Option<_>>()?;
-            let data = entries.iter().map(|e| object_of(e).unwrap_or_default());
+            let data = entries.iter().map(|e| data_of(e).unwrap_or_default());
             let data: Vec<_> = data.collect();
             Some(Section {
                 kind: kind.id,
@@ -112,9 +98,9 @@ fn sections_of(catalogue: &Catalogue, document: &Document, shown: &[EntityId]) -
 
 /// What the panel works out about the selection, kept while neither the
 /// drawing, the selection nor the plugins change.
-type Key = ((u64, u64), u64, usize);
+pub type Key = ((u64, u64), u64, usize);
 
-fn key_of(doc: &Doc, catalogue: &Catalogue) -> Key {
+pub fn key_of(doc: &Doc, catalogue: &Catalogue) -> Key {
     let selected = selection_hash(&doc.selection);
     (doc.session.draw_token(), selected, catalogue.stamp())
 }
@@ -278,7 +264,7 @@ fn paint_text(ui: &Ui, theme: &Theme, cell: Rect, text: &str) {
 /// `entry` with `value` under `key`, if it has a value there that `field` may
 /// change and this is another one.
 fn with_value(entry: &ExtEntry, field: &FieldDecl, value: &Value) -> Option<ExtEntry> {
-    let mut data = object_of(entry)?;
+    let mut data = data_of(entry)?;
     let slot = data.get_mut(&field.key).filter(|v| field.takes(v))?;
     if slot == value {
         return None;
@@ -328,7 +314,7 @@ impl AppState {
             .filter_map(|id| document.object(id))
             .filter(|o| takes(group, catalogue, document, o))
             .filter_map(|o| {
-                let entry = entry_on(document, o.id, kind)?;
+                let entry = kind.on(document, o.id)?;
                 let ours = entry.data_version <= kind.decl.data_version;
                 let entry = ours.then(|| with_value(entry, field, &value))??;
                 Some((o.id, entry))
