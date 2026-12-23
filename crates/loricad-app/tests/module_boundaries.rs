@@ -119,6 +119,7 @@ const EDITOR_ONLY: &[&str] = &[
     "viewport_frames.rs",
     "xbind_cmd.rs",
     "vpclip_cmd.rs",
+    "vpscale_cmd.rs",
     "xclip_cmd.rs",
     "xline_cmd.rs",
     "xref_apply.rs",

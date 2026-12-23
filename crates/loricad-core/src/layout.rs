@@ -11,10 +11,13 @@ use crate::{Bounds, LayerId, PlotRotation, PlotSettings, Point};
 pub mod clip;
 mod scale;
 mod zone;
+mod zone_follow;
 mod zone_pick;
+mod zone_resize;
 
 pub use scale::{fitting_scale, read_scale, same_scale, scale_label};
 pub use zone::ScaleZone;
+pub use zone_follow::{Held, ZoneFollowing};
 pub use zone_pick::is_annotation;
 
 /// Permanent identity of a layout. Never reused within a drawing.
