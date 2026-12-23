@@ -45,6 +45,8 @@ pub(crate) mod edges_options;
 pub(crate) mod edges_sweep;
 pub(crate) mod ellipse_cmd;
 pub(crate) mod explode;
+#[cfg(test)]
+mod ext_copy_tests;
 pub(crate) mod field_cmd;
 pub(crate) mod field_dialog_cmd;
 pub(crate) mod field_prompt;

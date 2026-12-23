@@ -15,6 +15,7 @@ use loricad_api::{ApiError, ErrorCode, Request, Response};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
+use super::call_data::ExtChange;
 use super::hub::Hub;
 use super::port::{Next, Port, What};
 
@@ -138,10 +139,15 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
             may_write(port)?;
             let target = args.target()?;
             data_ops::check_type(args.object_type.as_deref())?;
-            port.step(
-                args.call_id,
-                What::ExtSet(target, args.value, args.object_type),
-            )
+            if let Some(refs) = &args.refs {
+                data_ops::check_refs(refs)?;
+            }
+            let change = ExtChange {
+                value: args.value,
+                object_type: args.object_type,
+                refs: args.refs,
+            };
+            port.step(args.call_id, What::ExtSet(target, change))
         }
         data_ops::FIND => {
             let args: FindArgs = arguments(request)?;

@@ -15,9 +15,12 @@ fn line(doc: &mut Document, x: f64) -> loricad_core::EntityId {
 fn extension_data_survives_the_native_format_and_only_for_objects_that_remain() {
     let mut doc = Document::default();
     let (a, b) = (line(&mut doc, 0.0), line(&mut doc, 1.0));
+    let c = line(&mut doc, 2.0);
     let valve = ExtEntry {
         data: r#"{"part":"A-1"}"#.into(),
         object_type: Some("valve".into()),
+        // What refers to an erased object is not saved.
+        refs: [("on".into(), vec![c, b]), ("gone".into(), vec![b])].into(),
     };
     doc.set_ext(a, "acme.tags", Some(valve.clone()));
     doc.set_ext(a, "other", Some(ExtEntry::untyped("2")));
@@ -28,7 +31,11 @@ fn extension_data_survives_the_native_format_and_only_for_objects_that_remain() 
     let path = dir.path().join("ext.lcad");
     loricad_files::save(&path, &doc).expect("saves");
     let back = loricad_files::load(&path).expect("loads").document;
-    assert_eq!(back.ext_entry(a, "acme.tags"), Some(&valve));
+    let expected = ExtEntry {
+        refs: [("on".into(), vec![c])].into(),
+        ..valve
+    };
+    assert_eq!(back.ext_entry(a, "acme.tags"), Some(&expected));
     assert_eq!(back.ext_entry(a, "other"), Some(&ExtEntry::untyped("2")));
     assert_eq!(back.drawing_ext("acme.tags"), Some(r#"{"next":4}"#));
     assert_eq!(
@@ -60,6 +67,7 @@ fn a_type_that_is_not_a_plain_word_is_dropped_and_the_data_kept() {
     let odd = ExtEntry {
         data: "1".into(),
         object_type: Some("pid:valve".into()),
+        refs: [("two words".into(), vec![a])].into(),
     };
     doc.set_ext(a, "acme", Some(odd));
     let dir = tempfile::tempdir().expect("a folder");

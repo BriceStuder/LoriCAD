@@ -15,6 +15,8 @@ use loricad_api::write::{NewEntity, Operation, Target};
 use loricad_api::{ApiError, ErrorCode};
 use serde_json::Value;
 
+use super::call_data::ExtChange;
+
 /// The user ran one of the plugin's commands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Call {
@@ -44,9 +46,8 @@ pub enum What {
     Edit(Vec<Operation>),
     /// What this plugin keeps on an object, or on one this command added.
     ExtGet(Target),
-    /// Keep (or, with `None`, forget) it, with its type (`None` keeps the
-    /// type it has), when the command finishes.
-    ExtSet(Target, Option<Value>, Option<String>),
+    /// Change it when the command finishes.
+    ExtSet(Target, ExtChange),
     /// A page of the objects carrying the plugin's data: of a type, from an
     /// offset.
     Find(Option<String>, usize),

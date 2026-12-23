@@ -342,6 +342,9 @@ pub struct ExtSetArgs {
     /// the type it has (see `plugin_data_ops::check_type`).
     #[serde(default, rename = "type")]
     pub object_type: Option<String>,
+    /// The objects it refers to; left out, it keeps the references it has.
+    #[serde(default)]
+    pub refs: Option<crate::plugin_data_ops::RefLists>,
 }
 
 impl ExtSetArgs {

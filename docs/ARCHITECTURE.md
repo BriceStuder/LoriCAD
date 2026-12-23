@@ -2146,7 +2146,7 @@ What the app must keep true so the API is cheap to add later:
 6. The wire format is versioned from the first release, and plugins declare
    which API version they target in a manifest.
 
-### Plugin objects (designed 22-12-2026; stages 1, 2 and 3 built)
+### Plugin objects (designed 22-12-2026; stages 1 to 4 built)
 
 What lets a plugin make its own kinds of object, as AutoCAD verticals do (a
 P&ID line, a valve symbol). The stages are `docs/ROADMAP.md`, "Plugin objects";
@@ -2224,6 +2224,32 @@ Python: `add_block(name, at, scale=, rotation=, values=)`. `pid` ships
 `blocks/PID_VALVE.lcblock` and adds `PIDVALVE` (a valve tagged V-n from a
 drawing counter, with a size). The `tools/list` alarm went from 66 KB to
 67 KB for the new kind.
+
+Stage 4 (`loricad-core/src/ext_refs.rs`, `plugins/call_refs.rs`): an
+`ExtEntry` also holds `refs`, named lists of object ids (names are plain words
+as types are; at most 1,000 references in 32 lists an entry, `EXT_REFS_MAX`
+and `EXT_REF_LISTS_MAX`; an empty list is not kept). One function works out
+what copies made together get (`Document::ext_for_copies`: all the original's
+data, a reference to an object copied with it going to that copy, any other
+kept), and every copy goes through it: `AddCopies::with_sources` (COPY, MIRROR
+keeping the originals, copying a layout), `Transaction::add_copies_of` (ROTATE
+and SCALE with Copy, a grip edit with Copy, arrays), `Transaction::copy_ext`
+(`entities.construct`) and `transplant.rs` (the clipboard). A new command that
+copies objects uses one of these, not `add_with`. In an array each item is
+copied on its own, so its objects refer to each other; laying an array out
+again (ARRAYEDIT, a path that moved) keeps each item's own data by its place
+in the layout, and an item that is new gets that of the sources. A paste drops
+a reference to an object that was not copied (`absorb`), except back in the
+drawing it was copied from, where the id still means the object
+(`absorb_own`; the clipboard knows by the document's `uid`, and never says so
+from the Block Editor). A reference to an erased object stays in the entry, so
+that undo brings it back, but is neither shown to the plugin nor saved
+(`Document::live_refs`). `.lcad` writes an entry's optional `refs`.
+`plugin.ext_set` takes optional `refs` (left out, the object keeps the ones it
+has; each an `entity_id` or a `client_ref`, checked when it arrives), and
+`plugin.ext_get` and `plugin.find` answer them. In Python: `set_data(...,
+refs={"arrows": [a, b]})`, `get_refs` and `Found.refs`. `pid` draws a flow
+arrow on each `PIDLINE`, linked both ways, and `PIDINFO` follows the links.
 
 **Rules every stage keeps.**
 

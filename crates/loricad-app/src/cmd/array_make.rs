@@ -148,13 +148,15 @@ pub(crate) fn make(
     editing: Option<ArrayRecord>,
 ) -> Result<(), Cancelled> {
     // What was done to single items by hand stays done.
-    let items: Vec<Placement> = match &editing {
-        Some(old) => with_overrides(items, &old.overrides)
-            .into_iter()
-            .flatten()
-            .collect(),
-        None => items,
+    let overrides = editing.as_ref().map_or(&[][..], |old| &old.overrides);
+    let items = with_overrides(items, overrides);
+    let live = (1..items.len()).filter(|i| items[*i].is_some());
+    // Replacement objects bring their own plugin data to every item.
+    let data = match &editing {
+        Some(old) if source.replaces.is_none() => old.data_sources(live),
+        _ => live.flat_map(|_| source.ids.iter().copied()).collect(),
     };
+    let items: Vec<Placement> = items.into_iter().flatten().collect();
     let count = items.len();
     let keep = editing.is_some() || !ed.defaults().array_plain.get();
     let copies: Vec<(Entity, Attributes)> = items
@@ -183,7 +185,7 @@ pub(crate) fn make(
             }
         }
         let before = tx.document().objects().len();
-        tx.add_with(copies);
+        tx.add_copies_of(data, sources.len(), copies);
         let made: Vec<EntityId> = tx.document().objects()[before..]
             .iter()
             .map(|o| o.id)

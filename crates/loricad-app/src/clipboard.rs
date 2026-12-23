@@ -29,6 +29,7 @@ mod autocad;
 mod autocad_record;
 mod external;
 mod keys;
+mod origin;
 pub use keys::shortcut;
 mod publish;
 mod viewports;
@@ -49,6 +50,8 @@ pub struct Clipboard {
     /// The point that lands on the insertion point when pasting.
     base: Point,
     warnings: Vec<String>,
+    /// The drawing it was copied from (`AppState::drawing_key`).
+    from: Option<u64>,
 }
 
 impl Clipboard {
@@ -86,6 +89,7 @@ impl Clipboard {
             drawing,
             base: base.unwrap_or(corner),
             warnings,
+            from: None,
         })
     }
 
@@ -117,6 +121,7 @@ impl Clipboard {
             drawing,
             base,
             warnings: Vec::new(),
+            from: None,
         })
     }
 
@@ -215,8 +220,10 @@ impl AppState {
             self.message = why.to_owned();
             return false;
         }
+        let from = self.drawing_key();
         match Clipboard::of(document, ids, base) {
             Some(clip) => {
+                let clip = Clipboard { from, ..clip };
                 let said = Wording::new(key!("Copied %{objects}"), &[]);
                 self.set_message(said.part("objects", crate::text::objects(clip.count())));
                 let wake = Arc::new(self.io.command_waker());
@@ -253,7 +260,7 @@ impl AppState {
                 self.start_command("PASTECLIP", move |ed| match payload.load(units) {
                     Ok(imported) => {
                         if let Some(clip) = Clipboard::from_import(imported) {
-                            paste(ed, clip, how)?;
+                            paste(ed, clip, how, false)?;
                         } else {
                             ed.say(key!("The clipboard is empty"));
                         }
@@ -278,6 +285,7 @@ impl AppState {
             self.message = key!("An external reference cannot be copied to another drawing yet; attach it in the target drawing.").to_owned();
             return;
         }
+        let own = clip.from.is_some() && clip.from == self.drawing_key();
         if how == Paste::Original {
             let sheet = self.session().document().active_layout().is_some();
             let (clip, left_out) = clip.fitting(how, sheet);
@@ -291,17 +299,19 @@ impl AppState {
             let placement = Placement::Loose { dx: 0.0, dy: 0.0 };
             let sink = WarningSink::default();
             self.perform(
-                PasteDrawing::new("Paste", clip.drawing, placement).reporting(sink.clone()),
+                PasteDrawing::new("Paste", clip.drawing, placement)
+                    .from_same_drawing(own)
+                    .reporting(sink.clone()),
             );
             self.message = with_warnings(format!("Pasted {count}"), &sink);
         } else {
-            self.start_command("PASTECLIP", move |ed| paste(ed, clip, how));
+            self.start_command("PASTECLIP", move |ed| paste(ed, clip, how, own));
         }
     }
 }
 
 /// PASTECLIP and PASTEBLOCK: ask where, then bring the drawing in there.
-fn paste(ed: &mut Editor, clip: Clipboard, how: Paste) -> Result<(), Cancelled> {
+fn paste(ed: &mut Editor, clip: Clipboard, how: Paste, own: bool) -> Result<(), Cancelled> {
     if !clip.drawing.xrefs().is_empty() {
         ed.say(key!("An external reference cannot be copied to another drawing yet; attach it in the target drawing."));
         return Ok(());
@@ -347,7 +357,8 @@ fn paste(ed: &mut Editor, clip: Clipboard, how: Paste) -> Result<(), Cancelled> 
     let sink = WarningSink::default();
     let reporting = sink.clone();
     ed.transaction("Paste", move |tx| {
-        tx.perform(PasteDrawing::new(name, clip.drawing, placement).reporting(reporting));
+        let paste = PasteDrawing::new(name, clip.drawing, placement).from_same_drawing(own);
+        tx.perform(paste.reporting(reporting));
         Ok(())
     })?;
     ed.say(with_warnings(format!("Pasted {count}"), &sink));
@@ -365,7 +376,12 @@ fn with_warnings(said: String, sink: &WarningSink) -> String {
 }
 
 /// COPYCLIP and COPYBASE share clipboard publication on the command thread.
-fn copy_picked(ed: &mut Editor, slot: ClipboardSlot, with_base: bool) -> Result<(), Cancelled> {
+fn copy_picked(
+    ed: &mut Editor,
+    slot: ClipboardSlot,
+    from: Option<u64>,
+    with_base: bool,
+) -> Result<(), Cancelled> {
     let ids = ed.pickset_or_select(key!("Select objects"))?;
     let check = ids.clone();
     if let Some(why) = ed.read(move |doc| refusal(doc, &check).map(str::to_owned))? {
@@ -379,6 +395,7 @@ fn copy_picked(ed: &mut Editor, slot: ClipboardSlot, with_base: bool) -> Result<
     };
     match ed.read(move |doc| Clipboard::of(doc, &ids, base))? {
         Some(clip) => {
+            let clip = Clipboard { from, ..clip };
             let said = Wording::new(key!("Copied %{objects}"), &[])
                 .part("objects", crate::text::objects(clip.count()));
             let warning = slot.set(clip, ed.context().get());
@@ -404,8 +421,7 @@ fn cmd(id: &'static str, label: &'static str, run: fn(&mut AppState)) -> Command
 pub fn commands() -> Vec<Command<AppState>> {
     vec![
         cmd("edit.copy_clip", "Copy", |s| {
-            let slot = s.clipboard.clone();
-            s.start_command("COPYCLIP", move |ed| copy_picked(ed, slot, false));
+            s.start_copy("COPYCLIP", false)
         })
         .key("Ctrl+C")
         .when(has_selection),
@@ -413,8 +429,7 @@ pub fn commands() -> Vec<Command<AppState>> {
             .key("Ctrl+X")
             .when(has_selection),
         cmd("edit.copy_base", "Copy with Base Point", |s| {
-            let slot = s.clipboard.clone();
-            s.start_command("COPYBASE", move |ed| copy_picked(ed, slot, true))
+            s.start_copy("COPYBASE", true)
         })
         .key("Ctrl+Shift+C")
         .transparent(),

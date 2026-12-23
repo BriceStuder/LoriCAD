@@ -1,6 +1,6 @@
 //! Undoable extension data: on an object, and on the drawing.
 
-use loricad_core::{Document, EntityId, ExtEntry};
+use loricad_core::{Document, EntityId, ExtCopy, ExtEntry};
 
 use crate::{Action, Changes};
 
@@ -39,6 +39,50 @@ impl Action for SetExt {
     fn changes(&self) -> Changes {
         Changes {
             changed: vec![self.id],
+            ..Changes::default()
+        }
+    }
+}
+
+/// Give copies, already in the drawing, the plugin data of their originals.
+/// Each run of pairs (original, copy) was copied together, so references
+/// among its objects go to its copies (see `loricad_core::ExtRefs`).
+pub struct CopyExt {
+    runs: Vec<Vec<(EntityId, EntityId)>>,
+    /// Worked out the first time the action runs.
+    copies: Option<Vec<ExtCopy>>,
+}
+
+impl CopyExt {
+    pub fn new(runs: Vec<Vec<(EntityId, EntityId)>>) -> Self {
+        Self { runs, copies: None }
+    }
+}
+
+impl Action for CopyExt {
+    fn name(&self) -> String {
+        "Extension data".to_owned()
+    }
+
+    fn apply(&mut self, doc: &mut Document) {
+        let runs = &self.runs;
+        let copies = (self.copies).get_or_insert_with(|| {
+            runs.iter()
+                .flat_map(|run| doc.ext_for_copies(run))
+                .collect()
+        });
+        doc.put_ext(copies);
+    }
+
+    fn revert(&mut self, doc: &mut Document) {
+        if let Some(copies) = &self.copies {
+            doc.take_ext(copies);
+        }
+    }
+
+    fn changes(&self) -> Changes {
+        Changes {
+            plugin_data: true,
             ..Changes::default()
         }
     }

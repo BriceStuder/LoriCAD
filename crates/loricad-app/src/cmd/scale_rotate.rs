@@ -35,12 +35,11 @@ fn apply(
 ) -> Result<(), Cancelled> {
     ed.transaction(name, move |tx| {
         if copy {
-            tx.add_with(
-                objects
-                    .iter()
-                    .map(|o| (change(&o.entity), o.attrs.clone()))
-                    .collect(),
-            );
+            let copies = (objects.iter())
+                .map(|o| (change(&o.entity), o.attrs.clone()))
+                .collect();
+            let from = objects.iter().map(|o| o.id).collect();
+            tx.add_copies_of(from, objects.len(), copies);
         } else {
             for o in &objects {
                 tx.modify(o.id, |e| change(e));

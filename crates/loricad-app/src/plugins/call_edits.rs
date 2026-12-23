@@ -19,7 +19,8 @@ use loricad_core::{BlockDef, Document, EntityId};
 use serde_json::Value;
 
 use super::blocks::{named_in, PluginBlocks};
-use super::call_data::HeldData;
+use super::call_data::{ExtChange, HeldData};
+use super::call_refs::Alive;
 use crate::automation::{add_new_entity, run_operation, Targets};
 use crate::space_unit::LayoutsInMm;
 
@@ -126,7 +127,7 @@ impl Pending {
         if let Target::Ref { client_ref } = &target {
             self.live(client_ref)?;
         }
-        self.data.get(ed, owner, target)
+        self.data.get(ed, owner, target, &self.alive())
     }
 
     /// Check a change to what the plugin keeps on an object, and hold it.
@@ -134,8 +135,7 @@ impl Pending {
         &mut self,
         ed: &Editor,
         target: Target,
-        value: Option<Value>,
-        object_type: Option<String>,
+        change: ExtChange,
     ) -> Result<(), ApiError> {
         match &target {
             Target::Ref { client_ref } => self.live(client_ref)?,
@@ -152,7 +152,43 @@ impl Pending {
                 }
             }
         }
-        self.data.set(target, value, object_type)
+        for list in change.refs.iter().flat_map(|refs| refs.values()) {
+            self.can_refer(ed, list)?;
+        }
+        self.data.set(target, change)
+    }
+
+    /// Every one of `list` is an object the command can refer to.
+    fn can_refer(&self, ed: &Editor, list: &[Target]) -> Result<(), ApiError> {
+        let mut ids = Vec::new();
+        for target in list {
+            match target {
+                Target::Ref { client_ref } => self.live(client_ref)?,
+                Target::Id { entity_id } => ids.push(entity_id.0),
+            }
+        }
+        let deleted = ids.iter().copied().find(|id| self.deleted.contains(id));
+        let gone = match deleted {
+            Some(id) => Some(id),
+            None => ed
+                .read(move |doc| ids.into_iter().find(|id| !doc.contains(EntityId(*id))))
+                .map_err(|Cancelled| cancelled())?,
+        };
+        match gone {
+            Some(id) => Err(ApiError::new(
+                ErrorCode::InvalidReference,
+                "A reference is to an object that is not in the drawing.",
+            )
+            .detail("entity_id", WireId(id))),
+            None => Ok(()),
+        }
+    }
+
+    fn alive(&self) -> Alive<'_> {
+        Alive {
+            targets: &self.targets,
+            deleted: &self.deleted,
+        }
     }
 
     /// A page of the objects carrying the plugin's data.
@@ -164,7 +200,7 @@ impl Pending {
         offset: usize,
     ) -> Result<Value, ApiError> {
         self.data
-            .find(ed, owner, &self.targets, &self.deleted, object_type, offset)
+            .find(ed, owner, &self.alive(), object_type, offset)
     }
 
     pub(super) fn drawing_get(&self, ed: &Editor, owner: &str) -> Result<Value, ApiError> {

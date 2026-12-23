@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::{Document, EntityId};
+use crate::{Document, EntityId, ExtRefs};
 
 /// The most text one entry may hold, and the longest owner name.
 pub const EXT_VALUE_MAX: usize = 64 * 1024;
@@ -21,6 +21,8 @@ pub struct ExtEntry {
     pub data: String,
     /// The plugin's name for what the object is (`"valve"`), if it gave one.
     pub object_type: Option<String>,
+    /// The objects it refers to, in lists the plugin names (`ext_refs.rs`).
+    pub refs: ExtRefs,
 }
 
 impl ExtEntry {
@@ -28,7 +30,7 @@ impl ExtEntry {
     pub fn untyped(data: impl Into<String>) -> Self {
         Self {
             data: data.into(),
-            object_type: None,
+            ..Self::default()
         }
     }
 }
@@ -49,6 +51,16 @@ pub(crate) struct ExtTable {
     entries: BTreeMap<(EntityId, String), ExtEntry>,
     /// On the drawing, by owner.
     drawing: BTreeMap<String, String>,
+}
+
+impl ExtTable {
+    /// What each owner keeps on `id`, in the drawing or erased.
+    pub(crate) fn on(&self, id: EntityId) -> impl Iterator<Item = (&str, &ExtEntry)> {
+        self.entries
+            .range((id, String::new())..)
+            .take_while(move |((of, _), _)| *of == id)
+            .map(|((_, owner), entry)| (owner.as_str(), entry))
+    }
 }
 
 impl Document {
@@ -182,6 +194,7 @@ mod tests {
         let valve = ExtEntry {
             data: "{}".into(),
             object_type: Some("valve".into()),
+            ..ExtEntry::default()
         };
         doc.set_ext(b, "pid", Some(valve.clone()));
         doc.set_ext(a, "pid", text("1"));

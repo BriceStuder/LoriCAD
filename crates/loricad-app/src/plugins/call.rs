@@ -100,8 +100,8 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
             let _ = reply.send(pending.ext_get(ed, &command.port.id, target));
             Flow::Go
         }
-        What::ExtSet(target, value, object_type) => {
-            let result = pending.ext_set(ed, target, value, object_type);
+        What::ExtSet(target, change) => {
+            let result = pending.ext_set(ed, target, change);
             let _ = reply.send(result.map(|()| json!({})));
             Flow::Go
         }
