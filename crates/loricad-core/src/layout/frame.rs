@@ -1,6 +1,7 @@
-//! Moving, turning, copying and stretching a viewport's window on the sheet
-//! (its grips, MOVE, ROTATE, COPY and STRETCH in paper space). Moving and
-//! turning take the view along, so the drawing goes with the window;
+//! Moving, turning, scaling, copying and stretching a viewport's window on
+//! the sheet (its grips, MOVE, ROTATE, SCALE, COPY and STRETCH in paper
+//! space). Moving, turning and scaling take the view along, so the drawing
+//! goes with the window;
 //! reshaping keeps the drawing where it is on the sheet and shows more or
 //! less of it.
 
@@ -61,6 +62,24 @@ impl Viewport {
         }
     }
 
+    /// SCALE: the window and its view made `factor` times as large about
+    /// `base` on the sheet, so it goes on showing the same thing, larger or
+    /// smaller. The viewport as it was when that leaves it unusable.
+    pub fn scaled(&self, base: Point, factor: f64) -> Self {
+        let scaled = Viewport {
+            center: self.center.scaled(base, factor),
+            width: self.width * factor,
+            height: self.height * factor,
+            scale: self.scale * factor,
+            ..self.clone()
+        };
+        if scaled.is_valid() {
+            scaled
+        } else {
+            self.clone()
+        }
+    }
+
     /// What is drawn, picked and snapped to for the viewport as an object of
     /// its sheet: its rectangle, or nothing for a clipped one, whose outline
     /// object stands for its border.
@@ -106,10 +125,9 @@ impl Viewport {
         self.framed_by(Bounds::from_points(min, max))
     }
 
-    /// SCALE and MIRROR: the window becomes the box round its corners taken
-    /// through `map`, the drawing staying where it is on the sheet (scaling
-    /// the view with the window is not built). The window as it was when
-    /// that leaves it flat.
+    /// MIRROR: the window becomes the box round its corners taken through
+    /// `map`, the drawing staying where it is on the sheet. The window as it
+    /// was when that leaves it flat.
     pub fn reshaped(&self, map: impl Fn(Point) -> Point) -> Self {
         let corners = self.corners().map(map);
         let frame = corners[1..]
@@ -210,6 +228,31 @@ mod tests {
         let angle = 0.1;
         let back = (0..3).fold(vp.clone(), |v, _| v.rotated(vp.center, angle));
         assert_eq!(back.rotated(vp.center, -0.3).twist, 0.0);
+    }
+
+    #[test]
+    fn a_scaled_window_goes_on_showing_the_same_thing() {
+        let base = p(20.0, 30.0);
+        for twist in [0.0, 0.7] {
+            let vp = Viewport {
+                twist,
+                locked: true,
+                ..window()
+            };
+            for factor in [2.0, 0.3] {
+                let scaled = vp.scaled(base, factor);
+                for model in [p(120.0, -40.0), vp.view_center] {
+                    let expected = vp.model_to_paper(model).scaled(base, factor);
+                    assert!(close(scaled.model_to_paper(model), expected));
+                }
+                for (after, before) in scaled.corners().iter().zip(vp.corners()) {
+                    assert!(close(*after, before.scaled(base, factor)));
+                }
+                assert_eq!((scaled.twist, scaled.locked), (twist, true));
+            }
+        }
+        // Nothing usable would be left of it.
+        assert_eq!(window().scaled(base, f64::INFINITY), window());
     }
 
     #[test]

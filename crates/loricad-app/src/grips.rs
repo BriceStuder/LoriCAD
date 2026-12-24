@@ -23,7 +23,7 @@ use loricad_core::{Attributes, Entity, EntityId, Point, VertexGrip};
 use loricad_ui::key;
 
 use crate::state::AppState;
-use crate::viewport_frames::{as_turned, record_turn};
+use crate::viewport_frames::{as_turned, record_scale, record_turn};
 
 mod dimensions;
 mod keys;
@@ -397,10 +397,18 @@ fn edit_grips(ed: &mut Editor, hits: &[GripHit], units_per_pixel: f64) -> Result
             .map(|(h, _)| h.id)
             .collect();
         let level = ed.transaction(name, move |tx| {
-            // A turned viewport takes its view along, and an outline with it.
-            if let Given::Angle(angle) = given {
-                let ids: Vec<EntityId> = changes.iter().map(|(h, _)| h.id).collect();
-                return Ok(record_turn(tx, name, &ids, (base, angle), copy));
+            // A viewport turned or scaled takes its view along, and an
+            // outline with it.
+            let ids: Vec<EntityId> = changes.iter().map(|(h, _)| h.id).collect();
+            match given {
+                Given::Angle(angle) => {
+                    return Ok(record_turn(tx, name, &ids, (base, angle), copy));
+                }
+                Given::Factor(factor) => {
+                    record_scale(tx, &ids, (base, factor), copy);
+                    return Ok(Vec::new());
+                }
+                Given::At(_) => {}
             }
             // A clipped viewport's outline moved whole takes its viewport
             // and view along.

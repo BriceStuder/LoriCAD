@@ -1,6 +1,6 @@
 //! A clipped viewport and its outline are one window to the user: the
 //! outline is what is picked (the viewport itself cannot be), and MOVE,
-//! COPY, ROTATE, STRETCH and the grips take the viewport along, view and
+//! COPY, ROTATE, SCALE, STRETCH and the grips take the viewport along, view and
 //! all. An unclipped viewport is an object like any other and needs nothing
 //! here until it is turned to a slant: a viewport's own frame is always
 //! level, so it is then given an outline (`record_turn`).
@@ -105,6 +105,50 @@ pub(crate) fn as_turned(entity: &Entity, about: Point, angle: f64) -> Entity {
     border.as_ref().unwrap_or(entity).rotated(about, angle)
 }
 
+/// Record the objects `ids`, or copies of them, each made over by `change`,
+/// clipped viewports going with their outlines. Returns the objects as they
+/// were and, in the same order, the ids of those changed or added.
+fn record_change(
+    tx: &mut Transaction<'_>,
+    ids: &[EntityId],
+    copy: bool,
+    change: impl Fn(&Entity) -> Entity,
+) -> (Vec<Object>, Vec<EntityId>) {
+    let mut seen = std::collections::HashSet::new();
+    let objects: Vec<Object> = (with_clipped(tx.document(), ids.to_vec()).into_iter())
+        .filter(|id| seen.insert(*id))
+        .filter_map(|id| tx.document().object(id).cloned())
+        .collect();
+    let sources: Vec<EntityId> = objects.iter().map(|o| o.id).collect();
+    if !copy {
+        for o in &objects {
+            tx.modify(o.id, |_| change(&o.entity));
+        }
+        return (objects, sources);
+    }
+    let copies = (objects.iter())
+        .map(|o| (change(&o.entity), o.attrs.clone()))
+        .collect();
+    let before = tx.document().objects().len();
+    tx.add_copies_of(sources.clone(), sources.len(), copies);
+    let added: Vec<EntityId> = (tx.document().objects().iter().skip(before))
+        .map(|o| o.id)
+        .collect();
+    relink(tx, &sources, &added);
+    (objects, added)
+}
+
+/// Record the objects `ids`, or copies of them, scaled by `factor` about
+/// `base`: a viewport's view with its window, clipped or not.
+pub(crate) fn record_scale(
+    tx: &mut Transaction<'_>,
+    ids: &[EntityId],
+    (base, factor): (Point, f64),
+    copy: bool,
+) {
+    record_change(tx, ids, copy, |e| e.scaled(base, factor));
+}
+
 /// Record the objects `ids`, or copies of them, turned by `angle` about
 /// `about`, clipped viewports going with their outlines. A window turned to
 /// a slant gets an outline, on its own layer; one whose outline is a level
@@ -117,29 +161,7 @@ pub(crate) fn record_turn(
     (about, angle): (Point, f64),
     copy: bool,
 ) -> Vec<EntityId> {
-    let mut seen = std::collections::HashSet::new();
-    let objects: Vec<Object> = (with_clipped(tx.document(), ids.to_vec()).into_iter())
-        .filter(|id| seen.insert(*id))
-        .filter_map(|id| tx.document().object(id).cloned())
-        .collect();
-    let sources: Vec<EntityId> = objects.iter().map(|o| o.id).collect();
-    let turned = if copy {
-        let copies = (objects.iter())
-            .map(|o| (o.entity.rotated(about, angle), o.attrs.clone()))
-            .collect();
-        let before = tx.document().objects().len();
-        tx.add_copies_of(sources.clone(), sources.len(), copies);
-        let added: Vec<EntityId> = (tx.document().objects().iter().skip(before))
-            .map(|o| o.id)
-            .collect();
-        relink(tx, &sources, &added);
-        added
-    } else {
-        for o in &objects {
-            tx.modify(o.id, |_| o.entity.rotated(about, angle));
-        }
-        sources
-    };
+    let (objects, turned) = record_change(tx, ids, copy, |e| e.rotated(about, angle));
     let mut level = Vec::new();
     for (o, &id) in objects.iter().zip(&turned) {
         let Entity::Viewport(was) = &o.entity else {

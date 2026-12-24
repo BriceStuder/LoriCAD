@@ -58,7 +58,7 @@ fn line(name: &str, a: (f64, f64), b: (f64, f64)) -> Value {
         "type": "line", "start": {"x": a.0, "y": a.1}, "end": {"x": b.0, "y": b.1}}}})
 }
 
-fn near(a: f64, b: f64) -> bool {
+pub(super) fn near(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-9
 }
 

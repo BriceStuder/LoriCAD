@@ -10,6 +10,10 @@ use crate::viewport_follow_tests::{
     clipped_by, close, entity, p, replace_first, round, seen, square, viewports,
 };
 
+// SCALE's, here as `main.rs` is at its size limit.
+#[path = "viewport_scaled_tests.rs"]
+mod scaled;
+
 fn turn(state: &mut AppState, picked: EntityId, answers: &[&str]) {
     state.click_select(Some(picked), false);
     state.start_command("Rotate", rotate_objects);
@@ -27,7 +31,7 @@ fn turned(before: &Viewport, degrees: f64) -> Point {
 }
 
 /// A layout entered, with its one plain viewport.
-fn plain() -> (AppState, LayoutId, ViewportId) {
+pub(crate) fn plain() -> (AppState, LayoutId, ViewportId) {
     let (mut state, layout, id, outline) = clipped_by(square);
     let clipped = viewports(&state, layout)[0].clone();
     replace_first(

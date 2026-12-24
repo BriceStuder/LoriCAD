@@ -9,7 +9,7 @@ use crate::array_cmd::array_rect;
 use crate::array_edit::array_edit;
 use crate::array_path::array_path;
 use crate::modify::{copy_objects, mirror_objects};
-use crate::scale_rotate::rotate_objects;
+use crate::scale_rotate::{rotate_objects, scale_objects};
 use crate::state::AppState;
 
 const PID: &str = "pid";
@@ -99,15 +99,16 @@ fn assert_pairs(state: &AppState, tag: EntityId, count: usize) {
 }
 
 #[test]
-fn copy_mirror_and_rotate_with_copy_give_pairs_and_undo_takes_the_data() {
+fn copy_mirror_rotate_and_scale_with_copy_give_pairs_and_undo_takes_the_data() {
     type Case = (
         fn(&mut Editor) -> Result<(), Cancelled>,
         &'static [&'static str],
     );
-    let cases: [Case; 3] = [
+    let cases: [Case; 4] = [
         (copy_objects, &["0,0", "0,10"]),
         (mirror_objects, &["0,5", "1,5", "N"]),
         (rotate_objects, &["0,5", "C", "90"]),
+        (scale_objects, &["0,5", "C", "2"]),
     ];
     for (command, inputs) in cases {
         let (mut state, [tag, ..]) = pipe();
