@@ -110,7 +110,6 @@ pub(crate) fn as_turned(entity: &Entity, about: Point, angle: f64) -> Entity {
 /// were and, in the same order, the ids of those changed or added.
 fn record_change(
     tx: &mut Transaction<'_>,
-    name: &str,
     ids: &[EntityId],
     copy: bool,
     change: impl Fn(&Entity) -> Entity,
@@ -143,12 +142,11 @@ fn record_change(
 /// `base`: a viewport's view with its window, clipped or not.
 pub(crate) fn record_scale(
     tx: &mut Transaction<'_>,
-    name: &str,
     ids: &[EntityId],
     (base, factor): (Point, f64),
     copy: bool,
 ) {
-    record_change(tx, name, ids, copy, |e| e.scaled(base, factor));
+    record_change(tx, ids, copy, |e| e.scaled(base, factor));
 }
 
 /// Record the objects `ids`, or copies of them, turned by `angle` about
@@ -163,7 +161,7 @@ pub(crate) fn record_turn(
     (about, angle): (Point, f64),
     copy: bool,
 ) -> Vec<EntityId> {
-    let (objects, turned) = record_change(tx, name, ids, copy, |e| e.rotated(about, angle));
+    let (objects, turned) = record_change(tx, ids, copy, |e| e.rotated(about, angle));
     let mut level = Vec::new();
     for (o, &id) in objects.iter().zip(&turned) {
         let Entity::Viewport(was) = &o.entity else {

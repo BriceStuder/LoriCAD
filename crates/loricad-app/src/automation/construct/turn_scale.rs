@@ -46,7 +46,7 @@ impl Run {
             scaled(&source.entity, base, factor)?;
         }
         let ids: Vec<EntityId> = sources.iter().map(|s| s.id).collect();
-        record_scale(tx, "Modify", &ids, (base, factor), false);
+        record_scale(tx, &ids, (base, factor), false);
         Ok(())
     }
 }

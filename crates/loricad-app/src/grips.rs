@@ -405,7 +405,7 @@ fn edit_grips(ed: &mut Editor, hits: &[GripHit], units_per_pixel: f64) -> Result
                     return Ok(record_turn(tx, name, &ids, (base, angle), copy));
                 }
                 Given::Factor(factor) => {
-                    record_scale(tx, name, &ids, (base, factor), copy);
+                    record_scale(tx, &ids, (base, factor), copy);
                     return Ok(Vec::new());
                 }
                 Given::At(_) => {}

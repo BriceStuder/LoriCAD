@@ -115,7 +115,7 @@ pub fn scale_objects(ed: &mut Editor) -> Result<(), Cancelled> {
     };
     let count = crate::text::objects(originals.len());
     ed.transaction("Scale", move |tx| {
-        record_scale(tx, "Scale", &ids, (base, factor), copy);
+        record_scale(tx, &ids, (base, factor), copy);
         if !copy {
             let about = base;
             carry_arrays(tx, &ids, Motion::Scale { about, factor });
