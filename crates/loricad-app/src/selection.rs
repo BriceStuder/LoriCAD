@@ -231,19 +231,26 @@ impl crate::state::AppState {
     }
 
     /// Select every selectable object of the same kind and layer as one that
-    /// is selected.
+    /// is selected. Block references must also be of the same block.
     pub fn select_similar(&mut self) {
         let doc = &mut self.docs[self.active];
         let document = &doc.session.document();
-        let kinds: Vec<_> = doc
+        let likeness = |o: &loricad_core::Object| {
+            let block = match &o.entity {
+                Entity::Insert(insert) => Some(insert.block.id),
+                _ => None,
+            };
+            (std::mem::discriminant(&o.entity), block, o.attrs.layer)
+        };
+        let wanted: Vec<_> = doc
             .selection
             .iter()
             .filter_map(|id| document.object(*id))
-            .map(|o| (std::mem::discriminant(&o.entity), o.attrs.layer))
+            .map(likeness)
             .collect();
         let similar: Vec<_> = document
             .selectable_objects()
-            .filter(|o| kinds.contains(&(std::mem::discriminant(&o.entity), o.attrs.layer)))
+            .filter(|o| wanted.contains(&likeness(o)))
             .map(|o| o.id)
             .collect();
         let similar = self.group_selection_hits(similar);

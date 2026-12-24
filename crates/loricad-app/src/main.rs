@@ -230,6 +230,8 @@ mod schema_move;
 mod schema_pick;
 mod schema_rows;
 mod schema_value_set;
+#[cfg(test)]
+mod select_similar_tests;
 mod selected_objects;
 mod selection;
 mod selection_vars;
