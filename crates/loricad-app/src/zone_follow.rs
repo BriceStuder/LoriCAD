@@ -1,6 +1,6 @@
 //! A viewport given another scale, and the annotations made in its scale zone
 //! resized with it in the same undo step. The scale list, the Properties
-//! panel and VPSCALE come here; which annotations follow is
+//! panel, VPSCALE, SCALE and a grip's Scale mode come here; which annotations follow is
 //! `Document::annotations_following`. Panning or zooming a viewport is not
 //! giving it a scale.
 
@@ -23,13 +23,10 @@ pub(crate) fn modify(
     let rescaled = rescaled(document, &changes);
     let mut said = Vec::new();
     let mut following = ZoneFollowing::default();
-    if let (Some((id, first)), Some(true)) = (rescaled.first(), document.zone_sizing()) {
+    if !rescaled.is_empty() && document.zone_sizing() == Some(true) {
         following = document.annotations_following(&rescaled);
-        let sheet = document.object(*id).and_then(|o| o.layout);
-        let real_size = sheet.map_or(1.0, |l| document.viewport_real_size(l));
-        let scale = scale_label(first.scale / real_size);
         if zones_shown {
-            said = report(&following, &scale);
+            said = report(&following);
         } else {
             let kept = following.resized.len();
             if kept > 0 {
@@ -70,9 +67,11 @@ fn rescaled(document: &Document, changes: &[(EntityId, Entity)]) -> Vec<(EntityI
 }
 
 /// What became of the annotations: how many follow, and why others do not.
-fn report(following: &ZoneFollowing, scale: &str) -> Vec<Wording> {
+fn report(following: &ZoneFollowing) -> Vec<Wording> {
     let mut said = Vec::new();
-    said.extend(resized(following.resized.len(), scale));
+    for (scale, count) in &following.scales {
+        said.extend(resized(*count, &scale_label(*scale)));
+    }
     for held in &following.held {
         said.extend(counted(
             held.count,

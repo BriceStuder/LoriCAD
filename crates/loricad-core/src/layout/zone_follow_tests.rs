@@ -295,3 +295,30 @@ fn a_viewport_zoomed_before_it_is_given_a_scale_still_takes_its_annotations() {
     assert_eq!(following.held.len(), 1);
     assert!((following.held[0].scale - 0.02).abs() < 1e-12);
 }
+
+#[test]
+fn viewports_enlarged_together_each_take_their_own_annotations() {
+    let mut doc = Document::default();
+    // The second comes to the scale the first one leaves, over the same place.
+    let windows = [0.02, 0.01].map(|scale| window(p(0.0, 0.0), 200.0, scale));
+    let vp = sheet(&mut doc, "Plan", &windows);
+    let fine = add(&mut doc, text(p(0.0, 0.0), 125.0), Some(50.0));
+    let coarse = add(&mut doc, text(p(0.0, 0.0), 250.0), Some(100.0));
+    let both = [at(&doc, vp[0], 0.04), at(&doc, vp[1], 0.02)];
+    let following = doc.annotations_following(&both);
+    assert_eq!(ids(&following), [fine, coarse]);
+    let heights: Vec<f64> = (following.resized.iter())
+        .map(|(_, e, _)| height(e))
+        .collect();
+    assert!((heights[0] - 62.5).abs() < 1e-9 && (heights[1] - 125.0).abs() < 1e-9);
+    assert!(following.held.is_empty());
+    let scales: Vec<_> = following.scales.iter().map(|(_, n)| *n).collect();
+    assert_eq!(scales, [1, 1]);
+
+    // One that stays at that scale does hold them.
+    let still = sheet(&mut doc, "A3", &windows[..1]);
+    assert!(doc.viewport(still[0]).is_some());
+    let following = doc.annotations_following(&both);
+    assert_eq!(ids(&following), [coarse]);
+    assert_eq!(following.held[0].layout, "A3");
+}
