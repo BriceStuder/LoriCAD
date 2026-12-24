@@ -19,6 +19,7 @@ use super::guard::Caller;
 use super::mutate::{run_edit, Edit};
 use super::read::parse;
 use crate::state::AppState;
+use crate::viewport_frames::record_turn;
 
 pub fn construct(
     state: &mut AppState,
@@ -109,6 +110,13 @@ impl Run {
             } => {
                 let center = point("The centre", center)?;
                 let angle = number("angle", *angle)?;
+                if copy_as.is_none() {
+                    // A viewport's outline turns the viewport, view and all.
+                    let sources = self.sources(tx, targets)?;
+                    let ids: Vec<EntityId> = sources.iter().map(|s| s.id).collect();
+                    record_turn(tx, "Modify", &ids, (center, angle), false);
+                    return Ok(());
+                }
                 self.each(tx, targets, copy_as, |e| Ok(e.rotated(center, angle)))
             }
             Step::Scale {

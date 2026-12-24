@@ -94,9 +94,18 @@ impl Doc {
     }
 
     /// Forget selected ids that are no longer in the drawing or can no longer
-    /// be selected (their layer was hidden, frozen or locked).
+    /// be selected (their layer was hidden, frozen or locked). A viewport
+    /// that was given an outline is picked by it from then on.
     pub(crate) fn prune_selection(&mut self) {
         let document = &self.session.document();
+        let outlined: Vec<(EntityId, EntityId)> = (self.selection.iter())
+            .filter_map(|&id| Some((id, document.viewport(id)?.clip?)))
+            .filter(|(_, outline)| document.object(*outline).is_some())
+            .collect();
+        for (viewport, outline) in outlined {
+            self.selection.remove(&viewport);
+            self.selection.insert(outline);
+        }
         self.selection.retain(|&id| {
             document
                 .object(id)

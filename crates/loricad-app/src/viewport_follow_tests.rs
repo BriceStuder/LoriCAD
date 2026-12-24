@@ -12,15 +12,19 @@ use crate::properties::Field;
 use crate::state::AppState;
 use crate::stretch::stretch_objects;
 
-fn p(x: f64, y: f64) -> Point {
+// ROTATE's, here as `main.rs` is at its size limit.
+#[path = "viewport_turn_tests.rs"]
+mod turned;
+
+pub(crate) fn p(x: f64, y: f64) -> Point {
     Point::new(x, y)
 }
 
-fn close(a: Point, b: Point) -> bool {
+pub(crate) fn close(a: Point, b: Point) -> bool {
     (a.x - b.x).abs() < 1e-6 && (a.y - b.y).abs() < 1e-6
 }
 
-fn viewports(state: &AppState, layout: LayoutId) -> Vec<Viewport> {
+pub(crate) fn viewports(state: &AppState, layout: LayoutId) -> Vec<Viewport> {
     let document = state.session().document();
     (document.viewports(layout).into_iter())
         .map(|(_, v)| v.clone())
@@ -28,7 +32,7 @@ fn viewports(state: &AppState, layout: LayoutId) -> Vec<Viewport> {
 }
 
 /// Record `vp` as the sheet's first viewport, one undo step.
-fn replace_first(state: &mut AppState, layout: LayoutId, vp: Viewport) {
+pub(crate) fn replace_first(state: &mut AppState, layout: LayoutId, vp: Viewport) {
     let id = state.session().document().viewports(layout)[0].0;
     let entity = Entity::Viewport(Box::new(vp));
     state.perform(loricad_commands::ModifyEntities::new(
@@ -37,14 +41,16 @@ fn replace_first(state: &mut AppState, layout: LayoutId, vp: Viewport) {
     ));
 }
 
-fn entity(state: &AppState, id: EntityId) -> Entity {
+pub(crate) fn entity(state: &AppState, id: EntityId) -> Entity {
     state.session().document().get(id).unwrap().clone()
 }
 
 /// A layout entered, its one viewport clipped by `outline` drawn on the
 /// sheet round the viewport's middle (as VPCLIP leaves it: the window is
 /// the outline's box).
-fn clipped_by(outline: impl FnOnce(Point) -> Entity) -> (AppState, LayoutId, ViewportId, EntityId) {
+pub(crate) fn clipped_by(
+    outline: impl FnOnce(Point) -> Entity,
+) -> (AppState, LayoutId, ViewportId, EntityId) {
     let mut state = AppState::new();
     state.add_entity(Entity::Line {
         start: p(0.0, 0.0),
@@ -64,7 +70,7 @@ fn clipped_by(outline: impl FnOnce(Point) -> Entity) -> (AppState, LayoutId, Vie
     (state, layout, viewport, id)
 }
 
-fn round(center: Point) -> Entity {
+pub(crate) fn round(center: Point) -> Entity {
     Entity::Circle {
         center,
         radius: 30.0,
@@ -72,7 +78,7 @@ fn round(center: Point) -> Entity {
 }
 
 /// A 60 × 40 square polyline centred on `center`.
-fn square(center: Point) -> Entity {
+pub(crate) fn square(center: Point) -> Entity {
     let (x, y) = (center.x, center.y);
     Entity::Polyline {
         points: vec![
@@ -101,7 +107,7 @@ fn run(
 }
 
 /// Where the model point `model` lies on the sheet through `vp`.
-fn seen(vp: &Viewport) -> Point {
+pub(crate) fn seen(vp: &Viewport) -> Point {
     vp.model_to_paper(p(2500.0, 1000.0))
 }
 

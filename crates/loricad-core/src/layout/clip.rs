@@ -72,6 +72,38 @@ pub fn closed_outline(entity: &Entity, tolerance: f64) -> Option<Vec<Point>> {
     Some(points)
 }
 
+/// The box of an outline that is a plain level rectangle, which a viewport
+/// needs no outline for: four square corners, no arcs and no width.
+pub fn level_rectangle(entity: &Entity) -> Option<Bounds> {
+    /// How far a corner may be off, in sheet units.
+    const OFF: f64 = 1e-6;
+    let points = match entity {
+        Entity::Rectangle { min, max } => return Some(Bounds::from_points(*min, *max)),
+        Entity::Polyline {
+            points,
+            closed: true,
+            bulges,
+            widths,
+        } if points.len() == 4
+            && bulges.iter().all(|b| *b == 0.0)
+            && widths.iter().all(|w| *w == (0.0, 0.0)) =>
+        {
+            points
+        }
+        _ => return None,
+    };
+    let b = bounds_of(points)?;
+    let level = |i: usize| {
+        let (p, q) = (points[i], points[(i + 1) % 4]);
+        let (dx, dy) = ((q.x - p.x).abs(), (q.y - p.y).abs());
+        // Along one axis, and the whole length of the box.
+        (dy <= OFF && (dx - (b.max.x - b.min.x)).abs() <= OFF)
+            || (dx <= OFF && (dy - (b.max.y - b.min.y)).abs() <= OFF)
+    };
+    let flat = b.max.x - b.min.x <= OFF || b.max.y - b.min.y <= OFF;
+    (!flat && (0..4).all(level)).then_some(b)
+}
+
 impl Document {
     /// The outline a viewport of `layout` shows model space through, on the
     /// sheet, or `None` when it is its rectangle.
@@ -164,6 +196,27 @@ mod tests {
             bulges: Vec::new(),
             widths: Vec::new(),
         }
+    }
+
+    #[test]
+    fn only_a_level_rectangle_needs_no_outline() {
+        let square = vec![p(0.0, 0.0), p(40.0, 0.0), p(40.0, 20.0), p(0.0, 20.0)];
+        let outline = polyline(square.clone(), true);
+        let b = level_rectangle(&outline).unwrap();
+        assert_eq!((b.min, b.max), (p(0.0, 0.0), p(40.0, 20.0)));
+        let tilted = outline.rotated(p(5.0, 5.0), 0.4);
+        assert!(level_rectangle(&tilted).is_none());
+        assert!(level_rectangle(&tilted.rotated(p(5.0, 5.0), -0.4)).is_some());
+        assert!(level_rectangle(&polyline(ell(), true)).is_none());
+        let wide = Entity::Polyline {
+            points: square,
+            closed: true,
+            bulges: Vec::new(),
+            widths: vec![(1.0, 1.0); 4],
+        };
+        assert!(level_rectangle(&wide).is_none(), "its width is seen");
+        let kite = vec![p(0.0, 0.0), p(40.0, 0.0), p(30.0, 20.0), p(0.0, 20.0)];
+        assert!(level_rectangle(&polyline(kite, true)).is_none());
     }
 
     #[test]
