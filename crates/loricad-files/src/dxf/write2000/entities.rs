@@ -44,6 +44,7 @@ pub(super) fn write_viewports(
         ccs: loricad_core::Ccs::WORLD,
         twist: 0.0,
         clip: None,
+        given_scale: None,
     };
     head(out, ids.overall[index]);
     body(out, ids, &sheet, (1, 1), (557_088, None))?;

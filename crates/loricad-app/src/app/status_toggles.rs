@@ -205,7 +205,11 @@ impl LoriCADApp {
                     format!("{}\n{}", tr(tip), t!("Right-click: drafting settings"))
                 }
                 Menu::ScaleZones => {
-                    format!("{}\n{}", tr(tip), t!("Right-click: automatic sizing"))
+                    format!(
+                        "{}\n{}",
+                        tr(tip),
+                        t!("Right-click: automatic sizing and fitting")
+                    )
                 }
                 _ => tr(tip).to_string(),
             };
@@ -264,8 +268,9 @@ impl LoriCADApp {
     }
 
     /// Whether the drawing's annotations take their size from the zones,
-    /// opened by a right-click on their button. It stays open when ticked, to
-    /// show what it did, and cannot be while the zones are hidden.
+    /// opened by a right-click on their button, and the command that fits
+    /// those already drawn. It stays open when ticked, to show what it did,
+    /// and cannot be while the zones are hidden.
     fn scale_zone_menu(
         &mut self,
         ui: &egui::Ui,
@@ -287,7 +292,17 @@ impl LoriCADApp {
             if row.clicked() {
                 *clicked = Some(SIZING);
             }
-            false
+            let here = enabled && app.state.space().layout().is_none();
+            let fit = ui
+                .add_enabled(here, egui::Button::new(t!("Fit annotations to their zone")))
+                .on_hover_text(t!(
+                    "Select text, dimensions and leaders: each takes the scale of the zone it is in and keeps its size on paper (ZONESCALE)."
+                ))
+                .on_disabled_hover_text(t!("Show the scale zones first, in the Model tab."));
+            if fit.clicked() {
+                *clicked = Some("annotate.zone_scale");
+            }
+            fit.clicked()
         });
     }
 

@@ -282,6 +282,7 @@ impl Spaces {
             },
             twist,
             clip: None,
+            given_scale: super::zone_scale::given_scale(record),
         };
         let count = importer.document.objects().len();
         importer.add(record, Entity::Viewport(Box::new(viewport)));
