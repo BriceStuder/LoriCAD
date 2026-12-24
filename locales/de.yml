@@ -1926,7 +1926,6 @@
 "There is no layout called \"%{answer}\".": "Es gibt kein Layout namens „%{answer}“."
 "There is no output device called \"%{answer}\".": "Es gibt kein Ausgabegerät namens „%{answer}“."
 "That plot area is not available: use Extents, Limits, Window or Layout.": "Dieser Plotbereich ist nicht verfügbar: Verwenden Sie Grenzen, Begrenzungen, Fenster oder Layout."
-"Plot styles are not applied yet: the layout's style table and plot-style options are left as they are.": "Plotstile werden noch nicht angewendet: Die Stiltabelle und Plotstil-Optionen des Layouts bleiben unverändert."
 "Defined blocks:": "Definierte Blöcke:"
 "No blocks are defined in this drawing.": "In dieser Zeichnung sind keine Blöcke definiert."
 "This drawing has no blocks. Make one with BLOCK first.": "Diese Zeichnung hat keine Blöcke. Erstellen Sie zuerst einen mit BLOCK."

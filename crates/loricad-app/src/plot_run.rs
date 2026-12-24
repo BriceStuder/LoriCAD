@@ -223,7 +223,7 @@ mod tests {
         assert!(prompt.contains("[Center]"), "{prompt}");
         run.state.answer_keyword("Center");
         run.state.settle_command();
-        for reply in ["", "", "", "", file.to_str().unwrap(), "Yes", ""] {
+        for reply in ["", "", "", "", "", "", file.to_str().unwrap(), "Yes", ""] {
             answer(&mut run.state, reply);
         }
         let plot = run.state.session().document().layouts()[0].plot.clone();
@@ -258,10 +258,14 @@ mod tests {
             "Extents",
             "1:50",
             "5,5", // area, scale, offset
+            "Yes",
+            "?",
+            "office.ctb",
+            "Monochrome", // plot styles, the list, one not known, a table
             "",
             "",
             "",
-            "", // lineweights x2, order, borders (no style questions)
+            "", // lineweights x2, order, borders
             file.to_str().unwrap(),
             "Yes",
             "",
@@ -274,6 +278,7 @@ mod tests {
         assert_eq!(plot.canonical_media_name, "A3");
         assert_eq!(plot.area, loricad_core::PlotArea::Extents);
         assert_eq!(plot.origin_mm, Point::new(5.0, 5.0));
+        assert_eq!(plot.style_sheet, "monochrome.ctb");
         run.state.undo();
         assert_eq!(
             run.state.session().document().layouts()[0].plot.area,

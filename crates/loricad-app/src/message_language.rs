@@ -192,6 +192,7 @@ mod tests {
         "plot_job",
         "plot_line",
         "plot_line_scale",
+        "plot_line_styles",
         "plot_pick",
         "plot_run",
         "plot_state",

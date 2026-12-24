@@ -19,6 +19,7 @@ use loricad_ui::key;
 use crate::layouts::PageDraft;
 use crate::plot_line_said::*;
 use crate::plot_line_scale::{ask_fit, ask_paper_units, ask_scale};
+use crate::plot_line_styles::ask_styles;
 use crate::plot_state::PlotFormat;
 use crate::print_backend::{PrintBackend, Printer, PrinterId};
 
@@ -134,7 +135,7 @@ pub(crate) fn yes_no(ed: &Editor, message: &str, default: bool) -> Result<bool, 
 }
 
 /// A line of text, its default taken on a bare Enter.
-fn text(ed: &Editor, message: &str, default: &str) -> Result<String, Cancelled> {
+pub(crate) fn text(ed: &Editor, message: &str, default: &str) -> Result<String, Cancelled> {
     text_or(ed, message, default, None)
 }
 
@@ -232,8 +233,8 @@ fn detailed(ed: &Editor, draft: &mut PageDraft, in_mm: bool) -> Result<(), Cance
         ask_fit(ed, draft)?;
     }
     offset(ed, draft)?;
-    ed.say(key!("Plot styles are not applied yet: the layout's style table and plot-style options are left as they are."));
     let plot = &mut draft.plot;
+    ask_styles(ed, plot)?;
     let lineweights = yes_no(
         ed,
         key!("Plot with lineweights?"),
