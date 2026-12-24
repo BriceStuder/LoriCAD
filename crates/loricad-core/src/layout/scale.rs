@@ -34,6 +34,28 @@ impl Document {
         self.layout(layout)
             .map_or(1.0, |l| l.real_size(self.units().insert))
     }
+
+    /// The millimetres in a unit of the sheets' paper: that of the first
+    /// layout, as a drawing's sheets share theirs.
+    pub fn sheet_unit_mm(&self) -> f64 {
+        self.layouts()
+            .first()
+            .map_or(1.0, |l| l.plot.paper_unit_mm())
+    }
+
+    /// The scale, as it reads on paper, at which `paper_unit` drawing units
+    /// make one unit of paper (see
+    /// [`annotation_scale`](crate::Attributes::annotation_scale)): 0.02 for 50 in a drawing in
+    /// millimetres, or 0.05 in metres.
+    pub fn paper_scale(&self, paper_unit: f64) -> f64 {
+        let paper_mm = self.sheet_unit_mm();
+        let model_mm = self
+            .units()
+            .insert
+            .metres()
+            .map_or(paper_mm, |m| m * 1000.0);
+        paper_mm / (paper_unit * model_mm)
+    }
 }
 
 /// Read a scale as typed: a ratio (`1:50`, `2:1`, `1/50`), or a number alone,

@@ -8,6 +8,7 @@ mod hatch;
 mod infinite;
 mod mleader;
 mod oblong;
+mod paper;
 mod polyline;
 mod shared;
 mod spline;
@@ -17,8 +18,9 @@ mod unit;
 mod viewport;
 
 pub use field::Field;
-pub use shared::{common_rows, shared_value, title, total, total_label};
-pub use unit::{format, parse, shown_per, Unit};
+pub use paper::{can_edit, object_rows, shared_object_value, with_object_value};
+pub use shared::{common_rows, title, total, total_label};
+pub use unit::{format, parse, shown_per, unit_name, Unit};
 
 use loricad_core::{arc, Entity, Point};
 use loricad_ui::key;
@@ -556,8 +558,10 @@ mod tests {
     #[test]
     fn shared_value_is_none_when_entities_differ() {
         let (a, b, c) = (circle(1.0), circle(1.0), circle(2.0));
-        assert_eq!(shared_value(&[&a, &b], Field::Radius), Some(1.0));
-        assert_eq!(shared_value(&[&a, &c], Field::Radius), None);
-        assert_eq!(shared_value(&[&a, &c], Field::X1), Some(1.0));
+        let both =
+            |x, y, field| shared::shared_value([value(x, field), value(y, field)].into_iter());
+        assert_eq!(both(&a, &b, Field::Radius), Some(1.0));
+        assert_eq!(both(&a, &c, Field::Radius), None);
+        assert_eq!(both(&a, &c, Field::X1), Some(1.0));
     }
 }

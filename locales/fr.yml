@@ -4531,5 +4531,7 @@
 "Double-click: release this zone": "Double-clic : libérer cette zone"
 "Untick to release it.": "Décochez pour la libérer."
 "Double-click a zone's label to make it the active one: it is used even where a smaller zone overlaps it. Double-click it again to release it.": "Double-cliquez sur le libellé d'une zone pour en faire la zone active : elle s'applique même là où une zone plus petite la recouvre. Double-cliquez à nouveau dessus pour la libérer."
+"Paper height": "Hauteur papier"
+"Annotation scale": "Échelle d'annotation"
 "Specify height on paper": "Spécifiez la hauteur sur le papier"
 "(Height on paper: %{height}, %{scale}) Specify opposite corner": "(Hauteur sur le papier : %{height}, %{scale}) Spécifiez le coin opposé"

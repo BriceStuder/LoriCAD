@@ -258,13 +258,10 @@ impl AppState {
             };
             let old = &object.entity;
             // Rows the object does not have, or cannot edit, leave it alone.
-            if !properties::rows(old)
-                .iter()
-                .any(|r| r.field == field && r.editable)
-            {
+            if !properties::can_edit(object, field) {
                 continue;
             }
-            match properties::with_value(old, field, new) {
+            match properties::with_object_value(object, field, new) {
                 Some(next) if next != *old => changes.push((id, next)),
                 Some(_) => {}
                 None => {

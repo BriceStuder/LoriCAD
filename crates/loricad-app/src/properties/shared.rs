@@ -42,14 +42,12 @@ pub fn common_rows(entities: &[&Entity]) -> Vec<Row> {
         .collect()
 }
 
-/// A field's value across several entities: the shared value, or `None` when
-/// they differ.
-pub fn shared_value(entities: &[&Entity], field: Field) -> Option<f64> {
-    let first = value(entities.first()?, field);
-    entities
-        .iter()
-        .all(|e| (value(e, field) - first).abs() < 1e-9)
-        .then_some(first)
+/// The value a field has on every one of several objects, or `None` when they
+/// differ (or there are none).
+pub(super) fn shared_value(mut values: impl Iterator<Item = f64>) -> Option<f64> {
+    let first = values.next()?;
+    // A value that is not a number is shared with nothing, itself included.
+    (first.is_finite() && values.all(|v| (v - first).abs() < 1e-9)).then_some(first)
 }
 
 /// The label of the row that adds up `field` across several entities, shown

@@ -32,6 +32,10 @@ pub enum Field {
     CenterDistance,
     OblongWidth,
     Height,
+    /// For an annotation a scale zone sized: its text's height on paper, and
+    /// the scale it was drawn for.
+    PaperHeight,
+    AnnotationScale,
     Area,
     /// What a dimension measures, before its scale factor and rounding.
     Measurement,
