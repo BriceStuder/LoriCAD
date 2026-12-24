@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use loricad_core::{Entity, Point};
+use loricad_core::{Attr, Color, Entity, Point};
 
 use super::*;
 use crate::picker::{Script, ScriptedPicker};
@@ -51,6 +51,25 @@ fn a_starter_makes_a_new_unsaved_unchanged_drawing_with_its_units() {
     assert_eq!(doc.path, None);
     assert!(!doc.is_modified(), "nothing has been done to it yet");
     assert_eq!(doc.session.document().units().insert.label(), "Inches");
+}
+
+#[test]
+fn a_drawing_from_a_template_starts_by_layer() {
+    let area = Area::new("bylayer");
+    let path = area.0.join("plan.lcadt");
+    let mut document = Starter::Millimetres.document();
+    document.set_new_object_style(
+        Attr::Set(Color::Rgb(255, 0, 0)),
+        Attr::ByLayer,
+        Attr::ByLayer,
+    );
+    loricad_files::save(&path, &document).unwrap();
+    let mut state = AppState::new();
+    state.new_from_template(&file_template(path));
+    state.finish_io();
+    let doc = &state.docs[state.active];
+    assert_eq!(doc.session.document().new_object_style().0, &Attr::ByLayer);
+    assert!(!doc.is_modified());
 }
 
 #[test]
