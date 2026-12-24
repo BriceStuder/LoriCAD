@@ -18,6 +18,7 @@ mod outlines;
 mod page;
 mod picture;
 mod settings;
+mod styles;
 mod vector_selection;
 mod viewports;
 pub use vector_selection::{vector_selection, SVG_PIXEL_MM};
@@ -27,6 +28,7 @@ use outlines::dashed_outlines;
 pub use page::{centred_origin, page_as_read, paper_on_sheet, placed, plot_page};
 use picture::add_picture;
 pub use picture::PlotPicture;
+pub use styles::{FillRole, StyleTable};
 use viewports::add_viewports;
 
 /// How far a flattened curve may stray from the true one, in paper millimetres.
@@ -51,9 +53,7 @@ pub struct PlotFill {
     /// How many paths are painted before this fill; the fills of a sheet are
     /// in nondecreasing order of it.
     pub after: usize,
-    /// The paper itself, hiding what is under it (a text's mask in the
-    /// window's colour): white here, the background in a preview.
-    pub paper: bool,
+    pub role: FillRole,
 }
 
 /// One painted thing of a sheet, in paint order.
@@ -131,6 +131,7 @@ pub fn plot_layout(document: &Document, layout: LayoutId) -> Result<PlotSheet, P
     let layout = document.layout(layout).ok_or(PlotError::NoLayout)?;
     validate_plot(&layout.plot).map_err(PlotError::Invalid)?;
     let sheet = settings::apply(layout_sheet(document, layout)?, &layout.plot)?;
+    let sheet = styles::coloured(sheet, &layout.plot);
     if within_limits(&sheet) {
         Ok(sheet)
     } else {
@@ -232,7 +233,7 @@ pub(crate) fn add_viewed(
                     crate::Color::Rgb(r, g, b) => [r, g, b],
                     _ => rgb,
                 };
-                sheet.push_fill(vec![ring], fill);
+                sheet.push_text_fill(vec![ring], fill, FillRole::Backdrop);
             }
         }
     }
@@ -299,7 +300,7 @@ pub(crate) fn add_viewed(
     for fill in object_fills(document, object, tolerance, rgb) {
         let contours = clipped(&fill.contours);
         if !contours.is_empty() {
-            sheet.push_text_fill(contours, fill.rgb, fill.paper);
+            sheet.push_text_fill(contours, fill.rgb, fill.role);
         }
     }
     Ok(())
@@ -351,8 +352,7 @@ fn wide_ribbons(object: &crate::Object, tolerance: f64) -> Option<Ribbons> {
 
 /// Colour and width of an object as plotted: black for the foreground colour
 /// (AutoCAD's 7), any other colour as it is, so white (255) does not show on
-/// the paper, as in AutoCAD without a plot style table or with acad.ctb; and
-/// the layer's lineweight in millimetres
+/// the paper unless a plot style table (`styles`) changes it; and the layer's lineweight in millimetres
 /// (0 is a hairline: the thinnest line the device draws).
 fn look(document: &Document, object: &crate::Object) -> ([u8; 3], f64) {
     let rgb = match document.color_of(object) {

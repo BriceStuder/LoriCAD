@@ -16,9 +16,8 @@ pub struct PlotControlState {
     pub can_edit_offset: bool,
     pub can_paperspace_order: bool,
     pub can_hide_paperspace: bool,
-    /// The plot style table and the options that use it. Tables are not
-    /// evaluated yet, so these stay as stored.
-    pub can_edit_styles: bool,
+    /// Plot styles on the canvas, which no layout does yet.
+    pub can_display_styles: bool,
     pub can_edit_shade_dpi: bool,
     /// Why Plot is unavailable, or what a disabled control is waiting for.
     pub reason: Option<&'static str>,
@@ -89,7 +88,7 @@ pub fn control_state(settings: &PlotSettings, model_space: bool) -> PlotControlS
         can_paperspace_order: !model_space,
         // Hiding is for 3D solids; a 2D drawing has no hidden lines.
         can_hide_paperspace: false,
-        can_edit_styles: false,
+        can_display_styles: false,
         // Shaded viewports do not exist in 2D, so the quality stays as stored.
         can_edit_shade_dpi: false,
         reason,
@@ -157,7 +156,7 @@ mod tests {
     #[test]
     fn what_the_plot_does_not_apply_is_not_editable() {
         let c = control_state(&base(), false);
-        assert!(!c.can_edit_styles, "plot style tables are not evaluated");
+        assert!(!c.can_display_styles, "the canvas keeps its colours");
         assert!(!c.can_hide_paperspace, "2D has no hidden lines");
         assert!(!c.can_edit_shade_dpi);
     }

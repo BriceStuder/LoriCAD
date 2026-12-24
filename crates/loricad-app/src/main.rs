@@ -66,11 +66,11 @@ use cmd::{
     library_add_cmd, library_insert_cmd, line_modes, list_cmd, match_props, measure_cmd,
     mleader_align_cmd, mleader_cmd, mleader_edit_cmd, modify, mtext, offset, overkill_cmd,
     overkill_line, pedit_cmd, pedit_curve, pedit_join, pedit_vertex, plot_line, plot_line_said,
-    plot_line_scale, point_cmd, polygon_cmd, polyline_arc, polyline_cmd, purge_cmd, purge_line,
-    rect_variants, rectangle, scale_rotate, single_line_text_cmd, space_unit, spell_cmd,
-    spell_scope, spline_cmd, stretch, table_cmd, table_edit_cmd, table_merge_cmd, table_shape_cmd,
-    text_edit_cmd, viewport_frames, vpclip_cmd, vpscale_cmd, xbind_cmd, xclip_cmd, xline_cmd,
-    xref_apply, zone_scale_cmd, zone_size,
+    plot_line_scale, plot_line_styles, point_cmd, polygon_cmd, polyline_arc, polyline_cmd,
+    purge_cmd, purge_line, rect_variants, rectangle, scale_rotate, single_line_text_cmd,
+    space_unit, spell_cmd, spell_scope, spline_cmd, stretch, table_cmd, table_edit_cmd,
+    table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames, vpclip_cmd, vpscale_cmd,
+    xbind_cmd, xclip_cmd, xline_cmd, xref_apply, zone_scale_cmd, zone_size,
 };
 mod array_commands;
 mod array_grip_menu;

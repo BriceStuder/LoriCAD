@@ -82,7 +82,7 @@ pub(super) fn apply(mut sheet: PlotSheet, settings: &PlotSettings) -> Result<Plo
                     .filter(|contour| !contour.is_empty())
                     .collect();
                 if !contours.is_empty() {
-                    placed.push_text_fill(contours, fill.rgb, fill.paper);
+                    placed.push_text_fill(contours, fill.rgb, fill.role);
                 }
             }
         }
