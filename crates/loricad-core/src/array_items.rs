@@ -59,6 +59,20 @@ impl ArrayRecord {
         self.live_indices().into_iter().zip(self.items.chunks(per))
     }
 
+    /// The objects the copies of a new layout take their plugin data from, in
+    /// the order they are laid out, for the items at `indices`: an item that
+    /// was there keeps its own, a new one gets that of the sources.
+    pub fn data_sources(&self, indices: impl Iterator<Item = usize>) -> Vec<EntityId> {
+        let runs: std::collections::HashMap<usize, &[EntityId]> = self
+            .item_runs()
+            .filter(|(_, run)| run.len() == self.sources.len())
+            .collect();
+        indices
+            .flat_map(|i| runs.get(&i).copied().unwrap_or(&self.sources))
+            .copied()
+            .collect()
+    }
+
     /// The record with item `index` placed as `placement` says, in place of
     /// what it had.
     pub fn with_placed(&self, index: usize, placement: Placement) -> ArrayRecord {

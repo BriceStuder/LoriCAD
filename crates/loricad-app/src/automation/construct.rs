@@ -231,6 +231,7 @@ impl Run {
                     })?;
                 let attrs = self.on_layer(tx, source.attrs, layer_id)?;
                 self.add(tx, client_ref, made, attrs, source.layout)
+                    .map(drop)
             }
         }
     }
@@ -300,16 +301,14 @@ impl Run {
             }
             Some(prefix) => {
                 name_ok(prefix)?;
+                let mut pairs = Vec::new();
                 for (n, source) in sources.into_iter().enumerate() {
+                    let name = format!("{prefix}_{}", n + 1);
                     let copy = how(&source.entity)?;
-                    self.add(
-                        tx,
-                        &format!("{prefix}_{}", n + 1),
-                        copy,
-                        source.attrs,
-                        source.layout,
-                    )?;
+                    let made = self.add(tx, &name, copy, source.attrs, source.layout)?;
+                    pairs.push((source.id, made));
                 }
+                tx.copy_ext(vec![pairs]);
                 Ok(())
             }
         }
@@ -336,22 +335,22 @@ impl Run {
     ) -> Result<(), ApiError> {
         name_ok(prefix)?;
         let several = sources.len() > 1;
+        let mut items = Vec::new();
         for (k, placement) in placements.iter().enumerate().skip(1) {
+            let mut pairs = Vec::new();
             for (n, source) in sources.iter().enumerate() {
                 let name = if several {
                     format!("{prefix}_{k}_{}", n + 1)
                 } else {
                     format!("{prefix}_{k}")
                 };
-                self.add(
-                    tx,
-                    &name,
-                    placement.apply(&source.entity),
-                    source.attrs.clone(),
-                    source.layout,
-                )?;
+                let copy = placement.apply(&source.entity);
+                let made = self.add(tx, &name, copy, source.attrs.clone(), source.layout)?;
+                pairs.push((source.id, made));
             }
+            items.push(pairs);
         }
+        tx.copy_ext(items);
         Ok(())
     }
 
@@ -363,7 +362,7 @@ impl Run {
         entity: Entity,
         attrs: Attributes,
         layout: Option<LayoutId>,
-    ) -> Result<(), ApiError> {
+    ) -> Result<EntityId, ApiError> {
         name_ok(name)?;
         if self.made.contains_key(name) {
             return Err(refuse(
@@ -385,6 +384,6 @@ impl Run {
             .map(|o| o.id)
             .ok_or_else(|| refuse(ErrorCode::InternalError, "The new entity vanished."))?;
         self.made.insert(name.to_owned(), id);
-        Ok(())
+        Ok(id)
     }
 }

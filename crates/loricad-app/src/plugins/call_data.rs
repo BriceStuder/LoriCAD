@@ -6,15 +6,16 @@
 use std::collections::{BTreeSet, HashMap};
 
 use loricad_api::ids::WireId;
-use loricad_api::plugin_data_ops::{FIND_PAGE_BYTES, FIND_PAGE_MAX};
+use loricad_api::plugin_data_ops::{RefLists, FIND_PAGE_BYTES, FIND_PAGE_MAX};
 use loricad_api::plugin_ops::EXT_SETS_MAX;
 use loricad_api::write::Target;
 use loricad_api::{ApiError, ErrorCode};
 use loricad_commands::{Cancelled, Editor, SetDrawingExt, SetExt, Transaction};
-use loricad_core::{EntityId, ExtEntry, EXT_VALUE_MAX};
+use loricad_core::{Document, EntityId, ExtEntry, EXT_VALUE_MAX};
 use serde_json::{json, Value};
 
-use crate::automation::{resolve_target, Targets};
+use super::call_refs::{resolved, size, Alive, Entry};
+use crate::automation::resolve_target;
 
 fn cancelled() -> ApiError {
     ApiError::new(ErrorCode::Cancelled, "The user cancelled the command.")
@@ -27,18 +28,54 @@ struct Set {
     data: Option<String>,
     /// `None` keeps the type the object has.
     object_type: Option<String>,
+    /// `None` keeps the references it has.
+    refs: Option<RefLists>,
 }
 
 impl Set {
     /// `entry` as it is after this change.
-    fn over(&self, entry: Option<ExtEntry>) -> Option<ExtEntry> {
+    fn over(&self, entry: Option<Entry>) -> Option<Entry> {
         let data = self.data.clone()?;
-        let object_type = self
-            .object_type
-            .clone()
-            .or_else(|| entry.and_then(|e| e.object_type));
-        Some(ExtEntry { data, object_type })
+        let before = entry.unwrap_or_default();
+        Some(Entry {
+            data,
+            object_type: self.object_type.clone().or(before.object_type),
+            refs: self.refs.clone().unwrap_or(before.refs),
+        })
     }
+
+    /// The same for the entry in the drawing. References kept as they are
+    /// keep even those to erased objects, which an undo may bring back.
+    fn kept(
+        &self,
+        before: Option<&ExtEntry>,
+        doc: &Document,
+        added: &HashMap<String, EntityId>,
+    ) -> Result<Option<ExtEntry>, ApiError> {
+        let Some(data) = self.data.clone() else {
+            return Ok(None);
+        };
+        let before = before.cloned().unwrap_or_default();
+        Ok(Some(ExtEntry {
+            data,
+            object_type: self.object_type.clone().or(before.object_type),
+            refs: match &self.refs {
+                Some(refs) => resolved(refs, doc, added)?,
+                None => before.refs,
+            },
+        }))
+    }
+}
+
+/// What a plugin asks to keep on an object.
+#[derive(Debug)]
+pub struct ExtChange {
+    /// Nothing, or `null`, forgets the entry.
+    pub value: Option<Value>,
+    /// `None` keeps the type the object has.
+    pub object_type: Option<String>,
+    /// `None` keeps the references it has.
+    pub refs: Option<RefLists>,
 }
 
 /// Any JSON as the text kept for it, `None` for nothing or `null`.
@@ -74,7 +111,7 @@ enum Found {
 /// or held by this command.
 enum Source {
     Drawing(usize),
-    Held(ExtEntry),
+    Held(Entry),
 }
 
 /// The data changes a command holds.
@@ -92,7 +129,7 @@ impl HeldData {
     }
 
     /// The held changes to `target`, applied in order over `entry`.
-    fn over(&self, target: &Target, entry: Option<ExtEntry>) -> Option<ExtEntry> {
+    fn over(&self, target: &Target, entry: Option<Entry>) -> Option<Entry> {
         self.sets
             .iter()
             .filter(|set| set.target == *target)
@@ -100,41 +137,54 @@ impl HeldData {
     }
 
     /// What the plugin keeps on an object (`live` already checked a name),
-    /// as `{value, type}`; both `null` when there is none.
-    pub(super) fn get(&self, ed: &Editor, owner: &str, target: Target) -> Result<Value, ApiError> {
+    /// as `{value, type, refs}`; `null`, `null` and no references when there
+    /// is none.
+    pub(super) fn get(
+        &self,
+        ed: &Editor,
+        owner: &str,
+        target: Target,
+        alive: &Alive,
+    ) -> Result<Value, ApiError> {
         let kept = match &target {
             Target::Ref { .. } => None,
             Target::Id { entity_id } => {
                 let (id, owner) = (EntityId(entity_id.0), owner.to_owned());
-                ed.read(move |doc| doc.ext_entry(id, &owner).cloned())
+                ed.read(move |doc| doc.ext_entry(id, &owner).map(|e| Entry::of(doc, e)))
                     .map_err(|Cancelled| cancelled())?
             }
         };
         Ok(match self.over(&target, kept) {
-            Some(entry) => json!({ "value": parsed(&entry.data), "type": entry.object_type }),
-            None => json!({ "value": null, "type": null }),
+            Some(entry) => json!({
+                "value": parsed(&entry.data),
+                "type": entry.object_type,
+                "refs": alive.refs(&entry.refs),
+            }),
+            None => json!({ "value": null, "type": null, "refs": {} }),
         })
     }
 
     /// Hold a change to what the plugin keeps on an object (whose target the
     /// caller checked).
-    pub(super) fn set(
-        &mut self,
-        target: Target,
-        value: Option<Value>,
-        object_type: Option<String>,
-    ) -> Result<(), ApiError> {
+    pub(super) fn set(&mut self, target: Target, change: ExtChange) -> Result<(), ApiError> {
         if self.sets.len() >= EXT_SETS_MAX {
             return Err(ApiError::new(
                 ErrorCode::PayloadTooLarge,
                 format!("A command may change the data of at most {EXT_SETS_MAX} objects."),
             ));
         }
-        let data = as_text(value, "an object")?;
+        let data = as_text(change.value, "an object")?;
+        if data.is_none() && change.refs.as_ref().is_some_and(|r| !r.is_empty()) {
+            return Err(ApiError::new(
+                ErrorCode::InvalidArguments,
+                "References are kept with a value: give one, such as {}.",
+            ));
+        }
         self.sets.push(Set {
             target,
             data,
-            object_type,
+            object_type: change.object_type,
+            refs: change.refs,
         });
         Ok(())
     }
@@ -147,8 +197,7 @@ impl HeldData {
         &self,
         ed: &Editor,
         owner: &str,
-        targets: &Targets,
-        deleted: &BTreeSet<u64>,
+        alive: &Alive,
         object_type: Option<String>,
         offset: usize,
     ) -> Result<Value, ApiError> {
@@ -173,16 +222,22 @@ impl HeldData {
             })
             .collect();
         let who = owner.to_owned();
-        type Kept = (Vec<(u64, Option<String>, usize)>, HashMap<u64, ExtEntry>);
+        type Kept = (Vec<(u64, Option<String>, usize)>, HashMap<u64, Entry>);
         let (kept, before): Kept = ed
             .read(move |doc| {
                 let kept = doc
                     .ext_entries_of(&who)
-                    .map(|(id, e)| (id.0, e.object_type.clone(), e.data.len()))
+                    .map(|(id, e)| {
+                        let size = size(e.data.len(), e.refs.values().map(Vec::len));
+                        (id.0, e.object_type.clone(), size)
+                    })
                     .collect();
                 let before = held_ids
                     .iter()
-                    .filter_map(|id| doc.ext_entry(EntityId(*id), &who).map(|e| (*id, e.clone())))
+                    .filter_map(|id| {
+                        let entry = doc.ext_entry(EntityId(*id), &who)?;
+                        Some((*id, Entry::of(doc, entry)))
+                    })
                     .collect();
                 (kept, before)
             })
@@ -201,7 +256,7 @@ impl HeldData {
                     },
                     before.get(id).cloned(),
                 ),
-                Found::Ref(_, name) if targets.is_live(name) => (
+                Found::Ref(_, name) if alive.targets.is_live(name) => (
                     Target::Ref {
                         client_ref: name.clone(),
                     },
@@ -215,7 +270,7 @@ impl HeldData {
         }
         all.retain(|(key, kind, _)| {
             let wanted = object_type.is_none() || *kind == object_type;
-            let there = !matches!(key, Found::Id(id) if deleted.contains(id));
+            let there = !matches!(key, Found::Id(id) if alive.deleted.contains(id));
             wanted && there
         });
         all.sort_by(|a, b| a.0.cmp(&b.0));
@@ -224,7 +279,7 @@ impl HeldData {
         for item in all.iter().skip(offset) {
             let len = match &item.2 {
                 Source::Drawing(len) => *len,
-                Source::Held(entry) => entry.data.len(),
+                Source::Held(entry) => entry.size(),
             };
             if !page.is_empty() && (page.len() >= FIND_PAGE_MAX || bytes + len > FIND_PAGE_BYTES) {
                 break;
@@ -240,32 +295,32 @@ impl HeldData {
             })
             .collect();
         let who = owner.to_owned();
-        let texts: HashMap<u64, String> = ed
+        let read: HashMap<u64, Entry> = ed
             .read(move |doc| {
                 wanted
                     .iter()
-                    .filter_map(|id| doc.ext_get(*id, &who).map(|t| (id.0, t.to_owned())))
+                    .filter_map(|id| Some((id.0, Entry::of(doc, doc.ext_entry(*id, &who)?))))
                     .collect()
             })
             .map_err(|Cancelled| cancelled())?;
         let objects: Vec<Value> = page
             .iter()
             .map(|(key, kind, source)| {
-                let value = match (key, source) {
-                    (_, Source::Held(entry)) => parsed(&entry.data),
-                    (Found::Id(id), Source::Drawing(_)) => {
-                        texts.get(id).map_or(Value::Null, |t| parsed(t))
-                    }
-                    (Found::Ref(..), Source::Drawing(_)) => Value::Null,
+                let entry = match (key, source) {
+                    (_, Source::Held(entry)) => Some(entry),
+                    (Found::Id(id), Source::Drawing(_)) => read.get(id),
+                    (Found::Ref(..), Source::Drawing(_)) => None,
                 };
+                let mut item = json!({
+                    "type": kind,
+                    "value": entry.map_or(Value::Null, |e| parsed(&e.data)),
+                    "refs": entry.map_or_else(|| json!({}), |e| alive.refs(&e.refs)),
+                });
                 match key {
-                    Found::Id(id) => {
-                        json!({ "entity_id": WireId(*id), "type": kind, "value": value })
-                    }
-                    Found::Ref(_, name) => {
-                        json!({ "client_ref": name, "type": kind, "value": value })
-                    }
+                    Found::Id(id) => item["entity_id"] = json!(WireId(*id)),
+                    Found::Ref(_, name) => item["client_ref"] = json!(name),
                 }
+                item
             })
             .collect();
         let end = offset + page.len();
@@ -303,7 +358,8 @@ impl HeldData {
             let id = resolve_target(&set.target, added)?;
             // An object the command deleted after tagging keeps nothing.
             if tx.document().contains(id) {
-                let entry = set.over(tx.document().ext_entry(id, owner).cloned());
+                let doc = tx.document();
+                let entry = set.kept(doc.ext_entry(id, owner), doc, added)?;
                 tx.perform(SetExt::new(id, owner, entry));
             }
         }

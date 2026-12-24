@@ -1,9 +1,14 @@
 //! What plugins keep in a drawing: an entry on an object (`ext`, with the
 //! plugin's type for it when it gave one) and one on the drawing itself
-//! (`drawing_ext`). Both lists, and an entry's `type`, are left out when
-//! empty, so a drawing without plugin data is written as it was before them.
+//! (`drawing_ext`). Both lists, and an entry's `type` and `refs` (the objects
+//! it refers to, those still in the drawing), are left out when empty, so a drawing without plugin data is written as it was before them.
 
-use loricad_core::{is_ext_type, Document, EntityId, ExtEntry, EXT_OWNER_MAX, EXT_VALUE_MAX};
+use std::collections::BTreeMap;
+
+use loricad_core::{
+    is_ext_type, Document, EntityId, ExtEntry, ExtRefs, EXT_OWNER_MAX, EXT_REFS_MAX,
+    EXT_REF_LISTS_MAX, EXT_VALUE_MAX,
+};
 use serde::{Deserialize, Serialize};
 
 /// One thing a plugin keeps on an object.
@@ -14,6 +19,8 @@ pub(super) struct ExtDto {
     #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
     object_type: Option<String>,
     data: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    refs: BTreeMap<String, Vec<u64>>,
 }
 
 /// What a plugin keeps on the drawing.
@@ -32,6 +39,9 @@ pub(super) fn of_objects(document: &Document) -> Vec<ExtDto> {
             owner: owner.to_owned(),
             object_type: entry.object_type.clone(),
             data: entry.data.clone(),
+            refs: (document.live_refs(entry).into_iter())
+                .map(|(name, ids)| (name, ids.into_iter().map(|id| id.0).collect()))
+                .collect(),
         })
         .collect()
 }
@@ -50,8 +60,29 @@ fn fits(owner: &str, data: &str) -> bool {
     owner.chars().count() <= EXT_OWNER_MAX && data.len() <= EXT_VALUE_MAX
 }
 
+/// The references of an entry that can be kept: lists with a plain word for a
+/// name, to objects that are in the drawing, up to the most an entry may have.
+fn refs_from(document: &Document, lists: BTreeMap<String, Vec<u64>>) -> ExtRefs {
+    let mut left = EXT_REFS_MAX;
+    lists
+        .into_iter()
+        .filter(|(name, _)| is_ext_type(name))
+        .map(|(name, ids)| {
+            let ids: Vec<EntityId> = (ids.into_iter().map(EntityId))
+                .filter(|id| document.contains(*id))
+                .take(left)
+                .collect();
+            left -= ids.len();
+            (name, ids)
+        })
+        .filter(|(_, ids)| !ids.is_empty())
+        .take(EXT_REF_LISTS_MAX)
+        .collect()
+}
+
 /// Put the entries in `document`. One too large, or with a type that is not a
-/// plain word, is left out (its type alone, when only that is wrong), as
+/// plain word, is left out (its type or its bad references alone, when only
+/// those are wrong), as
 /// another program's mistake should not stop the drawing from opening.
 pub(super) fn load(document: &mut Document, objects: Vec<ExtDto>, drawing: Vec<DrawingExtDto>) {
     for entry in objects {
@@ -60,6 +91,7 @@ pub(super) fn load(document: &mut Document, objects: Vec<ExtDto>, drawing: Vec<D
             let value = ExtEntry {
                 data: entry.data,
                 object_type,
+                refs: refs_from(document, entry.refs),
             };
             document.set_ext(EntityId(entry.entity), &entry.owner, Some(value));
         }

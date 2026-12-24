@@ -30,7 +30,7 @@ fn stage_1_pidline_draws_a_line_and_tags_it_in_one_command() {
     let asked = rig.answer_points(&[Point::new(0.0, 0.0), Point::new(20.0, 0.0)]);
     assert_eq!(asked, ["Specify start point", "Specify end point"]);
     let doc = rig.state.session().document();
-    assert_eq!(doc.objects().len(), 1);
+    assert_eq!(doc.objects().len(), 2, "the line and its flow arrow");
     let line = &doc.objects()[0];
     assert!(matches!(&line.entity, Entity::Polyline { points, .. } if points.len() == 2));
     let entry = doc.ext_entry(line.id, "plug").expect("tagged");
@@ -108,7 +108,7 @@ fn stage_2_pidtag_asks_for_a_line_numbers_it_from_the_drawing_and_finds_every_li
         .iter()
         .map(|o| o.id)
         .collect();
-    let (circle, plain) = (ids[1], ids[2]);
+    let (circle, plain) = (ids[2], ids[3]);
     rig.type_command("PIDTAG");
     // A circle is not a kind PIDTAG takes: it says so and asks again.
     let asked = rig.answer(&[Pick::On(circle), Pick::On(plain)]);
@@ -209,4 +209,77 @@ fn stage_3_pidvalve_places_a_valve_with_attributes_from_its_own_block() {
     let doc = rig.state.session().document();
     assert!(doc.objects().is_empty());
     assert!(doc.block_named("PID_VALVE").is_none());
+}
+
+/// What `id` refers to, by the names the plugin gave.
+fn refs_of(doc: &loricad_core::Document, id: EntityId) -> loricad_core::ExtRefs {
+    doc.ext_entry(id, "plug").expect("tagged").refs.clone()
+}
+
+/// The last two objects are a line and its arrow, linked to each other.
+fn last_pair(rig: &Rig) -> (EntityId, EntityId) {
+    let doc = rig.state.session().document();
+    let [.., line, arrow] = doc.objects() else {
+        panic!("two objects")
+    };
+    assert_eq!(refs_of(doc, line.id)["arrows"], [arrow.id]);
+    assert_eq!(refs_of(doc, arrow.id)["line"], [line.id]);
+    (line.id, arrow.id)
+}
+
+#[test]
+fn stage_4_a_copied_line_and_arrow_refer_to_each_other_and_a_paste_drops_what_stayed() {
+    let Some(mut rig) = pid_rig("pid4") else {
+        return;
+    };
+    rig.type_command("PIDLINE");
+    rig.answer(&[
+        Pick::At(Point::new(0.0, 0.0)),
+        Pick::At(Point::new(40.0, 0.0)),
+    ]);
+    let (line, arrow) = last_pair(&rig);
+
+    // COPY both: the copies are a pair of their own.
+    rig.state.select_ids([line, arrow], false);
+    rig.state.start_command("COPY", crate::modify::copy_objects);
+    rig.state.settle_command();
+    for input in ["0,0", "0,20"] {
+        rig.state.cmd_submit(input);
+        rig.state.settle_command();
+    }
+    rig.state.cancel_command();
+    let (line2, arrow2) = last_pair(&rig);
+    assert!(line2 != line && arrow2 != arrow);
+    rig.type_command("PIDINFO");
+    rig.answer(&[Pick::On(line2)]);
+    assert!(rig
+        .said()
+        .iter()
+        .any(|l| l.contains("Line L-1 with 1 flow arrow.")));
+
+    // Erased, the arrow is not counted; undo brings it back.
+    rig.state
+        .perform(loricad_commands::RemoveEntities::new(vec![arrow2]));
+    rig.type_command("PIDINFO");
+    rig.answer(&[Pick::On(line2)]);
+    assert!(rig
+        .said()
+        .iter()
+        .any(|l| l.contains("Line L-1 with 0 flow arrows.")));
+    rig.state.undo();
+    last_pair(&rig);
+
+    // The arrow alone, in another drawing: its line stayed behind.
+    assert!(rig.state.copy_to_clipboard(&[arrow], None));
+    rig.state.new_document();
+    rig.state.paste_to_original();
+    let doc = rig.state.session().document();
+    let pasted = doc.objects()[0].id;
+    assert!(refs_of(doc, pasted).is_empty());
+    rig.type_command("PIDINFO");
+    rig.answer(&[Pick::On(pasted)]);
+    assert!(rig
+        .said()
+        .iter()
+        .any(|l| l.contains("A flow arrow whose line is gone.")));
 }

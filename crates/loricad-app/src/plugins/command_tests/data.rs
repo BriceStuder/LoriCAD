@@ -187,3 +187,69 @@ fn esc_at_the_object_prompt_cancels_the_command_and_keeps_nothing() {
     });
     assert!(heard(&rig, "picked None"), "{:?}", said(&rig));
 }
+
+#[test]
+fn references_are_seen_in_the_command_kept_with_the_data_and_checked() {
+    let script = r#"
+import loricad
+
+def refused(cmd, what, target, value, refs):
+    try:
+        cmd.set_data(target, value, refs=refs)
+        cmd.say("%s allowed" % what)
+    except loricad.LoriCADError as e:
+        cmd.say("%s refused: %s" % (what, e.code))
+
+@loricad.command("LINK", "Link")
+def link(cmd):
+    a, b, c = [cmd.add_circle((i, 0), 0.25) for i in range(3)]
+    cmd.set_data(a, {"n": 1}, type="hub", refs={"to": [b, c], "none": []})
+    cmd.set_data(b, {}, refs={"hub": [a]})
+    cmd.set_data(a, {"n": 2})
+    cmd.say("held %s" % (cmd.get_refs(a) == {"to": [b, c]}))
+    cmd.delete(c)
+    cmd.say("found %s" % (cmd.find(type="hub")[0].refs == {"to": [b]}))
+    refused(cmd, "deleted", b, {}, {"to": [c]})
+    refused(cmd, "missing", b, {}, {"to": ["999"]})
+    refused(cmd, "name", b, {}, {"two words": [a]})
+    refused(cmd, "no value", b, None, {"to": [a]})
+
+@loricad.command("RELINK", "Relink")
+def relink(cmd):
+    hub = cmd.find(type="hub")[0]
+    [b] = hub.refs["to"]
+    cmd.say("ids %s %s" % (cmd.get_refs(b) == {"hub": [hub.target]}, hub.value["n"]))
+    cmd.set_data(b, {}, refs={})
+    cmd.say("cleared %s" % cmd.get_refs(b))
+
+loricad.run()
+"#;
+    let Some(mut rig) = rig("refs", "[permissions]\nwrite = true\n", script) else {
+        return;
+    };
+    run(&mut rig, "LINK");
+    run(&mut rig, "RELINK");
+    for line in [
+        "held True",
+        "found True",
+        "deleted refused: invalid_reference",
+        "missing refused: invalid_reference",
+        "name refused: invalid_arguments",
+        "no value refused: invalid_arguments",
+        "ids True 2",
+        "cleared {}",
+    ] {
+        assert!(heard(&rig, line), "{line}: {:?}", said(&rig));
+    }
+    let refs = |rig: &Rig| {
+        let doc = rig.state.session().document();
+        let ids: Vec<_> = doc.objects().iter().map(|o| o.id).collect();
+        let of = |id| doc.ext_entry(id, "plug").unwrap().refs.clone();
+        (ids.clone(), of(ids[0]), of(ids[1]))
+    };
+    let (ids, hub, spoke) = refs(&rig);
+    assert_eq!(hub["to"], [ids[1]]);
+    assert!(spoke.is_empty());
+    rig.state.undo();
+    assert_eq!(refs(&rig).2["hub"], [ids[0]], "one undo brings it back");
+}

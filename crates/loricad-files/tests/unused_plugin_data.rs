@@ -3,7 +3,7 @@
 //! exist. Each fixture is written as it was read, and again after plugin data
 //! was kept on an object and taken off again; both writes must be the same,
 //! byte for byte, in every format we write. Later stages add here the paths
-//! they make (references, types, the unreviewed mark): each must leave no trace
+//! they make (the unreviewed mark): each must leave no trace
 //! on a drawing that ends up without plugin data.
 
 use std::path::{Path, PathBuf};
@@ -45,6 +45,7 @@ fn data_kept_and_taken_off_again_leaves_no_trace_in_any_file() {
         let typed = ExtEntry {
             data: r#"{"n":1}"#.into(),
             object_type: Some("guarded".into()),
+            refs: [("self".to_owned(), vec![first])].into(),
         };
         touched.set_ext(first, "guard.plugin", Some(typed));
         touched.set_drawing_ext("guard.plugin", Some(r#"{"next":2}"#.into()));

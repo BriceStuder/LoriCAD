@@ -83,6 +83,13 @@ loricad.run()                        # always the last line
   type), with this command's own changes, and `cmd.drawing_data()` and `set_drawing_data(value)`
   keep one entry of your own on the drawing itself, such as a numbering counter. The `pid` plugin
   (`plugins/pid/`) uses all of these.
+- To link objects, name them in `refs`, not inside the value:
+  `cmd.set_data(line, {...}, refs={"arrows": [arrow1, arrow2]})`, each an id or a `Ref`, and read
+  them with `cmd.get_refs(line)`. A copy gets all of the original's data, and LoriCAD keeps its
+  references right: objects copied together refer to each other's copies, and a paste in another
+  drawing drops a reference to anything that was not pasted with it. An id inside the value would
+  still name the original, or in another drawing some other object. An erased object is left out of
+  what you read, so use `refs.get("arrows", [])`.
 - `loricad.data_dir()` is a folder you may write to, kept across updates. `loricad.plugin_dir()` is
   your own read-only package.
 

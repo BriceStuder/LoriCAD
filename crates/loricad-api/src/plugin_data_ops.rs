@@ -4,10 +4,17 @@
 //! of `plugin_ops`, these are answered by the plugin's own connection while a
 //! command of the plugin runs.
 
-use loricad_core::{is_ext_type, EntityKind, EXT_TYPE_MAX};
+use std::collections::BTreeMap;
+
+use loricad_core::{is_ext_type, EntityKind, EXT_REFS_MAX, EXT_REF_LISTS_MAX, EXT_TYPE_MAX};
 use serde::Deserialize;
 
 use crate::error::{ApiError, ErrorCode};
+use crate::write::Target;
+
+/// The objects an entry refers to, in lists the plugin names: each an object
+/// of the drawing, or (`client_ref`) one the running command added.
+pub type RefLists = BTreeMap<String, Vec<Target>>;
 
 /// The objects carrying this plugin's data, a page at a time.
 pub const FIND: &str = "plugin.find";
@@ -60,6 +67,28 @@ pub fn check_type(name: Option<&str>) -> Result<(), ApiError> {
     }
 }
 
+/// The names and the number of the references a plugin gives an object.
+pub fn check_refs(refs: &RefLists) -> Result<(), ApiError> {
+    if let Some(name) = refs.keys().find(|name| !is_ext_type(name)) {
+        return Err(ApiError::new(
+            ErrorCode::InvalidArguments,
+            format!(
+                "The name of a list of references is 1 to {EXT_TYPE_MAX} letters, digits, '_' or '-'; {name:?} is not."
+            ),
+        ));
+    }
+    let count: usize = refs.values().map(Vec::len).sum();
+    if refs.len() > EXT_REF_LISTS_MAX || count > EXT_REFS_MAX {
+        return Err(ApiError::new(
+            ErrorCode::PayloadTooLarge,
+            format!(
+                "An object may refer to at most {EXT_REFS_MAX} objects, in {EXT_REF_LISTS_MAX} lists."
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// The kinds an object prompt takes, by their wire names (`"line"`,
 /// `"polyline"`, `"block_reference"`...); empty takes any.
 pub fn kinds_of(names: &[String]) -> Result<Vec<EntityKind>, ApiError> {
@@ -88,6 +117,20 @@ mod tests {
         assert!(check_type(Some("valve")).is_ok());
         assert!(check_type(None).is_ok());
         assert!(check_type(Some("pid:valve")).is_err());
+    }
+
+    #[test]
+    fn references_have_plain_names_and_a_limit() {
+        let refs = |name: &str, n: usize| -> RefLists {
+            let target = Target::Ref {
+                client_ref: "a".into(),
+            };
+            [(name.to_owned(), vec![target; n])].into()
+        };
+        assert!(check_refs(&refs("arrows", EXT_REFS_MAX)).is_ok());
+        assert!(check_refs(&refs("my arrows", 1)).is_err());
+        let many = check_refs(&refs("arrows", EXT_REFS_MAX + 1)).unwrap_err();
+        assert_eq!(many.code, ErrorCode::PayloadTooLarge);
     }
 
     #[test]

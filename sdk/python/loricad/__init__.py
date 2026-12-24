@@ -375,17 +375,34 @@ class Command:
         arguments.update(_target(target))
         return self._connection.call("plugin.ext_get", arguments)["type"]
 
-    def set_data(self, target, value, type=None):
+    def get_refs(self, target):
+        """The objects this plugin's data on ``target`` (an id or a ``Ref``)
+        refers to: a dict of lists by the names ``set_data`` gave them, each
+        object an id or a ``Ref``. An object that was erased is left out, and
+        so is a list left empty (use ``refs.get("arrows", [])``)."""
+        arguments = {"call_id": self._id}
+        arguments.update(_target(target))
+        return _refs(self._connection.call("plugin.ext_get", arguments)["refs"])
+
+    def set_data(self, target, value, type=None, refs=None):
         """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on an
         object: an id, or the ``Ref`` an ``add`` of this command returned, so
         an object can be tagged in the command that draws it. ``type`` is the
         plugin's name for what the object is (``"valve"``: letters, digits,
         ``_`` or ``-``), which ``find`` looks for; left out, the object keeps
-        the type it has. It is saved with the drawing, with the rest of this
+        the type it has. ``refs`` names the objects this one refers to, in
+        lists: ``refs={"arrows": [arrow1, arrow2], "tag": [label]}``, each an
+        id or a ``Ref``. LoriCAD keeps them right when objects are copied
+        together (the copies refer to each other) or pasted in another
+        drawing, which it cannot do for ids inside ``value``; left out, the
+        object keeps the references it has, and ``{}`` forgets them. It is
+        saved with the drawing, with the rest of this
         command's changes as one undo step. Needs write permission."""
         arguments = {"call_id": self._id, "value": value}
         if type is not None:
             arguments["type"] = type
+        if refs is not None:
+            arguments["refs"] = {name: [_target(t) for t in targets] for name, targets in refs.items()}
         arguments.update(_target(target))
         self._connection.call("plugin.ext_set", arguments)
 
@@ -393,7 +410,7 @@ class Command:
         """Every object carrying this plugin's data (of ``type``, if given),
         as the drawing will be when this command finishes: a list of
         ``Found`` (``target``: an id, or the ``Ref`` of an object this command
-        added; ``type``; ``value``)."""
+        added; ``type``; ``value``; ``refs``, as ``get_refs`` gives them)."""
         found = []
         offset = 0
         while offset is not None:
@@ -402,8 +419,7 @@ class Command:
                 arguments["type"] = type
             page = self._connection.call("plugin.find", arguments)
             for item in page["objects"]:
-                target = Ref(item["client_ref"]) if "client_ref" in item else item["entity_id"]
-                found.append(Found(target, item["type"], item["value"]))
+                found.append(Found(_named(item), item["type"], item["value"], _refs(item["refs"])))
             offset = page["next"]
         return found
 
@@ -508,14 +524,16 @@ class Picked:
 
 class Found:
     """An object ``find`` returned: ``target`` (an id, or a ``Ref``), the
-    ``type`` the plugin gave it and the ``value`` it keeps on it."""
+    ``type`` the plugin gave it, the ``value`` it keeps on it and the ``refs``
+    of that value (lists of objects by name)."""
 
-    __slots__ = ("target", "type", "value")
+    __slots__ = ("target", "type", "value", "refs")
 
-    def __init__(self, target, type, value):
+    def __init__(self, target, type, value, refs):
         self.target = target
         self.type = type
         self.value = value
+        self.refs = refs
 
     def __repr__(self):
         return "Found(%r, %r, %r)" % (self.target, self.type, self.value)
@@ -545,6 +563,15 @@ def _target(target):
     if isinstance(target, Ref):
         return {"client_ref": target.name}
     return {"entity_id": str(target)}
+
+
+def _named(item):
+    """The other way round: an id, or a ``Ref``."""
+    return Ref(item["client_ref"]) if "client_ref" in item else item["entity_id"]
+
+
+def _refs(lists):
+    return {name: [_named(item) for item in items] for name, items in lists.items()}
 
 
 def _is_pair(value):
