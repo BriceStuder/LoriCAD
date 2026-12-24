@@ -10,9 +10,9 @@
 //! `*Paper_SpaceN` blocks. Not tested against AutoCAD itself.
 
 use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
-use loricad_core::{Attr, Color, Document, Entity, LayerId, Layout, Lineweight, Viewport};
+use loricad_core::{Color, Document, Entity, LayerId, Layout, Lineweight, Viewport};
 
 mod arrows;
 mod attribute_lines;
@@ -31,6 +31,7 @@ mod mleader;
 mod notes;
 mod objects;
 mod outlines;
+mod scale_list;
 mod table;
 mod table_style;
 mod tables;
@@ -98,6 +99,7 @@ struct Ids {
     clips: Vec<(loricad_core::EntityId, clip::ClipHandles)>,
     images: image::ImageHandles,
     outlines: outlines::OutlineHandles,
+    scales: scale_list::ScaleHandles,
     groups: groups::GroupHandles,
 }
 
@@ -174,6 +176,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
         clips: Vec::new(),
         images: image::ImageHandles::new(document, &mut h),
         outlines: Default::default(),
+        scales: Default::default(),
         groups: Default::default(),
     };
     for def in document.blocks() {
@@ -191,23 +194,12 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
         ids.annotations.insert(id, h.next());
     }
     ids.outlines = outlines::OutlineHandles::new(document, &layouts, &mut h);
+    ids.scales = scale_list::ScaleHandles::new(document, &layouts, &ids.outlines, &mut h);
     ids.groups = groups::GroupHandles::new(document, &ids, &mut h);
     let leaders = mleader::has_any(document);
     for layer in document.layers() {
         ids.layers.insert(layer.id, h.next());
     }
-
-    let mut linetypes: BTreeSet<String> = BTreeSet::new();
-    for layer in document.layers() {
-        linetypes.insert(super::linetypes::name_for(document, layer.linetype));
-    }
-    for object in document.objects() {
-        if let Attr::Set(id) = &object.attrs.linetype {
-            linetypes.insert(super::linetypes::name_for(document, *id));
-        }
-    }
-    linetypes.extend(super::linetypes::table_names(document));
-    linetypes.remove("CONTINUOUS");
 
     let multileaders = document
         .objects()
@@ -227,11 +219,12 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
             arc_lengths,
             jogged_radii,
             images: ids.images.counts(),
+            scales: ids.scales.count(),
         },
     );
 
     let mut tables = Out::new();
-    write_tables(&mut tables, &mut h, &ids, document, &linetypes);
+    write_tables(&mut tables, &mut h, &ids, document);
 
     // Model space entities, then the first sheet's, go in ENTITIES; the
     // other sheets' go inside their blocks.
@@ -332,9 +325,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     out.pair(3, "ANSI_1252");
     out.pair(9, "$LTSCALE");
     out.pair(40, finite(document.linetype_scale())?);
-    super::point_style::write_header(&mut out, document);
-    super::modify_settings::write_header(&mut out, document);
-    super::ccs::write_header(&mut out, document);
+    super::header::write(&mut out, document);
     out.pair(9, "$INSBASE");
     match extras {
         Some(b) => out.point3(10, finite(b.insbase.x)?, finite(b.insbase.y)?, 0.0),
@@ -452,7 +443,7 @@ fn block_at(
 mod tests {
     use std::collections::HashSet;
 
-    use loricad_core::{Attributes, Ellipse, Entity, Layer, Layout, LayoutId, Point, Spline};
+    use loricad_core::{Attr, Attributes, Ellipse, Entity, Layer, Layout, LayoutId, Point, Spline};
 
     use super::*;
 

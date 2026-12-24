@@ -34,10 +34,9 @@ pub struct ImportReport {
 
 /// The blocks of `doc` worth listing: not the anonymous ones a drawing makes
 /// for itself (`*U1`, `*D3`, `*Model_Space`...), nor a block with a name a
-/// library cannot hold.
+/// library cannot hold, nor an external reference.
 pub fn importable(doc: &Document) -> Vec<Candidate> {
-    doc.blocks()
-        .iter()
+    doc.own_blocks()
         .filter(|b| !b.name.starts_with('*'))
         .map(|b| {
             let mut inner = std::collections::HashSet::new();

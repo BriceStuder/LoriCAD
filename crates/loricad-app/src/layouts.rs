@@ -763,6 +763,7 @@ mod tests {
         state.mspace();
         let steps = state.session().history().can_undo();
         let mut vp = first_vp(&state, id);
+        vp.given_scale = Some(vp.scale);
         vp.scale *= 2.0;
         state.apply_viewport_edit(vp.clone());
         assert_eq!(first_vp(&state, id), vp);

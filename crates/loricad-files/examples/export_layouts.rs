@@ -72,6 +72,7 @@ fn main() {
         ccs: loricad_core::Ccs::WORLD,
         twist: 0.0,
         clip: None,
+        given_scale: None,
     };
     let a3_id = a3.id;
     let custom = Layout {

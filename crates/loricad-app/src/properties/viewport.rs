@@ -80,6 +80,7 @@ pub(super) fn with_value(v: &Viewport, field: Field, new: f64) -> Option<Viewpor
         Field::Height if new > 0.0 => framed(v.width, new),
         Field::ViewScale if new > 0.0 && !v.locked => Some(Viewport {
             scale: new,
+            given_scale: None,
             ..v.clone()
         }),
         Field::Locked => Some(Viewport {
@@ -111,6 +112,7 @@ mod tests {
             ccs: loricad_core::Ccs::WORLD,
             twist: 0.0,
             clip: None,
+            given_scale: None,
         }
     }
 

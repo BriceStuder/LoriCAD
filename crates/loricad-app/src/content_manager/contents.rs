@@ -1,5 +1,5 @@
 //! The middle of the window: the blocks of the chosen place, as thumbnails or
-//! a list, with the bar for typing a name above them.
+//! a list, with the bar for typing a folder's name above them.
 
 use eframe::egui::{self, Align2};
 use loricad_content::blocks_payload::folder;
@@ -40,15 +40,7 @@ impl Window {
             return;
         }
         ui.add_space(2.0);
-        ui.horizontal(|ui| {
-            ui.label(
-                egui::RichText::new(self.title(snap))
-                    .size(theme.font_size_heading)
-                    .color(theme.colors.text),
-            );
-        });
         self.edit_bar(ui, actions);
-        ui.separator();
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -62,30 +54,7 @@ impl Window {
             });
     }
 
-    fn title(&self, snap: &Snapshot) -> String {
-        if snap.searching {
-            return match self.search.trim() {
-                "" => t!("Blocks that match the filters").into_owned(),
-                words => t!("Search results for \"%{words}\"", words = words).into_owned(),
-            };
-        }
-        match &self.place {
-            Place::Mine(path) if path.is_empty() => t!("My blocks").into_owned(),
-            Place::Mine(path) => format!("My blocks / {}", path.replace('/', " / ")),
-            Place::Drawing => t!("Blocks in this drawing").into_owned(),
-            Place::Favourites => t!("Favourites").into_owned(),
-            Place::Recent => t!("Recent").into_owned(),
-            Place::Trash => t!("Trash (kept for 30 days)").into_owned(),
-            Place::Patterns(_)
-            | Place::Linetypes(_)
-            | Place::TextStyles(_)
-            | Place::DimStyles(_)
-            | Place::MLeaderStyles(_)
-            | Place::TableStyles(_) => String::new(),
-        }
-    }
-
-    /// The row for typing a folder or block name.
+    /// The row for typing a folder name, with a line under it.
     fn edit_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let Some(editing) = &mut self.editing else {
             return;
@@ -110,6 +79,7 @@ impl Window {
             cancel =
                 ui.button(t!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
         });
+        ui.separator();
         if cancel {
             actions.push(Action::Edit(None));
         } else if accept {
@@ -232,9 +202,12 @@ impl Window {
             empty_state(ui, theme, snap.narrowed, key!("The Trash is empty."));
             return;
         }
-        if ui.button(t!("Empty Trash")).clicked() {
-            actions.push(Action::EmptyTrash);
-        }
+        ui.horizontal(|ui| {
+            if ui.button(t!("Empty Trash")).clicked() {
+                actions.push(Action::EmptyTrash);
+            }
+            ui.weak(t!("Kept for 30 days"));
+        });
         ui.add_space(4.0);
         let widths = list_widths(ui);
         list_header(ui, theme, widths, [key!("Name"), key!("Deleted from"), ""]);
