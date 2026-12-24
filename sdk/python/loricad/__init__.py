@@ -484,7 +484,19 @@ class Command(_Run):
     through the ``get_*`` methods (each waits for the answer) and adds to the
     drawing with ``add``; everything added is put in the drawing as one undo
     step when the function returns, and nothing is kept if it is cancelled or
-    raises."""
+    raises.
+
+    ``picked`` is the object the command was started on: a ``Picked`` when the
+    user double-clicked one of a type whose ``double_click`` in ``plugin.toml``
+    names this command, or picked it from the right-click menu with one object
+    selected; otherwise ``None``."""
+
+    def __init__(self, connection, call):
+        super().__init__(connection, call)
+        self.picked = None
+        on = call.get("picked")
+        if on is not None:
+            self.picked = Picked(on["entity_id"], Point(on["point"]["x"], on["point"]["y"]), on["kind"])
 
     def _ask(self, kind, message, **extra):
         arguments = {"call_id": self._id, "kind": kind, "message": message}

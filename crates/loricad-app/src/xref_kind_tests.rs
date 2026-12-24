@@ -14,8 +14,10 @@ use serde_json::json;
 use crate::attribute_test_util::attributed_insert;
 use crate::automation::{document_id, handle_read};
 use crate::layers::AttrEdit;
+use crate::object_group::Group;
 use crate::plugins::menu_decl::{shows, When};
-use crate::power_select::{kinds_in, run, Draft, Operator, Scope};
+use crate::plugins::Catalogue;
+use crate::power_select::{Draft, Operator, Scope, Search};
 use crate::properties_ui::counts;
 use crate::state::AppState;
 
@@ -58,20 +60,33 @@ fn drawing() -> (AppState, [EntityId; 3]) {
 
 fn found(document: &Document, kind: EntityKind) -> Vec<EntityId> {
     let draft = Draft {
-        kind: Some(kind),
+        kind: Some(kind.into()),
         operator: Operator::All,
         ..Draft::default()
     };
-    run(document, document.units(), &draft, &BTreeSet::new())
+    let search = Search {
+        document,
+        catalogue: &Catalogue::default(),
+        selection: &BTreeSet::new(),
+    };
+    search.run(document.units(), &draft)
 }
 
 #[test]
 fn power_select_lists_the_two_types_and_each_selects_only_its_own() {
     let (state, [door, plan, other]) = drawing();
     let document = state.session().document();
+    let search = Search {
+        document,
+        catalogue: &Catalogue::default(),
+        selection: &BTreeSet::new(),
+    };
     assert_eq!(
-        kinds_in(document, Scope::Drawing, &BTreeSet::new()),
-        [EntityKind::Insert, EntityKind::Xref]
+        search.kinds_in(Scope::Drawing),
+        [
+            Group::Kind(EntityKind::Insert),
+            Group::Kind(EntityKind::Xref)
+        ]
     );
     assert_eq!(found(document, EntityKind::Insert), [door, other]);
     assert_eq!(found(document, EntityKind::Xref), [plan]);
@@ -136,7 +151,7 @@ fn a_query_for_block_references_still_gives_the_external_ones() {
 fn a_plugin_item_for_block_references_still_shows_on_an_external_one() {
     let kinds = ["block_reference".to_owned()];
     for selected in [EntityKind::Insert, EntityKind::Xref] {
-        assert!(shows(When::Always, &kinds, &[selected]));
+        assert!(shows(When::Always, &kinds, &[selected.into()]));
     }
-    assert!(!shows(When::Always, &kinds, &[EntityKind::Line]));
+    assert!(!shows(When::Always, &kinds, &[EntityKind::Line.into()]));
 }

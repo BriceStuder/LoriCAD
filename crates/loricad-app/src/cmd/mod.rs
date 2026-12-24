@@ -66,6 +66,7 @@ pub(crate) mod lengthen;
 pub(crate) mod library_add_cmd;
 pub(crate) mod library_insert_cmd;
 pub(crate) mod line_modes;
+pub(crate) mod list_cmd;
 pub(crate) mod match_props;
 pub(crate) mod measure_cmd;
 pub(crate) mod mleader_align_cmd;

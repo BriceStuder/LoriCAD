@@ -10,17 +10,20 @@
 //! ```
 //!
 //! `kinds` are the names the automation wire uses (`line`, `circle`,
-//! `block_reference`...); an item with `kinds` only shows while something is
-//! selected. An external reference counts as a `block_reference` here, as it
-//! does on that wire. The menu is built in `app/context_menu.rs` and `menu.rs` says which
+//! `block_reference`...) or a plugin's types of object as `"<plugin>:<type>"`
+//! (`"pid:valve"`, declared in an `[[object]]`); an item with `kinds` only shows
+//! while something is selected. An external reference counts as a
+//! `block_reference` here, as it does on that wire. The menu is built in
+//! `app/context_menu.rs` and `menu.rs` says which
 //! items show.
 
 use loricad_api::plugin_ops::LABEL_MAX;
-use loricad_core::EntityKind;
+use loricad_core::{is_ext_type, EntityKind};
 use serde::Deserialize;
 
 use super::hub::clean_name;
-use super::manifest::ManifestError;
+use super::manifest::{valid_id, ManifestError};
+use super::object_decl::{declared, ObjectDecl};
 use super::Plugin;
 
 /// Most items one plugin may add.
@@ -51,7 +54,11 @@ pub struct MenuItem {
 
 /// Why `kinds` and `when` cannot go together, if they cannot.
 pub fn check_when(when: When, kinds: &[String]) -> Result<(), ManifestError> {
-    if let Some(kind) = kinds.iter().find(|k| EntityKind::from_wire(k).is_none()) {
+    let known = |k: &String| match k.split_once(':') {
+        Some((plugin, name)) => valid_id(plugin) && is_ext_type(name),
+        None => EntityKind::from_wire(k).is_some(),
+    };
+    if let Some(kind) = kinds.iter().find(|k| !known(k)) {
         return Err(ManifestError(format!("\"{kind}\" is not a kind of object")));
     }
     if when == When::Nothing && !kinds.is_empty() {
@@ -60,6 +67,50 @@ pub fn check_when(when: When, kinds: &[String]) -> Result<(), ManifestError> {
         ));
     }
     Ok(())
+}
+
+/// Refuse a type of the plugin's own (`id`) that is not among its `objects`.
+/// Another plugin's cannot be checked: it may not be installed.
+pub fn check_own_types<'a>(
+    id: &str,
+    objects: &[ObjectDecl],
+    mut kinds: impl Iterator<Item = &'a String>,
+) -> Result<(), ManifestError> {
+    let undeclared = kinds.find(|k| {
+        let own = k.split_once(':').filter(|(plugin, _)| *plugin == id);
+        own.is_some_and(|(_, name)| declared(objects, Some(name)).is_none())
+    });
+    match undeclared {
+        Some(kind) => Err(ManifestError(format!(
+            "\"{kind}\" is not one of its [[object]] types"
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// What a selected object is to `kinds`: its kind, and the types plugins gave
+/// it (`"<plugin>:<type>"`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Selected {
+    pub kind: EntityKind,
+    pub types: Vec<&'static str>,
+}
+
+impl From<EntityKind> for Selected {
+    fn from(kind: EntityKind) -> Self {
+        let types = Vec::new();
+        Selected { kind, types }
+    }
+}
+
+impl Selected {
+    /// Whether it is one of `kinds`.
+    fn is_one_of(&self, kinds: &[String]) -> bool {
+        kinds.iter().any(|wanted| {
+            EntityKind::from_wire(wanted) == Some(self.kind.wire_kind())
+                || self.types.iter().any(|t| t == wanted)
+        })
+    }
 }
 
 pub fn check(items: &[MenuItem]) -> Result<(), ManifestError> {
@@ -111,27 +162,21 @@ pub fn entries(known: &[Plugin], enabled: &[String]) -> Vec<Entry> {
 }
 
 /// Whether something declared with `when` and `kinds` shows for a selection of
-/// objects of `selected` kinds (empty when nothing is selected).
-pub fn shows(when: When, kinds: &[String], selected: &[EntityKind]) -> bool {
+/// objects that are `selected` (empty when nothing is selected).
+pub fn shows(when: When, kinds: &[String], selected: &[Selected]) -> bool {
     let any = !selected.is_empty();
     let by_when = match when {
         When::Always => true,
         When::Selection => any,
         When::Nothing => !any,
     };
-    let by_kind = kinds.is_empty()
-        || (any
-            && selected.iter().all(|k| {
-                kinds
-                    .iter()
-                    .any(|w| EntityKind::from_wire(w) == Some(k.wire_kind()))
-            }));
+    let by_kind = kinds.is_empty() || (any && selected.iter().all(|s| s.is_one_of(kinds)));
     by_when && by_kind
 }
 
 impl MenuItem {
     /// Whether it shows for the selection (see [`shows`]).
-    pub fn shows(&self, selected: &[EntityKind]) -> bool {
+    pub fn shows(&self, selected: &[Selected]) -> bool {
         shows(self.when, &self.kinds, selected)
     }
 }
@@ -153,8 +198,8 @@ mod tests {
     fn an_item_shows_for_the_selection_it_names() {
         let (none, circle, mixed) = (
             vec![],
-            vec![EntityKind::Circle],
-            vec![EntityKind::Circle, EntityKind::Line],
+            vec![EntityKind::Circle.into()],
+            vec![EntityKind::Circle.into(), EntityKind::Line.into()],
         );
         assert!(item(When::Always, &[]).shows(&none));
         assert!(item(When::Selection, &[]).shows(&circle));
@@ -175,5 +220,25 @@ mod tests {
         let mut bad = item(When::Always, &[]);
         bad.command = "9".into();
         assert!(check(&[bad]).is_err());
+    }
+
+    #[test]
+    fn a_plugins_type_is_a_kind_whatever_object_carries_it() {
+        let valves = item(When::Always, &["pid:valve", "circle"]);
+        assert!(check_when(valves.when, &valves.kinds).is_ok());
+        let valve = Selected {
+            kind: EntityKind::Insert,
+            types: vec!["other:thing", "pid:valve"],
+        };
+        let plain: Selected = EntityKind::Insert.into();
+        assert!(valves.shows(&[valve.clone(), EntityKind::Circle.into()]));
+        assert!(!valves.shows(&[valve.clone(), plain]));
+        assert!(item(When::Always, &["block_reference"]).shows(&[valve]));
+        for bad in ["pid:", ":valve", "Pid:valve", "pid:a b"] {
+            assert!(check_when(When::Always, &[bad.into()]).is_err(), "{bad}");
+        }
+        let own = ["pid:valve".to_owned(), "other:thing".to_owned()];
+        assert!(check_own_types("pid", &[], own.iter()).is_err());
+        assert!(check_own_types("mine", &[], own.iter()).is_ok());
     }
 }

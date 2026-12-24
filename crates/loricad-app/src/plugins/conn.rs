@@ -5,6 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use loricad_api::ids::WireId;
 use loricad_api::plugin_data_ops::{self as data_ops, DrawingGetArgs, DrawingSetArgs, FindArgs};
 use loricad_api::plugin_ops::{
     self as ops, AddArgs, EditArgs, ExtGetArgs, ExtSetArgs, FinishArgs, FormArgs, NextCallArgs,
@@ -69,6 +70,11 @@ fn next_call(port: &Port, request: &Request) -> Result<Value, ApiError> {
                 "call_id": call.call_id,
                 "document_id": document,
                 "command": call.command,
+                "picked": call.picked.map(|p| json!({
+                    "entity_id": WireId(p.id.0),
+                    "point": { "x": p.at.x, "y": p.at.y },
+                    "kind": p.kind.wire_name(),
+                })),
             } })
         }
         Some(Next::Event(event)) => {
