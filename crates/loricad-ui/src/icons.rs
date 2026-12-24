@@ -227,6 +227,7 @@ icons! {
     INQUIRY_AREA = '\u{e16a}';
     INQUIRY_DISTANCE = '\u{e14e}';
     INQUIRY_ID = '\u{e1da}';
+    INQUIRY_LIST = '\u{e463}';
     INQUIRY_RADIUS = '\u{e531}';
     INQUIRY_VOLUME = '\u{e065}';
     INSERT_EXPORT = '\u{e19d}';

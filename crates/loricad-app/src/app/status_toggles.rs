@@ -12,6 +12,8 @@ use rust_i18n::t;
 
 use super::LoriCADApp;
 
+mod zone_menu;
+
 const ICON_SIZE: f32 = 17.0;
 const ROW_HEIGHT: f32 = 22.0;
 
@@ -208,7 +210,7 @@ impl LoriCADApp {
                     format!(
                         "{}\n{}",
                         tr(tip),
-                        t!("Right-click: automatic sizing and fitting")
+                        t!("Right-click: automatic sizing, fitting and active zone")
                     )
                 }
                 _ => tr(tip).to_string(),
@@ -264,45 +266,6 @@ impl LoriCADApp {
                 done = true;
             }
             done
-        });
-    }
-
-    /// Whether the drawing's annotations take their size from the zones,
-    /// opened by a right-click on their button, and the command that fits
-    /// those already drawn. It stays open when ticked, to show what it did,
-    /// and cannot be while the zones are hidden.
-    fn scale_zone_menu(
-        &mut self,
-        ui: &egui::Ui,
-        anchor: &egui::Response,
-        clicked: &mut Option<&'static str>,
-    ) {
-        const SIZING: &str = "view.zone_sizing";
-        self.menu_above(ui, "scale_zone_menu", 230.0, anchor, |app, ui| {
-            ui.set_min_height(ROW_HEIGHT);
-            let mut on = app.registry.is_checked(SIZING, &app.state);
-            let enabled = app.registry.is_enabled(SIZING, &app.state);
-            let label = t!("Automatic sizing");
-            let row = ui
-                .add_enabled(enabled, egui::Checkbox::new(&mut on, label))
-                .on_hover_text(t!(
-                    "Text, dimensions and leaders take their size from the zone they are begun in. Saved in the drawing."
-                ))
-                .on_disabled_hover_text(t!("Show the scale zones first."));
-            if row.clicked() {
-                *clicked = Some(SIZING);
-            }
-            let here = enabled && app.state.space().layout().is_none();
-            let fit = ui
-                .add_enabled(here, egui::Button::new(t!("Fit annotations to their zone")))
-                .on_hover_text(t!(
-                    "Select text, dimensions and leaders: each takes the scale of the zone it is in and keeps its size on paper (ZONESCALE)."
-                ))
-                .on_disabled_hover_text(t!("Show the scale zones first, in the Model tab."));
-            if fit.clicked() {
-                *clicked = Some("annotate.zone_scale");
-            }
-            fit.clicked()
         });
     }
 

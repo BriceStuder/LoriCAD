@@ -3,9 +3,13 @@ use std::sync::Arc;
 
 use loricad_core::{Document, EntityId, LayerId, LayoutId, ModifySettings, ViewportId};
 
+mod active_zone;
 mod moved;
 mod opened;
+mod reviews;
 mod viewed;
+
+pub use reviews::AmendError;
 
 use crate::transaction::Batch;
 use crate::{Action, Changes, History, ModifyEntities, Provenance, Step, StepInfo, Transaction};
@@ -54,6 +58,8 @@ pub struct Session {
     dirty: loricad_core::dirty::Dirty,
     /// What LAYUNISO puts back and the mode LAYISO uses. Not part of the history.
     pub(crate) layer_isolation: loricad_core::layer_isolate::LayerIsolation,
+    /// Which edits the plugins whose objects they touched have yet to hear of.
+    reviews: reviews::Pending,
 }
 
 impl Default for Session {
@@ -67,6 +73,7 @@ impl Default for Session {
             dirty: loricad_core::dirty::Dirty::default(),
             uid: NEXT_UID.fetch_add(1, Ordering::Relaxed),
             layer_isolation: Default::default(),
+            reviews: Default::default(),
         }
     }
 }
@@ -344,25 +351,15 @@ impl Session {
     }
 
     pub fn undo(&mut self) -> Option<Step> {
+        self.note_undone(self.history.undo_changes());
         let step = self.history.undo(Arc::make_mut(&mut self.document));
-        self.revision += u64::from(step.is_some());
-        self.note_step(step.as_ref());
-        self.debug_check();
-        step
-    }
-
-    fn note_step(&mut self, step: Option<&Step>) {
-        if let Some(step) = step {
-            self.dirty.merge(step.changes.dirty());
-        }
+        self.stepped(step)
     }
 
     pub fn redo(&mut self) -> Option<Step> {
+        self.note_undone(self.history.redo_changes());
         let step = self.history.redo(Arc::make_mut(&mut self.document));
-        self.revision += u64::from(step.is_some());
-        self.note_step(step.as_ref());
-        self.debug_check();
-        step
+        self.stepped(step)
     }
 }
 

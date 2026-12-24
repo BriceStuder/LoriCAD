@@ -12,7 +12,7 @@ pub enum Source {
 }
 
 /// One plugin folder as the Plugins page lists it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Plugin {
     /// The manifest's id, or the folder's name when the manifest is unusable.
     pub id: String,

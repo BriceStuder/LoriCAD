@@ -23,12 +23,15 @@ use loricad_core::{Attributes, Entity, EntityId, Point, VertexGrip};
 use loricad_ui::key;
 
 use crate::state::AppState;
+use crate::viewport_frames::{as_turned, record_scale, record_turn};
 
 mod dimensions;
 mod keys;
 mod prompt;
+mod vertex;
 use dimensions::{has_dimension, point_dimensions};
 use prompt::{message, tip};
+use vertex::{polyline_grip, remove_or_straighten};
 
 /// Scale factors at or below this are refused.
 const MIN_FACTOR: f64 = 1e-9;
@@ -173,14 +176,6 @@ fn lengthenable(hot: &[Hot]) -> bool {
     matches!(hot, [h] if single(h).is_some_and(|i| h.entity.end_grip(*i).is_some()))
 }
 
-/// The polyline grip being edited, when it is one grip of one polyline.
-fn polyline_grip(hot: &[Hot]) -> Option<VertexGrip> {
-    match hot {
-        [h] => h.entity.vertex_grip(*single(h)?),
-        _ => None,
-    }
-}
-
 /// What the pointer at `at` stands for in `mode`; an angle counts from
 /// `zero`, the coordinate system's X axis.
 fn from_pointer(mode: Mode, base: Point, at: Point, zero: f64) -> Given {
@@ -211,7 +206,10 @@ fn ask(
     let ghost = move |at: Point| -> Vec<Entity> {
         ghosts
             .iter()
-            .filter_map(|h| result(mode, h, base, from_pointer(mode, base, at, zero)))
+            .filter_map(|h| match from_pointer(mode, base, at, zero) {
+                Given::Angle(angle) => Some(as_turned(&h.entity, base, angle)),
+                given => result(mode, h, base, given),
+            })
             .collect()
     };
     let message = message(mode, copy);
@@ -312,28 +310,6 @@ fn read_hot(ed: &Editor, hits: &[GripHit], units_per_pixel: f64) -> Result<Vec<H
     })
 }
 
-/// Remove the vertex of a grip, or straighten the arc of one, as one undo
-/// step; the command is done.
-fn remove_or_straighten(ed: &Editor, hot: &[Hot]) -> Result<(), Cancelled> {
-    let [h] = hot else { return Ok(()) };
-    let made = match polyline_grip(hot) {
-        Some(VertexGrip::Vertex(i)) => ("Remove Vertex", h.entity.with_vertex_removed(i)),
-        Some(VertexGrip::Segment { index, .. }) => {
-            ("Convert to Line", h.entity.with_segment_straight(index))
-        }
-        None => return Ok(()),
-    };
-    let (name, Some(entity)) = made else {
-        ed.say(key!("The objects cannot be changed that way."));
-        return Ok(());
-    };
-    let id = h.id;
-    ed.transaction(name, move |tx| {
-        tx.modify(id, move |_| entity);
-        Ok(())
-    })
-}
-
 /// Whether `made` is `hot` moved by `d`: every grip of it moved by `d`.
 fn moved_whole(hot: &Hot, made: &Entity, (dx, dy): (f64, f64)) -> bool {
     let (before, after) = (
@@ -420,24 +396,39 @@ fn edit_grips(ed: &mut Editor, hits: &[GripHit], units_per_pixel: f64) -> Result
             })
             .map(|(h, _)| h.id)
             .collect();
-        ed.transaction(name, move |tx| {
+        let level = ed.transaction(name, move |tx| {
+            // A viewport turned or scaled takes its view along, and an
+            // outline with it.
+            let ids: Vec<EntityId> = changes.iter().map(|(h, _)| h.id).collect();
+            match given {
+                Given::Angle(angle) => {
+                    return Ok(record_turn(tx, name, &ids, (base, angle), copy));
+                }
+                Given::Factor(factor) => {
+                    record_scale(tx, &ids, (base, factor), copy);
+                    return Ok(Vec::new());
+                }
+                Given::At(_) => {}
+            }
             // A clipped viewport's outline moved whole takes its viewport
             // and view along.
             let ids = moved;
             let frames = crate::viewport_frames::record_shift(tx, name, &ids, shift, copy);
-            for (h, made) in changes {
-                if frames.contains(&h.id) {
-                    continue;
-                }
-                if copy {
-                    tx.add_with(vec![(made, h.attrs)]);
-                } else {
+            let changes = changes.into_iter().filter(|(h, _)| !frames.contains(&h.id));
+            if copy {
+                let (from, copies): (Vec<EntityId>, Vec<_>) =
+                    changes.map(|(h, made)| (h.id, (made, h.attrs))).unzip();
+                tx.add_copies_of(from.clone(), from.len(), copies);
+            } else {
+                for (h, made) in changes {
                     tx.modify(h.id, move |_| made);
                 }
             }
-            Ok(())
+            Ok(Vec::new())
         })?;
         if !copy {
+            // Picked by the outline they no longer have.
+            ed.select(level);
             return Ok(());
         }
         copies += 1;

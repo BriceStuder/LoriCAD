@@ -161,7 +161,12 @@ fn editing_in_the_panel_changes_the_selected_references_in_one_undo_step() {
     assert_eq!(state.session().document().validate(), Ok(()));
     let before = state.session().revision();
     state.set_dynamic_value(ParameterId(1), 0, 10.0, None);
-    state.set_dynamic_value(ParameterId(1), 0, 3.0, Some(EntityKind::Line));
+    state.set_dynamic_value(
+        ParameterId(1),
+        0,
+        3.0,
+        Some(loricad_core::EntityKind::Line.into()),
+    );
     assert_eq!(state.session().revision(), before, "no change, no step");
     assert_eq!(state.undo().as_deref(), Some("Edit dynamic property"));
     assert_eq!(insert_of(&state, ids[0]).dynamic, None);

@@ -4,7 +4,7 @@
 //! elsewhere closes it with no change.
 
 use eframe::egui::{self, Rect};
-use loricad_core::{BlockId, Document, EntityKind};
+use loricad_core::{BlockId, Document};
 use loricad_ui::Theme;
 use rust_i18n::t;
 
@@ -12,6 +12,7 @@ use crate::blocks_palette::grid::{tile, Size};
 use crate::blocks_palette::lists::{self, Tile};
 use crate::content_manager::thumbnails::Thumbnails;
 use crate::content_manager::Env;
+use crate::object_group::Group;
 
 /// Where the pop-up's state is kept between frames.
 fn key() -> egui::Id {
@@ -26,7 +27,7 @@ struct Pick {
     /// The block every reference shown inserts, highlighted.
     current: Option<String>,
     /// The type filter of the panel when the row was drawn.
-    kind: Option<EntityKind>,
+    kind: Option<Group>,
     filter: String,
     /// The filter takes the keyboard on the first frame.
     focus: bool,
@@ -45,7 +46,7 @@ pub fn row_drawn(
     ctx: &egui::Context,
     anchor: Rect,
     current: Option<&str>,
-    kind: Option<EntityKind>,
+    kind: Option<Group>,
     toggle: bool,
 ) {
     let pass = ctx.cumulative_pass_nr();
@@ -107,7 +108,7 @@ pub fn show(
     env: &Env,
     thumbs: &mut Thumbnails,
     editing: Option<BlockId>,
-) -> Option<(BlockId, Option<EntityKind>)> {
+) -> Option<(BlockId, Option<Group>)> {
     let mut pick = ctx.data(|d| d.get_temp::<Pick>(key()))?;
     if pick.seen + 1 < ctx.cumulative_pass_nr() {
         ctx.data_mut(|d| d.remove::<Pick>(key()));

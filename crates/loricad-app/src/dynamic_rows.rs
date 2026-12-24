@@ -10,12 +10,13 @@
 use eframe::egui::{self, Ui};
 use loricad_commands::{ModifyEntities, Wording};
 use loricad_core::block::{DynamicParameterKind, DynamicValue, ParameterId};
-use loricad_core::{Entity, EntityKind, Insert, Units};
+use loricad_core::{Entity, Insert, Units};
 use loricad_ui::i18n::tr;
 use loricad_ui::key;
 use loricad_ui::Theme;
 
 use crate::attr_rows::{cell_combo, VARIES};
+use crate::object_group::{takes, Group};
 use crate::properties::{self, Unit};
 use crate::properties_ui::{flag_cell, row_frame, text_cell};
 use crate::state::AppState;
@@ -230,9 +231,10 @@ impl AppState {
         parameter: ParameterId,
         part: u8,
         display: f64,
-        kind: Option<EntityKind>,
+        kind: Option<Group>,
     ) {
         self.interrupt_command();
+        let catalogue = &self.automation.plugin_objects;
         let doc = &mut self.docs[self.active];
         let document = doc.session.document();
         let mut label = String::new();
@@ -241,7 +243,7 @@ impl AppState {
             .iter()
             .filter_map(|&id| {
                 let object = document.object(id)?;
-                if kind.is_some_and(|k| object.entity.kind() != k) {
+                if !takes(kind, catalogue, document, object) {
                     return None;
                 }
                 let Entity::Insert(insert) = &object.entity else {

@@ -96,12 +96,12 @@ impl Document {
         let new = |id: ViewportId| changed.iter().find(|(i, _)| *i == id).map(|(_, v)| v);
         let moves: Vec<(Sight, Sight)> = (self.all_viewports())
             .filter_map(|(layout, id, old)| {
-                let after = self.sight(layout, new(id)?)?;
-                Some((self.sight(layout, old)?, after))
+                let after = self.sight(layout, id, new(id)?)?;
+                Some((self.sight(layout, id, old)?, after))
             })
             .collect();
         let after: Vec<Sight> = (self.all_viewports())
-            .filter_map(|(layout, id, old)| self.sight(layout, new(id).unwrap_or(old)))
+            .filter_map(|(layout, id, old)| self.sight(layout, id, new(id).unwrap_or(old)))
             .collect();
         let tips = self.leader_tips();
         for object in self.objects().iter().filter(|o| o.layout.is_none()) {
@@ -134,10 +134,15 @@ impl Document {
     }
 
     /// `None` for a viewport that shows nothing.
-    fn sight<'a>(&self, layout: LayoutId, viewport: &'a Viewport) -> Option<Sight<'a>> {
+    fn sight<'a>(
+        &self,
+        layout: LayoutId,
+        id: ViewportId,
+        viewport: &'a Viewport,
+    ) -> Option<Sight<'a>> {
         (viewport.on && viewport.is_valid()).then(|| Sight {
             viewport,
-            zone: self.zone_of(layout, viewport),
+            zone: self.zone_of(layout, id, viewport),
         })
     }
 

@@ -35,7 +35,7 @@ folder in the `plugins/` folder of your profile. Installing never switches a plu
 `plugin.toml` holds the id, name, version, `api = 1`, the entry script and the permissions it asks
 for (`write` to draw, `read` to read the drawing, `commands`, `files`). It also declares the ribbon
 buttons, command-line aliases, shortcuts and right-click items, so they exist before the plugin
-starts. Every field is commented in `plugins/gears/plugin.toml`.
+starts, and what your objects are (below). Every field is commented in `plugins/gears/plugin.toml`.
 
 Ribbon buttons go on a `tab`. A tab that is one of the usual tabs puts your panel on it; any other
 name makes a tab shared by every plugin that names it alike. The built-in plugins use **Plugins**.
@@ -58,9 +58,16 @@ loricad.run()                        # always the last line
 - Everything added with `cmd.add_*` goes into the drawing as one undo step when the function returns.
   An exception, or Esc at a prompt, leaves the drawing as it was.
 - Ask with `get_point`, `get_distance`, `get_angle` (radians), `get_number`, `get_string`,
-  `get_keyword`, or several answers at once with `cmd.form`.
+  `get_keyword`, `get_object` (a click on an object, optionally of some `kinds` such as
+  `["line", "polyline"]`), or several answers at once with `cmd.form`.
 - Draw with `add_line`, `add_circle`, `add_polyline`, `add_rectangle`, or `add` for a ready-made entity.
   Extra keyword arguments (`color`, `layer_id`, `linetype`, `lineweight`) are the object's attributes.
+- Place a block with `add_block(name, at, scale=1.0, rotation=0.0, values={"TAG": "V-1"})`, the
+  values being its attributes by tag. The block can be one the drawing has, or your own: put
+  `[content] blocks = "blocks/"` in `plugin.toml` and a `<name>.lcblock` file (saved with WBLOCK,
+  named after its block) in that folder, and it is brought into the drawing the first time it is
+  used. A block the drawing already has of that name is always used instead. Give your block its
+  units: at scale 1 it then keeps its true size in a drawing in other units, as with INSERT.
 - Each `add_*` returns a `Ref`: a name for the new object until the command ends (it has no id
   before then). Change objects with `patch`, `replace` and `delete`, and keep your own data on one
   with `set_data` (read it with `get_data`); each takes an id or a `Ref`, so you can draw an object
@@ -68,8 +75,79 @@ loricad.run()                        # always the last line
 
   ```python
   line = cmd.add_polyline([start, end])
-  cmd.set_data(line, {"service": "cooling water"})
+  cmd.set_data(line, {"service": "cooling water"}, type="line")
   ```
+
+  `type` is your name for what the object is (letters, digits, `_` or `-`); left out, the object
+  keeps the type it has. `cmd.find(type="line")` lists every object carrying your data (of that
+  type), with this command's own changes, and `cmd.drawing_data()` and `set_drawing_data(value)`
+  keep one entry of your own on the drawing itself, such as a numbering counter. The `pid` plugin
+  (`plugins/pid/`) uses all of these.
+- To link objects, name them in `refs`, not inside the value:
+  `cmd.set_data(line, {...}, refs={"arrows": [arrow1, arrow2]})`, each an id or a `Ref`, and read
+  them with `cmd.get_refs(line)`. A copy gets all of the original's data, and LoriCAD keeps its
+  references right: objects copied together refer to each other's copies, and a paste in another
+  drawing drops a reference to anything that was not pasted with it. An id inside the value would
+  still name the original, or in another drawing some other object. An erased object is left out of
+  what you read, so use `refs.get("arrows", [])`.
+- To keep your objects right when the user edits them, review the edits:
+
+  ```python
+  @loricad.review
+  def follow(review):
+      for pipe in review.changed + review.copied + review.replaced:
+          ...                        # pipe.entity_id, .type, .value, .refs, .source
+      for pipe in review.erased:     # their last value and refs
+          ...
+      for pipe in review.data_changed:   # the user changed a field in Properties
+          ...
+  ```
+
+  LoriCAD calls it after any edit (a command, a grip, Properties, an MCP client) to objects
+  carrying your data, with the edit already in the drawing. `review.entities(ids)` gives them as
+  they are now. What you change, with the methods a command has, joins the user's undo step;
+  `review.refuse("Why")` takes the edit back. The user's command waits for you, so do only what the
+  edit needs; you cannot ask the user anything. Your own edits are not reviewed, nor are undo and
+  redo (`@loricad.on("objects.undone")` tells you, for state you keep outside the drawing).
+- A copy has the original's data, number included: give it another in `review.copied`. An item of an
+  array that was laid out again is in `review.replaced`: it is the same thing with a new id.
+- An edit you could not review (your plugin was off, failed, or the user edited again first) leaves a
+  mark. `cmd.find(unreviewed=True)` lists those objects; put them right and call `set_data` on each,
+  which clears the mark. `PIDCHECK` in `plugins/pid/` shows this. An edit made in another program
+  leaves none.
+- To show your objects in the Properties panel, say what they are in `plugin.toml`:
+
+  ```toml
+  [[object]]
+  type = "valve"                     # the `type` you give set_data
+  name = "Valve"                     # what the user sees
+  carriers = ["block_reference"]     # the kinds of object it may go on; left out: any
+  data_version = 1
+  double_click = "VALVEEDIT"         # optional: your command that a double-click on one runs
+
+  [[object.field]]
+  key = "size"                       # a key of the data, which must be a JSON object
+  label = "Size"
+  kind = "choice"                    # text, number, choice or checkbox
+  choices = ["DN25", "DN50", "DN80"] # a number may have min and max, a text max_length
+  ```
+
+  The panel then lists "Valve (3)" and shows the fields. They can be changed only while your plugin
+  is running and the data has a value of that kind under the key, so always write every key. A
+  change is in the data already when your review gets it in `review.data_changed`: redraw what shows
+  it (`review.patch(valve.entity_id, {"type": "insert", "values": {"SIZE": valve.value["size"]}})`),
+  or refuse it.
+- The declared types work elsewhere in the app too. **Power Select** finds objects by type and field
+  (every DN50 valve), and `LIST` writes the fields out. In `[[menu]]` and `[[ribbon]]`, `kinds` takes
+  `"<plugin id>:<type>"` beside the built-in kinds, so a button or menu item shows only when valves
+  are selected: `kinds = ["pid:valve"]`. A command started by a double-click, or from the
+  right-click menu with one object selected, has the object in `cmd.picked` (otherwise `None`, and it
+  may be of any kind the menu item allows), so start it with
+  `picked = cmd.picked or cmd.get_object("Select a valve")`.
+- Raise `data_version` when the shape of your data changes. An older version of your plugin can then
+  read the newer data and not change it: skip what is `read_only` in a review or `find` (or ask
+  `cmd.is_read_only(id)`), since `set_data` on it fails. Older data is yours to bring up to date: its
+  `data_version` says what it is.
 - `loricad.data_dir()` is a folder you may write to, kept across updates. `loricad.plugin_dir()` is
   your own read-only package.
 

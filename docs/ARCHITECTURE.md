@@ -108,11 +108,14 @@ generic property table:
   `EntityId` that never changes and is never reused, a geometry enum (Line,
   Circle, ...) and common attributes: layer, colour, linetype, lineweight.
   Code that filters or groups objects by kind uses `Entity::kind()`, which
-  returns the `EntityKind` enum (one variant per entity, so a new entity fails
+  returns the `EntityKind` enum (one variant per entity, and `Xref` for an insert
+  that places an external reference, so a new entity fails
   to build until every `match` has it), never a name. `EntityKind` also holds
   the three names, so a label can be reworded without changing behaviour:
   `display_name` (running text), `title` (headings, lists) and `wire_name`
-  (the MCP and JSON token, part of the contract; `from_wire` parses it).
+  (the MCP and JSON token, part of the contract; `from_wire` parses it). An xref
+  is still a `block_reference` on the wire, told apart by its `xref` field, so a
+  filter that came from outside compares `wire_kind()`.
 - **Symbol tables** hold layers, text styles, linetypes, blocks, and dimension
   and multileader styles. Entities refer to them by id, so renaming a layer edits one record.
   Each object has a layer plus colour, linetype and lineweight that are either
@@ -164,6 +167,12 @@ Rules that follow:
   diff-friendly on purpose, and the schema (`loricad-files/src/native.rs`) is
   separate from the in-memory types so refactoring cannot change what is on
   disk by accident.
+- **Opening starts ByLayer (#721):** the current colour, linetype and
+  lineweight go back to ByLayer (`Document::new_objects_by_layer`) whenever a
+  drawing, a template, a `.lcblock` or a recovery copy is opened, whatever the
+  file says, before its `Session` is made, so it is neither an undo step nor a
+  change to save. The readers still return what the file holds: the clipboard
+  uses them too. A new way of opening a drawing makes the same call.
 - **Fuzzing:** `fuzz/` (outside the workspace; nightly and `cargo-fuzz`) has one
   target per reader, `fuzz_lcad`, `fuzz_dxf` and `fuzz_dwg`, each feeding bytes
   to `FileFormat::read` (so DWG goes through the whole conversion to a
@@ -1153,17 +1162,19 @@ A layout is a sheet (millimetres) with viewports that show model space; the desi
 - **Spaces share one object list.** `Object::layout` is `None` for model space or the layout whose sheet holds it; ids are shared. The document has an active space (`active_layout`, set by the app when the view changes space; not undoable or saved), and `visible_objects`, `selectable_objects`, `bounds`, `has_objects_here` and the add actions follow it, so every command, snap, pick, grip and undo works on a sheet unchanged. `visible_in(space)`, `model_bounds` and `model_objects` ask for one space explicitly (viewports show model space; DXF writes model space). Actions that create objects remember their space the first time they run, so undo and redo put them back where they were. Deleting a layout removes its objects in the same transaction.
 - **Spaces** (`loricad-canvas/src/view/layout.rs`): `Space::{Model, Paper, Viewport}` per drawing, held by `View`. `View::camera` always maps the space being edited to the screen: the sheet in paper space, and in a viewport the sheet camera composed with the viewport's scale and offset, so picking, snapping, grips and ghosts are unchanged and only the clip window (`View::blocked`) is new. `show` reports `viewport_edit`, `enter_viewport` and `leave_viewport`; the app applies them (`layouts.rs`). On the bare sheet the commands edit paper space: new objects are tagged with the layout, so a drawing command never puts an object into the model at sheet coordinates. A double-click on an object edits it in a layout as in the model (`View::show`, `app/double_click.rs`), whether the object is on the sheet or, in a viewport, in the model; only a double-click on no object, or on a viewport, enters the viewport under the pointer, and one outside the active viewport leaves it.
 - **App** (`loricad-app/src/layouts.rs`, `layout_cmd.rs`, `vpscale_cmd.rs`, `vpclip_cmd.rs`, `layout_tabs.rs`, `layout_reorder.rs`): switching spaces, the tab strip (a layout tab dragged along it moves into the gap marked by an accent bar, `AppState::move_layout`, one undo step; with Ctrl held a copy lands there, `duplicate_layout` with a position; while dragging, a see-through ghost of the tab follows the pointer, with a `+` badge for a copy, and a moved tab leaves a dashed outline; the Model tab stays first; the DXF keeps the order as the LAYOUT tab order, group 71), and `LAYOUT`, `MVIEW`, `VPCLIP`, `VPSCALE`, `VPLOCK`, `MSPACE`, `PSPACE`. Every command is a registry entry like the rest. While a layout is on screen the ribbon carries the contextual Layout tab (see "Ribbon").
-- **Viewports are objects** (`loricad-core/src/layout/frame.rs`, `transform.rs`, `stretch.rs`, `grip.rs`; `loricad-canvas/src/view/entity_paint.rs`, `select.rs`, `hit.rs`, `snap/fixed.rs`): an unclipped viewport is drawn, picked, caught by a region and snapped to as its border, a rectangle with its own layer, colour and linetype (`Viewport::border`); its content is drawn by the sheet (`View::paint_layout`), and only the viewport being worked through gets a marked frame on top. Turning off, freezing or not plotting its layer hides its border, never what it shows. Every command reaches it as an object: MOVE and COPY take the view along (`Viewport::moved_by`), ROTATE, SCALE and MIRROR reshape the window round the mapped corners with the drawing staying on the sheet (`Viewport::reshaped`; turning and scaling the view is not built), STRETCH moves the sides its crossing catches (`Viewport::stretched`), and its four corner grips are ordinary grips (`Viewport::with_corner_at`). A lock fixes only the view: a locked viewport is moved, copied and reshaped like the others. Only a sheet holds a viewport: the clipboard takes it to another sheet (see "Clipboard"), while WBLOCK, the library (`Document::extract`) and BLOCK (`BlockDef::from_objects`, `make_block`) leave it out. VPSCALE, VPLOCK, VPLAYER and MSPACE act on the active viewport, or else the top viewport of the sheet among the objects selected (`AppState::target_viewport`). **A viewport's scale is shown and typed as it reads on the paper**: 1:25 is 1:25 whatever the drawing's unit, though `Viewport::scale` (sheet units per model unit, what files keep) is then 40 in metres and 0.04 in millimetres. `Layout::real_size` (`loricad-core/src/layout/scale.rs`) joins the two from `INSUNITS`, the sheet's paper unit and its plot scale; divide a stored scale by it before showing it (`scale_label`) and multiply what was typed (`read_scale`) by it. A drawing without a unit counts a unit as a millimetre, and changing the unit changes the scale shown, never the view. The Layout tab's list (`viewport_scale.rs`, drawn by `viewport_scale_list.rs`) gives a listed scale to the active viewport, the selected ones or the sheet's only one (`AppState::scale_target`); the Scale row of Properties is typed and has the same list under its arrow; the list is the setting `viewport_scales`, added to and cut down in its own menu, and a new viewport takes the largest listed scale that shows the whole drawing (`Viewport::at_listed_scale`). With only viewports selected the right-click menu offers their commands (`only_viewports_selected`). The Properties panel has a Viewport page (`properties/viewport.rs`): centre and size (a new size keeps the drawing on the sheet), scale typed as a ratio such as 1:50 (`Unit::Ratio`; read only while locked), Locked, Shown, and Clipped (read only).
+- **Viewports are objects** (`loricad-core/src/layout/frame.rs`, `transform.rs`, `stretch.rs`, `grip.rs`; `loricad-canvas/src/view/entity_paint.rs`, `select.rs`, `hit.rs`, `snap/fixed.rs`): an unclipped viewport is drawn, picked, caught by a region and snapped to as its border, a rectangle with its own layer, colour and linetype (`Viewport::border`); its content is drawn by the sheet (`View::paint_layout`), and only the viewport being worked through gets a marked frame on top. Turning off, freezing or not plotting its layer hides its border, never what it shows. Every command reaches it as an object: MOVE and COPY take the view along (`Viewport::moved_by`), ROTATE turns the window and its view together (`Viewport::rotated`: the twist takes the angle, the scale stays; see "Turning a viewport" below), SCALE makes the window and its view larger or smaller together (`Viewport::scaled`: the view's scale takes the factor, whatever ratio that gives), MIRROR reshapes the window round the mapped corners with the drawing staying on the sheet (`Viewport::reshaped`), STRETCH moves the sides its crossing catches (`Viewport::stretched`), and its four corner grips are ordinary grips (`Viewport::with_corner_at`). A lock fixes only the view: a locked viewport is moved, copied and reshaped like the others. Only a sheet holds a viewport: the clipboard takes it to another sheet (see "Clipboard"), while WBLOCK, the library (`Document::extract`) and BLOCK (`BlockDef::from_objects`, `make_block`) leave it out. VPSCALE, VPLOCK, VPLAYER and MSPACE act on the active viewport, or else the top viewport of the sheet among the objects selected (`AppState::target_viewport`). **A viewport's scale is shown and typed as it reads on the paper**: 1:25 is 1:25 whatever the drawing's unit, though `Viewport::scale` (sheet units per model unit, what files keep) is then 40 in metres and 0.04 in millimetres. `Layout::real_size` (`loricad-core/src/layout/scale.rs`) joins the two from `INSUNITS`, the sheet's paper unit and its plot scale; divide a stored scale by it before showing it (`scale_label`) and multiply what was typed (`read_scale`) by it. A drawing without a unit counts a unit as a millimetre, and changing the unit changes the scale shown, never the view. The Layout tab's list (`viewport_scale.rs`, drawn by `viewport_scale_list.rs`) gives a listed scale to the active viewport, the selected ones or the sheet's only one (`AppState::scale_target`); the Scale row of Properties is typed and has the same list under its arrow; the list is the setting `viewport_scales`, added to and cut down in its own menu, and a new viewport takes the largest listed scale that shows the whole drawing (`Viewport::at_listed_scale`). With only viewports selected the right-click menu offers their commands (`only_viewports_selected`). The Properties panel has a Viewport page (`properties/viewport.rs`): centre and size (a new size keeps the drawing on the sheet), scale typed as a ratio such as 1:50 (`Unit::Ratio`; read only while locked), Locked, Shown, and Clipped (read only).
 - **Model space background** is an on-screen preference under Settings > Appearance (`loricad-app/src/theme_settings.rs`, the page for the palette, the Model space background, the layout paper and the crosshair colour; every optional colour is one `colour_row::row` (swatch, current value or "follows the theme", Reset), and a preview strip paints the draft's model-space colours through `canvas_style` so a poor choice is seen before Apply; the snap menus open Drafting by `settings_ui::DRAFTING_TAB`, not a bare index). The colour picker accepts an RGB value and Reset to theme restores the active palette's background. Every automatic mark follows the custom background (`canvas_style::custom_model`): it starts from the light or dark set (switching at relative luminance 0.179, where black and white contrast equally), then `legible` moves any mark short of its floor toward white or black, whichever contrasts more, only as far as needed, so hue is kept where it can be: 3:1 for the selection, window and crossing boxes and the crosshair, 4.5:1 for lines and the snap label. A test runs every mark over grey and hue ramps; the grid and axes are faint on purpose and are not adjusted. **Mark colours** (`loricad-app/src/mark_colours.rs`): the selection, its glow, the hover, the window and crossing boxes, the snap marker, the grid's two lines and the axes can each be set per space (`Settings::model_marks` for the Model tab, `layout_marks` for the sheet and its viewports; unset is `None`). `canvas_style` derives the style as above, then `MarkColours::apply` puts the set colours over it as chosen (never adjusted; a translucent one keeps its alpha, the user sets the hue). `hard_to_see` is true for a colour the user set that falls below 3:1 (4.5:1 for the snap marker) against the background; the Appearance page shows an amber warning sign (`DIALOG_WARNING`) with "May be difficult to see against the background" on that row; a click on the sign adjusts the colour (`MarkColours::adjust`: `legible` moves it only as far as its floor needs, hue kept) or, for the crosshair, goes back to Automatic, and nothing for the glow, hover, grid and axes, which are faint on purpose. The crosshair's own colour is one for every space and is checked against both backgrounds. Rows are `colour_row::row` and the sample is `theme_preview::preview`. Layout paper and plots have their own appearance settings.
 - **Light or dark paper** (`loricad-app/src/canvas_style.rs`): a layout's sheet is white paper with black lines by default, as AutoCAD shows layouts (a preview of the printed sheet), or the palette's dark paper (`Settings::layout_paper`, `LayoutPaper::{Light, Dark}`; per user, not saved in the drawing). It is switched by the Layout tab's Light Paper toggle, `LAYOUTPAPER` (`view.layout_paper`, shown pressed while light; LoriCAD's own command, as AutoCAD sets these colours in Options) or Settings > Appearance. Light paper is white unless the user chose one of the other presets, which glare less in the dark interface: Off-white (#F5F5F5), Light grey (#EEEEEE), Grey (#E0E0E0), Cream (#F0EAD6) or Sepia (#E8DCC0) (`Settings::layout_paper_colour`, `PaperColour` in `loricad-app/src/paper_colour.rs`, saved by name so a preset's exact colour can be tuned; a row of swatches in Settings > Appearance > Layout paper). Presets rather than any colour, so every paper offered is tested and a picker never offers colours it would refuse: each is at least relative luminance 0.70 (`paper_colour::FLOOR`, about #D9D9D9), and a preset added must be too. Plots are on white whatever layout paper is chosen. `canvas_style(colors, space, settings)` builds the whole `CanvasStyle` each frame, after the layout tabs have run so a space switched by them is painted right at once. The light look covers the bare sheet and the model seen through its viewports, and every mark drawn over the drawing changes with it so it can be seen on any paper allowed (a test checks at least 3:1 for lines, selection, window and crossing boxes and the crosshair, and 4.5:1 for the snap label, on every preset; a darker preset may need darker marks): the selection is the accent itself, the snap marker the accent darkened (on dark canvases the accent lightened a little), the crossing box a darker green, the grid dark, the crosshair dark grey. `CanvasStyle::surround`, the area around the sheet, stays dark on either paper, so off the sheet the canvas draws the crosshair in `Crosshair::OFF_WHITE` (`View::sheet_on_screen`); a crosshair colour the user chose is kept everywhere. The layer cache needs nothing new: its pictures are keyed by the line colour, so a toggle rebuilds the layout's pictures and leaves the model's alone, and text pictures are keyed by their resolved colour.
 - **Scale zones** (`loricad-core/src/layout/zone.rs`, `loricad-canvas/src/view/zone_paint.rs`, `loricad-app/src/scale_zones.rs`): the Model tab can show what each viewport that is on covers, as a dashed outline labelled `Layout1 - 1:50` (the scale on paper, whatever the drawing's unit). A zone is worked out from its viewport at every frame (`Document::scale_zones`) and never kept or written to a file, so it follows the viewport's scale, view, twist and clip outline. Viewports showing the same area at the same scale share one zone. It is drawn with the grid, behind the objects: not picked, snapped to, counted in the extents or plotted. Toggled in the status bar (`view.scale_zones`, `SCALEZONES`), a user setting, off by default.
-- **Sizing by scale zone** (`loricad-core/src/layout/zone_pick.rs`, `loricad-app/src/cmd/zone_size.rs`): a text, dimension or leader begun in a zone takes its size from it. `Document::annotation_zone` gives the zone of a point: the viewport's own when working through one, else the smallest that holds it; none on a sheet. `ScaleZone::paper_unit` is how many drawing units make one unit of paper, whatever the drawing's unit. Text heights are then typed, remembered (`text_memory`, apart from `TEXTSIZE`) and shown in the text editor as they are on paper, a style's fixed height included; for a dimension or a leader it replaces the style's overall scale. A dimension chained from another keeps that one's scale. It acts only while the zones are shown (`CommandDefaults::zones_shown`) and the drawing asks for it (`Document::zone_sizing`, "Automatic sizing" on the right-click of the zones' button, `ZONESIZING`): on in new drawings, off in one that never said. A command that makes annotations calls `Paper::at` with its first point and adds with `add_sized`.
+- **Sizing by scale zone** (`loricad-core/src/layout/zone_pick.rs`, `loricad-app/src/cmd/zone_size.rs`): a text, dimension or leader begun in a zone takes its size from it. `Document::annotation_zone` gives the zone of a point: the viewport's own when working through one, else the active zone if it holds it, else the smallest that does; none on a sheet. `ScaleZone::paper_unit` is how many drawing units make one unit of paper, whatever the drawing's unit. Text heights are then typed, remembered (`text_memory`, apart from `TEXTSIZE`) and shown in the text editor as they are on paper, a style's fixed height included; for a dimension or a leader it replaces the style's overall scale. A dimension chained from another keeps that one's scale. It acts only while the zones are shown (`CommandDefaults::zones_shown`) and the drawing asks for it (`Document::zone_sizing`, "Automatic sizing" on the right-click of the zones' button, `ZONESIZING`): on in new drawings, off in one that never said. A command that makes annotations calls `Paper::at` with its first point and adds with `add_sized`.
+  - The active zone (`loricad-core/src/layout/zone_active.rs`) is chosen by a double-click on its label and released by another, or from the right-click of the zones' button. An object under the label is opened instead, as on a sheet; a click on a label and no object does nothing, so it starts no selection window. The drawing keeps the zone's viewports (`Document::active_zone`), not a copy of the zone: it follows them, lapses while they are erased or off, and is not an edit, not undone and not saved. The canvas finds the label where it last drew it (`View::zone_label_at`) and reports it in `CanvasOutput::zone_label`. Under the pointer, a label that a double-click would act on lights up with its outline (`View::hovered_zone_label`: not while a command runs, over an object or over a grip), and the app says over it what the double-click does (`scale_zones::zone_label`).
   - What is kept is that number, on the object's attributes (`Attributes::annotation_scale`), not a height: the size on paper is the object's own divided by it, so any later change of size stays true. A dimension or multileader restyled, updated or matched keeps its zone's scale. Moving an annotation, or its viewport, resizes nothing.
   - **Following a viewport's scale** (`loricad-core/src/layout/zone_follow.rs`, `zone_resize.rs`, `loricad-app/src/zone_follow.rs`): when a viewport is given another scale (the scale list, VPSCALE, Properties, all through `zone_follow::modify`), the annotations made at its old one are resized in the same undo step, and the command line says how many. The annotation does not know its viewport: it follows when it is at the scale the viewport had, was begun in what the viewport shows before or after, and its layer is not frozen there. One that another viewport still shows at its scale is held, so no sheet changes because of another; a plan shown on two sheets follows once both have changed. One on a locked layer, a text aligned between two points and a text that cannot be scaled are left and counted. Sizes are multiplied, not worked out from the style, so changes made by hand stay; points, dimension lines and moved dimension texts stay where they are. Same switches as sizing: the drawing's, and the zones shown. Panning and zooming in a viewport give it no scale and resize nothing: the scale it had is remembered (`Viewport::given_scale`, set by `Session::store_viewport_view`, cleared when a scale is given), so the annotations made at it, and those made since at the zoomed scale, follow the next one given. It is saved: an optional field in `.lcad`, XDATA on the viewport in DXF (`GivenScale`, `1040`).
   - **Fitting annotations to their zone** (`loricad-core/src/layout/zone_fit.rs`, `loricad-app/src/cmd/zone_scale_cmd.rs`): `ZONESCALE` (ours; also on the right-click of the zones' button) gives the annotations selected the scale of the zone each was begun in and keeps their size on paper, in one undo step. It is for those the following leaves behind: moved from one zone to another, or held by another sheet. `Document::annotations_fitted` says what becomes of each; the zone is picked as for a new annotation (`zone_at`), but whether or not "Automatic sizing" is on, as it was asked for. The zones must be shown. A leader and its text go together, by the arrowhead. Those that keep no scale (drawn before there were zones, or out of one) raise one question for all: their size is that of the Drawing (125 at 1:50, already right: only the scale is kept) or of the Paper (2.5, resized). A dimension without one is judged by its overall scale: right for the zone, it is not asked about; another, it is left with the answer Drawing, as an update of its style would resize it. Those in no zone, on a locked layer or of a fixed size are left and counted.
   - Properties (`loricad-app/src/properties/paper.rs`): a text or multileader that has it shows Paper height under Text height, and typing either changes both; several texts take a typed height on paper each at its own scale. A dimension or leader shows Annotation scale, read only (`Document::paper_scale`). Neither row shows for an object on a sheet.
   - DXF (`dxf/zone_scale.rs`): the number is XDATA (`LORICAD`, `ZoneScale`, a `1040`, which AutoCAD does not scale with the object) and the drawing's choice an `XRECORD` in the named object dictionary (`LORICAD_ZONE_SIZING`). Other programs see plain annotations of the right size.
-- **Non-rectangular viewports** (AutoCAD's clipped viewports; `loricad-core/src/layout/clip.rs`): `Viewport::clip` names an object on the same sheet (a closed polyline, circle, full ellipse, closed spline or rectangle), and the window takes its shape (`Document::viewport_outline`, flattened to 0.01 mm; a polyline or spline that crosses itself, or one that encloses no area, does not count). Only the id is kept, so reshaping the object reshapes the window; while the object is missing (a file that names none), on another sheet or unusable, the viewport is its rectangle again. As in AutoCAD, erasing the object erases its viewport, whatever erases it, in the same undo step (`loricad-commands/src/viewport_outlines.rs`, run after each edit like the associations); a clipped viewport is never picked alone, so it is erased through its outline. A clipped viewport is shown through the box of its outline with the same view (`Viewport::reframed`, `Document::viewport_window`), so the view never depends on the outline. Screen (`loricad-canvas/src/view/layout/window.rs`): egui clips only to rectangles, so the viewport is drawn through the box and the rest of the box is then painted in the paper's colour (an even-odd lyon fill), which cuts text, hatches and pictures exactly; so that paint does not hide a viewport lower in the stack that only reaches into the box, a viewport whose frame touches a higher clipped viewport's box but not its outline is drawn after it (`layout/order.rs`, `paint_order`; where the two truly overlap the stack order stays, and the lower one is hidden in that part of the box); its border is the outline object itself, and the viewport object draws nothing (`Viewport::border` is `None`); entering by double-click (`Document::viewport_at`) and the active viewport's input window (`View::blocked`) follow the outline. Plot (`plot/viewports.rs`, `plot/clipped.rs`): the viewport is plotted through the box, then lines are cut at the outline (`xref_clip::cut_path`) and fills are cut piece by piece of the outline (itself when convex, else ear-clipped triangles) kept in one fill so no seam shows; the outline is the border there too: it plots only when the page setup asks for viewport borders, and then like any object of its layer. Files: `.lcad` keeps the object's id (`clip`); DXF writes the viewport's rectangle as the outline's box, status bit 0x10000 and group 340 naming the object, and the object names the viewport in its `ACAD_REACTORS` (`write2000/outlines.rs`, handles made before anything is written); reading resolves the 340 handle once every entity is read and warns about those it cannot use. Copying a layout, or COPY, points the copied viewports at the copies of their outlines (`relinked_outlines`, `viewport_frames::relink`). To the user a clipped viewport and its outline are one window, and it behaves as a rectangular one does. The outline is what is picked: the viewport object is never hit, caught by a region (`select::selected`) or drawn. The Properties panel and the ribbon's property lists show the viewport for its outline (`viewport_frames::as_shown`, in `selected_objects`, `set_property` and `set_attrs`), and the outline and its viewport keep one layer, colour and linetype: whichever an edit changed passes them to the other, in the edit's undo step (`viewport_outlines::matched`), so a layer turned off or not plotted hides both. MOVE, COPY, a grip's Move or Copy, and a Stretch grip that moves the outline whole (a circle's centre: `grips::moved_whole`) take the viewport along with its outline, view and all (`viewport_frames::with_clipped`, `record_copy`, `record_shift`); COPY's copy is clipped by the copy of the outline. STRETCH moves a clipped viewport with its view when its whole outline is caught; caught in part, only the outline is stretched. Any other edit of the outline (its grips, MIRROR, ROTATE, SCALE, PEDIT, automation) reshapes the window: after each edit, `loricad-commands/src/viewport_outlines.rs` gives a viewport whose outline changed the outline's new box with `Viewport::reframed`, so the drawing stays where it is on the sheet, in the edit's undo step ("Reshape viewport"); an outline that can no longer clip (opened, crossing itself) leaves the viewport as it was. A lock fixes only the view: a locked viewport is moved, copied and reshaped like the others. The view does not turn or scale with its outline yet. A clipped viewport has no corner grips: its outline's grips reshape it. **Commands** (`loricad-app/src/cmd/vpclip_cmd.rs`, registered with MVIEW in `vpclip_commands.rs`; the rules in `loricad-core/src/layout/clip/edit.rs`): `VPCLIP` takes the viewport picked before it started, or asks for one (a click inside its window or within 1 % of the sheet's longer side of its edge, `Document::viewport_designated`), then a closed object of the same sheet or a polygon drawn there, and offers Delete once the viewport is clipped; the Layout tab's Remove Clipping button is that Delete, asking for a clipped viewport (`vpclip_delete`). MVIEW's first prompt offers Object and Polygonal, and the Layout tab has a button for each. An object is refused, with the reason, when it is not a closed shape, crosses itself, lies off this sheet or already clips another viewport (`Document::viewport_clip_frame`, `OutlineProblem`). Clipping keeps model space where it is on the sheet (`Document::clipped_viewport`: the rectangle becomes the object's own box, exact for curves; a spline's is its flattened outline's); a new viewport frames the whole drawing as a rectangular one does. Delete leaves the rectangle round the outline (`Document::unclipped_viewport`). The outline a viewport loses, to Delete or to a new outline, is erased with it, and a polygon drawn for it is added on the current layer, all in the command's one undo step. The polygon is asked as PLINE asks (`polyline_cmd::ask_path`, the same loop without Width and Halfwidth: Arc, Close, Length, Undo); Enter closes it once it has three points, Esc cancels the command.
+- **Turning a viewport** (`viewport_frames::record_turn`, used by ROTATE and its Copy, the grips' Rotate mode and the automation's rotate step): the window goes on showing the same thing at the same scale, locked or not, in one undo step. A viewport's own frame is always level, in DXF too, so after a quarter turn a plain viewport stays plain with its sides swapped, and after any other turn it is clipped by an outline made for it: a closed polyline, its border at a slant, with its layer, colour and linetype. A clipped viewport turns with its outline; when that outline is then a level rectangle (`layout::clip::level_rectangle`: four square corners, no arc, no width), it is erased and the viewport is plain again, whoever drew the outline. A selected viewport that was given an outline is selected by it from then on (`Doc::prune_selection`). `Entity::rotated` on its own gives a slanted viewport the box round its window and no outline, which is what a polar array makes.
+- **Non-rectangular viewports** (AutoCAD's clipped viewports; `loricad-core/src/layout/clip.rs`): `Viewport::clip` names an object on the same sheet (a closed polyline, circle, full ellipse, closed spline or rectangle), and the window takes its shape (`Document::viewport_outline`, flattened to 0.01 mm; a polyline or spline that crosses itself, or one that encloses no area, does not count). Only the id is kept, so reshaping the object reshapes the window; while the object is missing (a file that names none), on another sheet or unusable, the viewport is its rectangle again. As in AutoCAD, erasing the object erases its viewport, whatever erases it, in the same undo step (`loricad-commands/src/viewport_outlines.rs`, run after each edit like the associations); a clipped viewport is never picked alone, so it is erased through its outline. A clipped viewport is shown through the box of its outline with the same view (`Viewport::reframed`, `Document::viewport_window`), so the view never depends on the outline. Screen (`loricad-canvas/src/view/layout/window.rs`): egui clips only to rectangles, so the viewport is drawn through the box and the rest of the box is then painted in the paper's colour (an even-odd lyon fill), which cuts text, hatches and pictures exactly; so that paint does not hide a viewport lower in the stack that only reaches into the box, a viewport whose frame touches a higher clipped viewport's box but not its outline is drawn after it (`layout/order.rs`, `paint_order`; where the two truly overlap the stack order stays, and the lower one is hidden in that part of the box); its border is the outline object itself, and the viewport object draws nothing (`Viewport::border` is `None`); entering by double-click (`Document::viewport_at`) and the active viewport's input window (`View::blocked`) follow the outline. Plot (`plot/viewports.rs`, `plot/clipped.rs`): the viewport is plotted through the box, then lines are cut at the outline (`xref_clip::cut_path`) and fills are cut piece by piece of the outline (itself when convex, else ear-clipped triangles) kept in one fill so no seam shows; the outline is the border there too: it plots only when the page setup asks for viewport borders, and then like any object of its layer. Files: `.lcad` keeps the object's id (`clip`); DXF writes the viewport's rectangle as the outline's box, status bit 0x10000 and group 340 naming the object, and the object names the viewport in its `ACAD_REACTORS` (`write2000/outlines.rs`, handles made before anything is written); reading resolves the 340 handle once every entity is read and warns about those it cannot use. Copying a layout, or COPY, points the copied viewports at the copies of their outlines (`relinked_outlines`, `viewport_frames::relink`). To the user a clipped viewport and its outline are one window, and it behaves as a rectangular one does. The outline is what is picked: the viewport object is never hit, caught by a region (`select::selected`) or drawn. The Properties panel and the ribbon's property lists show the viewport for its outline (`viewport_frames::as_shown`, in `selected_objects`, `set_property` and `set_attrs`), and the outline and its viewport keep one layer, colour and linetype: whichever an edit changed passes them to the other, in the edit's undo step (`viewport_outlines::matched`), so a layer turned off or not plotted hides both. MOVE, COPY, a grip's Move or Copy, and a Stretch grip that moves the outline whole (a circle's centre: `grips::moved_whole`) take the viewport along with its outline, view and all (`viewport_frames::with_clipped`, `record_copy`, `record_shift`); COPY's copy is clipped by the copy of the outline. STRETCH moves a clipped viewport with its view when its whole outline is caught; caught in part, only the outline is stretched. Any other edit of the outline (its grips, MIRROR, PEDIT, the automation except its rotate and scale steps) reshapes the window: after each edit, `loricad-commands/src/viewport_outlines.rs` gives a viewport whose outline changed the outline's new box with `Viewport::reframed`, so the drawing stays where it is on the sheet, in the edit's undo step ("Reshape viewport"); an outline that can no longer clip (opened, crossing itself) leaves the viewport as it was. A lock fixes only the view: a locked viewport is moved, copied and reshaped like the others. ROTATE turns the view with the outline (`record_turn`) and SCALE scales it (`record_scale`), as do a grip's Rotate and Scale modes, Copy included, and the automation's rotate and scale steps in place. A clipped viewport has no corner grips: its outline's grips reshape it. **Commands** (`loricad-app/src/cmd/vpclip_cmd.rs`, registered with MVIEW in `vpclip_commands.rs`; the rules in `loricad-core/src/layout/clip/edit.rs`): `VPCLIP` takes the viewport picked before it started, or asks for one (a click inside its window or within 1 % of the sheet's longer side of its edge, `Document::viewport_designated`), then a closed object of the same sheet or a polygon drawn there, and offers Delete once the viewport is clipped; the Layout tab's Remove Clipping button is that Delete, asking for a clipped viewport (`vpclip_delete`). MVIEW's first prompt offers Object and Polygonal, and the Layout tab has a button for each. An object is refused, with the reason, when it is not a closed shape, crosses itself, lies off this sheet or already clips another viewport (`Document::viewport_clip_frame`, `OutlineProblem`). Clipping keeps model space where it is on the sheet (`Document::clipped_viewport`: the rectangle becomes the object's own box, exact for curves; a spline's is its flattened outline's); a new viewport frames the whole drawing as a rectangular one does. Delete leaves the rectangle round the outline (`Document::unclipped_viewport`). The outline a viewport loses, to Delete or to a new outline, is erased with it, and a polygon drawn for it is added on the current layer, all in the command's one undo step. The polygon is asked as PLINE asks (`polyline_cmd::ask_path`, the same loop without Width and Halfwidth: Arc, Close, Length, Undo); Enter closes it once it has three points, Esc cancels the command.
 - **Per-viewport layer freeze:** `Viewport::frozen`, edited by `VPLAYER`. `Doc::keep_space_valid` runs every frame and copies the active viewport's list into `Document::active_frozen`, which `visible_objects` and `selectable_objects` honour; viewport painting passes the list to `paint_entities`. Stale ids (a layer deleted since) are harmless and are not validated.
 - **Per-layout paper-space freeze** (AutoCAD's VP Freeze with no viewport active): `Layout::paper_frozen`. On a sheet with no viewport picked, `keep_space_valid` puts it in `Document::active_frozen`, the sheet's painting and the layout plot leave those layers' sheet objects out, and the VP Freeze switch acts on it (`view_freeze::FreezeTarget::Paper`, current layer left thawed). The layout's viewports and other layouts are not affected. DXF keeps it as the `331` handles of the layout's sheet-wide `VIEWPORT` (id 1), as AutoCAD does; `.lcad` has an optional `paper_frozen` list. Purge keeps such layers.
 - **Freeze in the Model tab only** (an LoriCAD extension; AutoCAD has no such switch): `Layer::frozen_in_model`. In the Model tab, `keep_space_valid` puts those layers in `Document::active_frozen` (`Document::frozen_in_model`), so the Model tab hides them from painting, snapping, picking (`is_selectable` also honours `active_frozen`, and a newly frozen layer's objects leave the selection) and zoom extents; the Model-tab plot and its extents leave them out too. Layout viewports, and work inside one, ignore the flag. The Layers panel's VP Freeze column and the ribbon layer list's switch act on it in the Model tab (`view_freeze::FreezeTarget`); the current layer stays thawed, as Freeze leaves it. Files: an optional field in `.lcad`; in DXF, XDATA on the LAYER record (`1001 LORICAD`, `1000 FrozenInModel`, `1070 1`, see `dxf::model_freeze`), with `LORICAD` in the APPID table (left out of an R12 export, with a note). Home-page thumbnails still draw every visible layer.
@@ -1570,7 +1581,7 @@ Spec: `private_material/mcp_server_specification.md`. An AI client talks MCP to 
 - **Shipping it.** `scripts/package.sh` builds release and assembles `dist/LoriCAD-<version>-<os>/` (the app, `loricad-mcp` beside it, the licence, the readme and `docs/mcp.md` as `MCP.md`) plus a `.zip` (Windows, via the system `tar.exe` so names use forward slashes) or `.tar.gz`; `.github/workflows/release.yml` runs it on both systems for a `v*` tag or by hand and attaches the packages to the release (the workflow has not been run). The app finds the program by looking beside its own executable (`automation/setup.rs`); Settings > Automation shows that path and copies the `mcpServers` JSON for it. `loricad-mcp --check` (`loricad-mcp/src/doctor.rs`) connects, says what the connection may do, and exits 0 only if an app can be used. User documentation is `docs/mcp.md` (setup per assistant, switches, safety, troubleshooting, versions). Streamable HTTP is deliberately not built: it needs the OAuth, TLS and threat-model work the specification gates it on.
 - **Measured (release, 16-10-2026).** On a 10,000-object drawing: a 100-entity page 0.63 ms at p95 (budget 16), one entity 0.01 ms (budget 5), a 1,000-operation add batch 11 ms in all, a full validation 0.4 ms (`cargo test --release -p loricad-app budget -- --ignored --nocapture`). `loricad-mcp` idles at 6.9 MiB with no CPU (budget 50 MiB); the app is 17.6 MB and the program 3.4 MB.
 - **Tool catalogue.** `loricad_api::catalogue` is the one list of tools: each is a name, a description, the operation it calls, an `Effect` hint and a schema, with `input_schema` adding the `idempotency_key` where `idempotency::supports` says. It knows nothing of MCP or a model vendor, so `loricad-mcp` (which turns each `ToolDef` into an `rmcp::Tool` with its annotations, adds `wait_seconds` to `operations_get`, and answers the one tool only it can, `loricad_instances_list`) and the in-app assistant read the same list. `take_pictures` splits a render result into its picture and the rest for both. Moving it out of `loricad-mcp` changed nothing a client sees: `tools/list` was checked byte for byte before and after.
-- **Tool schemas.** Generated from the `loricad-api` argument types with sub-schemas inline (some hosts reject `$ref`), titles, null defaults and number formats (`double`, `uint32` and the `minimum: 0` that goes with them) dropped. `tools/list` is about 64 KB (30 tools; about 14 KB less if sub-schemas were shared with `$defs` instead of inlined; `the_listing_stays_small` fails at 66 KB, an alarm to raise on purpose when a tool is added; enum variants in a schema are plain comments, not docs, because their text is repeated in the listing), of which `loricad_entities_apply_batch` is about 20 KB because the attribute and geometry unions repeat per operation; if that is too much context, move shared parts to `$defs` or split add/patch/replace into separate tools.
+- **Tool schemas.** Generated from the `loricad-api` argument types with sub-schemas inline (some hosts reject `$ref`), titles, null defaults and number formats (`double`, `uint32` and the `minimum: 0` that goes with them) dropped. `tools/list` is about 66 KB (30 tools; about 14 KB less if sub-schemas were shared with `$defs` instead of inlined; `the_listing_stays_small` fails at 67 KB, an alarm to raise on purpose when a tool or a writable kind is added, last raised from 66 KB for block references on 23-12-2026; enum variants in a schema are plain comments, not docs, because their text is repeated in the listing), of which `loricad_entities_apply_batch` is about 25 KB because the attribute and geometry unions repeat per operation; if that is too much context, move shared parts to `$defs` or split add/patch/replace into separate tools.
 - **Using it.** Build `cargo build --release -p loricad-app -p loricad-mcp`. In LoriCAD turn on Settings > Automation, and tick Allow changes for the connection to let it edit. Point the MCP client at the `loricad-mcp` executable (stdio, no arguments; `--instance <id>` if several apps run), e.g. Claude Desktop `{"mcpServers": {"loricad": {"command": "C:\\path\\to\\loricad-mcp.exe"}}}`. Turning the setting off drops every connection. Drawing text reaches the model as data: tool descriptions never include it.
 
 ## Embedded assistant (design decisions; the harness, the app side, a Mistral provider and the first panel are built)
@@ -1705,9 +1716,10 @@ JavaScript, Rhai and Rust dynamic libraries (no stable ABI).
 - **Extra content.** A plugin finds its own read-only files with
   `loricad.plugin_dir()` and keeps what it writes in `loricad.data_dir()`, which
   is in the profile's data folder and not in the plugin's folder, so updating or
-  reinstalling never wipes a user's settings. Reserved for later: a `[content]`
-  table that names folders the app itself reads (for example
-  `blocks = "blocks/"`, whose `.lcblock` files the Content Manager would offer).
+  reinstalling never wipes a user's settings. A `[content]` table names
+  folders the app itself reads: `blocks` is built (a plugin's own blocks,
+  see "Plugin objects"); still for later: offering those blocks in the
+  Content Manager, and other kinds of content.
 - **Install safety.** The unpacker refuses `..` and absolute paths and
   symlinks (zip-slip), and caps the file count, the unpacked size and the
   compression ratio. Install shows a "runs as you, with no sandbox" warning with
@@ -2099,7 +2111,7 @@ changes. Ribbon texts need `&'static str`; they are now kept once through
 `Hub::keep_text`, so a rebuild no longer leaks a copy.
 
 Stage 6d (`loricad-core/src/ext_data.rs`, `loricad-commands/src/ext_action.rs`,
-`loricad-files/src/native/groups.rs`, `plugins/call.rs`): **extension data**.
+`loricad-files/src/native/ext.rs`, `plugins/call.rs`): **extension data**.
 A plugin keeps any JSON (up to 64 KiB, as text) on an object, under its own
 plugin id: `Document` holds an `ExtTable` keyed by (object, owner), read with
 `ext_get` and written with `set_ext`, and the core never looks inside. A plugin
@@ -2158,7 +2170,7 @@ What the app must keep true so the API is cheap to add later:
 6. The wire format is versioned from the first release, and plugins declare
    which API version they target in a manifest.
 
-### Plugin objects (designed 22-12-2026; stage 1 built)
+### Plugin objects (designed 22-12-2026; stages 1 to 7 built)
 
 What lets a plugin make its own kinds of object, as AutoCAD verticals do (a
 P&ID line, a valve symbol). The stages are `docs/ROADMAP.md`, "Plugin objects";
@@ -2189,6 +2201,172 @@ sends `add` as `plugin.edit`. The reference plugin `plugins/pid/` has
 taken off; the two must be equal byte for byte (and each fixture is checked to
 write the same twice, so the comparison means something). Later stages add
 their paths to it.
+
+Stage 2 (`plugins/call_data.rs`, `loricad-api/src/plugin_data_ops.rs`,
+`loricad-files/src/native/ext.rs`): an entry is an `ExtEntry` (the data and
+an optional type, a plain word checked by `loricad_core::is_ext_type` so that
+`"<plugin>:<type>"` can name it later), and the `ExtTable` also keeps one
+entry per owner on the drawing (`drawing_ext`, `set_drawing_ext`; undone by
+`SetDrawingExt`, which reports `Changes::plugin_data`, a change that asks for
+no repaint). `.lcad` writes the type as an entry's optional `type` and the
+drawing's entries as an optional `drawing_ext` list beside `ext`, both left
+out when empty; a type that is not a plain word is dropped on reading and its
+data kept. `plugin.ext_set` takes an optional `type` (left out, the object
+keeps its type) and `plugin.ext_get` answers it beside the value.
+`plugin.find` lists the plugin's objects, of a type if asked, as the drawing
+will be when the command finishes (its held data, deletes and added objects,
+by `client_ref`, included): objects in the drawing by id, then those the
+command added in the order it first tagged them, in pages of at most 1,000
+objects and 4 MiB of
+data (`FIND_PAGE_MAX`, `FIND_PAGE_BYTES`) by offset; the SDK's `find` reads
+every page. `plugin.drawing_get` and `plugin.drawing_set` read and hold the
+drawing entry with the command's other changes (setting it needs write
+permission; nothing is recorded when it ends as it began). The object prompt
+is `plugin.prompt` with kind `object` and optional `kinds` (wire names, checked
+when the request arrives): `Editor::ask_object`, asked again after a pick of
+another kind, answering the id, the point clicked and the kind, a keyword, or
+`entity_id: null` for Enter. In Python: `get_object`, `set_data(..., type=)`,
+`get_type`, `find`, `drawing_data` and `set_drawing_data`. `pid` numbers its
+lines from a drawing counter and adds `PIDTAG` and `PIDLIST`.
+
+Stage 3 (`loricad-api/src/insert_new.rs`, `plugins/blocks.rs`): `insert` is a
+new geometry kind for `add` and `apply_batch` (block by name, case ignored;
+insertion, uniform `scale` (not 0; the block's units to those of the space it
+goes in are converted on top of it, as INSERT does, `LAYOUTMM` included:
+`automation/mutate.rs`, `build`), `rotation` and attribute `values` by tag,
+at most 1,000 (`VALUES_MAX`); an unknown or constant tag, an anonymous or
+xref block, or a missing block is refused). A patch changes its insertion,
+rotation and attribute values (stage 6), not its scale; it is not replaced:
+delete it and add another. A manifest's
+`[content] blocks = "blocks/"` names a folder inside the plugin; when a
+command adds an insert of a block the drawing lacks, the host reads
+`<name>.lcblock` from it (file name case ignored; a file whose block has
+another name is refused), checks the insert against that definition, and at
+commit brings the block in with `BringBlocks` in the same undo step, nested
+blocks the drawing already has kept as they are. The drawing's own block of
+a name always wins, so a block is brought once and never redefined. In
+Python: `add_block(name, at, scale=, rotation=, values=)`. `pid` ships
+`blocks/PID_VALVE.lcblock` and adds `PIDVALVE` (a valve tagged V-n from a
+drawing counter, with a size). The `tools/list` alarm went from 66 KB to
+67 KB for the new kind.
+
+Stage 4 (`loricad-core/src/ext_refs.rs`, `plugins/call_refs.rs`): an
+`ExtEntry` also holds `refs`, named lists of object ids (names are plain words
+as types are; at most 1,000 references in 32 lists an entry, `EXT_REFS_MAX`
+and `EXT_REF_LISTS_MAX`; an empty list is not kept). One function works out
+what copies made together get (`Document::ext_for_copies`: all the original's
+data, a reference to an object copied with it going to that copy, any other
+kept), and every copy goes through it: `AddCopies::with_sources` (COPY, MIRROR
+keeping the originals, copying a layout), `Transaction::add_copies_of` (ROTATE
+and SCALE with Copy, a grip edit with Copy, arrays), `Transaction::copy_ext`
+(`entities.construct`) and `transplant.rs` (the clipboard). A new command that
+copies objects uses one of these, not `add_with`. In an array each item is
+copied on its own, so its objects refer to each other; laying an array out
+again (ARRAYEDIT, a path that moved) keeps each item's own data by its place
+in the layout, and an item that is new gets that of the sources. A paste drops
+a reference to an object that was not copied (`absorb`), except back in the
+drawing it was copied from, where the id still means the object
+(`absorb_own`; the clipboard knows by the document's `uid`, and never says so
+from the Block Editor). A reference to an erased object stays in the entry, so
+that undo brings it back, but is neither shown to the plugin nor saved
+(`Document::live_refs`). `.lcad` writes an entry's optional `refs`.
+`plugin.ext_set` takes optional `refs` (left out, the object keeps the ones it
+has; each an `entity_id` or a `client_ref`, checked when it arrives), and
+`plugin.ext_get` and `plugin.find` answer them. In Python: `set_data(...,
+refs={"arrows": [a, b]})`, `get_refs` and `Found.refs`. `pid` draws a flow
+arrow on each `PIDLINE`, linked both ways, and `PIDINFO` follows the links.
+
+Stage 5, reviews. In `loricad-commands`, which knows no plugins:
+`review.rs` works out a step's `Effects` from its `Changes` and the new
+`Action::copied` (changed, erased, copied, or *replaced*: a copy whose original
+went in the same step, as an array's items do when it is laid out again), and
+`Editor::transaction` waits for the `Reviewer` in the command's `Context`
+before it returns (`transaction_by` names the plugin that made the edit, which
+is not asked). A step without plugin objects costs one comparison. A new
+action that copies objects with their data answers `copied`.
+`session/reviews.rs` has `amend` (more edits join the step; validated in every build,
+and the step's token stays while its history position moves, so a drawing
+saved before the answer counts as changed), `withdraw` (the step is gone, with
+nothing to redo) and the marks. Both need the step to be the last thing that
+happened, with nothing undone since. `Runner::cancel_and_settle` withdraws a
+step still under review, which is what makes Esc, another command and Undo take
+the edit back.
+
+In the app, `plugins/review.rs` asks each plugin about its own objects, one
+after another in id order, and amends as each finishes; the first refusal
+withdraws the step. `plugins/review_watch.rs` looks each frame for steps no
+command had reviewed (the Properties panel, an MCP batch) and asks from a
+`Runner` of its own, one a step; the user goes on working, Esc does not reach
+it, and an edit on top overtakes it. After one second either says on the
+command line what is waited for. `Runner::poll_briskly` serves a command that
+waits for a review for up to 8 ms a frame, since a frame for each request
+would add up. On the wire (`loricad-api/src/plugin_review_ops.rs`):
+`plugin.reviews` opts in, `plugin.next_call` answers a `review` (before any
+waiting command or event), `plugin.review_page` gives what the step did in
+pages of the size of `plugin.find`'s, `plugin.refuse` takes it back, and
+`plugin.finish` amends; reads and edits are those of a command. A call and a
+review carry `document_id`.
+
+The *unreviewed* mark is a set beside the entries, not in the undo history: it
+is put on when a review begins and taken off when the plugin has dealt with
+the step, so a save meanwhile has it. It stays when the plugin is absent, too
+late, stopped or failed, and goes when the plugin next writes the entry
+(`SetExt`). An erased object cannot be marked, so the live objects it referred
+to are. Copies do not inherit it. `.lcad` writes an entry's optional
+`unreviewed`, and `plugin.find` takes `unreviewed` and says it of each object.
+A plugin that runs without a review handler is not asked and leaves no mark.
+Undo and redo send `objects.undone` (at most 1,000 ids) to the plugin that
+subscribed. In Python: `@loricad.review` with a `Review`, `entities(ids)` and
+`document_id` on commands and reviews, `find(unreviewed=True)`. `pid` keeps
+arrows in the middle of their lines, numbers copies, erases an arrow with its
+line, and `PIDCHECK` puts right what was edited while it was off.
+
+Stage 6, declared types. `plugins/object_decl.rs` reads and checks `[[object]]`
+(`type`, `name`, `carriers`, `data_version`, `[[object.field]]` with `key`,
+`label`, `kind`, `choices`, `min`, `max`, `max_length`; an unknown key is
+refused, so `double_click` and `allow_absent` wait for their stages).
+`plugins/catalogue.rs` keeps the types of every installed plugin, running or
+not. `ExtEntry::data_version` (1 when left out, and then not written to
+`.lcad`) is set from the declaration on every write by the plugin. An entry
+with a higher one is read-only to it: `call_set.rs` refuses the change when it
+is asked for and again at commit, replies say `data_version` and `read_only`,
+and a review of such an entry leaves the mark on for the newer version. A type
+newly given to an object of a kind that is not among its `carriers` fails the
+command. A failed commit is told to the user and does not stop the plugin.
+In the Properties panel the selector groups by `object_group::Group` (a
+declared type whatever the carrier, else the built-in kind), and every edit
+narrowed to a group goes through `object_group::takes`. `plugin_rows.rs` shows
+a section above General for each type that all shown objects have and that
+declares fields; what it works out is kept by draw token, selection and
+catalogue stamp, and only a drawing with plugin data pays for it. A row can be
+changed when the plugin is running, every object has a value of the field's
+kind and none is newer than declared; hovering says why not. The change keeps
+the other keys and the entry's version, and is one undo step of
+`SetExt::by_user`, which reports `Action::data_changed`: the review calls it
+`data_changed` and an older unreviewed mark stays. `pid` declares its line,
+arrow and valve, keeps a valve's attributes and data the same whichever was
+edited, numbers copied valves, and refuses a tag that is taken.
+
+Stage 7, the types in the rest of the app. All of it reads the `Catalogue`, so
+Power Select and LIST work with the plugin off. *Power Select*: Object type
+lists the plugins' types after the built-in kinds, and a type's fields come
+first among its properties (`Prop::Data`, read in `power_select/read.rs`). A
+built-in kind still takes every object of it (a valve is a block reference
+too), unlike the Properties selector, which puts each object in one group. An
+object without the field matches only Not Equal and Select All. The Value list
+is kept by draw token, selection and catalogue stamp, since it reads each
+object's data. *Menus and ribbon*: `kinds` takes `"<plugin>:<type>"`
+(`menu_decl.rs`, `Selected`); a type of the plugin's own must be declared,
+another plugin's may be missing. *Double-click*: `double_click` of an
+`[[object]]` names a command of the same plugin (`AppState::plugin_double_click`,
+first plugin in order), which starts with the object in `cmd.picked`; while it
+cannot run, the double-click does what it does on the carrier. A `[[menu]]`
+item gets the object the same way when just one is selected. *LIST*
+(`cmd/list_cmd.rs`; `LI`, `LS`; new with this stage, as there was none) writes
+the selected objects to the command line, at most 50: kind and layer, the
+properties that are not ByLayer, the Properties rows, a block's name and
+attributes or a text's contents, then each plugin's type and fields. The
+commands get the catalogue through their context. `pid` adds `PIDEDIT`.
 
 **Rules every stage keeps.**
 
@@ -2241,10 +2419,10 @@ with the batch's checks, still as one undo step that Esc leaves undone.
 command that adds it. `NewGeometry::Insert` (block name, insertion, scale,
 rotation, attribute values by tag) is built with the core's insert code; the
 contract is shared, so MCP clients gain it too. Block definitions ship as
-`.lcblock` files named by the manifest's reserved `[content] blocks =
-"blocks/"`, brought into a drawing on first use through `Document::absorb` as
-library insertion does (a different block of the same name: `absorb`'s rule);
-no definitions from raw entities. `cmd.get_object(prompt, kinds=[...])` gives
+`.lcblock` files in the folder the manifest's `[content] blocks = "blocks/"`
+names, brought into a drawing on first use through `Document::bring_block`
+as library insertion does; the drawing's own block of a name always wins
+(nested blocks too), as a paste's does; no definitions from raw entities. `cmd.get_object(prompt, kinds=[...])` gives
 an id and the pick point through the `Editor`'s `ask_object`. Limits stay:
 10,000 objects and 64 KiB of data an object.
 
@@ -2282,8 +2460,8 @@ the `Session`), so a plugin is never asked inside one. Instead:
   does not end until the answer comes; for other edits (the Properties panel,
   an MCP batch) in the background.
 - The review names the command and, for each of the plugin's own objects,
-  changed, erased, copied from, derived from or `data_changed`. A large edit
-  comes in pages, never capped, so the plugin always knows which copy came from
+  changed, erased, copied from, replaced, `data_changed` or (a later stage)
+  derived from. A large edit comes in pages, never capped, so the plugin always knows which copy came from
   which object. The plugin reads geometry through the read operations; nothing
   from before the edit is sent, except that an erased object comes with its
   last data and references (it can no longer be read), so the plugin can
@@ -2298,8 +2476,7 @@ the `Session`), so a plugin is never asked inside one. Instead:
   waits, looking for a cancel every 250 ms as plugin commands do). After a
   moment the command line says the plugin is being waited for; Esc cancels the
   edit, as it cancels any command, and so does starting another command during
-  the wait (what typing a command during another does today is to be read
-  first). A plugin that stops ends the wait at once; one that is not running is
+  the wait. A plugin that stops ends the wait at once; one that is not running is
   not asked.
 - A review may read and edit; it may not prompt or show a form, which would
   wait on the user while the user's command waits on it. Such a call is
@@ -2316,9 +2493,8 @@ the `Session`), so a plugin is never asked inside one. Instead:
   stay native, so the native result shows briefly before the amendment.
 - A plugin opts in with a `@loricad.review` handler, as `run()` subscribes to
   the events it handles. The handler gets `review.command`, `.changed`,
-  `.erased`, `.copied`, `.derived`, the command's edit calls and
+  `.erased`, `.copied`, `.replaced`, `.data_changed`, the command's edit calls and
   `review.refuse(message)`.
-- The round trip to a Python plugin is to be measured before this is built.
 
 **In the app.** Object types are declared in `plugin.toml`:
 
@@ -2328,7 +2504,7 @@ type = "valve"
 name = "Valve"
 carriers = ["block_reference"]
 double_click = "VALVEEDIT"
-allow_absent = []   # effects to allow, or block_absent to block, while it is not running
+allow_absent = []   # stage 9: effects to allow, or block_absent to block, while it is not running
 
 [[object.field]]
 key = "size"        # a top-level key of the data, which is then a JSON object

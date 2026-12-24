@@ -335,6 +335,7 @@ impl Document {
             point_style: self.point_style,
             modify_settings: self.modify_settings,
             zone_sizing: self.zone_sizing,
+            active_zone: Vec::new(),
             arrays: Vec::new(),
             groups: Default::default(),
             ext: Default::default(),

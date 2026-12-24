@@ -15,6 +15,8 @@ use crate::automation::{fresh_instance_id, AutomationCore};
 use crate::state::AppState;
 
 struct Rig {
+    registry: loricad_commands::Registry<AppState>,
+    plugin: Plugin,
     root: PathBuf,
     env: Env,
     core: AutomationCore,
@@ -60,11 +62,21 @@ fn rig(name: &str, permissions: &str, script: &str) -> Option<Rig> {
         source: Source::User,
         manifest: Manifest::parse(&text),
     };
-    let state = AppState::new();
+    let mut state = AppState::new();
+    let automation = &mut state.automation;
+    let known = std::slice::from_ref(&plugin);
+    (automation.plugin_objects).update(known, &automation.plugin_hub);
     let core = AutomationCore::new(fresh_instance_id(), Box::new(|| {}));
     let mut runner = Runner::new(Arc::clone(&state.automation.plugin_hub));
-    runner.sync(&[plugin], &["plug".to_string()], &core, &env);
+    runner.sync(
+        std::slice::from_ref(&plugin),
+        &["plug".to_string()],
+        &core,
+        &env,
+    );
     Some(Rig {
+        registry: crate::commands::build_registry(),
+        plugin,
         root,
         env,
         core,
@@ -82,6 +94,69 @@ fn until(what: &str, mut done: impl FnMut() -> bool) {
 }
 
 impl Rig {
+    /// What the app does each frame that a plugin may be waiting for.
+    fn tick(&mut self) {
+        self.state.pump_command();
+        self.core.poll(&mut self.state, &self.registry);
+        self.runner.poll();
+        self.state.poll_reviews();
+    }
+
+    /// Wait for the running command's next prompt, or its end.
+    fn settle(&mut self) {
+        until("a prompt or the end", || {
+            self.tick();
+            !self.state.command_running() || self.state.waiting().is_some()
+        });
+    }
+
+    /// Wait until no plugin is being asked about an edit made without a
+    /// command.
+    fn settle_reviews(&mut self) {
+        until("the reviews to end", || {
+            self.tick();
+            self.state.automation.plugin_reviews.is_empty()
+        });
+    }
+
+    /// Start the plugin again after `runner.stop`.
+    fn restart(&mut self) {
+        let (plugins, on) = (std::slice::from_ref(&self.plugin), ["plug".to_string()]);
+        self.runner.sync(plugins, &on, &self.core, &self.env);
+        self.ready();
+    }
+
+    /// Select `ids` and nothing else.
+    fn select_only(&mut self, ids: &[loricad_core::EntityId]) {
+        let active = self.state.active;
+        self.state.docs[active].selection = ids.iter().copied().collect();
+    }
+
+    /// Wait until the plugin is up and has said what it wants to hear.
+    fn ready(&mut self) {
+        let hub = Arc::clone(&self.state.automation.plugin_hub);
+        until("the plugin to be ready", || {
+            self.runner.poll();
+            hub.port("plug").is_some_and(|p| p.reviewing().is_some())
+        });
+    }
+
+    /// Run `command`, answering its prompts with `inputs` typed in order.
+    fn run(
+        &mut self,
+        name: &str,
+        command: fn(&mut loricad_commands::Editor) -> Result<(), loricad_commands::Cancelled>,
+        inputs: &[&str],
+    ) {
+        self.state.start_command(name, command);
+        self.settle();
+        for input in inputs {
+            self.state.cmd_submit(input);
+            self.settle();
+        }
+        self.state.cancel_command();
+    }
+
     /// Wait for the plugin to register `name`, then type it.
     fn type_command(&mut self, name: &str) {
         let hub = Arc::clone(&self.state.automation.plugin_hub);
@@ -100,7 +175,7 @@ impl Rig {
         let limit = Instant::now() + Duration::from_secs(30);
         while self.state.command_running() {
             assert!(Instant::now() < limit, "the command did not end");
-            self.state.pump_command();
+            self.tick();
             if let Some(ask) = self.state.waiting() {
                 asked.push(ask.message.clone());
                 let at = answers[next.min(answers.len() - 1)];
@@ -294,5 +369,13 @@ mod forms;
 mod gears;
 // Changing and tagging objects: plugin.edit and references.
 mod edits;
+// A plugin's types, find, drawing-level data and the object prompt.
+mod data;
+// Inserts of a plugin's own blocks.
+mod blocks;
 // The bundled P&ID reference plugin, a stage at a time.
 mod pid;
+// Its objects' data changed by the user.
+mod properties;
+
+mod reviews;

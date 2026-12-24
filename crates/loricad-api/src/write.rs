@@ -86,6 +86,22 @@ pub enum NewGeometry {
         #[serde(default)]
         associative: bool,
     },
+    // A block reference to a block the drawing has, by name (case ignored);
+    // a plugin may also name one of its own (`docs/plugins.md`). `scale` is
+    // the same along both axes (default 1, never 0), on top of the ratio of
+    // the block's units to the drawing's, as INSERT; `rotation` radians, and
+    // `values` attribute values by tag (case ignored): a tag left out gets
+    // the definition's default, and a constant attribute cannot be given one.
+    Insert {
+        block: String,
+        insertion: PointDto,
+        #[serde(default = "one")]
+        scale: f64,
+        #[serde(default)]
+        rotation: f64,
+        #[serde(default)]
+        values: BTreeMap<String, String>,
+    },
 }
 
 fn one() -> f64 {
@@ -182,6 +198,15 @@ pub enum GeometryPatch {
         attachment: Option<String>,
         #[serde(default)]
         style_id: Option<WireId>,
+    },
+    /// A block reference: `values` are the attributes to change, by tag.
+    Insert {
+        #[serde(default)]
+        insertion: Option<PointDto>,
+        #[serde(default)]
+        rotation: Option<f64>,
+        #[serde(default)]
+        values: BTreeMap<String, String>,
     },
 }
 

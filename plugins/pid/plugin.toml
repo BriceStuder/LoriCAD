@@ -8,10 +8,70 @@ version = "0.1.0"
 api = 1
 entry = "main.py"
 author = "LoriCAD project"
-description = "The reference plugin for plugin objects, in development: PIDLINE draws a process line and keeps its data on it. More of a P&ID comes with each stage."
+description = "The reference plugin for plugin objects, in development: PIDLINE draws a numbered process line with a flow arrow, PIDTAG makes an existing line one, PIDLIST lists them, PIDINFO says what an object is, arrows follow their lines when you edit them (PIDCHECK catches up on edits made while the plugin was off) and PIDVALVE places a numbered valve from its own block. The Properties panel shows and changes the numbers, services and sizes, and so does PIDEDIT, or a double-click. More of a P&ID comes with each stage."
 licence = "GPL-3.0-or-later"
 repository = "https://github.com/OpenEngineeringSoftware/LoriCAD"
 categories = ["example", "piping"]
 
 [permissions]
 write = true
+
+# On a right click with only P&ID lines and valves selected.
+[[menu]]
+command = "PIDEDIT"
+label = "Edit P&ID data"
+kinds = ["pid:line", "pid:valve"]
+
+# Its own blocks, brought into a drawing the first time a command inserts one.
+[content]
+blocks = "blocks/"
+
+# What its objects are. The Properties panel names them so and shows their fields, which can be
+# changed while the plugin is running. Raise a data_version when the shape of the data changes: an
+# older version of the plugin then leaves the data alone.
+[[object]]
+type = "line"
+name = "P&ID line"
+carriers = ["line", "polyline"]
+data_version = 1
+double_click = "PIDEDIT"
+
+[[object.field]]
+key = "tag"
+label = "Tag"
+kind = "text"
+max_length = 20
+
+[[object.field]]
+key = "service"
+label = "Service"
+kind = "text"
+
+[[object.field]]
+key = "size"
+label = "Size"
+kind = "text"
+max_length = 20
+
+[[object]]
+type = "arrow"
+name = "Flow arrow"
+carriers = ["polyline"]
+
+[[object]]
+type = "valve"
+name = "Valve"
+carriers = ["block_reference"]
+double_click = "PIDEDIT"
+
+[[object.field]]
+key = "tag"
+label = "Tag"
+kind = "text"
+max_length = 20
+
+[[object.field]]
+key = "size"
+label = "Size"
+kind = "choice"
+choices = ["DN25", "DN50", "DN80"]

@@ -7,7 +7,7 @@ use loricad_commands::Provenance;
 use loricad_core::Entity;
 use serde_json::{json, Value};
 
-use super::construct_tests::{call, circle, circles, construct, draw, entities, id};
+use super::construct_tests::{call, circle, circles, construct, draw, entities, id, near};
 use crate::state::AppState;
 
 #[test]
@@ -296,4 +296,23 @@ fn a_copy_made_by_mirroring_keeps_the_layer_of_the_original() {
         })
         .count();
     assert_eq!(on_layer, 2);
+}
+
+#[test]
+fn scale_takes_a_viewport_and_its_view_along_with_its_outline() {
+    use crate::viewport_follow_tests::{clipped_by, round, viewports};
+    let (mut state, layout, _, outline) = clipped_by(round);
+    let before = viewports(&state, layout)[0].clone();
+    construct(
+        &mut state,
+        json!([{"op": "scale", "targets": [outline.0.to_string()],
+                "base": {"x": 0, "y": 0}, "factor": 2}]),
+    )
+    .unwrap();
+    let after = viewports(&state, layout)[0].clone();
+    assert!(near(after.scale, 2.0 * before.scale));
+    assert!(near(after.center.x, 2.0 * before.center.x));
+    assert_eq!(after.clip, Some(outline));
+    state.undo();
+    assert_eq!(viewports(&state, layout)[0], before);
 }

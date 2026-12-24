@@ -1,22 +1,27 @@
 //! What the plugins' ribbon buttons and right-click items need to know of the
 //! selection and of what the plugins showed or hid at runtime.
 
-use loricad_core::EntityKind;
+use std::collections::BTreeSet;
 
 use super::LoriCADApp;
+use crate::plugins::menu_decl::Selected;
 use crate::plugins::ribbon::{declared, follows_selection, Declared};
 
 impl LoriCADApp {
-    /// The kinds of the selected objects, each once, in order (empty with
+    /// The kinds of the selected objects and their plugins' types, each once, in order (empty with
     /// nothing selected).
-    pub(super) fn selected_kinds(&self) -> Vec<EntityKind> {
+    pub(super) fn selected_kinds(&self) -> Vec<Selected> {
         let doc = &self.state.docs[self.state.active];
         let document = doc.session.document();
-        let kinds: std::collections::BTreeSet<EntityKind> = self
-            .state
-            .selection()
-            .iter()
-            .filter_map(|id| document.get(*id).map(|e| e.kind()))
+        let catalogue = &self.state.automation.plugin_objects;
+        let selected = self.state.selection().iter();
+        let kinds: BTreeSet<Selected> = selected
+            .filter_map(|id| {
+                Some(Selected {
+                    kind: document.get(*id)?.kind(),
+                    types: catalogue.all_of(document, *id).map(|k| k.id).collect(),
+                })
+            })
             .collect();
         kinds.into_iter().collect()
     }

@@ -1,8 +1,26 @@
 //! Scale zones behind the entities of the Model tab: a dashed outline and a
 //! label for what each layout viewport shows. Like the grid they are part of
 //! the view only: not picked, snapped to, counted in the extents or plotted.
+//! The active zone stands out: a thick outline and its label on a filled
+//! ground. A double-click on a label, where there is no object, tells the app;
+//! a label it would act on lights up under the pointer, with its outline.
+
+use loricad_core::{ScaleZone, ViewportId};
 
 use super::*;
+
+/// Whether the zones are shown, where their labels were last drawn, each with
+/// its zone's viewports, and the one under the pointer.
+#[derive(Default)]
+pub(super) struct Shown {
+    on: bool,
+    /// Whether a double-click on a label acts now, so that it lights up.
+    live: bool,
+    labels: std::cell::RefCell<Vec<Label>>,
+    hover: Option<Label>,
+}
+
+type Label = (Rect, Vec<ViewportId>);
 
 const DASH: f32 = 8.0;
 const GAP: f32 = 5.0;
@@ -11,11 +29,42 @@ const LABEL_SIZE: f32 = 12.0;
 const LABEL_GAP: f32 = 4.0;
 /// A zone smaller than this on screen has no label.
 const LABEL_FROM: f32 = 40.0;
+/// How far round a label's words a click still is on it, and how far the
+/// active zone's ground reaches at their sides.
+const LABEL_MARGIN: f32 = 3.0;
 
 impl View {
-    /// Show the scale zones of the layouts' viewports in the Model tab.
-    pub fn set_show_scale_zones(&mut self, on: bool) {
-        self.scale_zones = on;
+    /// Show the scale zones of the layouts' viewports in the Model tab; their
+    /// labels light up under the pointer while `live`. Told every frame, so
+    /// it also forgets the label that was under it.
+    pub fn set_show_scale_zones(&mut self, on: bool, live: bool) {
+        (self.scale_zones.on, self.scale_zones.live) = (on, live);
+        self.scale_zones.hover = None;
+    }
+
+    /// The label under the pointer that a double-click would act on: where
+    /// it is on the screen, and its zone's viewports.
+    pub fn hovered_zone_label(&self) -> Option<(Rect, &[ViewportId])> {
+        let (at, viewports) = self.scale_zones.hover.as_ref()?;
+        Some((*at, viewports))
+    }
+
+    /// Light up the label at `p`, if nothing else would take a click there.
+    pub(super) fn hover_zone_label(&mut self, p: Pos2, free: impl Fn(&Self) -> bool) {
+        if self.scale_zones.live {
+            self.scale_zones.hover = self.zone_label_at(p).filter(|_| free(self));
+        }
+    }
+
+    /// The zone label at `p` on the screen, with the margin round it.
+    pub(super) fn zone_label_at(&self, p: Pos2) -> Option<Label> {
+        if !self.scale_zones.on || self.space != Space::Model {
+            return None;
+        }
+        let labels = self.scale_zones.labels.borrow();
+        let mut wide = labels.iter().map(|(at, v)| (at.expand(LABEL_MARGIN), v));
+        let hit = wide.find(|(at, _)| at.contains(p));
+        hit.map(|(at, viewports)| (at, viewports.clone()))
     }
 
     pub(super) fn paint_scale_zones(
@@ -25,26 +74,56 @@ impl View {
         style: &CanvasStyle,
         document: &Document,
     ) {
-        if !self.scale_zones {
+        if !self.scale_zones.on {
             return;
         }
-        let line = Stroke::new(1.0_f32, style.entity.gamma_multiply(0.45));
-        let ink = style.entity.gamma_multiply(0.7);
-        let mut labels: Vec<Rect> = Vec::new();
-        for zone in document.scale_zones() {
-            let corners: Vec<Pos2> = zone
-                .outline
-                .iter()
-                .map(|p| self.camera.world_to_screen(*p, rect))
-                .collect();
+        let zones = document.scale_zones();
+        let active = document.active_zone(&zones).map(|z| &z.viewports);
+        let is_active = |zone: &ScaleZone| active == Some(&zone.viewports);
+        let hovered = self.scale_zones.hover.as_ref().map(|(_, v)| v);
+        let is_hovered = |zone: &ScaleZone| hovered == Some(&zone.viewports);
+        let corners_of = |zone: &ScaleZone| -> Vec<Pos2> {
+            let on_screen = |p: &Point| self.camera.world_to_screen(*p, rect);
+            zone.outline.iter().map(on_screen).collect()
+        };
+        // The one under the pointer, then the active one, over those they
+        // share a side with.
+        let mut order: Vec<&ScaleZone> = zones.iter().collect();
+        order.sort_by_key(|z| (is_active(z), is_hovered(z)));
+        for zone in order {
+            let line = match (is_active(zone), is_hovered(zone)) {
+                (true, _) => Stroke::new(2.5_f32, style.entity),
+                (false, true) => Stroke::new(1.0_f32, style.entity),
+                (false, false) => Stroke::new(1.0_f32, style.entity.gamma_multiply(0.45)),
+            };
+            let corners = corners_of(zone);
             for (i, from) in corners.iter().enumerate() {
                 let to = corners[(i + 1) % corners.len()];
                 paint_dashes(painter, rect, *from, to, line);
             }
+        }
+        // The labels keep the zones' order, so none moves when one is chosen.
+        let mut labels: Vec<Rect> = Vec::new();
+        let mut places = self.scale_zones.labels.borrow_mut();
+        places.clear();
+        for zone in &zones {
+            let corners = corners_of(zone);
+            // The words, and the ground under them.
+            let (ink, ground) = match (is_active(zone), is_hovered(zone)) {
+                (true, false) => (style.background, Some(style.entity)),
+                (true, true) => (style.background, Some(style.entity.gamma_multiply(0.8))),
+                (false, true) => (style.entity, Some(style.entity.gamma_multiply(0.2))),
+                (false, false) => (style.entity.gamma_multiply(0.7), None),
+            };
             let words =
                 painter.layout_no_wrap(zone.label(), egui::FontId::proportional(LABEL_SIZE), ink);
             if let Some(at) = label_place(rect, &corners, words.size(), &labels) {
                 labels.push(at);
+                places.push((at, zone.viewports.clone()));
+                if let Some(fill) = ground {
+                    let around = at.expand2(egui::vec2(LABEL_MARGIN, 0.0));
+                    painter.rect_filled(around, 2.0, fill);
+                }
                 painter.galley(at.min, words, ink);
             }
         }

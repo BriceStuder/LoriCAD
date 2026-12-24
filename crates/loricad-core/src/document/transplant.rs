@@ -99,6 +99,9 @@ pub struct Absorbed {
     after: Tables,
     objects: Vec<Object>,
     copies: Vec<crate::ObjectGroup>,
+    ext: Vec<crate::ExtCopy>,
+    /// Each object of the source with the one made of it.
+    pairs: Vec<(EntityId, EntityId)>,
     /// What did not carry over exactly, once each.
     pub warnings: Vec<TransferWarning>,
 }
@@ -107,6 +110,12 @@ impl Absorbed {
     /// The ids of the objects it added.
     pub fn ids(&self) -> Vec<EntityId> {
         self.objects.iter().map(|o| o.id).collect()
+    }
+
+    /// Each object of the source with the one made of it; none when they
+    /// went into a block.
+    pub fn pairs(&self) -> &[(EntityId, EntityId)] {
+        &self.pairs
     }
 
     pub fn has_groups(&self) -> bool {
@@ -183,6 +192,10 @@ impl Document {
             let groups = self.remap_groups(&ids, &out);
             out.set_groups(groups);
         }
+        // References keep the ids of this drawing, copied or not: `absorb`
+        // decides what becomes of them.
+        let same: Vec<_> = out.objects().iter().map(|o| (o.id, o.id)).collect();
+        out.put_ext(&self.ext_for_copies(&same));
         out
     }
 
@@ -194,6 +207,28 @@ impl Document {
         source: &Document,
         placement: &Placement,
         layout: Option<LayoutId>,
+    ) -> Absorbed {
+        self.absorb_from(source, placement, layout, false)
+    }
+
+    /// As [`Document::absorb`], for a `source` extracted from this very
+    /// drawing: a reference in plugin data to an object that was not copied
+    /// still means that object.
+    pub fn absorb_own(
+        &mut self,
+        source: &Document,
+        placement: &Placement,
+        layout: Option<LayoutId>,
+    ) -> Absorbed {
+        self.absorb_from(source, placement, layout, true)
+    }
+
+    fn absorb_from(
+        &mut self,
+        source: &Document,
+        placement: &Placement,
+        layout: Option<LayoutId>,
+        own: bool,
     ) -> Absorbed {
         let sheet = layout.filter(|_| matches!(placement, Placement::Loose { .. }));
         let bare = match sheet {
@@ -258,23 +293,35 @@ impl Document {
         }
         self.push_many(objects.clone());
         let mut copies = Vec::new();
-        if matches!(placement, Placement::Loose { .. }) && !source.groups().is_empty() {
-            let ids = source
+        let mut ext = Vec::new();
+        let mut pairs = Vec::new();
+        if matches!(placement, Placement::Loose { .. }) {
+            pairs = source
                 .objects()
                 .iter()
                 .zip(&objects)
                 .map(|(a, b)| (a.id, b.id))
                 .collect();
-            copies = source.remap_groups(&ids, self);
-            let mut groups = self.groups().to_vec();
-            groups.extend(copies.iter().cloned());
-            self.set_groups(groups);
+            if !source.groups().is_empty() {
+                copies = source.remap_groups(&pairs.iter().copied().collect(), self);
+                let mut groups = self.groups().to_vec();
+                groups.extend(copies.iter().cloned());
+                self.set_groups(groups);
+            }
+            ext = if own {
+                source.ext_for_copies(&pairs)
+            } else {
+                source.ext_for_transplants(&pairs)
+            };
+            self.put_ext(&ext);
         }
         Absorbed {
             before,
             after: self.tables(),
             objects,
             copies,
+            ext,
+            pairs,
             warnings,
         }
     }
@@ -282,6 +329,7 @@ impl Document {
     /// Take back what `absorb` did.
     pub fn unabsorb(&mut self, absorbed: &Absorbed) {
         let ids = absorbed.ids();
+        self.take_ext(&absorbed.ext);
         self.remove_many(&ids);
         self.prune_groups(&ids);
         self.restore_tables(&absorbed.before);
@@ -291,6 +339,7 @@ impl Document {
     pub fn reabsorb(&mut self, absorbed: &Absorbed) {
         self.restore_tables(&absorbed.after);
         self.push_many(absorbed.objects.clone());
+        self.put_ext(&absorbed.ext);
         if !absorbed.copies.is_empty() {
             let mut groups = self.groups().to_vec();
             groups.extend(absorbed.copies.iter().cloned());

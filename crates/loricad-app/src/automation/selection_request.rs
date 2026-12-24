@@ -97,7 +97,7 @@ impl Rule {
                 && self
                     .kinds
                     .as_ref()
-                    .is_none_or(|k| k.contains(&o.entity.kind()))
+                    .is_none_or(|k| k.contains(&o.entity.kind().wire_kind()))
         })
     }
 

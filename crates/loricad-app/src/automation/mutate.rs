@@ -18,12 +18,13 @@ use loricad_api::{ApiError, ErrorCode, WireId};
 use loricad_commands::{
     AddCopies, Changes, CheckedError, ModifyAttributes, ModifyEntities, Provenance,
 };
-use loricad_core::{Document, Entity, EntityId, LayoutId};
+use loricad_core::{Document, Entity, EntityId, InsertUnits, LayoutId};
 
 use super::document_id;
 use super::guard::{open_for_change, Caller};
 use super::hatch_mutate;
 use super::mutate_parse::parse_batch;
+use crate::space_unit::LayoutsInMm;
 use crate::state::AppState;
 
 fn refuse(code: ErrorCode, message: impl Into<String>) -> ApiError {
@@ -96,26 +97,51 @@ pub(crate) fn resolve(
     }
 }
 
+/// The entity `geometry` describes, for `layout` (model space for `None`). A
+/// block in other units than that space's is scaled by their ratio on top of
+/// the scale given, as INSERT does.
+fn build(
+    document: &Document,
+    geometry: &NewGeometry,
+    layout: Option<LayoutId>,
+    in_mm: LayoutsInMm,
+) -> Result<Entity, ApiError> {
+    let mut entity = entity_from_new(document, geometry)?;
+    if let Entity::Insert(insert) = &mut entity {
+        let ratio = InsertUnits::ratio(insert.block.unit, in_mm.unit_in(document, layout));
+        insert.scale_x *= ratio;
+        insert.scale_y *= ratio;
+        if !insert.scale_x.is_normal() {
+            return Err(refuse(
+                ErrorCode::InvalidArguments,
+                "The scale is not usable once the block's units are converted to the drawing's.",
+            ));
+        }
+    }
+    Ok(entity)
+}
+
 pub(crate) fn add(
     tx: &mut loricad_commands::Transaction,
     entity: &NewEntity,
     added: &HashMap<String, EntityId>,
+    in_mm: LayoutsInMm,
 ) -> Result<EntityId, ApiError> {
     let document = tx.document();
+    let layout = layout_of(document, &entity.space)?;
     let built = match &entity.geometry {
         NewGeometry::Hatch {
             boundary,
             pattern,
             associative,
         } => hatch_mutate::build(document, boundary, pattern, *associative, added)?,
-        geometry => entity_from_new(document, geometry)?,
+        geometry => build(document, geometry, layout, in_mm)?,
     };
     let base = document.new_object_attributes();
     let attrs = match &entity.attributes {
         Some(input) => attributes_from(document, base, input)?,
         None => base,
     };
-    let layout = layout_of(document, &entity.space)?;
     tx.perform(AddCopies::new("Add", vec![(built, attrs)]).in_layout(layout));
     tx.document()
         .objects()
@@ -128,10 +154,11 @@ pub(crate) fn run_operation(
     tx: &mut loricad_commands::Transaction,
     op: &Operation,
     added: &mut HashMap<String, EntityId>,
+    in_mm: LayoutsInMm,
 ) -> Result<(), ApiError> {
     match op {
         Operation::Add { client_ref, entity } => {
-            let id = add(tx, entity, added)?;
+            let id = add(tx, entity, added, in_mm)?;
             added.insert(client_ref.clone(), id);
         }
         Operation::Patch { target, patch } => {
@@ -142,7 +169,7 @@ pub(crate) fn run_operation(
             let (old, old_attrs) = (object.entity.clone(), object.attrs.clone());
             // Layer, colour and the like are the same on every kind; only a
             // change of shape needs a kind the API can build.
-            if patch.geometry.is_some() && !is_writable(&old) {
+            if patch.geometry.is_some() && !loricad_api::insert_new::is_patchable(&old) {
                 return Err(unsupported(&old));
             }
             if let Some(geometry) = &patch.geometry {
@@ -159,10 +186,11 @@ pub(crate) fn run_operation(
                 return Err(refuse(ErrorCode::EntityNotFound, "No such entity."));
             };
             let (old, old_attrs) = (object.entity.clone(), object.attrs.clone());
+            let layout = object.layout;
             if !is_writable(&old) {
                 return Err(unsupported(&old));
             }
-            let new = entity_from_new(tx.document(), &entity.geometry)?;
+            let new = build(tx.document(), &entity.geometry, layout, in_mm)?;
             if discriminant(&new) != discriminant(&old) && followed_by_hatch(tx.document(), id) {
                 return Err(refuse(
                     ErrorCode::InvalidReference,
@@ -237,6 +265,7 @@ pub fn apply_batch(
 ) -> Result<serde_json::Value, ApiError> {
     let args: BatchArgs = parse_batch(arguments)?;
     check_shape(&args)?;
+    let in_mm = LayoutsInMm(state.settings.layouts_in_mm);
     run_edit(
         state,
         instance,
@@ -250,7 +279,8 @@ pub fn apply_batch(
         |tx| {
             let mut added = HashMap::new();
             for (index, op) in args.operations.iter().enumerate() {
-                run_operation(tx, op, &mut added).map_err(|e| e.detail("operation", index))?;
+                run_operation(tx, op, &mut added, in_mm)
+                    .map_err(|e| e.detail("operation", index))?;
             }
             Ok(added)
         },

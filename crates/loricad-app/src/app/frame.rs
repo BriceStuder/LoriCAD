@@ -28,6 +28,7 @@ impl eframe::App for LoriCADApp {
         self.state.feed_hatch_steps();
         self.update_automation(ctx);
         self.update_plugins(ctx);
+        self.state.poll_reviews();
         self.state.sync_mtext_editor();
         self.state.sync_xref_load();
         self.state.sync_xref_open();

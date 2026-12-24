@@ -1,12 +1,13 @@
 //! A row of the Geometry section: a property's value, and the total under it.
 
 use eframe::egui::{self, Align2, FontId, Sense, Ui};
-use loricad_core::{Entity, EntityKind, Object, Units};
+use loricad_core::{Entity, Object, Units};
 use loricad_ui::i18n::tr;
 use loricad_ui::Theme;
 
 use super::{flag_cell, row_frame, text_cell, Edit};
 use crate::attr_rows;
+use crate::object_group::Group;
 use crate::properties::{self, Row};
 use crate::state::AppState;
 use crate::viewport_scale_list;
@@ -51,7 +52,7 @@ pub(super) fn value_row(
     state: &AppState,
     objects: &[&Object],
     row: &Row,
-    kind: Option<EntityKind>,
+    kind: Option<Group>,
 ) -> Option<Edit> {
     let document = state.session().document();
     let changed = |value| Edit::Value {

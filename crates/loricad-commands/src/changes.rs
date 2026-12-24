@@ -38,6 +38,9 @@ pub struct Changes {
     pub rasters: bool,
     /// The object group table changed.
     pub groups: bool,
+    /// What a plugin keeps on the drawing itself changed. Nothing is drawn
+    /// from it, so it asks for no repaint.
+    pub plugin_data: bool,
 }
 
 impl Changes {
@@ -48,6 +51,7 @@ impl Changes {
             added: Vec::new(),
             removed: Vec::new(),
             changed: Vec::new(),
+            plugin_data: false,
             ..self.clone()
         };
         if rest != Self::default() {
@@ -194,6 +198,7 @@ impl Changes {
             && !self.xrefs
             && !self.rasters
             && !self.groups
+            && !self.plugin_data
     }
 
     /// The combined report for changes made one after another. An object
@@ -219,6 +224,7 @@ impl Changes {
             all.xrefs |= part.xrefs;
             all.rasters |= part.rasters;
             all.groups |= part.groups;
+            all.plugin_data |= part.plugin_data;
         }
         let removed: HashSet<EntityId> = all.removed.iter().copied().collect();
         let cancelled: HashSet<EntityId> = all

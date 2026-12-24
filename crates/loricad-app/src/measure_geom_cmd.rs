@@ -12,6 +12,7 @@ use loricad_core::{Ccs, Entity, Point, Units};
 use loricad_ui::key;
 
 use crate::draw::line;
+use crate::list_cmd::list_objects;
 use crate::measure_cmd::{measure_area, measure_distance};
 use crate::state::AppState;
 
@@ -63,7 +64,7 @@ macro_rules! inquiry {
 }
 
 /// The inquiry commands: Distance, Area (`measure_cmd`), Radius and Angle
-/// (`MEASUREGEOM`) and ID Point.
+/// (`MEASUREGEOM`), ID Point and List (`list_cmd`).
 pub fn commands() -> Vec<Command<AppState>> {
     vec![
         inquiry!("inquiry.distance", "Distance", "DIST", measure_distance),
@@ -71,6 +72,7 @@ pub fn commands() -> Vec<Command<AppState>> {
         inquiry!("inquiry.radius", "Radius", "MEASUREGEOM", measure_radius),
         inquiry!("inquiry.angle", "Angle", "MEASUREGEOM", measure_angle),
         inquiry!("inquiry.id", "ID Point", "ID", id_point),
+        inquiry!("inquiry.list", "List", "LIST", list_objects),
     ]
 }
 

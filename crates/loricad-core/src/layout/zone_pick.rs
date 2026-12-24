@@ -42,8 +42,9 @@ impl Document {
     }
 
     /// The zone that sizes an annotation begun at `p` in the space being
-    /// worked in: the viewport's own when working through one, else the
-    /// smallest that holds the point (the larger scale of two as large).
+    /// worked in: the viewport's own when working through one, else the active
+    /// zone if it holds the point, else the smallest that does (the larger
+    /// scale of two as large).
     /// None on a sheet, outside every zone, or with the sizing off.
     pub fn annotation_zone(&self, p: Point) -> Option<ScaleZone> {
         if self.zone_sizing != Some(true) {
@@ -62,7 +63,7 @@ impl Document {
             return self.scale_zones();
         };
         let viewport = self.viewport(id).filter(|v| v.is_valid());
-        let own = viewport.map(|v| self.zone_of(layout, v));
+        let own = viewport.map(|v| self.zone_of(layout, id, v));
         own.into_iter().collect()
     }
 
@@ -70,6 +71,9 @@ impl Document {
     pub(super) fn zone_at<'a>(&self, zones: &'a [ScaleZone], p: Point) -> Option<&'a ScaleZone> {
         if self.active_viewport().is_some() {
             return zones.first();
+        }
+        if let Some(active) = self.active_zone(zones).filter(|z| z.contains(p)) {
+            return Some(active);
         }
         let holding = zones.iter().filter(|z| z.contains(p));
         holding.min_by(|a, b| {

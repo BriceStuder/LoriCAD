@@ -4,7 +4,7 @@
 //! layout, whatever the drawing's unit and the layout's page setup say.
 
 use loricad_commands::{Cancelled, Editor};
-use loricad_core::{BlockDef, Document, InsertUnits};
+use loricad_core::{BlockDef, Document, InsertUnits, LayoutId};
 
 /// AutoCAD's `INSUNITS` code of the millimetre.
 const MILLIMETRES: i64 = 4;
@@ -22,8 +22,13 @@ impl LayoutsInMm {
 
     /// The unit of the space `doc` is being drawn in.
     pub fn unit(self, doc: &Document) -> InsertUnits {
+        self.unit_in(doc, doc.active_layout())
+    }
+
+    /// The unit of `layout` of `doc`, or of model space for `None`.
+    pub fn unit_in(self, doc: &Document, layout: Option<LayoutId>) -> InsertUnits {
         let drawing = doc.units().insert;
-        if self.0 && doc.active_layout().is_some() {
+        if self.0 && layout.is_some() {
             InsertUnits::from_code(MILLIMETRES).unwrap_or(drawing)
         } else {
             drawing

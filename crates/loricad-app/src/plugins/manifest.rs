@@ -38,7 +38,16 @@ pub struct Permissions {
     pub files: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+/// Folders of the plugin's own that the app itself reads.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Content {
+    /// Its blocks, one `.lcblock` file each, named after the block: what an
+    /// insert the plugin adds may name (see `plugins/blocks.rs`).
+    pub blocks: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     /// The package schema (see [`FORMAT`]); left out means 1.
@@ -90,6 +99,11 @@ pub struct Manifest {
     /// Items it adds to the right-click menu (see `menu_decl.rs`).
     #[serde(default)]
     pub menu: Vec<super::menu_decl::MenuItem>,
+    #[serde(default)]
+    pub content: Content,
+    /// The types of object it makes (see `object_decl.rs`).
+    #[serde(default)]
+    pub object: Vec<super::object_decl::ObjectDecl>,
 }
 
 fn first_format() -> u32 {
@@ -153,6 +167,12 @@ impl Manifest {
                 self.format
             )));
         }
+        if !self.content.blocks.is_empty() && !relative_path(&self.content.blocks) {
+            return Err(ManifestError(format!(
+                "The blocks folder \"{}\" must be inside the plugin's folder",
+                self.content.blocks
+            )));
+        }
         if !self.icon.is_empty() && !relative_path(&self.icon) {
             return Err(ManifestError(format!(
                 "The icon \"{}\" must be a file inside the plugin's folder",
@@ -197,6 +217,10 @@ impl Manifest {
         super::ribbon_decl::check(&self.ribbon)?;
         super::binding_decl::check(&self.alias, &self.shortcut)?;
         super::menu_decl::check(&self.menu)?;
+        super::object_decl::check(&self.object)?;
+        let menu = self.menu.iter().flat_map(|i| &i.kinds);
+        let kinds = menu.chain(self.ribbon.iter().flat_map(|i| &i.kinds));
+        super::menu_decl::check_own_types(&self.id, &self.object, kinds)?;
         if !relative_path(&self.entry) {
             return Err(ManifestError(format!(
                 "The entry \"{}\" must be a file inside the plugin's folder",
@@ -217,7 +241,7 @@ impl Manifest {
     }
 }
 
-fn valid_id(id: &str) -> bool {
+pub fn valid_id(id: &str) -> bool {
     let mut chars = id.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_lowercase())
         && id.len() <= 64
