@@ -1,4 +1,4 @@
-//! LAYOUT, MVIEW and VPSCALE. The sheet maths is in `loricad_core::layout`; these
+//! LAYOUT, VPLAYER and MVIEW. The sheet maths is in `loricad_core::layout`; these
 //! only ask and record one undo step (`SetLayouts`, and the viewports as
 //! objects of their sheet).
 
@@ -6,13 +6,10 @@ use loricad_commands::{
     AddCopies, Answer, Cancelled, Editor, Options, PointOptions, RemoveEntities, SetLayouts,
 };
 use loricad_core::{
-    read_scale, scale_label, Entity, EntityId, LayerId, Layout, LayoutId, Point, Viewport,
-    ViewportId, PAPER_SIZES,
+    Entity, EntityId, LayerId, Layout, LayoutId, Point, Viewport, ViewportId, PAPER_SIZES,
 };
 
 use crate::defaults::EditorDefaults;
-use crate::layouts::with_viewport;
-use loricad_commands::Wording;
 use loricad_ui::key;
 
 /// LAYOUT: Copy, Delete, New or Rename a layout, by name. Entering one is
@@ -357,50 +354,11 @@ pub fn mview(ed: &mut Editor, layout: LayoutId) -> Result<(), Cancelled> {
     })
 }
 
-/// VPSCALE: set a viewport's scale from a ratio such as 1:50, as it reads on
-/// the paper whatever the drawing's unit, keeping the model point at its
-/// middle.
-pub fn vpscale(ed: &mut Editor, layout: LayoutId, viewport: ViewportId) -> Result<(), Cancelled> {
-    let state = ed.read(move |doc| {
-        let vp = doc.viewport_on(layout, viewport)?;
-        Some((vp.scale / doc.viewport_real_size(layout), vp.locked))
-    })?;
-    let Some((scale, locked)) = state else {
-        return Ok(());
-    };
-    if locked {
-        ed.say(key!("The viewport is locked; unlock it with VPLOCK."));
-        return Ok(());
-    }
-    let shown = scale_label(scale);
-    let text = ed.ask_string(
-        Options::<String>::new(key!("Enter scale as paper:model, for example 1:50"))
-            .default(shown.clone()),
-    )?;
-    let text = match text {
-        Answer::Value(text) if text != shown => text,
-        Answer::Value(_) | Answer::Enter => return Ok(()),
-        Answer::Keyword(_) => return Err(Cancelled),
-    };
-    let Some(new_scale) = read_scale(&text) else {
-        ed.say(Wording::new(
-            key!("\"%{text}\" is not a scale."),
-            &[("text", text.trim())],
-        ));
-        return Ok(());
-    };
-    edit_layouts(ed, "VPSCALE", move |doc| {
-        let stored = new_scale * doc.viewport_real_size(layout);
-        with_viewport(doc, viewport, |v| v.scale = stored)
-            .map(|e| Edit::viewports(vec![(viewport, e)]))
-            .ok_or_else(|| key!("The viewport is gone.").to_owned())
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::state::AppState;
+    use crate::vpscale_cmd::vpscale;
     use loricad_canvas::Space;
     use loricad_core::Entity;
 

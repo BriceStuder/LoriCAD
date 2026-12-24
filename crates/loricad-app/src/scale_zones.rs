@@ -3,13 +3,15 @@
 //! `SCALEZONES`. Whether annotations take their size from them is the
 //! drawing's: "Automatic sizing" on the toggle's right-click and the variable
 //! `ZONESIZING`; it only acts while they are shown. Both variables are ours,
-//! not AutoCAD's. The zones are `Document::scale_zones`, and what a command
+//! not AutoCAD's. `ZONESCALE`, on the same right-click, fits annotations
+//! already drawn to their zone (`zone_scale_cmd`). The zones are `Document::scale_zones`, and what a command
 //! takes from one is `zone_size`.
 
 use loricad_commands::{Command, SetZoneSizing, SysVar, Value};
 use loricad_ui::key;
 
 use crate::state::AppState;
+use crate::zone_scale_cmd::zone_scale;
 
 impl AppState {
     /// Show the zones or hide them, and tell the annotation commands.
@@ -49,6 +51,14 @@ pub fn commands() -> Vec<Command<AppState>> {
         )
         .checked(|s| s.zone_sizing())
         .when(|s| s.has_drawings() && s.settings.show_scale_zones)
+        .transparent(),
+        // Typed where it cannot act, it says why: only its menu row greys.
+        Command::new(
+            "annotate.zone_scale",
+            key!("Fit Annotations to Their Zone"),
+            |s: &mut AppState| s.start_command("ZONESCALE", zone_scale),
+        )
+        .checked(|s| s.is_running("ZONESCALE"))
         .transparent(),
     ]
 }

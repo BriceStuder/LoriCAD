@@ -1229,6 +1229,7 @@ mod tests {
         let viewport = loricad_core::Viewport {
             locked: true,
             scale: 0.02,
+            given_scale: Some(0.05),
             ..loricad_core::Viewport::framing(Point::new(210.0, 148.0), 380.0, 250.0, None)
         };
         layout.plot.device_name = "Office Printer.pc3".into();

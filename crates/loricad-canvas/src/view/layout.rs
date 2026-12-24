@@ -420,6 +420,7 @@ mod tests {
             ccs: loricad_core::Ccs::WORLD,
             twist: 0.0,
             clip: None,
+            given_scale: None,
         };
         let rect = Rect::from_min_size(Pos2::new(10.0, 20.0), egui::vec2(900.0, 600.0));
         let camera = view.viewport_camera(&vp);

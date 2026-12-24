@@ -60,7 +60,7 @@ fn ask_yes_no(ed: &Editor, question: Options<String>, default: &str) -> Result<b
 fn choose_block(ed: &mut Editor) -> Result<Option<BlockId>, Cancelled> {
     let of_insert = |ed: &Editor, id| {
         ed.read(move |doc| match doc.get(id) {
-            Some(Entity::Insert(i)) => Some(i.block.id),
+            Some(Entity::Insert(i)) if !i.is_xref => Some(i.block.id),
             _ => None,
         })
     };
@@ -79,8 +79,7 @@ fn choose_block(ed: &mut Editor) -> Result<Option<BlockId>, Cancelled> {
         match ed.get_keyword(options)?.as_str() {
             "?" => {
                 let names = ed.read(|doc| {
-                    doc.blocks()
-                        .iter()
+                    doc.own_blocks()
                         .filter(|b| b.has_attributes())
                         .map(|b| b.name.clone())
                         .collect::<Vec<_>>()
@@ -98,7 +97,7 @@ fn choose_block(ed: &mut Editor) -> Result<Option<BlockId>, Cancelled> {
                 else {
                     return Ok(None);
                 };
-                let found = ed.read(move |doc| doc.block_named(&name).map(|b| b.id))?;
+                let found = ed.read(move |doc| doc.own_block_named(&name).map(|b| b.id))?;
                 match found {
                     Some(id) => return Ok(Some(id)),
                     None => ed.say(key!("Block not found.")),
