@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use loricad_api::convert::{attributes_from, entity_from_new, is_writable, patch_entity};
 use loricad_api::ids::WireId;
-use loricad_api::insert_new::insert_of;
+use loricad_api::insert_new::{insert_of, is_patchable};
 use loricad_api::plugin_ops::ENTITIES_MAX;
 use loricad_api::write::{NewEntity, NewGeometry, Operation, Target};
 use loricad_api::{ApiError, ErrorCode};
@@ -21,7 +21,8 @@ use serde_json::Value;
 use super::blocks::{named_in, PluginBlocks};
 use super::call_data::{ExtChange, HeldData};
 use super::call_refs::Alive;
-use super::port::Wanted;
+use super::call_set::may_set;
+use super::port::{Port, Wanted};
 use crate::automation::{add_new_entity, run_operation, Targets};
 use crate::space_unit::LayoutsInMm;
 
@@ -57,10 +58,11 @@ pub(super) struct Pending {
 }
 
 impl Pending {
-    /// Nothing held yet, for a plugin whose blocks are in `blocks`.
-    pub(super) fn new(blocks: Option<std::path::PathBuf>) -> Self {
+    /// Nothing held yet, for the plugin at `port`.
+    pub(super) fn new(port: &Port) -> Self {
         Self {
-            blocks: PluginBlocks::new(blocks),
+            blocks: PluginBlocks::new(port.blocks.clone()),
+            data: HeldData::new(&port.objects),
             ..Self::default()
         }
     }
@@ -135,22 +137,14 @@ impl Pending {
     pub(super) fn ext_set(
         &mut self,
         ed: &Editor,
+        owner: &str,
         target: Target,
         change: ExtChange,
     ) -> Result<(), ApiError> {
         match &target {
             Target::Ref { client_ref } => self.live(client_ref)?,
             Target::Id { entity_id } => {
-                let id = EntityId(entity_id.0);
-                let there = ed
-                    .read(move |doc| doc.contains(id))
-                    .map_err(|Cancelled| cancelled())?;
-                if !there {
-                    return Err(ApiError::new(
-                        ErrorCode::InvalidArguments,
-                        "There is no object with that id in this drawing.",
-                    ));
-                }
+                may_set(ed, EntityId(entity_id.0), owner, self.data.objects())?;
             }
         }
         for list in change.refs.iter().flat_map(|refs| refs.values()) {
@@ -286,7 +280,7 @@ fn check_op(
         Operation::Patch { target, patch } => {
             if let (Target::Id { entity_id }, Some(geometry)) = (target, &patch.geometry) {
                 if let Some(object) = doc.object(EntityId(entity_id.0)) {
-                    if !is_writable(&object.entity) {
+                    if !is_patchable(&object.entity) {
                         return Err(loricad_api::convert::unsupported(&object.entity));
                     }
                     patch_entity(doc, &object.entity, geometry)?;

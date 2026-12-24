@@ -76,7 +76,7 @@ impl Session {
         let steps = self.history.after(token).into_iter();
         steps
             .map(|(info, action)| {
-                let mut effects = effects(&self.document, &action.changes(), &action.copied());
+                let mut effects = effects(&self.document, action);
                 if let Some(maker) = maker {
                     effects.remove(maker);
                 }
@@ -184,7 +184,7 @@ impl Session {
             batch.revert(self.document_mut());
             return Err(AmendError::Invalid(error.to_string()));
         }
-        let mut others = effects(&self.document, &batch.changes(), &batch.copied());
+        let mut others = effects(&self.document, &batch);
         others.remove(owner);
         let changes = self.history.amend(batch);
         self.revision += 1;

@@ -62,7 +62,10 @@ fn rig(name: &str, permissions: &str, script: &str) -> Option<Rig> {
         source: Source::User,
         manifest: Manifest::parse(&text),
     };
-    let state = AppState::new();
+    let mut state = AppState::new();
+    let automation = &mut state.automation;
+    let known = std::slice::from_ref(&plugin);
+    (automation.plugin_objects).update(known, &automation.plugin_hub);
     let core = AutomationCore::new(fresh_instance_id(), Box::new(|| {}));
     let mut runner = Runner::new(Arc::clone(&state.automation.plugin_hub));
     runner.sync(
@@ -372,5 +375,7 @@ mod data;
 mod blocks;
 // The bundled P&ID reference plugin, a stage at a time.
 mod pid;
+// Its objects' data changed by the user.
+mod properties;
 
 mod reviews;

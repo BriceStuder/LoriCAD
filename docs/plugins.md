@@ -35,7 +35,7 @@ folder in the `plugins/` folder of your profile. Installing never switches a plu
 `plugin.toml` holds the id, name, version, `api = 1`, the entry script and the permissions it asks
 for (`write` to draw, `read` to read the drawing, `commands`, `files`). It also declares the ribbon
 buttons, command-line aliases, shortcuts and right-click items, so they exist before the plugin
-starts. Every field is commented in `plugins/gears/plugin.toml`.
+starts, and what your objects are (below). Every field is commented in `plugins/gears/plugin.toml`.
 
 Ribbon buttons go on a `tab`. A tab that is one of the usual tabs puts your panel on it; any other
 name makes a tab shared by every plugin that names it alike. The built-in plugins use **Plugins**.
@@ -99,6 +99,8 @@ loricad.run()                        # always the last line
           ...                        # pipe.entity_id, .type, .value, .refs, .source
       for pipe in review.erased:     # their last value and refs
           ...
+      for pipe in review.data_changed:   # the user changed a field in Properties
+          ...
   ```
 
   LoriCAD calls it after any edit (a command, a grip, Properties, an MCP client) to objects
@@ -113,6 +115,31 @@ loricad.run()                        # always the last line
   mark. `cmd.find(unreviewed=True)` lists those objects; put them right and call `set_data` on each,
   which clears the mark. `PIDCHECK` in `plugins/pid/` shows this. An edit made in another program
   leaves none.
+- To show your objects in the Properties panel, say what they are in `plugin.toml`:
+
+  ```toml
+  [[object]]
+  type = "valve"                     # the `type` you give set_data
+  name = "Valve"                     # what the user sees
+  carriers = ["block_reference"]     # the kinds of object it may go on; left out: any
+  data_version = 1
+
+  [[object.field]]
+  key = "size"                       # a key of the data, which must be a JSON object
+  label = "Size"
+  kind = "choice"                    # text, number, choice or checkbox
+  choices = ["DN25", "DN50", "DN80"] # a number may have min and max, a text max_length
+  ```
+
+  The panel then lists "Valve (3)" and shows the fields. They can be changed only while your plugin
+  is running and the data has a value of that kind under the key, so always write every key. A
+  change is in the data already when your review gets it in `review.data_changed`: redraw what shows
+  it (`review.patch(valve.entity_id, {"type": "insert", "values": {"SIZE": valve.value["size"]}})`),
+  or refuse it.
+- Raise `data_version` when the shape of your data changes. An older version of your plugin can then
+  read the newer data and not change it: skip what is `read_only` in a review or `find` (or ask
+  `cmd.is_read_only(id)`), since `set_data` on it fails. Older data is yours to bring up to date: its
+  `data_version` says what it is.
 - `loricad.data_dir()` is a folder you may write to, kept across updates. `loricad.plugin_dir()` is
   your own read-only package.
 

@@ -1,8 +1,7 @@
 // A Windows release build is a windowed program: without this, double-clicking it
-// opens a console window beside it, and closing that window ends the app. A debug
-// build keeps its console. (`loricad-mcp` stays a console program: it talks over
-// standard input and output.) Panics are recorded in `crash.log` instead; see
-// `crash_log`.
+// opens a console window whose closing ends the app. A debug build keeps its console.
+// (`loricad-mcp` stays a console program: it talks over standard input and output.)
+// Panics are recorded in `crash.log` instead; see `crash_log`.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 // The translations in `locales/`, shared by the whole program (see `language`).
@@ -177,6 +176,7 @@ mod mtext_editor;
 mod nav_gizmo;
 mod no_console;
 mod object_answer;
+mod object_group;
 mod object_styles;
 mod once_input;
 mod option_language;
@@ -192,6 +192,7 @@ mod plot_run;
 mod plot_state;
 mod plot_target;
 mod plot_zoom;
+mod plugin_rows;
 mod plugins;
 mod point_vars;
 mod pointer_state;

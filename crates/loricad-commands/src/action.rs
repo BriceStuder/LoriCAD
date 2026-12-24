@@ -19,6 +19,10 @@ pub trait Action {
     fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
         Vec::new()
     }
+    /// The entries of plugin data the user changed, by object and owner.
+    fn data_changed(&self) -> Vec<(EntityId, String)> {
+        Vec::new()
+    }
     /// The drawing moved to another folder: pass each saved reference path
     /// this action keeps through `moved`, so that undoing or redoing it does
     /// not bring back a path that leads nowhere from there.
@@ -40,6 +44,9 @@ impl Action for Box<dyn Action> {
     }
     fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
         (**self).copied()
+    }
+    fn data_changed(&self) -> Vec<(EntityId, String)> {
+        (**self).data_changed()
     }
     fn move_reference_paths(&mut self, moved: &PathMove) {
         (**self).move_reference_paths(moved);

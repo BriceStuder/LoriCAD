@@ -3,12 +3,13 @@
 //! different blocks read "Varies".
 
 use eframe::egui::{self, Align2, FontId, Rect, Ui};
-use loricad_core::{BlockId, Document, Entity, EntityKind};
+use loricad_core::{BlockId, Document, Entity};
 use loricad_ui::i18n::tr;
 use loricad_ui::Theme;
 use rust_i18n::t;
 
 use crate::attr_rows::VARIES;
+use crate::object_group::Group;
 use crate::properties_ui::row_frame;
 
 /// The name the references share: `None` when an entity is not a block
@@ -50,7 +51,7 @@ pub fn show(
     theme: &Theme,
     document: &Document,
     entities: &[&Entity],
-    kind: Option<EntityKind>,
+    kind: Option<Group>,
 ) -> Option<BlockId> {
     let name = shared_name(entities)?;
     let (label, cell) = row_frame(ui, theme, &t!("Name"));

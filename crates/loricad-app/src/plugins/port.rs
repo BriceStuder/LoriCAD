@@ -7,7 +7,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
 use loricad_api::plugin_ops::{PromptArgs, EVENTS_QUEUE_MAX};
@@ -16,6 +16,7 @@ use loricad_api::{ApiError, ErrorCode};
 use serde_json::Value;
 
 use super::call_data::ExtChange;
+use super::object_decl::ObjectDecl;
 
 /// The user ran one of the plugin's commands.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,6 +118,8 @@ pub struct Port {
     pub can_read: bool,
     /// The folder of its own blocks (`[content] blocks`), if it has one.
     pub blocks: Option<std::path::PathBuf>,
+    /// The types of object its manifest declares.
+    pub objects: Arc<[ObjectDecl]>,
     /// The run of the app its drawings' ids are made of.
     pub instance: String,
     /// The form the plugin has open, if any.
@@ -142,6 +145,7 @@ impl Port {
             can_write,
             can_read: false,
             blocks: None,
+            objects: Vec::new().into(),
             instance: String::new(),
             form: super::form::FormSlot::default(),
             state: Mutex::default(),
@@ -158,6 +162,12 @@ impl Port {
     /// The same port, for a plugin with a folder of blocks.
     pub fn with_blocks(mut self, blocks: Option<std::path::PathBuf>) -> Port {
         self.blocks = blocks;
+        self
+    }
+
+    /// The same port, for a plugin that declares `objects`.
+    pub fn with_objects(mut self, objects: &[ObjectDecl]) -> Port {
+        self.objects = objects.into();
         self
     }
 
@@ -321,7 +331,6 @@ impl Port {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
 
     #[test]
     fn a_call_reaches_the_plugin_and_its_steps_reach_the_command() {

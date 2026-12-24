@@ -38,6 +38,7 @@ fn set(state: &mut AppState, id: EntityId, data: &str, refs: &[(&str, EntityId)]
         refs: (refs.iter())
             .map(|(name, id)| ((*name).to_owned(), vec![*id]))
             .collect(),
+        ..ExtEntry::default()
     };
     state.perform(loricad_commands::SetExt::new(id, PID, Some(entry)));
 }

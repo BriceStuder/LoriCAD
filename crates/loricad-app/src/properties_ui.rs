@@ -5,13 +5,14 @@
 use std::collections::BTreeMap;
 
 use eframe::egui::{self, Align2, FontId, Rect, Sense, Stroke, Ui};
-use loricad_core::{Entity, EntityKind, Object};
+use loricad_core::{Entity, Object};
 use loricad_ui::i18n::tr;
 use loricad_ui::{icons, menu, Theme};
 use rust_i18n::t;
 
 use crate::attr_rows;
 use crate::attribute_rows;
+use crate::object_group::Group;
 use crate::properties;
 use crate::state::AppState;
 use crate::style_rows;
@@ -61,13 +62,13 @@ pub fn show(ui: &mut Ui, theme: &Theme, state: &AppState) -> Option<Edit> {
 }
 
 /// An entry in the selector: `None` is "All".
-type Choice = Option<EntityKind>;
+type Choice = Option<Group>;
 
-/// How many of the selected objects are of each kind, in the selector's order.
-pub(crate) fn kind_counts(selected: &[&Object]) -> BTreeMap<EntityKind, usize> {
+/// How many times each of `of` occurs, in the selector's order.
+pub(crate) fn counts<K: Ord>(of: impl IntoIterator<Item = K>) -> BTreeMap<K, usize> {
     let mut counts = BTreeMap::new();
-    for o in selected {
-        *counts.entry(o.entity.kind()).or_insert(0) += 1;
+    for k in of {
+        *counts.entry(k).or_insert(0) += 1;
     }
     counts
 }
@@ -81,50 +82,12 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
     if let Some(array) = crate::array_rows::body(ui, theme, state, selected) {
         return array;
     }
-    let counts = kind_counts(selected);
-
-    // The selector narrows the panel to one kind, as in AutoCAD. A filter
-    // whose kind is no longer selected falls away.
-    let filter_id = ui.make_persistent_id("property_type_filter");
-    let stored = ui.data(|d| d.get_temp::<EntityKind>(filter_id));
-    let filter: Choice = stored.filter(|k| counts.contains_key(k) && counts.len() > 1);
-    let mixed = counts.len() > 1;
-
-    let all: Vec<&Entity> = selected.iter().map(|o| &o.entity).collect();
-    let name = |k: EntityKind| tr(properties::title(k, &all));
-    let title = |kind: Choice| match kind {
-        Some(k) => format!("{} ({})", name(k), counts[&k]),
-        None if mixed => t!("All (%{count})", count = selected.len()).into_owned(),
-        None => match selected.len() {
-            1 => name(selected[0].entity.kind()).into_owned(),
-            n => format!("{} ({n})", name(selected[0].entity.kind())),
-        },
-    };
-    let options: Vec<(Choice, String)> = if mixed {
-        std::iter::once((None, title(None)))
-            .chain(counts.keys().map(|&k| (Some(k), title(Some(k)))))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    if let Some(choice) = type_bar(ui, theme, &title(filter), &options, filter) {
-        ui.data_mut(|d| match choice {
-            Some(k) => drop(d.insert_temp(filter_id, k)),
-            None => d.remove::<EntityKind>(filter_id),
-        });
-    }
-
-    let shown: Vec<&Object> = match filter {
-        Some(k) => selected
-            .iter()
-            .copied()
-            .filter(|o| o.entity.kind() == k)
-            .collect(),
-        None => selected.to_vec(),
-    };
+    let (filter, shown) = selector(ui, theme, state, selected);
     let entities: Vec<&Entity> = shown.iter().map(|o| &o.entity).collect();
 
-    let mut edit = None;
+    // What a plugin says of its objects comes before what they are made of.
+    let own = crate::plugin_rows::show(ui, theme, state, &shown, filter);
+    let mut edit = own.map(|edit| Edit::PluginField { edit, kind: filter });
     if let Some(attr) = section(ui, theme, &t!("General"), |ui| {
         attr_rows::rows(ui, theme, document, &shown)
     }) {
@@ -206,6 +169,63 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
         }
     }
     edit
+}
+
+/// The selector at the top of the panel: what is selected, by kind and by the
+/// types plugins declare. Returns the group picked and its objects.
+fn selector<'a>(
+    ui: &mut Ui,
+    theme: &Theme,
+    state: &AppState,
+    selected: &[&'a Object],
+) -> (Choice, Vec<&'a Object>) {
+    let doc = &state.docs[state.active];
+    let catalogue = &state.automation.plugin_objects;
+    let groups = crate::plugin_rows::groups(ui.ctx(), doc, catalogue, selected);
+    let counts = counts(groups.iter().copied());
+
+    // The selector narrows the panel to one kind, as in AutoCAD. A filter
+    // whose kind is no longer selected falls away.
+    let filter_id = ui.make_persistent_id("property_type_filter");
+    let stored = ui.data(|d| d.get_temp::<Group>(filter_id));
+    let filter: Choice = stored.filter(|k| counts.contains_key(k) && counts.len() > 1);
+    let mixed = counts.len() > 1;
+
+    let all: Vec<&Entity> = selected.iter().map(|o| &o.entity).collect();
+    let name = |group: Group| match group {
+        Group::Kind(k) => tr(properties::title(k, &all)),
+        Group::Type(id) => catalogue.get(id).map_or(id, |k| &k.decl.name).into(),
+    };
+    let title = |kind: Choice| match kind {
+        Some(k) => format!("{} ({})", name(k), counts[&k]),
+        None if mixed => t!("All (%{count})", count = selected.len()).into_owned(),
+        None => match selected.len() {
+            1 => name(groups[0]).into_owned(),
+            n => format!("{} ({n})", name(groups[0])),
+        },
+    };
+    let options: Vec<(Choice, String)> = if mixed {
+        std::iter::once((None, title(None)))
+            .chain(counts.keys().map(|&k| (Some(k), title(Some(k)))))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    if let Some(choice) = type_bar(ui, theme, &title(filter), &options, filter) {
+        ui.data_mut(|d| match choice {
+            Some(k) => drop(d.insert_temp(filter_id, k)),
+            None => d.remove::<Group>(filter_id),
+        });
+    }
+
+    let shown: Vec<&Object> = match filter {
+        Some(g) => (selected.iter().zip(groups.iter()))
+            .filter(|(_, of)| **of == g)
+            .map(|(o, _)| *o)
+            .collect(),
+        None => selected.to_vec(),
+    };
+    (filter, shown)
 }
 
 /// The selection summary at the top, drawn like AutoCAD's object selector.

@@ -44,7 +44,7 @@ fn stage_1_pidline_draws_a_line_and_tags_it_in_one_command() {
 }
 
 /// An answer to one prompt: a point, or a click on an object.
-enum Pick {
+pub(super) enum Pick {
     At(Point),
     On(EntityId),
     Word(&'static str),
@@ -53,7 +53,7 @@ enum Pick {
 impl Rig {
     /// Answer each prompt with the next of `answers`, until the command ends.
     /// Returns the prompts it was asked.
-    fn answer(&mut self, answers: &[Pick]) -> Vec<String> {
+    pub(super) fn answer(&mut self, answers: &[Pick]) -> Vec<String> {
         let mut asked = Vec::new();
         let limit = Instant::now() + Duration::from_secs(30);
         while self.state.command_running() {
@@ -145,9 +145,11 @@ fn stage_2_pidtag_asks_for_a_line_numbers_it_from_the_drawing_and_finds_every_li
 }
 
 /// A rig running `pid` with its own blocks, as its manifest names them.
-fn pid_rig(name: &str) -> Option<Rig> {
-    let manifest = "[permissions]\nwrite = true\n\n[content]\nblocks = \"blocks/\"\n";
-    let rig = rig(name, manifest, &pid_script())?;
+pub(super) fn pid_rig(name: &str) -> Option<Rig> {
+    // The manifest from there on: permissions, blocks and declared objects.
+    let manifest = std::fs::read_to_string(pid_dir().join("plugin.toml")).unwrap();
+    let from = manifest.find("[permissions]").unwrap();
+    let rig = rig(name, &manifest[from..], &pid_script())?;
     let blocks = rig.root.join("plug/blocks");
     std::fs::create_dir_all(&blocks).unwrap();
     let valve = "PID_VALVE.lcblock";
@@ -156,7 +158,7 @@ fn pid_rig(name: &str) -> Option<Rig> {
 }
 
 /// The values of an insert's attributes, by tag.
-fn values_of(entity: &Entity) -> Vec<(String, String)> {
+pub(super) fn values_of(entity: &Entity) -> Vec<(String, String)> {
     let Entity::Insert(insert) = entity else {
         panic!("an insert: {entity:?}")
     };
@@ -217,7 +219,7 @@ fn refs_of(doc: &loricad_core::Document, id: EntityId) -> loricad_core::ExtRefs 
 }
 
 /// The last two objects are a line and its arrow, linked to each other.
-fn last_pair(rig: &Rig) -> (EntityId, EntityId) {
+pub(super) fn last_pair(rig: &Rig) -> (EntityId, EntityId) {
     let doc = rig.state.session().document();
     let [.., line, arrow] = doc.objects() else {
         panic!("two objects")
@@ -279,7 +281,7 @@ fn stage_4_a_copied_line_and_arrow_refer_to_each_other_and_a_paste_drops_what_st
 }
 
 /// The corners of a polyline.
-fn points_of(rig: &Rig, id: EntityId) -> Vec<Point> {
+pub(super) fn points_of(rig: &Rig, id: EntityId) -> Vec<Point> {
     match rig.state.session().document().get(id) {
         Some(Entity::Polyline { points, .. }) => points.clone(),
         other => panic!("a polyline: {other:?}"),
@@ -287,13 +289,13 @@ fn points_of(rig: &Rig, id: EntityId) -> Vec<Point> {
 }
 
 /// The arrow of `line` is in the middle of it (level, `x0` to `x1`).
-fn assert_in_the_middle(rig: &Rig, arrow: EntityId, x0: f64, x1: f64) {
+pub(super) fn assert_in_the_middle(rig: &Rig, arrow: EntityId, x0: f64, x1: f64) {
     let points = points_of(rig, arrow);
     let middle = (points[0].x + points[1].x) / 2.0;
     assert!((middle - (x0 + x1) / 2.0).abs() < 1e-9, "{points:?}");
 }
 
-fn tag_of(rig: &Rig, id: EntityId) -> String {
+pub(super) fn tag_of(rig: &Rig, id: EntityId) -> String {
     let doc = rig.state.session().document();
     let data: serde_json::Value = serde_json::from_str(doc.ext_get(id, "plug").unwrap()).unwrap();
     data["tag"].as_str().unwrap().to_owned()

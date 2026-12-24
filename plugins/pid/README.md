@@ -25,6 +25,10 @@ an ordinary block reference with the type `valve`.
 
 While the plugin is running it follows your edits, in the same undo step: the arrow stays in the
 middle of its line, a copied line gets a number (and an arrow) of its own, and erasing a line erases
-its arrow. A copied valve keeps its number: change its `TAG` yourself.
+its arrow. A copied valve gets the next number too.
+
+The Properties panel shows what they are ("P&ID line", "Valve") and their tag, service and size,
+which you can change there while the plugin is running: a valve's `TAG` and `SIZE` texts follow, and
+editing those texts changes the data. A tag another line or valve has is refused.
 
 Switch it on in **Settings > Plugins**.

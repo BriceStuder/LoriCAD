@@ -16,7 +16,7 @@ use crate::automation::{document_id, handle_read};
 use crate::layers::AttrEdit;
 use crate::plugins::menu_decl::{shows, When};
 use crate::power_select::{kinds_in, run, Draft, Operator, Scope};
-use crate::properties_ui::kind_counts;
+use crate::properties_ui::counts;
 use crate::state::AppState;
 
 /// A drawing with a block reference, an external reference and another
@@ -81,7 +81,7 @@ fn power_select_lists_the_two_types_and_each_selects_only_its_own() {
 fn properties_counts_them_apart() {
     let (state, _) = drawing();
     let selected: Vec<_> = state.session().document().objects().iter().collect();
-    let counts: Vec<_> = kind_counts(&selected)
+    let counts: Vec<_> = counts(selected.iter().map(|o| o.entity.kind()))
         .into_iter()
         .map(|(kind, count)| (kind.title(), count))
         .collect();
@@ -96,7 +96,10 @@ fn an_edit_under_one_type_leaves_the_other_alone() {
         (EntityKind::Xref, [false, true, false]),
     ] {
         let (mut state, _) = drawing();
-        state.set_attrs(&AttrEdit::Color(red.clone()), Some(kind));
+        state.set_attrs(
+            &AttrEdit::Color(red.clone()),
+            Some(crate::object_group::Group::Kind(kind)),
+        );
         let objects = state.session().document().objects();
         let got: Vec<_> = objects.iter().map(|o| o.attrs.color == red).collect();
         assert_eq!(got, reddened, "{kind:?}");
