@@ -2,7 +2,7 @@
 //! it is shown at. A zone is worked out from its viewport whenever it is
 //! wanted and never kept, so it always follows it.
 
-use super::{same_scale, scale_label, LayoutId};
+use super::{same_scale, scale_label, LayoutId, Viewport};
 use crate::{Document, Point};
 
 /// How far the corners of two zones may lie apart, as a part of the zone's
@@ -17,6 +17,10 @@ pub struct ScaleZone {
     /// The scale as it reads on the paper (0.02 for 1:50), whatever unit the
     /// drawing is in.
     pub scale: f64,
+    /// How many drawing units make one unit of the paper (50 at 1:50 in a
+    /// drawing in millimetres, 0.05 in metres): what a size on paper is
+    /// multiplied by.
+    pub paper_unit: f64,
     /// Its closed outline in model space: four corners, or the shape of a
     /// clipped viewport.
     pub outline: Vec<Point>,
@@ -28,14 +32,16 @@ impl ScaleZone {
         format!("{} - {}", self.layouts.join(", "), scale_label(self.scale))
     }
 
-    fn covers_the_same(&self, scale: f64, outline: &[Point]) -> bool {
+    fn covers_the_same(&self, other: &ScaleZone) -> bool {
+        let outline = &other.outline;
         let far = outline.first().map_or(0.0, |a| {
             outline
                 .iter()
                 .map(|b| (b.x - a.x).hypot(b.y - a.y))
                 .fold(0.0, f64::max)
         });
-        same_scale(self.scale, scale)
+        same_scale(self.scale, other.scale)
+            && same_scale(self.paper_unit, other.paper_unit)
             && self.outline.len() == outline.len()
             && self
                 .outline
@@ -58,33 +64,40 @@ impl Document {
         viewports.sort_by_key(|(place, ..)| *place);
 
         let mut zones: Vec<ScaleZone> = Vec::new();
-        for (place, layout, viewport) in viewports {
-            let name = &self.layouts()[place].name;
-            let scale = viewport.scale / self.viewport_real_size(layout);
-            let shape = self.viewport_outline(layout, viewport).unwrap_or_else(|| {
-                let b = viewport.paper_bounds();
-                vec![
-                    b.min,
-                    Point::new(b.max.x, b.min.y),
-                    b.max,
-                    Point::new(b.min.x, b.max.y),
-                ]
-            });
-            let outline: Vec<Point> = shape.iter().map(|p| viewport.paper_to_model(*p)).collect();
-            match zones
-                .iter_mut()
-                .find(|z| z.covers_the_same(scale, &outline))
-            {
-                Some(zone) if zone.layouts.contains(name) => {}
-                Some(zone) => zone.layouts.push(name.clone()),
-                None => zones.push(ScaleZone {
-                    layouts: vec![name.clone()],
-                    scale,
-                    outline,
-                }),
+        for (_, layout, viewport) in viewports {
+            let next = self.zone_of(layout, viewport);
+            match zones.iter_mut().find(|z| z.covers_the_same(&next)) {
+                Some(zone) => {
+                    let new = next.layouts.into_iter();
+                    let new: Vec<_> = new.filter(|name| !zone.layouts.contains(name)).collect();
+                    zone.layouts.extend(new);
+                }
+                None => zones.push(next),
             }
         }
         zones
+    }
+
+    /// The zone of one viewport of `layout`.
+    pub(super) fn zone_of(&self, layout: LayoutId, viewport: &Viewport) -> ScaleZone {
+        let shape = self.viewport_outline(layout, viewport).unwrap_or_else(|| {
+            let b = viewport.paper_bounds();
+            vec![
+                b.min,
+                Point::new(b.max.x, b.min.y),
+                b.max,
+                Point::new(b.min.x, b.max.y),
+            ]
+        });
+        let sheet = self.layout(layout);
+        // A sheet drawn to be plotted at another scale than 1:1.
+        let plotted = sheet.and_then(|l| l.plot.scale.ratio()).unwrap_or(1.0);
+        ScaleZone {
+            layouts: sheet.map(|l| l.name.clone()).into_iter().collect(),
+            scale: viewport.scale / self.viewport_real_size(layout),
+            paper_unit: 1.0 / (viewport.scale * plotted),
+            outline: shape.iter().map(|p| viewport.paper_to_model(*p)).collect(),
+        }
     }
 }
 

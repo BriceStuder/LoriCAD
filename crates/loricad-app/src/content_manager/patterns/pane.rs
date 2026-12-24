@@ -41,22 +41,7 @@ impl Window {
             return;
         }
         ui.add_space(2.0);
-        ui.horizontal(|ui| {
-            ui.label(
-                egui::RichText::new(place.title())
-                    .size(theme.font_size_heading)
-                    .color(theme.colors.text),
-            );
-            if *place == PatternPlace::Trash && !snap.items.is_empty() {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button(t!("Empty the Trash")).clicked() {
-                        actions.push(act(PatternAction::EmptyTrash));
-                    }
-                });
-            }
-        });
         self.pattern_edit_bar(ui, actions);
-        ui.separator();
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| self.pattern_items(ui, theme, place, snap, actions));
@@ -75,6 +60,12 @@ impl Window {
             let narrowed = !self.search.trim().is_empty();
             empty_state(ui, theme, narrowed, text);
             return;
+        }
+        if *place == PatternPlace::Trash {
+            if ui.button(t!("Empty the Trash")).clicked() {
+                actions.push(act(PatternAction::EmptyTrash));
+            }
+            ui.add_space(4.0);
         }
         let choice = self.patterns.choice(snap);
         if let Some((lead, picks)) = choice.all(self.all_asked) {
@@ -143,7 +134,7 @@ impl Window {
         }
     }
 
-    /// The row for typing a folder's name.
+    /// The row for typing a folder's name, with a line under it.
     fn pattern_edit_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let (label, text) = match &mut self.patterns.editing {
             Some(PatternEditing::NewFolder { text, .. }) => (t!("New folder name"), text),
@@ -162,6 +153,7 @@ impl Window {
             cancel =
                 ui.button(t!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
         });
+        ui.separator();
         let name = text.trim().to_owned();
         if cancel {
             actions.push(act(PatternAction::Edit(None)));

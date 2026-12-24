@@ -16,16 +16,22 @@ impl AppState {
             .waiting()
             .filter(|ask| ask.wants == Wants::MTextEditor)
             .and_then(|ask| {
-                ask.mtext
-                    .clone()
-                    .map(|text| (text, ask.mtext_of, ask.single_line, ask.mtext_cell))
+                ask.mtext.clone().map(|text| {
+                    (
+                        text,
+                        ask.mtext_of,
+                        ask.single_line,
+                        ask.mtext_cell,
+                        ask.mtext_paper,
+                    )
+                })
             });
         let fields = self.field_context();
         let Some(doc) = self.docs.get_mut(self.run_doc) else {
             return;
         };
         match wanted {
-            Some((text, of, single_line, cell)) if doc.mtext_editor.is_none() => {
+            Some((text, of, single_line, cell, paper)) if doc.mtext_editor.is_none() => {
                 let style = doc
                     .session
                     .document()
@@ -36,6 +42,8 @@ impl AppState {
                 editor.replaces = of;
                 editor.single_line = single_line;
                 editor.cell = cell;
+                let edited = of.and_then(|id| doc.session.document().object(id));
+                editor.paper = paper.or(edited.and_then(|o| o.attrs.annotation_scale));
                 editor.field_context = fields;
                 doc.mtext_editor = Some(editor);
             }

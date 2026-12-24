@@ -339,6 +339,8 @@ pub const ALIASES: &[(&str, &str, &str)] = &[
     ("MV", "MVIEW", "layout.mview"),
     ("VPCLIP", "VPCLIP", "layout.vpclip"),
     ("VPSCALE", "VPSCALE", "layout.vpscale"),
+    // Ours: AutoCAD has annotative scales instead of zones.
+    ("ZONESCALE", "ZONESCALE", "annotate.zone_scale"),
     ("VPLOCK", "VPLOCK", "layout.vplock"),
     ("VPLAYER", "VPLAYER", "layout.vplayer"),
     ("PAGESETUP", "PAGESETUP", "layout.page_setup"),

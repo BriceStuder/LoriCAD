@@ -11,8 +11,10 @@
 //!
 //! `kinds` are the names the automation wire uses (`line`, `circle`,
 //! `block_reference`...) or a plugin's types of object as `"<plugin>:<type>"`
-//! (`"pid:valve"`, declared in an `[[object]]`); an item with `kinds` only shows while something is
-//! selected. The menu is built in `app/context_menu.rs` and `menu.rs` says which
+//! (`"pid:valve"`, declared in an `[[object]]`); an item with `kinds` only shows
+//! while something is selected. An external reference counts as a
+//! `block_reference` here, as it does on that wire. The menu is built in
+//! `app/context_menu.rs` and `menu.rs` says which
 //! items show.
 
 use loricad_api::plugin_ops::LABEL_MAX;
@@ -105,7 +107,7 @@ impl Selected {
     /// Whether it is one of `kinds`.
     fn is_one_of(&self, kinds: &[String]) -> bool {
         kinds.iter().any(|wanted| {
-            EntityKind::from_wire(wanted) == Some(self.kind)
+            EntityKind::from_wire(wanted) == Some(self.kind.wire_kind())
                 || self.types.iter().any(|t| t == wanted)
         })
     }

@@ -2,10 +2,12 @@
 //! then collapsible sections of `label | value` rows separated by hairlines.
 //! Values look like plain text until hovered or focused.
 
+use std::collections::BTreeMap;
+
 use eframe::egui::{self, Align2, FontId, Rect, Sense, Stroke, Ui};
-use loricad_core::{Entity, EntityKind, Object};
+use loricad_core::{Entity, Object};
 use loricad_ui::i18n::tr;
-use loricad_ui::{icons, key, menu, Theme};
+use loricad_ui::{icons, menu, Theme};
 use rust_i18n::t;
 
 use crate::attr_rows;
@@ -61,6 +63,15 @@ pub fn show(ui: &mut Ui, theme: &Theme, state: &AppState) -> Option<Edit> {
 
 /// An entry in the selector: `None` is "All".
 type Choice = Option<Group>;
+
+/// How many times each of `of` occurs, in the selector's order.
+pub(crate) fn counts<K: Ord>(of: impl IntoIterator<Item = K>) -> BTreeMap<K, usize> {
+    let mut counts = BTreeMap::new();
+    for k in of {
+        *counts.entry(k).or_insert(0) += 1;
+    }
+    counts
+}
 
 fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> Option<Edit> {
     let document = state.docs[state.active].session.document();
@@ -169,12 +180,9 @@ fn selector<'a>(
     selected: &[&'a Object],
 ) -> (Choice, Vec<&'a Object>) {
     let doc = &state.docs[state.active];
-    let (document, catalogue) = (doc.session.document(), &state.automation.plugin_objects);
+    let catalogue = &state.automation.plugin_objects;
     let groups = crate::plugin_rows::groups(ui.ctx(), doc, catalogue, selected);
-    let mut counts = std::collections::BTreeMap::new();
-    for group in groups.iter() {
-        *counts.entry(*group).or_insert(0usize) += 1;
-    }
+    let counts = counts(groups.iter().copied());
 
     // The selector narrows the panel to one kind, as in AutoCAD. A filter
     // whose kind is no longer selected falls away.
@@ -185,7 +193,7 @@ fn selector<'a>(
 
     let all: Vec<&Entity> = selected.iter().map(|o| &o.entity).collect();
     let name = |group: Group| match group {
-        Group::Kind(k) => tr(kind_name(document, &all, k)),
+        Group::Kind(k) => tr(properties::title(k, &all)),
         Group::Type(id) => catalogue.get(id).map_or(id, |k| &k.decl.name).into(),
     };
     let title = |kind: Choice| match kind {
@@ -218,21 +226,6 @@ fn selector<'a>(
         None => selected.to_vec(),
     };
     (filter, shown)
-}
-
-/// The panel's name for the selected objects of `kind`. An attached xref is
-/// an insert underneath, but it is never called a block reference: its name
-/// is "External reference".
-fn kind_name(document: &loricad_core::Document, all: &[&Entity], kind: EntityKind) -> &'static str {
-    let xrefs = kind == EntityKind::Insert
-        && all.iter().all(|e| match e {
-            Entity::Insert(i) => i.is_xref || document.is_xref_block(i.block.id),
-            _ => true,
-        });
-    match xrefs {
-        true => key!("External reference"),
-        false => properties::title(kind, all),
-    }
 }
 
 /// The selection summary at the top, drawn like AutoCAD's object selector.

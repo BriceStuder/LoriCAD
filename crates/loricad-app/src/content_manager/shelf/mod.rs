@@ -14,7 +14,6 @@ use eframe::egui;
 use loricad_content::blocks_payload::folder;
 use loricad_content::library::{fold, Library, Shelved, Stored};
 use loricad_core::Document;
-use loricad_ui::i18n::tr;
 
 use super::actions::Action;
 use super::picks::Picks;
@@ -55,7 +54,7 @@ pub trait ShelfKind: 'static {
     const UNITS: bool = true;
     const FACTS_HEADING: &'static str = loricad_ui::key!("Unit");
     /// The command that opens the kind's own manager (its id) and the tip of
-    /// the button that runs it from This drawing, if the kind has one.
+    /// the toolbar button that runs it from This drawing, if the kind has one.
     const MANAGER: Option<(&'static str, &'static str)> = None;
 
     /// The app's own definitions, in the order they are shown.
@@ -116,19 +115,6 @@ pub enum ShelfPlace {
 }
 
 impl ShelfPlace {
-    /// The heading of the contents pane.
-    fn title(&self, words: &Words) -> String {
-        match self {
-            Self::Mine(path) if path.is_empty() => tr(words.mine).into_owned(),
-            Self::Mine(path) => format!("{} / {}", tr(words.mine), path.replace('/', " / ")),
-            Self::Drawing => tr(words.drawing).into_owned(),
-            Self::BuiltIn => tr(words.built_in).into_owned(),
-            Self::Favourites => tr(words.favourites).into_owned(),
-            Self::Recent => tr(words.recent).into_owned(),
-            Self::Trash => tr(words.trash).into_owned(),
-        }
-    }
-
     /// What the contents pane says when the place is empty (an English key).
     fn empty_text(&self, words: &Words) -> &'static str {
         match self {

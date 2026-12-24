@@ -8,7 +8,7 @@ use loricad_core::block::block_draft::BlockDraft;
 use loricad_core::Point;
 use loricad_ui::key;
 
-use crate::block_cmd::{make_block, Made};
+use crate::block_cmd::{is_xref_name, make_block, Made, NAME_OF_XREF};
 use crate::block_editor::request_edit;
 
 /// The block the draft's name stands for, if there is one: its id and name
@@ -44,6 +44,10 @@ pub fn define_block_dialog(ed: &mut Editor) -> Result<(), Cancelled> {
             BlockDialogButton::Ok => {
                 if let Some(why) = draft.problem() {
                     ed.say(why);
+                    continue;
+                }
+                if is_xref_name(ed, draft.name.trim())? {
+                    ed.say(NAME_OF_XREF);
                     continue;
                 }
                 let found = existing(ed, draft.name.trim())?;

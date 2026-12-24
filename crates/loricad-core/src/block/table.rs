@@ -63,8 +63,9 @@ impl BlockDef {
 
 /// Why an external reference's root block keeps its name and unit: its
 /// bound layers are named after it and its source sets the unit.
-const XREF_BLOCK_FIXED: &str =
-    "An external reference's name and unit come from its reference; detach it to change them.";
+const XREF_BLOCK_FIXED: &str = key!(
+    "An external reference's name and unit come from its reference; detach it to change them."
+);
 
 /// What redefining a block changes: the new block table, and the objects
 /// whose inserts now point at new records.

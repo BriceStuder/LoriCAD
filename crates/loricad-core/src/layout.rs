@@ -11,9 +11,16 @@ use crate::{Bounds, LayerId, PlotRotation, PlotSettings, Point};
 pub mod clip;
 mod scale;
 mod zone;
+mod zone_fit;
+mod zone_follow;
+mod zone_pick;
+mod zone_resize;
 
 pub use scale::{fitting_scale, read_scale, same_scale, scale_label};
 pub use zone::ScaleZone;
+pub use zone_fit::{Fitted, UnscaledSize, ZoneFitting};
+pub use zone_follow::{Held, ZoneFollowing};
+pub use zone_pick::is_annotation;
 
 /// Permanent identity of a layout. Never reused within a drawing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -88,6 +95,9 @@ pub struct Viewport {
     /// The sheet object whose shape the window takes (non-rectangular
     /// viewport), else its rectangle. See `Document::viewport_outline`.
     pub clip: Option<crate::EntityId>,
+    /// The scale it was last given, while zooming in it has taken its view
+    /// to another: its annotations are still sized for this one.
+    pub given_scale: Option<f64>,
 }
 
 impl Viewport {
@@ -106,6 +116,7 @@ impl Viewport {
             ccs: crate::ccs::Ccs::WORLD,
             twist: 0.0,
             clip: None,
+            given_scale: None,
         };
         if let Some(b) = model {
             vp.view_center = Point::new((b.min.x + b.max.x) / 2.0, (b.min.y + b.max.y) / 2.0);
@@ -434,6 +445,7 @@ mod tests {
         let vp = Viewport {
             twist: std::f64::consts::FRAC_PI_2,
             clip: None,
+            given_scale: None,
             scale: 0.5,
             view_center: Point::new(100.0, 0.0),
             center: Point::new(50.0, 40.0),
@@ -500,6 +512,7 @@ mod tests {
             ccs: crate::ccs::Ccs::WORLD,
             twist: 0.0,
             clip: None,
+            given_scale: None,
         }
     }
 

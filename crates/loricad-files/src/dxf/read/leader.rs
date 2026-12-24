@@ -5,13 +5,14 @@
 //!
 //! A spline path is skipped by reason; a leader not drawn in the XY plane
 //! too. The arrowhead's size is the dimension style's `DIMASZ` times its
-//! `DIMSCALE`, read from the DIMSTYLE table.
+//! `DIMSCALE`, read from the DIMSTYLE table, with what the leader overrides.
 
 use std::collections::HashMap;
 
 use loricad_core::leader::Leader;
 use loricad_core::{Entity, EntityId, Point};
 
+use super::dimstyle::overrides;
 use super::{decode, Importer, Record};
 
 /// The arrow size a leader gets when its style is not in the file.
@@ -20,8 +21,8 @@ const FALLBACK_ARROW: f64 = 0.18;
 /// What the file's leaders need besides their own records.
 #[derive(Default)]
 pub(super) struct Leaders {
-    /// `DIMASZ` times `DIMSCALE`, by lower-cased dimension style name.
-    arrows: HashMap<String, f64>,
+    /// `DIMASZ` and `DIMSCALE`, by lower-cased dimension style name.
+    arrows: HashMap<String, (f64, f64)>,
     /// Each leader read and the handle of the text it names.
     pending: Vec<(EntityId, String)>,
 }
@@ -41,7 +42,7 @@ impl Importer {
             let size = record.number(41).unwrap_or(FALLBACK_ARROW);
             self.leaders
                 .arrows
-                .insert(decode(name).to_lowercase(), size * scale);
+                .insert(decode(name).to_lowercase(), (size, scale));
         }
     }
 
@@ -89,13 +90,17 @@ impl Importer {
             }
         }
         let name = decode(record.text(3).unwrap_or("Standard"));
-        let size = self
-            .leaders
-            .arrows
-            .get(&name.to_lowercase())
-            .copied()
-            .unwrap_or(FALLBACK_ARROW);
-        let mut leader = Leader::new(vertices, size);
+        let named = self.leaders.arrows.get(&name.to_lowercase()).copied();
+        let (mut size, mut scale) = named.unwrap_or((FALLBACK_ARROW, 1.0));
+        for (code, value) in overrides(&record.groups) {
+            let value = value.trim().parse::<f64>().ok().filter(|v| v.is_finite());
+            match (code, value) {
+                (40, Some(v)) if v > 0.0 => scale = v,
+                (41, Some(v)) if v >= 0.0 => size = v,
+                _ => {}
+            }
+        }
+        let mut leader = Leader::new(vertices, size * scale);
         leader.arrow = record.int(71).unwrap_or(1) != 0;
         leader.hookline = record.int(75).unwrap_or(0) != 0;
         leader.hook_same_direction = record.int(74).unwrap_or(0) != 0;

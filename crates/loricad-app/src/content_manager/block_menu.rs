@@ -9,6 +9,7 @@ use rust_i18n::t;
 use super::actions::Action;
 use super::picks::{batch_buttons, library_ids, opened, Batch, Choice, Pickable};
 use super::snapshot::Snapshot;
+use super::unit_menu::change_unit_menu;
 use super::{Editing, Place, Selected, Window};
 use crate::block_export::Exported;
 
@@ -108,6 +109,7 @@ pub(super) fn block_interactions(
             actions.push(batch_action(what));
             ui.close();
         }
+        change_unit_menu(ui, snap, &chosen, actions);
     });
 }
 

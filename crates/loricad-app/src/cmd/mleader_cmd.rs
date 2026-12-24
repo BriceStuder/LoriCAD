@@ -7,7 +7,8 @@ use loricad_core::mleader::{MLeader, MLeaderContent, MLeaderLineType, MLeaderSty
 use loricad_core::{Entity, Point};
 use loricad_ui::key;
 
-use crate::draw::{add, path_through};
+use crate::draw::{add_sized, path_through};
+use crate::zone_size::Paper;
 
 /// Points close enough to be the same.
 const SAME: f64 = 1e-9;
@@ -38,12 +39,7 @@ fn ghost(style: &MLeaderStyle, points: &[Point], at: Point, level: f64) -> Vec<E
 }
 
 pub fn draw_mleader(ed: &mut Editor) -> Result<(), Cancelled> {
-    let style = ed.read(|doc| {
-        doc.mleader_style(doc.current_mleader_style())
-            .cloned()
-            .unwrap_or_else(MLeaderStyle::standard)
-    })?;
-    if style.leader_type == MLeaderLineType::Spline {
+    if Paper::default().mleader_style(ed)?.leader_type == MLeaderLineType::Spline {
         ed.say(key!(
             "Spline leaders are not supported yet; make a style with straight leaders current."
         ));
@@ -51,7 +47,10 @@ pub fn draw_mleader(ed: &mut Editor) -> Result<(), Cancelled> {
     }
     // The text is level with the coordinate system's X axis.
     let level = ed.read(|doc| doc.ccs().angle)?;
-    let mut points = vec![ed.get_point(key!("Specify leader arrowhead location"))?];
+    let tip = ed.get_point(key!("Specify leader arrowhead location"))?;
+    let paper = Paper::at(ed, tip)?;
+    let style = paper.mleader_style(ed)?;
+    let mut points = vec![tip];
     let most = style.max_points.map_or(usize::MAX, |n| n as usize);
     loop {
         // The point after this one would still be a leader point when the
@@ -86,7 +85,7 @@ pub fn draw_mleader(ed: &mut Editor) -> Result<(), Cancelled> {
         return Err(Cancelled);
     };
     if let MLeaderContent::MText(t) = &made.content {
-        match ed.edit_mtext(t.text.clone())? {
+        match ed.edit_new_mtext(t.text.clone(), paper.unit)? {
             Some(text) if !text.contents.trim().is_empty() => {
                 if let MLeaderContent::MText(t) = &mut made.content {
                     t.text = text;
@@ -95,7 +94,8 @@ pub fn draw_mleader(ed: &mut Editor) -> Result<(), Cancelled> {
             _ => return Ok(()),
         }
     }
-    add(ed, Entity::MLeader(Box::new(made)), "Multileader")
+    let entity = Entity::MLeader(Box::new(made));
+    add_sized(ed, entity, "Multileader", paper.unit)
 }
 
 #[cfg(test)]

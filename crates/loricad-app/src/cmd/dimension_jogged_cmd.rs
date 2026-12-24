@@ -7,8 +7,8 @@ use loricad_commands::{Answer, Cancelled, Editor, Options, Picked, PointOptions}
 use loricad_core::{Dimension, Entity, Point};
 use loricad_ui::key;
 
-use crate::dimension_cmd::style;
-use crate::draw::add;
+use crate::dimension_cmd::style_at;
+use crate::draw::add_sized;
 
 fn midway(a: Point, b: Point) -> Point {
     Point::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)
@@ -27,7 +27,6 @@ fn on_circle(center: Point, radius: f64, to: Point) -> Option<Point> {
 }
 
 pub fn dim_jogged(ed: &mut Editor) -> Result<(), Cancelled> {
-    let style = style(ed)?;
     let (center, radius, near) = loop {
         let options = Options::<Picked>::new(key!("Select arc or circle")).no_dynamic_input();
         let Answer::Value(picked) = ed.ask_object(options)? else {
@@ -41,6 +40,7 @@ pub fn dim_jogged(ed: &mut Editor) -> Result<(), Cancelled> {
             _ => ed.say(key!("Select an arc or a circle.")),
         }
     };
+    let (style, paper_unit) = style_at(ed, near)?;
     let shown = ed.get_point(
         PointOptions::new(key!("Specify center location override")).no_dynamic_input(),
     )?;
@@ -75,7 +75,8 @@ pub fn dim_jogged(ed: &mut Editor) -> Result<(), Cancelled> {
         ed.say(key!("Those points make no dimension."));
         return Ok(());
     }
-    add(ed, Entity::Dimension(Box::new(dimension)), "Dimension")
+    let entity = Entity::Dimension(Box::new(dimension));
+    add_sized(ed, entity, "Dimension", paper_unit)
 }
 
 #[cfg(test)]

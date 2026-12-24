@@ -212,3 +212,46 @@ fn several_blocks_are_changed_together_or_not_at_all() {
     assert_eq!(back.expect("restores").len(), 2);
     assert_eq!(names(&lib.blocks_in("Piping")), ["a", "b"]);
 }
+
+#[test]
+fn blocks_put_in_a_unit_take_the_blocks_they_nest_along_and_keep_the_rest() {
+    let (_dir, mut lib) = open();
+    let plate = add(&mut lib, "plate", 1.0);
+    let other = add(&mut lib, "other", 2.0);
+    let (doc, outer, _) = drawing_with_nested("bolt", "nut");
+    let request = CaptureRequest {
+        description: Some("An M8 bolt".into()),
+        folder: "Fixings".into(),
+        ..Default::default()
+    };
+    let bolt = lib
+        .capture(&doc, outer, &request, NOW)
+        .expect("captures")
+        .id;
+    let cm = loricad_core::InsertUnits::from_code(5).expect("centimetres");
+    let before = lib.block(other).expect("kept").unit;
+    lib.set_units(&[plate, bolt], cm).expect("changes");
+
+    let lib = reopen(&lib);
+    let unit = |id| lib.block(id).expect("kept").unit;
+    assert_eq!((unit(plate), unit(bolt), unit(other)), (cm, cm, before));
+    let kept = lib.block(bolt).expect("kept");
+    assert_eq!(
+        (&*kept.folder, &*kept.description),
+        ("Fixings", "An M8 bolt")
+    );
+    let file = lib.block_file(bolt).expect("reads");
+    assert!(file.package().drawing.blocks().iter().all(|b| b.unit == cm));
+}
+
+#[test]
+fn a_block_that_is_gone_leaves_the_units_of_the_others_alone() {
+    let (_dir, mut lib) = open();
+    let plate = add(&mut lib, "plate", 1.0);
+    let gone = add(&mut lib, "gone", 2.0);
+    lib.delete_blocks(&[gone], NOW).expect("deletes");
+    let before = lib.block(plate).expect("kept").unit;
+    let cm = loricad_core::InsertUnits::from_code(5).expect("centimetres");
+    assert!(lib.set_units(&[plate, gone], cm).is_err());
+    assert_eq!(lib.block(plate).expect("kept").unit, before);
+}

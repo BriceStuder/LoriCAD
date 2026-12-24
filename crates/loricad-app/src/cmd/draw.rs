@@ -1,7 +1,7 @@
 //! Drawing commands written against the `Editor`. Each segment or shape is
 //! added the moment it is complete, so it can be snapped to straight away.
 
-use loricad_commands::{Answer, Cancelled, Editor, PointOptions};
+use loricad_commands::{Answer, Cancelled, Editor, PointOptions, Transaction};
 use loricad_core::{Entity, Point};
 use loricad_ui::key;
 
@@ -31,15 +31,36 @@ pub(crate) fn distance(a: Point, b: Point) -> f64 {
 }
 
 pub(crate) fn add(ed: &Editor, entity: Entity, name: &'static str) -> Result<(), Cancelled> {
+    add_sized(ed, entity, name, None)
+}
+
+/// Add an annotation, and how many drawing units make one of paper when a
+/// scale zone sized it (see `zone_size`).
+pub(crate) fn add_sized(
+    ed: &Editor,
+    entity: Entity,
+    name: &'static str,
+    paper_unit: Option<f64>,
+) -> Result<(), Cancelled> {
     ed.transaction(name, move |tx| {
         // A dimension follows the objects its points were taken from.
         let entity = match entity {
             Entity::Dimension(d) => Entity::Dimension(Box::new(d.associated(tx.document()))),
             other => other,
         };
-        tx.add(entity);
+        add_to(tx, entity, paper_unit);
         Ok(())
     })
+}
+
+/// [`add_sized`] within a transaction.
+pub(crate) fn add_to(tx: &mut Transaction, entity: Entity, paper_unit: Option<f64>) {
+    if paper_unit.is_none() {
+        return tx.add(entity);
+    }
+    let mut attrs = tx.document().new_object_attributes();
+    attrs.annotation_scale = paper_unit;
+    tx.add_with(vec![(entity, attrs)]);
 }
 
 /// LINE: a chain of segments, each starting where the last ended. Enter or

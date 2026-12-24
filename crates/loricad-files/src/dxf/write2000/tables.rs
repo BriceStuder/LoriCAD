@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use loricad_core::Document;
+use loricad_core::{Attr, Document};
 
 use super::{hex, true_color, weight_code, Handles, Ids};
 use crate::dxf::model_freeze;
@@ -17,13 +17,23 @@ pub(super) fn block_name(index: usize) -> String {
     }
 }
 
-pub(super) fn write_tables(
-    out: &mut Out,
-    h: &mut Handles,
-    ids: &Ids,
-    document: &Document,
-    linetypes: &BTreeSet<String>,
-) {
+/// The linetypes the file defines beside the three every file has.
+fn linetype_names(document: &Document) -> BTreeSet<String> {
+    let mut linetypes: BTreeSet<String> = BTreeSet::new();
+    for layer in document.layers() {
+        linetypes.insert(crate::dxf::linetypes::name_for(document, layer.linetype));
+    }
+    for object in document.objects() {
+        if let Attr::Set(id) = &object.attrs.linetype {
+            linetypes.insert(crate::dxf::linetypes::name_for(document, *id));
+        }
+    }
+    linetypes.extend(crate::dxf::linetypes::table_names(document));
+    linetypes.remove("CONTINUOUS");
+    linetypes
+}
+
+pub(super) fn write_tables(out: &mut Out, h: &mut Handles, ids: &Ids, document: &Document) {
     out.section("TABLES");
 
     // The Model tab's view twist, in degrees counter-clockwise.
@@ -66,6 +76,7 @@ pub(super) fn write_tables(
     }
     out.pair(0, "ENDTAB");
 
+    let linetypes = linetype_names(document);
     let owner = table(out, h, "LTYPE", linetypes.len() + 3);
     for name in ["ByBlock", "ByLayer", "Continuous"] {
         let handle = if name == "ByLayer" {
@@ -88,7 +99,7 @@ pub(super) fn write_tables(
         out.pair(73, 0);
         out.pair(40, 0.0);
     }
-    for name in linetypes {
+    for name in &linetypes {
         let (description, dashes) = crate::dxf::linetypes::definition(document, name);
         record(out, "LTYPE", owner, "AcDbLinetypeTableRecord", h.next());
         out.pair(2, name);
@@ -147,8 +158,9 @@ pub(super) fn write_tables(
     }
     out.pair(0, "ENDTAB");
 
-    let ours =
-        model_freeze::any(document.layers()) || crate::dxf::attribute_numbering::any(document);
+    let ours = model_freeze::any(document.layers())
+        || crate::dxf::attribute_numbering::any(document)
+        || crate::dxf::zone_scale::any(document);
     let owner = table(out, h, "APPID", 1 + usize::from(ours));
     record(out, "APPID", owner, "AcDbRegAppTableRecord", h.next());
     out.pair(2, "ACAD");

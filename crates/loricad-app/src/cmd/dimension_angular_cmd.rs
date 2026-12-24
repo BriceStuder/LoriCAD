@@ -10,11 +10,13 @@ use loricad_core::dimension::{lines_angle_points, object_ends};
 use loricad_core::{Dimension, Entity, Point};
 use loricad_ui::key;
 
-use crate::dimension_cmd::{pick, place, style, Make};
+use crate::dimension_cmd::{pick, place, style_at, Make};
 
 /// The three points an angular dimension is built on, and whether the rays
 /// are whole lines.
 struct Rays {
+    /// The first click, which says the scale zone the dimension is in.
+    first: Point,
     vertex: Point,
     p1: Point,
     p2: Point,
@@ -44,6 +46,7 @@ fn rays(ed: &mut Editor) -> Result<Rays, Cancelled> {
             } => {
                 let at = |a: f64| loricad_core::arc::point_at(center, radius, a);
                 return Ok(Rays {
+                    first: picked.at,
                     vertex: center,
                     p1: at(start),
                     p2: at(end),
@@ -56,6 +59,7 @@ fn rays(ed: &mut Editor) -> Result<Rays, Cancelled> {
                     PointOptions::new(key!("Specify second angle endpoint")).base(center),
                 )?;
                 return Ok(Rays {
+                    first: picked.at,
                     vertex: center,
                     p1: picked.at,
                     p2: second,
@@ -64,17 +68,17 @@ fn rays(ed: &mut Editor) -> Result<Rays, Cancelled> {
                 });
             }
             other => {
-                let Some(first) = object_ends(&other, picked.at) else {
+                let Some(ends) = object_ends(&other, picked.at) else {
                     ed.say(key!("Select an arc, a circle or a line."));
                     continue;
                 };
-                return second_line(ed, first);
+                return second_line(ed, picked.at, ends);
             }
         }
     }
 }
 
-fn second_line(ed: &mut Editor, first: (Point, Point)) -> Result<Rays, Cancelled> {
+fn second_line(ed: &mut Editor, first: Point, ends: (Point, Point)) -> Result<Rays, Cancelled> {
     loop {
         let Some((picked, entity)) = pick(ed, key!("Select second line"))? else {
             return Err(Cancelled);
@@ -83,9 +87,10 @@ fn second_line(ed: &mut Editor, first: (Point, Point)) -> Result<Rays, Cancelled
             ed.say(key!("Select a line."));
             continue;
         };
-        match lines_angle_points(first, second) {
+        match lines_angle_points(ends, second) {
             Some((vertex, p1, p2)) => {
                 return Ok(Rays {
+                    first,
                     vertex,
                     p1,
                     p2,
@@ -103,6 +108,7 @@ fn three_points(ed: &mut Editor) -> Result<Rays, Cancelled> {
     let p1 = ed.get_point(PointOptions::new(key!("Specify first angle endpoint")).base(vertex))?;
     let p2 = ed.get_point(PointOptions::new(key!("Specify second angle endpoint")).base(vertex))?;
     Ok(Rays {
+        first: vertex,
         vertex,
         p1,
         p2,
@@ -113,15 +119,16 @@ fn three_points(ed: &mut Editor) -> Result<Rays, Cancelled> {
 
 /// DIMANGULAR.
 pub fn dim_angular(ed: &mut Editor) -> Result<(), Cancelled> {
-    let style = style(ed)?;
     let rays = rays(ed)?;
     let Rays {
+        first,
         vertex,
         p1,
         p2,
         lines,
         span,
     } = rays;
+    let (style, paper_unit) = style_at(ed, first)?;
     let make: Make = Arc::new(move |at, tweaks| {
         // Dimensioning an arc measures the arc, wherever the arc is put.
         let at = match span {
@@ -143,6 +150,7 @@ pub fn dim_angular(ed: &mut Editor) -> Result<(), Cancelled> {
         &[("Text", "T")],
         sample,
         make,
+        paper_unit,
     )
 }
 
