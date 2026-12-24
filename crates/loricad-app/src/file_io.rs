@@ -394,7 +394,7 @@ impl AppState {
 mod tests {
     use std::path::PathBuf;
 
-    use loricad_core::{Entity, Point};
+    use loricad_core::{Attr, Color, Entity, LinetypeId, Lineweight, Point};
 
     use crate::files::Choice;
     use crate::io::Io;
@@ -506,6 +506,36 @@ mod tests {
         assert_eq!(state.docs.len(), 1, "the blank drawing made way");
         assert_eq!(state.docs[0].session.document().len(), 1);
         assert_eq!(state.docs[0].path, Some(path));
+    }
+
+    #[test]
+    fn an_opened_drawing_starts_by_layer_and_unmodified() {
+        let dir = Scratch::new("bylayer");
+        let mut document = loricad_core::Document::default();
+        let red = Attr::Set(Color::Rgb(255, 0, 0));
+        let line = Entity::Line {
+            start: Point::new(0.0, 0.0),
+            end: Point::new(1.0, 1.0),
+        };
+        document.set_new_object_style(
+            red.clone(),
+            Attr::Set(LinetypeId::CENTER),
+            Attr::Set(Lineweight(50)),
+        );
+        let drawn = document.add(line);
+        let path = dir.0.join("plan.lcad");
+        loricad_files::save(&path, &document).unwrap();
+        let (mut state, _) = threaded();
+        assert!(state.open_path(&path));
+        state.finish_io();
+        let doc = &state.docs[0];
+        assert_eq!(
+            doc.session.document().new_object_style(),
+            (&Attr::ByLayer, &Attr::ByLayer, &Attr::ByLayer)
+        );
+        let kept = doc.session.document().object(drawn).unwrap();
+        assert_eq!(kept.attrs.color, red, "objects keep their own");
+        assert!(!doc.is_modified());
     }
 
     #[test]

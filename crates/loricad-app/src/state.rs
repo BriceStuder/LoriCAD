@@ -15,7 +15,7 @@ use crate::recent::RecentFiles;
 use crate::settings::Settings;
 use loricad_canvas::View;
 use loricad_commands::Wording;
-use loricad_commands::{Action, ModifyEntities, Runner, Session};
+use loricad_commands::{Action, Runner, Session};
 use loricad_core::EntityId;
 use loricad_ui::key;
 
@@ -271,8 +271,7 @@ impl AppState {
         let document = doc.session.document();
         let per = properties::shown_per(document, document.active_layout(), field.unit());
         let value = properties::format(document.units(), field.unit(), new / per);
-        doc.session
-            .perform(ModifyEntities::new(format!("Change {label}"), changes));
+        self.modify_rescaling(&format!("Change {label}"), changes);
         let said = Wording::new(key!("%{label} set to %{value}"), &[("value", &value)]);
         self.set_message(said.part("label", Wording::plain(label)));
     }
@@ -336,6 +335,7 @@ impl AppState {
         let mut plot = document.model_plot().clone();
         plot.margins_mm = [self.settings.plot_margins_mm; 4];
         document.set_model_plot(plot);
+        document.set_zone_sizing(Some(true));
         self.push_document(title, Session::with_document(document));
     }
 

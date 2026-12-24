@@ -126,7 +126,7 @@ fn variables(record: &Record) -> impl Iterator<Item = (i32, &str)> {
 
 /// The variables `groups` override: the pairs inside `ACAD` / `DSTYLE`
 /// extended data.
-fn overrides(groups: &[Group]) -> Vec<(i32, &str)> {
+pub(super) fn overrides(groups: &[Group]) -> Vec<(i32, &str)> {
     let mut found = Vec::new();
     let start = groups.windows(3).position(|w| {
         (w[0].code == 1001 && w[0].value == "ACAD")

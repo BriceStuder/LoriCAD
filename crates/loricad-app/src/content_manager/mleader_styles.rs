@@ -31,10 +31,6 @@ impl ShelfKind for MLeaderStyles {
     const WORDS: Words = Words {
         heading: key!("Multileader styles"),
         mine: key!("My multileader styles"),
-        built_in: UNUSED,
-        favourites: key!("Favourite multileader styles"),
-        recent: key!("Multileader styles loaded recently"),
-        trash: key!("Multileader styles in the Trash"),
         empty_mine: key!(
             "Nothing here yet. Add a multileader style from This drawing with Add to library."
         ),
@@ -57,7 +53,6 @@ impl ShelfKind for MLeaderStyles {
         tick: UNUSED,
         imported: UNUSED,
         moved_to_mine: key!("Moved to My multileader styles."),
-        drawing: key!("Multileader styles of this drawing"),
         empty_drawing: UNUSED,
         built_in_same: UNUSED,
         built_in_differs: UNUSED,

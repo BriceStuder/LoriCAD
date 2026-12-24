@@ -28,10 +28,6 @@ impl ShelfKind for DimStyles {
     const WORDS: Words = Words {
         heading: key!("Dimension styles"),
         mine: key!("My dimension styles"),
-        built_in: UNUSED,
-        favourites: key!("Favourite dimension styles"),
-        recent: key!("Dimension styles loaded recently"),
-        trash: key!("Dimension styles in the Trash"),
         empty_mine: key!(
             "Nothing here yet. Add a dimension style from This drawing with Add to library."
         ),
@@ -52,7 +48,6 @@ impl ShelfKind for DimStyles {
         tick: UNUSED,
         imported: UNUSED,
         moved_to_mine: key!("Moved to My dimension styles."),
-        drawing: key!("Dimension styles of this drawing"),
         empty_drawing: UNUSED,
         built_in_same: UNUSED,
         built_in_differs: UNUSED,

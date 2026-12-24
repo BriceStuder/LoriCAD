@@ -51,6 +51,10 @@ fn counted(refusal: R12Refusal, count: usize) -> Wording {
         ),
         EntityKind::Dimension => (key!("%{count} dimension"), key!("%{count} dimensions")),
         EntityKind::Ellipse => (key!("%{count} ellipse"), key!("%{count} ellipses")),
+        EntityKind::Xref => (
+            key!("%{count} external reference"),
+            key!("%{count} external references"),
+        ),
         EntityKind::Hatch => (key!("%{count} hatch"), key!("%{count} hatches")),
         EntityKind::Leader => (key!("%{count} leader"), key!("%{count} leaders")),
         EntityKind::MLeader => (key!("%{count} multileader"), key!("%{count} multileaders")),

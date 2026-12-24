@@ -9,7 +9,8 @@ use loricad_core::mtext::MTextAttachment;
 use loricad_core::{DimStyle, Entity, EntityId, MText, Point};
 use loricad_ui::key;
 
-use crate::draw::{add, path_through};
+use crate::draw::{add_sized, add_to, path_through};
+use crate::zone_size::Paper;
 
 /// A last segment steeper than this from horizontal gets a hookline.
 const HOOK_ANGLE: f64 = 15.0;
@@ -64,8 +65,10 @@ fn ghost(style: &DimStyle, points: &[Point], at: Point) -> Vec<Entity> {
 }
 
 pub fn draw_leader(ed: &mut Editor) -> Result<(), Cancelled> {
-    let style = ed.read(|doc| doc.dim_style().clone())?;
-    let mut points = vec![ed.get_point(key!("Specify leader start point"))?];
+    let start = ed.get_point(key!("Specify leader start point"))?;
+    let paper = Paper::at(ed, start)?;
+    let style = paper.dim_style(ed)?;
+    let mut points = vec![start];
     loop {
         let (shown, so_far) = (style.clone(), points.clone());
         let options = PointOptions::new(key!("Specify next point (Enter to add text)"))
@@ -94,29 +97,26 @@ pub fn draw_leader(ed: &mut Editor) -> Result<(), Cancelled> {
             Answer::Enter => return Err(Cancelled),
         }
     }
-    let text = MText::new(
-        Point::default(),
-        style.text_height * style.scale,
-        "",
-        style.text_style,
-    );
-    let typed = match ed.edit_mtext(text.clone())? {
+    // The text is typed where it will stand, at the end of the leader.
+    let (with_text, at, attachment) = build(&style, points.clone(), true);
+    let mut text = MText::new(at, style.text_height * style.scale, "", style.text_style);
+    text.attachment = attachment;
+    let typed = match ed.edit_new_mtext(text, paper.unit)? {
         Some(t) if !t.contents.trim().is_empty() => Some(t),
         _ => None,
     };
-    let (mut leader, at, attachment) = build(&style, points, typed.is_some());
-    let Some(mut text) = typed else {
-        return add(ed, Entity::Leader(Box::new(leader)), "Leader");
+    let Some(text) = typed else {
+        let (leader, ..) = build(&style, points, false);
+        return add_sized(ed, Entity::Leader(Box::new(leader)), "Leader", paper.unit);
     };
-    text.insertion = at;
-    text.attachment = attachment;
+    let mut leader = with_text;
     let bounds = Entity::MText(Box::new(text.clone())).bounds();
     leader.annotation_size = (bounds.max.y - bounds.min.y, bounds.max.x - bounds.min.x);
     ed.transaction("Leader", move |tx| {
         let id = EntityId(tx.document().next_ids().0);
-        tx.add(Entity::MText(Box::new(text)));
+        add_to(tx, Entity::MText(Box::new(text)), paper.unit);
         leader.annotation = Some(id);
-        tx.add(Entity::Leader(Box::new(leader)));
+        add_to(tx, Entity::Leader(Box::new(leader)), paper.unit);
         Ok(())
     })
 }
@@ -203,6 +203,26 @@ mod tests {
         assert_eq!(state.session().document().len(), 0, "both go at once");
         state.redo();
         assert_eq!(state.session().document().len(), 2);
+    }
+
+    #[test]
+    fn the_text_is_typed_where_it_will_stand() {
+        for (points, attachment) in [
+            (["100,100", "110,110", ""], MTextAttachment::MiddleLeft),
+            (["100,100", "90,102", ""], MTextAttachment::MiddleRight),
+        ] {
+            let mut state = AppState::new();
+            start(&mut state);
+            submit(&mut state, &points);
+            let ask = state.waiting().unwrap();
+            let shown = ask.mtext.as_deref().unwrap().clone();
+            assert_eq!(shown.attachment, attachment);
+            finish_text(&mut state, "Note", Outcome::Accept);
+            let (id, _) = leaders(&state).remove(0);
+            let made = state.session().document().leader_annotation(id).unwrap();
+            assert_eq!(made.insertion, shown.insertion);
+            assert!(shown.insertion.x > 80.0, "not at the origin");
+        }
     }
 
     #[test]

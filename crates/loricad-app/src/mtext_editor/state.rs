@@ -73,6 +73,9 @@ pub struct MTextEditor {
     pub single_line: bool,
     /// The cell of the table `replaces` that the draft is the text of.
     pub cell: Option<(usize, usize)>,
+    /// How many drawing units make one of paper, for a text a scale zone sized:
+    /// the toolbar then shows heights as they are on paper.
+    pub paper: Option<f64>,
     /// A format chosen at a bare caret, taken by the next typed text.
     pending: CharEdit,
     /// Just before the closing brace of the group that text made, so more
@@ -109,6 +112,7 @@ impl MTextEditor {
             replaces: None,
             single_line: false,
             cell: None,
+            paper: None,
             pending: CharEdit::default(),
             open_group: None,
             active_since: 0.0,

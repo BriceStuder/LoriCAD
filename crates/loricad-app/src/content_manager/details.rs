@@ -9,9 +9,9 @@ use loricad_ui::Theme;
 use super::actions::{Action, Taken};
 use super::block_menu::{batch_action, is_favourite};
 use super::name_edit::{name_line, NameEdit};
-use super::picks::batch_details;
+use super::picks::{batch_buttons, batch_heading};
 use super::snapshot::{DrawingBlock, Snapshot};
-use super::unit_menu::{unit_text, unit_with_pencil};
+use super::unit_menu::{unit_with_pencil, Blocks};
 use super::{Editing, Env, Selected, Window};
 use rust_i18n::t;
 
@@ -76,8 +76,7 @@ impl Window {
         ui.add_space(4.0);
         let choice = self.block_choice(snap);
         if choice.several() {
-            let asked = batch_details(ui, theme, choice.chosen(), |c| is_favourite(snap, c));
-            actions.extend(asked.map(batch_action));
+            self.several_details(ui, theme, snap, choice.chosen(), actions);
             return;
         }
         match self.selected.clone() {
@@ -119,6 +118,32 @@ impl Window {
         }
     }
 
+    /// The details of several blocks: how many, their unit, and what can be done to them all.
+    fn several_details(
+        &mut self,
+        ui: &mut egui::Ui,
+        theme: &Theme,
+        snap: &Snapshot,
+        chosen: &[Selected],
+        actions: &mut Vec<Action>,
+    ) {
+        batch_heading(ui, theme, chosen);
+        if let Some((blocks, unit)) = Blocks::among(snap, chosen) {
+            ui.horizontal(|ui| {
+                ui.label(t!("Unit"));
+                let (picked, open) = unit_with_pencil(ui, theme, unit);
+                self.unit_menu = open;
+                if let Some(unit) = picked {
+                    actions.push(blocks.put_in(unit));
+                }
+            });
+        }
+        let asked = ui
+            .horizontal(|ui| batch_buttons(ui, chosen, |c| is_favourite(snap, c)))
+            .inner;
+        actions.extend(asked.map(batch_action));
+    }
+
     fn drawing_details(
         &mut self,
         ui: &mut egui::Ui,
@@ -132,13 +157,13 @@ impl Window {
         };
         let mut chosen = None;
         let unit = |ui: &mut egui::Ui| {
-            let (unit, open) = unit_with_pencil(ui, theme, block.unit);
+            let (unit, open) = unit_with_pencil(ui, theme, Some(block.unit));
             (chosen, self.unit_menu) = (unit, open);
             ui.weak(extras(block.dynamic, block.has_attributes));
         };
         let asked = name_line(ui, theme, &block.name, unit, typing);
         if let Some(unit) = chosen {
-            actions.push(Action::SetDrawingBlockUnit(block.id, unit));
+            actions.push(Action::SetDrawingBlockUnits(vec![block.id], unit));
         }
         match asked {
             NameEdit::Nothing => {}
@@ -223,18 +248,17 @@ impl Window {
             Some(Editing::RenameBlock { id, text }) if *id == block.id => Some(text),
             _ => None,
         };
-        let line = format!(
-            "{}{}",
-            unit_text(block.unit),
-            match extras(block.dynamic, block.has_attributes) {
-                e if e.is_empty() => e,
-                e => format!(", {e}"),
-            }
-        );
+        let mut chosen = None;
         let facts = |ui: &mut egui::Ui| {
-            ui.weak(line);
+            let (unit, open) = unit_with_pencil(ui, theme, Some(block.unit));
+            (chosen, self.unit_menu) = (unit, open);
+            ui.weak(extras(block.dynamic, block.has_attributes));
         };
-        match name_line(ui, theme, &block.name, facts, typing) {
+        let asked = name_line(ui, theme, &block.name, facts, typing);
+        if let Some(unit) = chosen {
+            actions.push(Action::SetUnits(vec![block.id], unit));
+        }
+        match asked {
             NameEdit::Nothing => {}
             NameEdit::Start => actions.push(Action::Edit(Some(Editing::RenameBlock {
                 id: block.id,

@@ -253,6 +253,7 @@ fn attributes(
             .unwrap_or(1.0),
         // The generation flag of a polyline is not decoded yet.
         continuous_generation: false,
+        annotation_scale: None,
     })
 }
 

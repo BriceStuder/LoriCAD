@@ -311,7 +311,7 @@ fn inserting_a_block_keeps_the_pictures_and_a_changed_block_alone_is_drawn_again
 
     let crate_id = doc.block_named("Crate").map(|b| b.id).unwrap_or(BlockId(0));
     let unit = InsertUnits::from_code(4).unwrap_or(InsertUnits::UNITLESS);
-    assert!(state.set_block_unit(crate_id, unit).is_ok());
+    assert!(state.set_block_units(&[crate_id], unit).is_ok());
     let env = LibraryEnv {
         library: &defaults.library,
         document: state.session().document(),

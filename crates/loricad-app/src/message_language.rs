@@ -120,6 +120,7 @@ mod tests {
         "match_props",
         "grips",
         "viewport_frames",
+        "zone_follow",
         "selection",
         "once_input",
         "zoom_cmd",
@@ -175,6 +176,8 @@ mod tests {
         "layers",
         "layout_cmd",
         "vpclip_cmd",
+        "vpscale_cmd",
+        "zone_scale_cmd",
         "layouts",
         "leader_cmd",
         "linetype_vars",
@@ -213,6 +216,7 @@ mod tests {
         "library_insert_cmd",
         "blocks_palette/library_layer",
         "wblock_cmd",
+        "zone_size",
         "linetype_line",
     ];
 

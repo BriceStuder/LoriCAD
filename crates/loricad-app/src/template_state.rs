@@ -53,7 +53,12 @@ impl AppState {
     }
 
     /// Show `document` as a new untitled drawing.
-    fn start_from(&mut self, document: Document) {
+    fn start_from(&mut self, mut document: Document) {
+        // On in a new drawing, unless the template says otherwise.
+        if document.zone_sizing().is_none() {
+            document.set_zone_sizing(Some(true));
+        }
+        document.new_objects_by_layer();
         self.abort_command();
         let title = format!("Drawing{}", self.next_doc_number);
         self.next_doc_number += 1;

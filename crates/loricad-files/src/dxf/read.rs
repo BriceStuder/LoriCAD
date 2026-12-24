@@ -27,6 +27,7 @@ mod hatch;
 mod hatch_sources;
 #[cfg(test)]
 mod hatch_tests;
+mod header;
 mod image;
 mod infinite;
 mod layer;
@@ -43,6 +44,7 @@ mod table_style;
 mod text;
 mod ucs;
 mod warnings;
+mod zone_scale;
 
 pub(super) use block_header::block_header;
 
@@ -262,15 +264,15 @@ impl Importer {
             Some(-2) => Attr::ByBlock,
             _ => Attr::ByLayer,
         };
-        let (linetype_scale, continuous_generation) =
-            super::linetypes::read_entity(&record.name, record.number(48), record.int(70));
+        let laid = super::linetypes::read_entity(&record.name, record.number(48), record.int(70));
         Attributes {
             layer,
             color,
             linetype,
             lineweight,
-            linetype_scale,
-            continuous_generation,
+            linetype_scale: laid.0,
+            continuous_generation: laid.1,
+            annotation_scale: zone_scale::annotation_scale(record),
         }
     }
 
@@ -392,10 +394,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
                     importer.read_blocks(&records[i + 1..], &spaces);
                 }
                 if section == "HEADER" {
-                    let groups = record.groups.iter().map(|g| (g.code, g.value.as_str()));
-                    let applied = super::header::apply(groups, &mut importer.document);
-                    importer.tilted_ccs += usize::from(applied.tilted);
-                    measurement_corrected |= applied.measurement_corrected;
+                    measurement_corrected |= importer.header(record);
                 }
             }
             "ENDSEC" => section.clear(),
@@ -403,7 +402,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
             "ENDBLK" => block.clear(),
             "TABLE" => table = record.text(2).unwrap_or("").to_owned(),
             "ENDTAB" => table.clear(),
-            "LAYER" | "LTYPE" | "BLOCK_RECORD" | "UCS" | "VPORT" => {
+            "LAYER" | "LTYPE" | "BLOCK_RECORD" | "UCS" | "VPORT" | "XRECORD" => {
                 importer.table_record(record, &section, &table);
             }
             "SPATIAL_FILTER" if section == "OBJECTS" => importer.clipped += 1,
@@ -437,6 +436,7 @@ pub fn read(bytes: &[u8]) -> Result<Loaded, FileError> {
     let mut warnings = importer.warnings();
     warnings.extend(spaces.finish(&mut importer));
     importer.read_groups(&records);
+    importer.read_current_layer(&records);
     importer.document.finish_bulk_load();
     Ok(Loaded {
         warnings,

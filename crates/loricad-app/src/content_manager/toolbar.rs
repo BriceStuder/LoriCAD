@@ -35,6 +35,7 @@ impl Window {
                         key!("Add hatch patterns from a .pat file"),
                         Action::Pattern(PatternAction::PickFile),
                     )),
+                    manager: None,
                     pictures: true,
                 }),
                 (_, Some(shown)) => Some(shown.bar()),
@@ -81,6 +82,11 @@ impl Window {
                     if let Some((tip, pick)) = &bar.import {
                         if ui.button(t!("Import")).on_hover_text(tr(tip)).clicked() {
                             actions.push(pick.clone());
+                        }
+                    }
+                    if let Some((icon, tip, open)) = &bar.manager {
+                        if chrome::icon_button(ui, theme, *icon, false, true, tip).clicked() {
+                            actions.push(open.clone());
                         }
                     }
                 } else {
