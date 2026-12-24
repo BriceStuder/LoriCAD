@@ -243,3 +243,22 @@ fn clean_up_steps_are_said_to_be_left_out() {
     let notes = DxfFormat.write(&doc).unwrap().notes;
     assert!(notes.iter().any(|n| n.contains("IMAGECLEAN")), "{notes:?}");
 }
+
+/// Without bit 2 of group 70 AutoCAD shows a turned picture as an empty frame.
+#[test]
+fn every_image_is_shown_when_it_is_not_square_with_the_screen() {
+    let mut doc = Document::default();
+    let def = definition(&mut doc, "a", "a.png");
+    for show_when_not_aligned in [false, true] {
+        let mut turned = image(def).rotated(Point::new(0.0, 0.0), 0.5);
+        turned.show_when_not_aligned = show_when_not_aligned;
+        add(&mut doc, turned);
+    }
+    let flags: Vec<String> = records(&text_of(&doc))
+        .into_iter()
+        .filter(|(name, _)| name == "IMAGE")
+        .flat_map(|(_, groups)| groups.into_iter().filter(|(code, _)| *code == 70))
+        .map(|(_, value)| value.trim().to_owned())
+        .collect();
+    assert_eq!(flags, ["7", "7"]);
+}
