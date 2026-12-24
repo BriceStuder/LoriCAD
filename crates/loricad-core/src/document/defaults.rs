@@ -50,6 +50,7 @@ impl Default for Document {
             point_style: PointStyle::default(),
             modify_settings: Default::default(),
             zone_sizing: None,
+            active_zone: Vec::new(),
             arrays: Vec::new(),
             groups: Default::default(),
             ext: Default::default(),

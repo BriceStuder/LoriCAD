@@ -294,6 +294,7 @@ impl PanelViewer<'_> {
         let crosshair = self.state.settings.crosshair();
         let editing = self.state.mtext_editing() && self.state.run_doc == self.state.active;
         let sizes = self.state.settings.pointer_sizes();
+        let live = !self.state.command_running();
         let zoom_speed = self.state.settings.zoom_speed;
         let perf = self.state.settings.performance.clone();
         // `TK` holds each point to an axis from the one before.
@@ -327,7 +328,8 @@ impl PanelViewer<'_> {
             .set_selection_options(self.state.settings.selection);
         doc.view
             .set_show_group_frames(settings.select_groups && settings.show_group_frames);
-        doc.view.set_show_scale_zones(settings.show_scale_zones);
+        doc.view
+            .set_show_scale_zones(settings.show_scale_zones, live);
         // The kept picture of the plain entities (see `layer_cache`).
         doc.view.set_document_token(Some(doc.session.draw_token()));
         let (token, edits) = (doc.session.draw_token(), doc.session.take_dirty());
@@ -409,24 +411,20 @@ impl PanelViewer<'_> {
         self.context_menu = output.context_menu;
         self.refused = output.refused;
         self.placed_snap = output.placed_snap;
-        let (viewport_edit, enter, leave) = (
-            output.viewport_edit,
-            output.enter_viewport,
-            output.leave_viewport,
-        );
         if let Some(outcome) = finished {
             self.state.finish_mtext_editor(outcome);
         }
         self.dynamic_overlay(ui);
-        if let Some(viewport) = viewport_edit {
+        if let Some(viewport) = output.viewport_edit {
             self.state.apply_viewport_edit(viewport);
         }
-        if let Some(id) = enter {
+        if let Some(id) = output.enter_viewport {
             self.state.enter_viewport(id);
         }
-        if leave {
+        if output.leave_viewport {
             self.state.leave_viewport();
         }
+        crate::scale_zones::zone_label(ui, self.state, output.zone_label);
     }
 
     fn layers(&mut self, ui: &mut egui::Ui) {

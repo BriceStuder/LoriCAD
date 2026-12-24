@@ -2,7 +2,7 @@
 //! it is shown at. A zone is worked out from its viewport whenever it is
 //! wanted and never kept, so it always follows it.
 
-use super::{same_scale, scale_label, LayoutId, Viewport};
+use super::{same_scale, scale_label, LayoutId, Viewport, ViewportId};
 use crate::{Document, Point};
 
 /// How far the corners of two zones may lie apart, as a part of the zone's
@@ -14,6 +14,8 @@ const SAME_CORNER: f64 = 1e-6;
 pub struct ScaleZone {
     /// The layouts that show it, each named once.
     pub layouts: Vec<String>,
+    /// The viewports that show it, in the order of the layouts.
+    pub viewports: Vec<ViewportId>,
     /// The scale as it reads on the paper (0.02 for 1:50), whatever unit the
     /// drawing is in.
     pub scale: f64,
@@ -59,18 +61,19 @@ impl Document {
         let mut viewports: Vec<_> = self
             .all_viewports()
             .filter(|(_, _, v)| v.on && v.is_valid())
-            .filter_map(|(layout, _, v)| Some((place(layout)?, layout, v)))
+            .filter_map(|(layout, id, v)| Some((place(layout)?, layout, id, v)))
             .collect();
         viewports.sort_by_key(|(place, ..)| *place);
 
         let mut zones: Vec<ScaleZone> = Vec::new();
-        for (_, layout, viewport) in viewports {
-            let next = self.zone_of(layout, viewport);
+        for (_, layout, id, viewport) in viewports {
+            let next = self.zone_of(layout, id, viewport);
             match zones.iter_mut().find(|z| z.covers_the_same(&next)) {
                 Some(zone) => {
                     let new = next.layouts.into_iter();
                     let new: Vec<_> = new.filter(|name| !zone.layouts.contains(name)).collect();
                     zone.layouts.extend(new);
+                    zone.viewports.push(id);
                 }
                 None => zones.push(next),
             }
@@ -79,7 +82,12 @@ impl Document {
     }
 
     /// The zone of one viewport of `layout`.
-    pub(super) fn zone_of(&self, layout: LayoutId, viewport: &Viewport) -> ScaleZone {
+    pub(super) fn zone_of(
+        &self,
+        layout: LayoutId,
+        id: ViewportId,
+        viewport: &Viewport,
+    ) -> ScaleZone {
         let shape = self.viewport_outline(layout, viewport).unwrap_or_else(|| {
             let b = viewport.paper_bounds();
             vec![
@@ -94,6 +102,7 @@ impl Document {
         let plotted = sheet.and_then(|l| l.plot.scale.ratio()).unwrap_or(1.0);
         ScaleZone {
             layouts: sheet.map(|l| l.name.clone()).into_iter().collect(),
+            viewports: vec![id],
             scale: viewport.scale / self.viewport_real_size(layout),
             paper_unit: 1.0 / (viewport.scale * plotted),
             outline: shape.iter().map(|p| viewport.paper_to_model(*p)).collect(),

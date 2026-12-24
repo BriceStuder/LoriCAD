@@ -6,6 +6,9 @@ use loricad_core::{Dimension, Entity, EntityId, InsertUnits, Object, Point, View
 use crate::mtext_editor::Outcome;
 use crate::state::AppState;
 
+#[path = "zone_active_tests.rs"]
+mod active;
+
 fn p(x: f64, y: f64) -> Point {
     Point::new(x, y)
 }

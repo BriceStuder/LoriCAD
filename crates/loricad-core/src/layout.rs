@@ -11,6 +11,7 @@ use crate::{Bounds, LayerId, PlotRotation, PlotSettings, Point};
 pub mod clip;
 mod scale;
 mod zone;
+mod zone_active;
 mod zone_fit;
 mod zone_follow;
 mod zone_pick;

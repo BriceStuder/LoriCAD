@@ -133,6 +133,10 @@ pub struct Document {
     /// Whether annotations take their size from the scale zone they are
     /// begun in (see `layout/zone_pick.rs`).
     pub(crate) zone_sizing: Option<bool>,
+    /// The viewports of the scale zone made the active one, none without one
+    /// (see `layout/zone_active.rs`). Not part of the drawing's history or
+    /// file.
+    pub(crate) active_zone: Vec<crate::layout::ViewportId>,
     /// The associative arrays: what is needed to lay their items out again.
     arrays: Vec<crate::ArrayRecord>,
     pub(crate) groups: crate::groups::GroupTable,

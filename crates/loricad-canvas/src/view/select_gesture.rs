@@ -4,7 +4,7 @@
 
 use egui::{Key, Modifiers, PointerButton, Rect, Response, Ui};
 use loricad_core::block::DynamicItem;
-use loricad_core::{Document, EntityId, Point};
+use loricad_core::{Document, EntityId, Point, ViewportId};
 
 use super::types::{Click, RegionSelect};
 use super::{View, BOX_MIN_PX};
@@ -71,6 +71,9 @@ pub(super) struct Selected {
     pub region: Option<RegionSelect>,
     /// This frame's click started an implied window.
     pub started_window: bool,
+    /// A double-click on a scale zone's label, on no object: the zone's
+    /// viewports.
+    pub zone_label: Option<Vec<ViewportId>>,
 }
 
 /// The frame's facts that selecting goes by.
@@ -82,6 +85,8 @@ pub(super) struct Press {
     pub shift: bool,
     /// The press belongs to something else: a grip, or a prompt that ended.
     pub taken: bool,
+    /// The pointer is over a grip, which a press would take.
+    pub over_grip: bool,
 }
 
 impl View {
@@ -175,9 +180,24 @@ impl View {
                 out.region = self.box_drag(ui, rect, cursor, dragging, released, press.shift);
             }
         }
+        let idle = !self.selecting_objects && !self.selection_pending() && !press.over_grip;
+        if let (true, Some(p), Some(at)) = (idle, cursor, press.cursor) {
+            let hits = |view: &Self| view.pick_all(document, rect, at, press.tolerance);
+            self.hover_zone_label(p, |view| hits(view) == (None, None));
+        }
         if let Some(at) = press.cursor.filter(|_| clicked) {
             let (entity, item) = self.pick_all(document, rect, at, press.tolerance);
-            if entity.is_none() && item.is_none() && mode != PickMode::Drag {
+            let nothing = entity.is_none() && item.is_none();
+            // On no object, a click on a scale zone's label is the label's:
+            // the first of a double-click must not start a window.
+            let label = cursor
+                .filter(|_| nothing && !self.selecting_objects)
+                .and_then(|p| self.zone_label_at(p))
+                .map(|(_, viewports)| viewports);
+            if label.is_some() {
+                out.zone_label =
+                    label.filter(|_| response.double_clicked_by(PointerButton::Primary));
+            } else if nothing && mode != PickMode::Drag {
                 self.pending = Some(Pending::Window(at));
                 out.started_window = true;
             } else {

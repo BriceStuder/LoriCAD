@@ -36,6 +36,7 @@ mod trim_window;
 mod units;
 mod wheel_double_click;
 mod xref_browse;
+mod zone_label;
 
 fn app() -> LoriCADApp {
     LoriCADApp {
