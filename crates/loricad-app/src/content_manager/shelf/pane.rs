@@ -9,7 +9,6 @@ use loricad_ui::{icons, key, Theme};
 use rust_i18n::t;
 
 use super::super::actions::Action;
-use super::super::chrome;
 use super::super::contents::{tile, Picture};
 use super::super::list::{empty_state, list_header, list_row, list_widths};
 use super::super::{View, Window};
@@ -38,28 +37,7 @@ impl Window {
             return;
         }
         ui.add_space(2.0);
-        ui.horizontal(|ui| {
-            if let (ShelfPlace::Drawing, Some((_, tip))) = (place, K::MANAGER) {
-                let icon = K::WORDS.icon;
-                if chrome::icon_button(ui, theme, icon, false, true, tip).clicked() {
-                    actions.push(K::act(ShelfAction::OpenManager));
-                }
-            }
-            ui.label(
-                egui::RichText::new(place.title(&K::WORDS))
-                    .size(theme.font_size_heading)
-                    .color(theme.colors.text),
-            );
-            if *place == ShelfPlace::Trash && !snap.items.is_empty() {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button(t!("Empty the Trash")).clicked() {
-                        actions.push(K::act(ShelfAction::EmptyTrash));
-                    }
-                });
-            }
-        });
         self.shelf_edit_bar::<K>(ui, actions);
-        ui.separator();
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -79,6 +57,12 @@ impl Window {
             let narrowed = !self.search.trim().is_empty();
             empty_state(ui, theme, narrowed, place.empty_text(&K::WORDS));
             return;
+        }
+        if *place == ShelfPlace::Trash {
+            if ui.button(t!("Empty the Trash")).clicked() {
+                actions.push(K::act(ShelfAction::EmptyTrash));
+            }
+            ui.add_space(4.0);
         }
         let choice = K::state_ref(self).choice(snap);
         if let Some((lead, picks)) = choice.all(self.all_asked) {
@@ -143,7 +127,7 @@ impl Window {
         }
     }
 
-    /// The row for typing a folder's name.
+    /// The row for typing a folder's name, with a line under it.
     fn shelf_edit_bar<K: ShelfKind>(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let state = K::state(self);
         let (label, text) = match &mut state.editing {
@@ -163,6 +147,7 @@ impl Window {
             cancel =
                 ui.button(t!("Cancel")).clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape));
         });
+        ui.separator();
         let name = text.trim().to_owned();
         if cancel {
             actions.push(K::act(ShelfAction::Edit(None)));

@@ -477,6 +477,7 @@ mod tests {
             ccs: crate::ccs::Ccs::WORLD,
             twist: 0.0,
             clip: None,
+            given_scale: None,
         };
         let id = doc.allocate_layout_id();
         let layout = crate::Layout {

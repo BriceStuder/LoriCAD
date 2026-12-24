@@ -549,7 +549,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod guard_tests {
+pub(crate) mod guard_tests {
     use std::sync::atomic::AtomicBool;
 
     use loricad_core::{Attributes, Document, Entity, Layer, LayerId, Point, XrefLoadRequest};
@@ -560,7 +560,7 @@ mod guard_tests {
     use super::*;
 
     /// A drawing with `base` attached; the source has a layer "Walls".
-    fn attached() -> (AppState, BlockId, LayerId) {
+    pub(crate) fn attached() -> (AppState, BlockId, LayerId) {
         let mut source = Document::default();
         let walls = source.allocate_layer_id();
         source.push_layer(Layer::new(walls, "Walls"));
@@ -621,6 +621,83 @@ mod guard_tests {
         let before = state.session().document().layer(id).unwrap().name.clone();
         state.rename_layer(id, "base|Walls");
         assert_eq!(state.session().document().layer(id).unwrap().name, before);
+    }
+
+    fn answer(state: &mut AppState, answers: &[&str]) {
+        state.settle_command();
+        for text in answers {
+            state.cmd_submit(text);
+            state.settle_command();
+        }
+    }
+
+    fn said(state: &AppState, text: &str) -> bool {
+        state.cmdline.log.iter().any(|l| l.contains(text))
+    }
+
+    #[test]
+    fn block_refuses_a_selected_reference_and_changes_nothing() {
+        let (mut state, _root, _layer) = attached();
+        state.add_entity(Entity::Line {
+            start: Point::new(0.0, 5.0),
+            end: Point::new(2.0, 5.0),
+        });
+        state.select_all();
+        let before = state.session().document().clone();
+        state.start_command("BLOCK", crate::block_cmd::define_block);
+        answer(&mut state, &["Site", "0,0"]);
+        assert!(said(&state, crate::block_cmd::XREF_SELECTED));
+        let doc = state.session().document();
+        assert_eq!(doc.objects(), before.objects());
+        assert_eq!(doc.blocks(), before.blocks());
+        assert_eq!(doc.validate(), Ok(()));
+    }
+
+    #[test]
+    fn wblock_refuses_a_selected_reference_and_writes_no_file() {
+        let dir = tempfile::tempdir().expect("dir");
+        let (mut state, _root, _layer) = attached();
+        state.select_all();
+        let folder = dir.path().to_owned();
+        state.start_command("WBLOCK", move |ed| {
+            crate::wblock_cmd::wblock(ed, Some(folder.clone()))
+        });
+        answer(&mut state, &["Site", "0,0"]);
+        assert!(said(&state, crate::block_cmd::XREF_SELECTED));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn libadd_refuses_a_selected_reference() {
+        let (mut state, _root, _layer) = attached();
+        state.select_all();
+        state.start_command("LIBADD", crate::library_add_cmd::library_add);
+        answer(&mut state, &["Site", "0,0"]);
+        assert!(said(&state, crate::block_cmd::XREF_SELECTED));
+        assert!(!said(&state, "added to the library"));
+    }
+
+    /// A DXF from AutoCAD can hold such a block, which no command here makes.
+    #[test]
+    fn a_block_holding_a_reference_is_not_written_by_name() {
+        let dir = tempfile::tempdir().expect("dir");
+        let (state, _root, _layer) = attached();
+        let mut doc = state.session().document().clone();
+        let id = doc.allocate_block_id();
+        let site =
+            loricad_core::BlockDef::from_objects(id, "Site", Point::default(), doc.objects());
+        assert!(site.holds_xref());
+        let blocks = doc.redefined_blocks(site).unwrap().blocks;
+        doc.set_blocks(blocks);
+        let mut state = AppState::new();
+        state.docs[0].session = loricad_commands::Session::with_document(doc);
+        let folder = dir.path().to_owned();
+        state.start_command("WBLOCK", move |ed| {
+            crate::wblock_cmd::wblock(ed, Some(folder.clone()))
+        });
+        answer(&mut state, &["Site"]);
+        assert!(said(&state, "holds an external reference"));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     }
 
     #[test]

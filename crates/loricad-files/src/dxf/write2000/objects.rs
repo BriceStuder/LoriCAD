@@ -44,6 +44,7 @@ pub(super) fn write_objects(
     if let Some(tree) = ids.groups.tree {
         entries.push((crate::dxf::GROUP_TREE_KEY.to_owned(), tree));
     }
+    entries.extend(ids.scales.entry());
     if leaders {
         entries.push(("ACAD_MLEADERSTYLE".to_owned(), ids.mleader_dict));
     }
@@ -130,6 +131,7 @@ pub(super) fn write_objects(
         super::table_style::write(out, ids, document, root)?;
     }
     super::image::objects(out, ids, document, root)?;
+    ids.scales.objects(out, root)?;
     for (id, handles) in &ids.clips {
         let Some(object) = document.object(*id) else {
             continue;

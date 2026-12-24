@@ -28,10 +28,6 @@ impl ShelfKind for TextStyles {
     const WORDS: Words = Words {
         heading: key!("Text styles"),
         mine: key!("My text styles"),
-        built_in: UNUSED,
-        favourites: key!("Favourite text styles"),
-        recent: key!("Text styles loaded recently"),
-        trash: key!("Text styles in the Trash"),
         empty_mine: key!(
             "Nothing here yet. Add a text style from This drawing with Add to library."
         ),
@@ -52,7 +48,6 @@ impl ShelfKind for TextStyles {
         tick: UNUSED,
         imported: UNUSED,
         moved_to_mine: key!("Moved to My text styles."),
-        drawing: key!("Text styles of this drawing"),
         empty_drawing: UNUSED,
         built_in_same: UNUSED,
         built_in_differs: UNUSED,
