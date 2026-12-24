@@ -73,7 +73,7 @@ pub(super) fn interior_point(polygon: &[Point]) -> Option<Point> {
     let mut xs: Vec<f64> = (0..n)
         .filter_map(|i| {
             let (a, b) = (polygon[i], polygon[(i + 1) % n]);
-            ((a.y > y) != (b.y > y)).then(|| a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x))
+            ((a.y > y) != (b.y > y)).then_some(a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x))
         })
         .collect();
     xs.sort_by(f64::total_cmp);

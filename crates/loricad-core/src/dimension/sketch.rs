@@ -32,7 +32,7 @@ pub(super) fn along(p: Point, dir: (f64, f64), t: f64) -> Point {
 
 pub(super) fn unit(v: (f64, f64)) -> Option<(f64, f64)> {
     let len = v.0.hypot(v.1);
-    (len.is_finite() && len > TINY).then(|| (v.0 / len, v.1 / len))
+    (len.is_finite() && len > TINY).then_some((v.0 / len, v.1 / len))
 }
 
 pub(super) fn direction(angle: f64) -> (f64, f64) {

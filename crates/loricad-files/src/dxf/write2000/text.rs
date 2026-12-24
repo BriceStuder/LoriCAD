@@ -189,8 +189,8 @@ pub(super) fn single_line(
     out.pair(51, finite(p.oblique.to_degrees())?);
     out.pair(7, style_name(document, p.style));
     out.pair(71, p.generation_flags);
-    let horizontal = text.alignment.map_or_else(
-        || match p.horizontal {
+    let horizontal = text.alignment.map_or(
+        match p.horizontal {
             TextHorizontal::Left => 0,
             TextHorizontal::Center => 1,
             TextHorizontal::Right => 2,
