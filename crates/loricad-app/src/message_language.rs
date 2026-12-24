@@ -142,6 +142,7 @@ mod tests {
         "block_save_as",
         "canvas_style",
         "clipboard",
+        "clipboard/paste",
         "clipboard/viewports",
         "cmdline",
         "commands",

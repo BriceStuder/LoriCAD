@@ -7,16 +7,15 @@
 //! name and adds the ones that are missing. The system clipboard also
 //! offers a vector representation to other applications.
 
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use loricad_commands::{
-    Cancelled, Command, Editor, PasteDrawing, PointOptions, RemoveEntities, WarningSink,
-};
-use loricad_core::{Document, Entity, EntityId, Placement, Point};
+use loricad_commands::{Cancelled, Command, Editor, RemoveEntities};
+use loricad_core::{Document, Entity, EntityId, Point};
 use loricad_files::{FileFormat, Loaded, NativeFormat};
 
 use crate::state::AppState;
-use crate::text::plural;
+use crate::xref_cmd::host_dir;
 use loricad_commands::Wording;
 use loricad_ui::key;
 
@@ -28,9 +27,12 @@ mod autocad;
 #[cfg(windows)]
 mod autocad_record;
 mod external;
+mod images;
 mod keys;
 mod origin;
 pub use keys::shortcut;
+mod paste;
+use paste::{paste, Paste};
 mod publish;
 mod viewports;
 
@@ -55,10 +57,18 @@ pub struct Clipboard {
 }
 
 impl Clipboard {
-    /// The objects `ids` of `document`; with no `base` it is the lower left
-    /// corner of what is copied. `None` when none of them exist.
-    fn of(document: &Document, ids: &[EntityId], base: Option<Point>) -> Option<Clipboard> {
-        Self::with_corner(document.extract_with_viewports(ids), base, Vec::new())
+    /// The objects `ids` of `document`, a drawing in `folder`; with no `base`
+    /// it is the lower left corner of what is copied. `None` when none of
+    /// them exist.
+    fn of(
+        document: &Document,
+        folder: Option<&str>,
+        ids: &[EntityId],
+        base: Option<Point>,
+    ) -> Option<Clipboard> {
+        let copied = document.extract_with_viewports(ids);
+        let clip = Self::with_corner(copied, base, Vec::new())?;
+        Some(clip.with_full_paths(folder.map(Path::new)))
     }
 
     /// What another program copied. The viewports of its file are those of
@@ -200,28 +210,18 @@ enum PasteSource {
     External(external::Payload),
 }
 
-/// How a paste places what it brings.
-#[derive(Clone, Copy, PartialEq)]
-enum Paste {
-    /// At a point asked for.
-    At,
-    /// As one block at a point asked for.
-    Block,
-    /// Where it was copied from.
-    Original,
-}
-
 impl AppState {
     /// Copy `ids` of the active drawing to the clipboard. Returns whether
     /// anything was copied.
     pub(crate) fn copy_to_clipboard(&mut self, ids: &[EntityId], base: Option<Point>) -> bool {
+        let folder = self.xref_host_dir();
         let document = self.docs[self.active].session.document();
         if let Some(why) = refusal(document, ids) {
             self.message = why.to_owned();
             return false;
         }
         let from = self.drawing_key();
-        match Clipboard::of(document, ids, base) {
+        match Clipboard::of(document, folder.as_deref(), ids, base) {
             Some(clip) => {
                 let clip = Clipboard { from, ..clip };
                 let said = Wording::new(key!("Copied %{objects}"), &[]);
@@ -257,10 +257,11 @@ impl AppState {
             Some(PasteSource::Native(clip)) => *clip,
             Some(PasteSource::External(payload)) => {
                 let units = self.session().document().units().insert;
+                let folder = payload.folder();
                 self.start_command("PASTECLIP", move |ed| match payload.load(units) {
                     Ok(imported) => {
                         if let Some(clip) = Clipboard::from_import(imported) {
-                            paste(ed, clip, how, false)?;
+                            paste(ed, clip.with_full_paths(folder.as_deref()), how, false)?;
                         } else {
                             ed.say(key!("The clipboard is empty"));
                         }
@@ -287,92 +288,11 @@ impl AppState {
         }
         let own = clip.from.is_some() && clip.from == self.drawing_key();
         if how == Paste::Original {
-            let sheet = self.session().document().active_layout().is_some();
-            let (clip, left_out) = clip.fitting(how, sheet);
-            if let Some(why) = left_out {
-                self.tell(why);
-                if clip.count() == 0 {
-                    return;
-                }
-            }
-            let count = plural(clip.count(), "object");
-            let placement = Placement::Loose { dx: 0.0, dy: 0.0 };
-            let sink = WarningSink::default();
-            self.perform(
-                PasteDrawing::new("Paste", clip.drawing, placement)
-                    .from_same_drawing(own)
-                    .reporting(sink.clone()),
-            );
-            self.message = with_warnings(format!("Pasted {count}"), &sink);
+            self.paste_in_place(clip, own);
         } else {
             self.start_command("PASTECLIP", move |ed| paste(ed, clip, how, own));
         }
     }
-}
-
-/// PASTECLIP and PASTEBLOCK: ask where, then bring the drawing in there.
-fn paste(ed: &mut Editor, clip: Clipboard, how: Paste, own: bool) -> Result<(), Cancelled> {
-    if !clip.drawing.xrefs().is_empty() {
-        ed.say(key!("An external reference cannot be copied to another drawing yet; attach it in the target drawing."));
-        return Ok(());
-    }
-    for warning in &clip.warnings {
-        ed.say(warning.clone());
-    }
-    let sheet = ed.read(|doc| doc.active_layout().is_some())?;
-    let (clip, left_out) = clip.fitting(how, sheet);
-    if let Some(why) = left_out {
-        ed.say(why);
-        if clip.count() == 0 {
-            return Ok(());
-        }
-    }
-    let at = if how == Paste::Original {
-        clip.base
-    } else {
-        let shown = clip.clone();
-        let options = PointOptions::new("Specify insertion point")
-            .ghost_existing(move |at| shown.shifted(at));
-        ed.get_point(options)?
-    };
-    let count = plural(clip.count(), "object");
-    let (name, placement) = match how {
-        Paste::Block => {
-            let name = ed.read(|doc| doc.unused_block_name())?;
-            let block = Placement::Block {
-                name: name.clone(),
-                base: clip.base,
-                at,
-            };
-            (format!("Paste as {name}"), block)
-        }
-        _ => (
-            "Paste".to_owned(),
-            Placement::Loose {
-                dx: at.x - clip.base.x,
-                dy: at.y - clip.base.y,
-            },
-        ),
-    };
-    let sink = WarningSink::default();
-    let reporting = sink.clone();
-    ed.transaction("Paste", move |tx| {
-        let paste = PasteDrawing::new(name, clip.drawing, placement).from_same_drawing(own);
-        tx.perform(paste.reporting(reporting));
-        Ok(())
-    })?;
-    ed.say(with_warnings(format!("Pasted {count}"), &sink));
-    Ok(())
-}
-
-/// `said` followed by what the paste could not carry over exactly.
-fn with_warnings(said: String, sink: &WarningSink) -> String {
-    let Ok(warnings) = sink.lock() else {
-        return said;
-    };
-    warnings
-        .iter()
-        .fold(said, |text, warning| format!("{text}. {warning}"))
 }
 
 /// COPYCLIP and COPYBASE share clipboard publication on the command thread.
@@ -393,7 +313,8 @@ fn copy_picked(
     } else {
         None
     };
-    match ed.read(move |doc| Clipboard::of(doc, &ids, base))? {
+    let folder = host_dir(ed);
+    match ed.read(move |doc| Clipboard::of(doc, folder.as_deref(), &ids, base))? {
         Some(clip) => {
             let clip = Clipboard { from, ..clip };
             let said = Wording::new(key!("Copied %{objects}"), &[])

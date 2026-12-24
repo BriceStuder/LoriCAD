@@ -46,6 +46,14 @@ impl Payload {
         is_svg(text).then(|| Self::Svg(text.as_bytes().to_vec()))
     }
 
+    /// The folder its relative paths start from.
+    pub(super) fn folder(&self) -> Option<PathBuf> {
+        match self {
+            Self::File(path) => path.parent().map(Path::to_path_buf),
+            _ => None,
+        }
+    }
+
     pub(super) fn load(self, units: InsertUnits) -> Result<Loaded, FileError> {
         match self {
             Self::Svg(bytes) => read_svg_vectors(&bytes, units),

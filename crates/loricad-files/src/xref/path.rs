@@ -157,7 +157,7 @@ fn relative(source: &Path, host: &Path) -> Option<String> {
     Some(parts.join(std::path::MAIN_SEPARATOR_STR))
 }
 
-/// Whether two folders are spelled the same, as the platform compares names.
+/// Whether two folders (or files) are spelled the same, as the platform compares names.
 pub(super) fn same_folder(a: &Path, b: &Path) -> bool {
     let (a, b) = (keyed(a), keyed(b));
     a.len() == b.len() && a.iter().zip(&b).all(|((a, _), (b, _))| a == b)

@@ -114,6 +114,7 @@ Groundwork is built (28-11-2026, see `docs/ARCHITECTURE.md`, "Raster images"): t
 - Pictures plot (29-11-2026; SVG, PDF, PNG, the Plot dialog's preview and printing) with these left out: the Home page's recent-drawing thumbnails (`loricad-canvas/src/preview.rs`, its own CPU drawing) do not show pictures, a picture is read whole each time a sheet is written or previewed (only the last four are kept), a picture beyond 256 on a sheet stops the plot, a plotted picture is not shrunk below 300 pixels to the inch but is also not sharpened above its own pixels, `IMAGEQUALITY` Draft does not change a plot, `PlotSheet` has the drawing's folder only where the app sets it, and there is no note when a picture is clipped by a window of the plot area. Snapping to its frame, Properties rows, an image inside an external reference being painted, `MATCHPROP`, `EXPLODE` (an image does not explode).
 - TIFF resolution, 1-bit BMP detection, GIF and the other formats AutoCAD reads, and a progress bar and cancellation for a large decode (decoding runs on whatever thread calls it).
 - The automation API reports an image's placement only; it cannot make one.
+- Copying and pasting pictures between drawings is built (23-12-2026, see `docs/ARCHITECTURE.md`, "Clipboard"). Not done: Paste as Block leaves them out until a block can hold one (issue #691), and pixels copied in another program (a screenshot, a picture from a browser) are not pasted, as there is no file to link to.
 
 ## Blocks, attributes and fields
 

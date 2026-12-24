@@ -1893,6 +1893,7 @@
 "Cut to the clipboard": "Coupé dans le presse-papiers"
 "The clipboard is empty": "Le presse-papiers est vide"
 "Viewports not pasted: only a layout's sheet can hold them.": "Fenêtres non collées : seule la feuille d'une présentation peut en contenir."
+"Images not pasted: a block cannot hold them.": "Images non collées : un bloc ne peut pas en contenir."
 "Viewports not pasted: a block cannot hold them.": "Fenêtres non collées : un bloc ne peut pas en contenir."
 "Select objects first.": "Sélectionnez d'abord des objets."
 "That command takes no second point.": "Cette commande ne prend pas de deuxième point."
