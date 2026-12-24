@@ -4,14 +4,13 @@
 //! rules. The document is consulted only for what must exist (layers, text
 //! styles, linetypes).
 
-use loricad_core::mtext::MTextAttachment;
 use loricad_core::{
     Attr, Attributes, Color, Document, Ellipse, Entity, LayerId, Lineweight, MText, Point,
     TextStyleId,
 };
 
 use crate::entity::{ColorDto, LinetypeDto, LineweightDto, PointDto};
-use crate::entity_text::attachment_name;
+use crate::entity_text::attachment_of as attachment;
 use crate::limits::{POINTS_PER_ENTITY_MAX, STRING_BYTES_MAX};
 use crate::write::{AttributesInput, GeometryPatch, NewGeometry};
 use crate::{ApiError, ErrorCode};
@@ -159,13 +158,6 @@ fn ellipse(
         .map_err(|e| bad(format!("not a valid ellipse: {e:?}")))
 }
 
-fn attachment(name: &str) -> Result<MTextAttachment, ApiError> {
-    (1..=9)
-        .filter_map(MTextAttachment::from_code)
-        .find(|a| attachment_name(*a) == name)
-        .ok_or_else(|| bad(format!("unknown attachment {name:?}, e.g. \"top_left\"")))
-}
-
 fn text_style(doc: &Document, id: Option<crate::WireId>) -> Result<TextStyleId, ApiError> {
     match id {
         None => Ok(doc.current_text_style()),
@@ -229,6 +221,7 @@ pub fn entity_from_new(doc: &Document, geometry: &NewGeometry) -> Result<Entity,
             start_param.unwrap_or(0.0),
             end_param.unwrap_or(std::f64::consts::TAU),
         ),
+        NewGeometry::Insert { .. } => crate::insert_new::from_new(doc, geometry),
         NewGeometry::Hatch { .. } => Err(ApiError::new(
             ErrorCode::InvalidArguments,
             "A hatch can only be added, with its boundary; it cannot replace another entity.",
@@ -452,6 +445,7 @@ pub fn attributes_from(
 mod tests {
     use super::*;
     use crate::write::NewGeometry as G;
+    use loricad_core::mtext::MTextAttachment;
 
     fn p(x: f64, y: f64) -> PointDto {
         PointDto { x, y }

@@ -5,6 +5,11 @@ use loricad_core::EntityId;
 
 use super::*;
 
+/// The plugin's folder.
+fn pid_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/pid")
+}
+
 /// The plugin's folder, checked as a package, and its entry script.
 fn pid_script() -> String {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
@@ -42,6 +47,7 @@ fn stage_1_pidline_draws_a_line_and_tags_it_in_one_command() {
 enum Pick {
     At(Point),
     On(EntityId),
+    Word(&'static str),
 }
 
 impl Rig {
@@ -57,6 +63,7 @@ impl Rig {
                 asked.push(ask.message.clone());
                 match answers.get(asked.len() - 1) {
                     Some(Pick::At(at)) => self.state.answer_point(*at),
+                    Some(Pick::Word(word)) => self.state.answer_keyword(word),
                     Some(Pick::On(id)) => {
                         self.state
                             .answer_object(Point::new(0.0, 0.0), Some(*id), false)
@@ -135,4 +142,71 @@ fn stage_2_pidtag_asks_for_a_line_numbers_it_from_the_drawing_and_finds_every_li
         log.iter().any(|l| l.contains("2 P&ID lines: L-1, L-2")),
         "{log:?}"
     );
+}
+
+/// A rig running `pid` with its own blocks, as its manifest names them.
+fn pid_rig(name: &str) -> Option<Rig> {
+    let manifest = "[permissions]\nwrite = true\n\n[content]\nblocks = \"blocks/\"\n";
+    let rig = rig(name, manifest, &pid_script())?;
+    let blocks = rig.root.join("plug/blocks");
+    std::fs::create_dir_all(&blocks).unwrap();
+    let valve = "PID_VALVE.lcblock";
+    std::fs::copy(pid_dir().join("blocks").join(valve), blocks.join(valve)).unwrap();
+    Some(rig)
+}
+
+/// The values of an insert's attributes, by tag.
+fn values_of(entity: &Entity) -> Vec<(String, String)> {
+    let Entity::Insert(insert) = entity else {
+        panic!("an insert: {entity:?}")
+    };
+    insert
+        .attributes
+        .iter()
+        .map(|a| (a.tag.clone(), a.value.display()))
+        .collect()
+}
+
+#[test]
+fn stage_3_pidvalve_places_a_valve_with_attributes_from_its_own_block() {
+    let Some(mut rig) = pid_rig("pid3") else {
+        return;
+    };
+    assert!(
+        Manifest::parse(&std::fs::read_to_string(pid_dir().join("plugin.toml")).unwrap())
+            .is_ok_and(|m| m.content.blocks == "blocks/")
+    );
+    for (at, size) in [(0.0, "DN80"), (20.0, "DN50")] {
+        rig.type_command("PIDVALVE");
+        let asked = rig.answer(&[Pick::At(Point::new(at, 0.0)), Pick::Word(size)]);
+        assert_eq!(asked, ["Specify insertion point", "Enter valve size"]);
+    }
+    let doc = rig.state.session().document();
+    let valves: Vec<_> = doc.objects().iter().collect();
+    assert_eq!(valves.len(), 2);
+    assert_eq!(
+        values_of(&valves[0].entity),
+        [("TAG".into(), "V-1".into()), ("SIZE".into(), "DN80".into())]
+    );
+    assert_eq!(values_of(&valves[1].entity)[0].1, "V-2");
+    let entry = doc.ext_entry(valves[1].id, "plug").unwrap();
+    assert_eq!(entry.object_type.as_deref(), Some("valve"));
+    let named = doc
+        .blocks()
+        .iter()
+        .filter(|b| b.name == "PID_VALVE")
+        .count();
+    assert_eq!(named, 1, "the block came in once, with the first valve");
+    // The block came in with the first valve's undo step.
+    rig.state.undo();
+    assert!(rig
+        .state
+        .session()
+        .document()
+        .block_named("PID_VALVE")
+        .is_some());
+    rig.state.undo();
+    let doc = rig.state.session().document();
+    assert!(doc.objects().is_empty());
+    assert!(doc.block_named("PID_VALVE").is_none());
 }

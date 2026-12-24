@@ -1,0 +1,426 @@
+{
+  "format": "lcblock",
+  "format_version": 0,
+  "package": {
+    "blocks": [
+      {
+        "block": 1,
+        "id": "3f47e3e1-c7b6-4f42-98ca-7f6ec4908d61",
+        "tags": [
+          "pid"
+        ]
+      }
+    ],
+    "drawing": {
+      "drawing": {
+        "blocks": [
+          {
+            "base": [
+              0.0,
+              0.0
+            ],
+            "description": "Gate valve, from the P&ID reference plugin",
+            "id": 1,
+            "name": "PID_VALVE",
+            "objects": [
+              {
+                "color": "by_layer",
+                "entity": {
+                  "closed": true,
+                  "points": [
+                    [
+                      -5.0,
+                      -3.0
+                    ],
+                    [
+                      -5.0,
+                      3.0
+                    ],
+                    [
+                      0.0,
+                      0.0
+                    ]
+                  ],
+                  "type": "polyline"
+                },
+                "id": 0,
+                "layer": 0,
+                "linetype": "by_layer",
+                "lineweight": "by_layer"
+              },
+              {
+                "color": "by_layer",
+                "entity": {
+                  "closed": true,
+                  "points": [
+                    [
+                      5.0,
+                      -3.0
+                    ],
+                    [
+                      5.0,
+                      3.0
+                    ],
+                    [
+                      0.0,
+                      0.0
+                    ]
+                  ],
+                  "type": "polyline"
+                },
+                "id": 1,
+                "layer": 0,
+                "linetype": "by_layer",
+                "lineweight": "by_layer"
+              },
+              {
+                "color": "by_layer",
+                "entity": {
+                  "default_value": "V-?",
+                  "field_length": 0,
+                  "flags": 0,
+                  "id": 1,
+                  "lock_position": false,
+                  "prompt": "Valve tag",
+                  "tag": "TAG",
+                  "text": {
+                    "height": 2.5,
+                    "horizontal": "left",
+                    "position": [
+                      -2.5,
+                      4.0
+                    ],
+                    "style": 0,
+                    "vertical": "baseline"
+                  },
+                  "type": "attribute_definition"
+                },
+                "id": 2,
+                "layer": 0,
+                "linetype": "by_layer",
+                "lineweight": "by_layer"
+              },
+              {
+                "color": "by_layer",
+                "entity": {
+                  "default_value": "DN50",
+                  "field_length": 0,
+                  "flags": 0,
+                  "id": 2,
+                  "lock_position": false,
+                  "prompt": "Valve size",
+                  "tag": "SIZE",
+                  "text": {
+                    "height": 2.0,
+                    "horizontal": "left",
+                    "position": [
+                      -2.5,
+                      -6.0
+                    ],
+                    "style": 0,
+                    "vertical": "baseline"
+                  },
+                  "type": "attribute_definition"
+                },
+                "id": 3,
+                "layer": 0,
+                "linetype": "by_layer",
+                "lineweight": "by_layer"
+              }
+            ],
+            "unit": 4
+          }
+        ],
+        "chamfer_angle": 45.0,
+        "chamfer_by_angle": false,
+        "chamfer_first": 10.0,
+        "chamfer_length": 10.0,
+        "chamfer_second": 10.0,
+        "corner_trim": true,
+        "current_dim_style": "Standard",
+        "current_layer": 0,
+        "current_mleader_style": 0,
+        "current_text_style": 0,
+        "dim_styles": [
+          {
+            "alt_factor": 25.4,
+            "alt_on": false,
+            "alt_post": "",
+            "alt_precision": 2,
+            "angle_format": "decimal_degrees",
+            "angle_precision": 0,
+            "arc_symbol": "before",
+            "arrow": "closed",
+            "arrow_size": 2.5,
+            "baseline_spacing": 3.75,
+            "centre_mark": 2.5,
+            "decimal_separator": ".",
+            "ext_extend": 1.25,
+            "ext_offset": 0.625,
+            "fit": "best_fit",
+            "force_line": false,
+            "inside_horizontal": false,
+            "length_format": "decimal",
+            "linear_factor": 1.0,
+            "name": "Standard",
+            "outside_horizontal": true,
+            "post": "",
+            "precision": 2,
+            "round_to": 0.0,
+            "scale": 1.0,
+            "suppress_ext": [
+              false,
+              false
+            ],
+            "suppress_line": [
+              false,
+              false
+            ],
+            "text_above": "above",
+            "text_fill": false,
+            "text_frame": false,
+            "text_gap": 0.625,
+            "text_height": 2.5,
+            "text_inside": false,
+            "text_just": "centred",
+            "text_move": "move_line",
+            "text_style": 0,
+            "tol_minus": 0.0,
+            "tol_mode": "none",
+            "tol_plus": 0.0,
+            "tol_precision": 2,
+            "tol_scale": 1.0,
+            "trim_zeros": false
+          }
+        ],
+        "fillet_radius": 10.0,
+        "layers": [
+          {
+            "color": "foreground",
+            "frozen": false,
+            "id": 0,
+            "linetype": 1,
+            "lineweight": 25,
+            "locked": false,
+            "name": "0",
+            "on": true
+          }
+        ],
+        "lengthen_delta": null,
+        "linetype_scale": 1.0,
+        "linetypes": [
+          {
+            "description": "Solid line",
+            "flags": 0,
+            "id": 1,
+            "name": "CONTINUOUS",
+            "pattern": []
+          },
+          {
+            "description": "",
+            "flags": 0,
+            "id": 2,
+            "name": "BYLAYER",
+            "pattern": []
+          },
+          {
+            "description": "",
+            "flags": 0,
+            "id": 3,
+            "name": "BYBLOCK",
+            "pattern": []
+          },
+          {
+            "description": "Dashed __ __ __ __ __ __ __ __",
+            "flags": 0,
+            "id": 4,
+            "name": "DASHED",
+            "pattern": [
+              12.7,
+              -6.35
+            ]
+          },
+          {
+            "description": "Dot . . . . . . . . . . . . . .",
+            "flags": 0,
+            "id": 5,
+            "name": "DOT",
+            "pattern": [
+              0.0,
+              -6.35
+            ]
+          },
+          {
+            "description": "Dash dot __ . __ . __ . __ .",
+            "flags": 0,
+            "id": 6,
+            "name": "DASHDOT",
+            "pattern": [
+              12.7,
+              -6.35,
+              0.0,
+              -6.35
+            ]
+          },
+          {
+            "description": "Center ____ _ ____ _ ____ _",
+            "flags": 0,
+            "id": 7,
+            "name": "CENTER",
+            "pattern": [
+              31.75,
+              -6.35,
+              6.35,
+              -6.35
+            ]
+          },
+          {
+            "description": "Hidden __ __ __ __ __ __ __ __",
+            "flags": 0,
+            "id": 8,
+            "name": "HIDDEN",
+            "pattern": [
+              6.35,
+              -3.175
+            ]
+          },
+          {
+            "description": "Phantom ______ __ __ ______ __ __",
+            "flags": 0,
+            "id": 9,
+            "name": "PHANTOM",
+            "pattern": [
+              31.75,
+              -6.35,
+              6.35,
+              -6.35,
+              6.35,
+              -6.35
+            ]
+          }
+        ],
+        "mleader_styles": [
+          {
+            "arrow": "closed",
+            "arrow_size": 2.5,
+            "break_gap": 3.75,
+            "content": {
+              "always_left_justify": false,
+              "default_text": "",
+              "extend_to_text": false,
+              "frame": false,
+              "kind": "m_text",
+              "landing_gap": 2.0,
+              "left_attachment": "middle_of_top_line",
+              "right_attachment": "middle_of_top_line",
+              "text_angle": "keep_horizontal",
+              "text_color": "by_layer",
+              "text_height": 2.5,
+              "text_style": 0
+            },
+            "description": "",
+            "dogleg": true,
+            "dogleg_length": 8.0,
+            "first_angle": null,
+            "id": 0,
+            "leader_color": "by_layer",
+            "leader_linetype": "by_layer",
+            "leader_lineweight": "by_layer",
+            "leader_type": "straight",
+            "max_points": 2,
+            "name": "Standard",
+            "overall_scale": 1.0,
+            "second_angle": null
+          }
+        ],
+        "model_plot": {
+          "area": {
+            "kind": "extents"
+          },
+          "canonical_media_name": "",
+          "device_name": "none_device",
+          "flags": 1204,
+          "margins_mm": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "origin_mm": [
+            0.0,
+            0.0
+          ],
+          "paper_image_origin_mm": [
+            0.0,
+            0.0
+          ],
+          "paper_size_mm": [
+            297.0,
+            210.0
+          ],
+          "paper_units": "millimeters",
+          "rotation": "degrees0",
+          "scale": {
+            "code": 0,
+            "kind": "standard",
+            "value": 1.0
+          },
+          "shade": {
+            "custom_dpi": 300,
+            "mode": "as_displayed",
+            "resolution": "normal"
+          },
+          "style_sheet": ""
+        },
+        "named_dim_styles": [
+          0
+        ],
+        "next_attribute_definition_id": 3,
+        "next_block_id": 2,
+        "next_layer_id": 1,
+        "next_layout_id": 1,
+        "next_linetype_id": 10,
+        "next_mleader_style_id": 1,
+        "next_object_id": 0,
+        "next_raster_def_id": 1,
+        "next_text_style_id": 1,
+        "objects": [],
+        "offset_distance": 1.0,
+        "point_mode": 0,
+        "point_size": 0.0,
+        "raster": {
+          "frame": 1,
+          "quality": 1,
+          "user_units": 0
+        },
+        "text_styles": [
+          {
+            "backward": false,
+            "font": {
+              "type": "bundled_sans"
+            },
+            "id": 0,
+            "name": "Standard",
+            "oblique": 0.0,
+            "stroke_weight": 0.1,
+            "upside_down": false,
+            "vertical": false,
+            "width_factor": 1.0
+          }
+        ],
+        "units": {
+          "angle": "decimal_degrees",
+          "angle_precision": 0,
+          "base_angle": 0.0,
+          "clockwise": false,
+          "insert": 0,
+          "length": "decimal",
+          "length_precision": 4
+        }
+      },
+      "format": "loricad-drawing",
+      "saved_by": "LoriCAD 0.5.0",
+      "version": 0
+    }
+  }
+}

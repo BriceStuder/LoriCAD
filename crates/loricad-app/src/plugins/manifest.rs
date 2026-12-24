@@ -38,6 +38,15 @@ pub struct Permissions {
     pub files: bool,
 }
 
+/// Folders of the plugin's own that the app itself reads.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Content {
+    /// Its blocks, one `.lcblock` file each, named after the block: what an
+    /// insert the plugin adds may name (see `plugins/blocks.rs`).
+    pub blocks: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
@@ -90,6 +99,8 @@ pub struct Manifest {
     /// Items it adds to the right-click menu (see `menu_decl.rs`).
     #[serde(default)]
     pub menu: Vec<super::menu_decl::MenuItem>,
+    #[serde(default)]
+    pub content: Content,
 }
 
 fn first_format() -> u32 {
@@ -151,6 +162,12 @@ impl Manifest {
             return Err(ManifestError(format!(
                 "It uses package format {}, and this version of LoriCAD reads format {FORMAT}",
                 self.format
+            )));
+        }
+        if !self.content.blocks.is_empty() && !relative_path(&self.content.blocks) {
+            return Err(ManifestError(format!(
+                "The blocks folder \"{}\" must be inside the plugin's folder",
+                self.content.blocks
             )));
         }
         if !self.icon.is_empty() && !relative_path(&self.icon) {

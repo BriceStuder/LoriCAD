@@ -43,7 +43,7 @@ pub fn run(ed: &mut Editor, command: Registered) -> Result<(), Cancelled> {
         return Ok(());
     };
     let _ending = Ending(&port, call_id);
-    let mut pending = Pending::default();
+    let mut pending = Pending::new(command.port.blocks.clone());
     loop {
         match steps.recv_timeout(LOOK) {
             Ok(step) => {

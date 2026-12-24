@@ -84,6 +84,8 @@ pub struct Port {
     pub can_write: bool,
     /// It may read drawings, so it may hear about them.
     pub can_read: bool,
+    /// The folder of its own blocks (`[content] blocks`), if it has one.
+    pub blocks: Option<std::path::PathBuf>,
     /// The form the plugin has open, if any.
     pub form: super::form::FormSlot,
     state: Mutex<State>,
@@ -106,6 +108,7 @@ impl Port {
             name: name.to_owned(),
             can_write,
             can_read: false,
+            blocks: None,
             form: super::form::FormSlot::default(),
             state: Mutex::default(),
             wake: Condvar::new(),
@@ -115,6 +118,12 @@ impl Port {
     /// The same port, for a plugin that may read.
     pub fn reading(mut self, can_read: bool) -> Port {
         self.can_read = can_read;
+        self
+    }
+
+    /// The same port, for a plugin with a folder of blocks.
+    pub fn with_blocks(mut self, blocks: Option<std::path::PathBuf>) -> Port {
+        self.blocks = blocks;
         self
     }
 

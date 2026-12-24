@@ -24,6 +24,7 @@ pub mod frame;
 pub mod handshake;
 pub mod idempotency;
 pub mod ids;
+pub mod insert_new;
 pub mod instance;
 pub mod layer_ops;
 pub mod limits;
