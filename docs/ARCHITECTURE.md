@@ -108,11 +108,14 @@ generic property table:
   `EntityId` that never changes and is never reused, a geometry enum (Line,
   Circle, ...) and common attributes: layer, colour, linetype, lineweight.
   Code that filters or groups objects by kind uses `Entity::kind()`, which
-  returns the `EntityKind` enum (one variant per entity, so a new entity fails
+  returns the `EntityKind` enum (one variant per entity, and `Xref` for an insert
+  that places an external reference, so a new entity fails
   to build until every `match` has it), never a name. `EntityKind` also holds
   the three names, so a label can be reworded without changing behaviour:
   `display_name` (running text), `title` (headings, lists) and `wire_name`
-  (the MCP and JSON token, part of the contract; `from_wire` parses it).
+  (the MCP and JSON token, part of the contract; `from_wire` parses it). An xref
+  is still a `block_reference` on the wire, told apart by its `xref` field, so a
+  filter that came from outside compares `wire_kind()`.
 - **Symbol tables** hold layers, text styles, linetypes, blocks, and dimension
   and multileader styles. Entities refer to them by id, so renaming a layer edits one record.
   Each object has a layer plus colour, linetype and lineweight that are either

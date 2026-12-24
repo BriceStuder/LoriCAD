@@ -1,7 +1,9 @@
 //! What kind of object an [`Entity`](crate::Entity) is, as a value to compare
 //! and match on rather than a word.
 
-/// One variant per [`Entity`](crate::Entity) variant. Code that tests or
+/// One variant per [`Entity`](crate::Entity) variant, except that an insert is
+/// either a block reference or an external reference, which are never the same
+/// kind of object to the user. Code that tests or
 /// groups objects by kind uses this, and the names people and the wire see are
 /// separate (`display_name`, `title`, `wire_name`), so rewording a label can
 /// never change what a filter selects or what an outside caller is sent.
@@ -17,6 +19,7 @@ pub enum EntityKind {
     Xline,
     Dimension,
     Ellipse,
+    Xref,
     Hatch,
     Leader,
     Line,
@@ -36,6 +39,7 @@ pub enum EntityKind {
 impl crate::Entity {
     pub fn kind(&self) -> EntityKind {
         match self {
+            crate::Entity::Insert(i) if i.is_xref => EntityKind::Xref,
             crate::Entity::Insert(_) => EntityKind::Insert,
             crate::Entity::AttributeDefinition(_) => EntityKind::AttributeDefinition,
             crate::Entity::Line { .. } => EntityKind::Line,
@@ -63,7 +67,7 @@ impl crate::Entity {
 
 impl EntityKind {
     /// Every kind, in order.
-    pub const ALL: [EntityKind; 21] = [
+    pub const ALL: [EntityKind; 22] = [
         EntityKind::Arc,
         EntityKind::AttributeDefinition,
         EntityKind::Insert,
@@ -71,6 +75,7 @@ impl EntityKind {
         EntityKind::Xline,
         EntityKind::Dimension,
         EntityKind::Ellipse,
+        EntityKind::Xref,
         EntityKind::Hatch,
         EntityKind::Leader,
         EntityKind::Line,
@@ -97,6 +102,7 @@ impl EntityKind {
             EntityKind::Xline => "construction line",
             EntityKind::Dimension => "dimension",
             EntityKind::Ellipse => "ellipse",
+            EntityKind::Xref => "external reference",
             EntityKind::Hatch => "hatch",
             EntityKind::Leader => "leader",
             EntityKind::Line => "line",
@@ -124,6 +130,7 @@ impl EntityKind {
             EntityKind::Xline => "Construction line",
             EntityKind::Dimension => "Dimension",
             EntityKind::Ellipse => "Ellipse",
+            EntityKind::Xref => "External reference",
             EntityKind::Hatch => "Hatch",
             EntityKind::Leader => "Leader",
             EntityKind::Line => "Line",
@@ -143,11 +150,14 @@ impl EntityKind {
 
     /// The token outside callers use (the MCP tools and their JSON). It is
     /// part of that contract, so it only ever changes with a version bump.
+    /// An external reference has no token of its own: it is sent as a block
+    /// reference, as it always was, and its `xref` field tells them apart.
+    /// Compare kinds that came from a wire name by [`wire_kind`](Self::wire_kind).
     pub fn wire_name(self) -> &'static str {
         match self {
             EntityKind::Arc => "arc",
             EntityKind::AttributeDefinition => "attribute_definition",
-            EntityKind::Insert => "block_reference",
+            EntityKind::Insert | EntityKind::Xref => "block_reference",
             EntityKind::Circle => "circle",
             EntityKind::Xline => "xline",
             EntityKind::Dimension => "dimension",
@@ -169,11 +179,21 @@ impl EntityKind {
         }
     }
 
+    /// The kind outside callers know this one as: what
+    /// [`from_wire`](Self::from_wire) gives for its wire name.
+    pub fn wire_kind(self) -> EntityKind {
+        match self {
+            EntityKind::Xref => EntityKind::Insert,
+            other => other,
+        }
+    }
+
     /// The kind a wire name stands for, ignoring case; `None` for a word that
     /// is not one.
     pub fn from_wire(name: &str) -> Option<EntityKind> {
         EntityKind::ALL
             .into_iter()
+            .filter(|k| k.wire_kind() == *k)
             .find(|k| k.wire_name().eq_ignore_ascii_case(name))
     }
 }
@@ -210,7 +230,7 @@ mod tests {
             let wire = kind.wire_name();
             assert!(!wire.contains(' '), "{wire}");
             assert_eq!(wire, wire.to_lowercase());
-            assert_eq!(EntityKind::from_wire(wire), Some(kind));
+            assert_eq!(EntityKind::from_wire(wire), Some(kind.wire_kind()));
         }
         assert_eq!(
             EntityKind::from_wire("Block_Reference"),
@@ -233,6 +253,7 @@ mod tests {
                 "xline",
                 "dimension",
                 "ellipse",
+                "block_reference",
                 "hatch",
                 "leader",
                 "line",
