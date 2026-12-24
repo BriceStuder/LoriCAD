@@ -10,6 +10,10 @@ use crate::viewport_follow_tests::{
     clipped_by, close, entity, p, replace_first, round, seen, square, viewports,
 };
 
+// SCALE's, here as `main.rs` is at its size limit.
+#[path = "viewport_scaled_tests.rs"]
+mod scaled;
+
 fn turn(state: &mut AppState, picked: EntityId, answers: &[&str]) {
     state.click_select(Some(picked), false);
     state.start_command("Rotate", rotate_objects);

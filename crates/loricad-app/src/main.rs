@@ -278,8 +278,6 @@ mod viewport_follow_tests;
 mod viewport_scale;
 mod viewport_scale_list;
 #[cfg(test)]
-mod viewport_scaled_tests;
-#[cfg(test)]
 mod viewport_turn_tests;
 mod vp_switch;
 mod vpclip_commands;
