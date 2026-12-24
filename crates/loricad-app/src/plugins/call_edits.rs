@@ -1,23 +1,28 @@
 //! What a plugin command asks to change, held until the plugin says it is
 //! done: entities from `plugin.add`, the batch operations of `plugin.edit`
-//! (add with a `client_ref`, patch, replace, delete) and the data it keeps on
-//! objects. Each step is checked as it arrives, so a mistake is the plugin's to
+//! (add with a `client_ref`, patch, replace, delete) and the data it keeps
+//! (`call_data.rs`). Each step is checked as it arrives, so a mistake is the plugin's to
 //! hear about at once, and a step that fails changes nothing that is held.
 //! [`commit`] then makes them all one undo step, in the order they were asked.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
 use loricad_api::convert::{attributes_from, entity_from_new, is_writable, patch_entity};
 use loricad_api::ids::WireId;
-use loricad_api::plugin_ops::{ENTITIES_MAX, EXT_SETS_MAX};
+use loricad_api::insert_new::insert_of;
+use loricad_api::plugin_ops::ENTITIES_MAX;
 use loricad_api::write::{NewEntity, NewGeometry, Operation, Target};
 use loricad_api::{ApiError, ErrorCode};
-use loricad_commands::{Cancelled, Editor, SetExt};
-use loricad_core::{Document, EntityId, EXT_VALUE_MAX};
-use serde_json::{json, Value};
+use loricad_commands::{Cancelled, Editor};
+use loricad_core::{BlockDef, Document, EntityId};
+use serde_json::Value;
 
-use crate::automation::{add_new_entity, resolve_target, run_operation, Targets};
+use super::blocks::{named_in, PluginBlocks};
+use super::call_data::{ExtChange, HeldData};
+use super::call_refs::Alive;
+use crate::automation::{add_new_entity, run_operation, Targets};
+use crate::space_unit::LayoutsInMm;
 
 fn cancelled() -> ApiError {
     ApiError::new(ErrorCode::Cancelled, "The user cancelled the command.")
@@ -41,13 +46,24 @@ enum Held {
 #[derive(Default)]
 pub(super) struct Pending {
     edits: Vec<Held>,
-    /// Extension data to keep (`Some`) or forget (`None`), in the order asked.
-    sets: Vec<(Target, Option<String>)>,
+    data: HeldData,
+    /// The plugin's own blocks its inserts name.
+    blocks: PluginBlocks,
     targets: Targets,
+    /// Objects of the drawing a held operation deletes.
+    deleted: BTreeSet<u64>,
     added: usize,
 }
 
 impl Pending {
+    /// Nothing held yet, for a plugin whose blocks are in `blocks`.
+    pub(super) fn new(blocks: Option<std::path::PathBuf>) -> Self {
+        Self {
+            blocks: PluginBlocks::new(blocks),
+            ..Self::default()
+        }
+    }
+
     /// How many entities the command adds.
     pub(super) fn added(&self) -> usize {
         self.added
@@ -58,8 +74,11 @@ impl Pending {
         if self.edits.len() + list.len() > ENTITIES_MAX {
             return Err(too_many());
         }
+        let own = self
+            .blocks
+            .prepare(ed, list.iter().filter_map(|e| inserted(&e.geometry)))?;
         let check = list.clone();
-        ed.read(move |doc| check.iter().try_for_each(|e| check_new(doc, e)))
+        ed.read(move |doc| check.iter().try_for_each(|e| check_new(doc, e, &own)))
             .map_err(|Cancelled| cancelled())??;
         self.added += list.len();
         self.edits.extend(list.into_iter().map(Held::Add));
@@ -71,16 +90,24 @@ impl Pending {
         if self.edits.len() + ops.len() > ENTITIES_MAX {
             return Err(too_many());
         }
+        let own = self.blocks.prepare(ed, ops.iter().filter_map(named_in))?;
         let (check, mut targets) = (ops.clone(), self.targets.clone());
         let targets = ed
             .read(move |doc| {
                 for (index, op) in check.iter().enumerate() {
-                    check_op(doc, &mut targets, op).map_err(|e| e.detail("operation", index))?;
+                    check_op(doc, &mut targets, op, &own)
+                        .map_err(|e| e.detail("operation", index))?;
                 }
                 Ok::<_, ApiError>(targets)
             })
             .map_err(|Cancelled| cancelled())??;
         self.targets = targets;
+        self.deleted.extend(ops.iter().filter_map(|op| match op {
+            Operation::Delete {
+                target: Target::Id { entity_id },
+            } => Some(entity_id.0),
+            _ => None,
+        }));
         self.added += ops
             .iter()
             .filter(|op| matches!(op, Operation::Add { .. }))
@@ -89,31 +116,18 @@ impl Pending {
         Ok(())
     }
 
-    /// What the plugin keeps on the object: the last thing it asked to keep in
-    /// this command, else what the drawing has. `null` when there is none.
+    /// What the plugin keeps on the object, with its type: the last thing it
+    /// asked to keep in this command, else what the drawing has.
     pub(super) fn ext_get(
         &self,
         ed: &Editor,
         owner: &str,
         target: Target,
     ) -> Result<Value, ApiError> {
-        let held = self.sets.iter().rev().find(|(t, _)| *t == target);
-        let text = match (held, &target) {
-            (Some((_, value)), _) => value.clone(),
-            (None, Target::Ref { client_ref }) => {
-                self.live(client_ref)?;
-                None
-            }
-            (None, Target::Id { entity_id }) => {
-                let (id, owner) = (EntityId(entity_id.0), owner.to_owned());
-                ed.read(move |doc| doc.ext_get(id, &owner).map(str::to_owned))
-                    .map_err(|Cancelled| cancelled())?
-            }
-        };
-        let value = text
-            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-            .unwrap_or(Value::Null);
-        Ok(json!({ "value": value }))
+        if let Target::Ref { client_ref } = &target {
+            self.live(client_ref)?;
+        }
+        self.data.get(ed, owner, target, &self.alive())
     }
 
     /// Check a change to what the plugin keeps on an object, and hold it.
@@ -121,29 +135,8 @@ impl Pending {
         &mut self,
         ed: &Editor,
         target: Target,
-        value: Option<Value>,
+        change: ExtChange,
     ) -> Result<(), ApiError> {
-        if self.sets.len() >= EXT_SETS_MAX {
-            return Err(ApiError::new(
-                ErrorCode::PayloadTooLarge,
-                format!("A command may change the data of at most {EXT_SETS_MAX} objects."),
-            ));
-        }
-        let text = match value {
-            None | Some(Value::Null) => None,
-            Some(value) => {
-                let text = value.to_string();
-                if text.len() > EXT_VALUE_MAX {
-                    return Err(ApiError::new(
-                        ErrorCode::PayloadTooLarge,
-                        format!(
-                            "What a plugin keeps on an object is at most {EXT_VALUE_MAX} bytes."
-                        ),
-                    ));
-                }
-                Some(text)
-            }
-        };
         match &target {
             Target::Ref { client_ref } => self.live(client_ref)?,
             Target::Id { entity_id } => {
@@ -159,8 +152,63 @@ impl Pending {
                 }
             }
         }
-        self.sets.push((target, text));
-        Ok(())
+        for list in change.refs.iter().flat_map(|refs| refs.values()) {
+            self.can_refer(ed, list)?;
+        }
+        self.data.set(target, change)
+    }
+
+    /// Every one of `list` is an object the command can refer to.
+    fn can_refer(&self, ed: &Editor, list: &[Target]) -> Result<(), ApiError> {
+        let mut ids = Vec::new();
+        for target in list {
+            match target {
+                Target::Ref { client_ref } => self.live(client_ref)?,
+                Target::Id { entity_id } => ids.push(entity_id.0),
+            }
+        }
+        let deleted = ids.iter().copied().find(|id| self.deleted.contains(id));
+        let gone = match deleted {
+            Some(id) => Some(id),
+            None => ed
+                .read(move |doc| ids.into_iter().find(|id| !doc.contains(EntityId(*id))))
+                .map_err(|Cancelled| cancelled())?,
+        };
+        match gone {
+            Some(id) => Err(ApiError::new(
+                ErrorCode::InvalidReference,
+                "A reference is to an object that is not in the drawing.",
+            )
+            .detail("entity_id", WireId(id))),
+            None => Ok(()),
+        }
+    }
+
+    fn alive(&self) -> Alive<'_> {
+        Alive {
+            targets: &self.targets,
+            deleted: &self.deleted,
+        }
+    }
+
+    /// A page of the objects carrying the plugin's data.
+    pub(super) fn find(
+        &self,
+        ed: &Editor,
+        owner: &str,
+        object_type: Option<String>,
+        offset: usize,
+    ) -> Result<Value, ApiError> {
+        self.data
+            .find(ed, owner, &self.alive(), object_type, offset)
+    }
+
+    pub(super) fn drawing_get(&self, ed: &Editor, owner: &str) -> Result<Value, ApiError> {
+        self.data.drawing_get(ed, owner)
+    }
+
+    pub(super) fn drawing_set(&mut self, value: Option<Value>) -> Result<(), ApiError> {
+        self.data.drawing_set(value)
     }
 
     /// `client_ref` names an object this command added and has not deleted.
@@ -175,15 +223,45 @@ impl Pending {
     }
 }
 
-/// An entity to add: a kind a plugin may add, that the drawing can build.
-fn check_new(doc: &Document, entity: &NewEntity) -> Result<(), ApiError> {
-    if matches!(entity.geometry, NewGeometry::Hatch { .. }) {
-        return Err(ApiError::new(
-            ErrorCode::InvalidArguments,
-            "A plugin cannot add hatches yet.",
-        ));
+fn inserted(geometry: &NewGeometry) -> Option<&str> {
+    match geometry {
+        NewGeometry::Insert { block, .. } => Some(block.as_str()),
+        _ => None,
     }
-    entity_from_new(doc, &entity.geometry)?;
+}
+
+/// The plugin's own blocks read for the command, by name in lower case.
+type OwnBlocks = HashMap<String, Arc<BlockDef>>;
+
+/// An entity to add: a kind a plugin may add, that the drawing can build
+/// (an insert of one of the plugin's own blocks, against that block).
+fn check_new(doc: &Document, entity: &NewEntity, own: &OwnBlocks) -> Result<(), ApiError> {
+    match &entity.geometry {
+        NewGeometry::Hatch { .. } => {
+            return Err(ApiError::new(
+                ErrorCode::InvalidArguments,
+                "A plugin cannot add hatches yet.",
+            ))
+        }
+        NewGeometry::Insert {
+            block,
+            insertion,
+            scale,
+            rotation,
+            values,
+        } if doc.block_named(block).is_none() => {
+            let def = own.get(&block.trim().to_lowercase()).ok_or_else(|| {
+                ApiError::new(
+                    ErrorCode::EntityNotFound,
+                    format!("Neither the drawing nor the plugin has a block named {block:?}."),
+                )
+            })?;
+            insert_of(def, insertion, *scale, *rotation, values)?;
+        }
+        _ => {
+            entity_from_new(doc, &entity.geometry)?;
+        }
+    }
     if let Some(input) = &entity.attributes {
         attributes_from(doc, doc.new_object_attributes(), input)?;
     }
@@ -192,10 +270,15 @@ fn check_new(doc: &Document, entity: &NewEntity) -> Result<(), ApiError> {
 
 /// One operation, against the drawing and the operations held before it. A
 /// patch or replace of an object this command added is checked when it runs.
-fn check_op(doc: &Document, targets: &mut Targets, op: &Operation) -> Result<(), ApiError> {
+fn check_op(
+    doc: &Document,
+    targets: &mut Targets,
+    op: &Operation,
+    own: &OwnBlocks,
+) -> Result<(), ApiError> {
     targets.check(doc, op)?;
     match op {
-        Operation::Add { entity, .. } => check_new(doc, entity),
+        Operation::Add { entity, .. } => check_new(doc, entity, own),
         Operation::Replace { target, entity } => {
             if let Target::Id { entity_id } = target {
                 if let Some(object) = doc.object(EntityId(entity_id.0)) {
@@ -204,7 +287,7 @@ fn check_op(doc: &Document, targets: &mut Targets, op: &Operation) -> Result<(),
                     }
                 }
             }
-            check_new(doc, entity)
+            check_new(doc, entity, own)
         }
         Operation::Patch { target, patch } => {
             if let (Target::Id { entity_id }, Some(geometry)) = (target, &patch.geometry) {
@@ -233,31 +316,32 @@ pub(super) fn commit(
     owner: &str,
     pending: Pending,
 ) -> Result<BTreeMap<String, WireId>, ApiError> {
-    let Pending { edits, sets, .. } = pending;
-    if edits.is_empty() && sets.is_empty() {
+    let Pending {
+        edits,
+        data,
+        blocks,
+        ..
+    } = pending;
+    if edits.is_empty() && data.is_empty() {
         return Ok(BTreeMap::new());
     }
     let owner = owner.to_owned();
     let why: Arc<Mutex<Option<ApiError>>> = Arc::default();
     let failed = Arc::clone(&why);
+    let in_mm = LayoutsInMm::of(ed);
     let done = ed.transaction(label, move |tx| {
         let run = || -> Result<HashMap<String, EntityId>, ApiError> {
+            blocks.bring(tx)?;
             let mut added = HashMap::new();
             for held in &edits {
                 match held {
                     Held::Add(entity) => {
-                        add_new_entity(tx, entity, &added)?;
+                        add_new_entity(tx, entity, &added, in_mm)?;
                     }
-                    Held::Op(op) => run_operation(tx, op, &mut added)?,
+                    Held::Op(op) => run_operation(tx, op, &mut added, in_mm)?,
                 }
             }
-            for (target, value) in sets {
-                let id = resolve_target(&target, &added)?;
-                // An object the command deleted after tagging keeps nothing.
-                if tx.document().contains(id) {
-                    tx.perform(SetExt::new(id, &owner, value));
-                }
-            }
+            data.apply(tx, &owner, &added)?;
             Ok(added)
         };
         run().map_err(|error| {

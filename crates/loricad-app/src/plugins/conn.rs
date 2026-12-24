@@ -5,6 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use loricad_api::plugin_data_ops::{self as data_ops, DrawingGetArgs, DrawingSetArgs, FindArgs};
 use loricad_api::plugin_ops::{
     self as ops, AddArgs, EditArgs, ExtGetArgs, ExtSetArgs, FinishArgs, FormArgs, NextCallArgs,
     PanelRemoveArgs, PanelSetArgs, PromptArgs, RegisterArgs, RibbonVisibleArgs, SayArgs,
@@ -14,6 +15,7 @@ use loricad_api::{ApiError, ErrorCode, Request, Response};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
+use super::call_data::ExtChange;
 use super::hub::Hub;
 use super::port::{Next, Port, What};
 
@@ -32,6 +34,16 @@ pub fn handle(port: &Arc<Port>, hub: &Hub, request: &Request) -> Response {
         Ok(result) => Response::success(&request.request_id, result),
         Err(error) => Response::failure(&request.request_id, error),
     }
+}
+
+fn may_write(port: &Port) -> Result<(), ApiError> {
+    if port.can_write {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        ErrorCode::ScopeDenied,
+        "This plugin did not ask to change drawings (permissions.write in plugin.toml).",
+    ))
 }
 
 fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError> {
@@ -92,16 +104,12 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
         }
         ops::PROMPT => {
             let args: PromptArgs = arguments(request)?;
+            data_ops::kinds_of(&args.kinds)?;
             port.step(args.call_id, What::Prompt(args))
         }
         ops::ADD => {
             let args: AddArgs = arguments(request)?;
-            if !port.can_write {
-                return Err(ApiError::new(
-                    ErrorCode::ScopeDenied,
-                    "This plugin did not ask to change drawings (permissions.write in plugin.toml).",
-                ));
-            }
+            may_write(port)?;
             if args.entities.len() > ENTITIES_MAX {
                 return Err(ApiError::new(
                     ErrorCode::PayloadTooLarge,
@@ -112,12 +120,7 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
         }
         ops::EDIT => {
             let args: EditArgs = arguments(request)?;
-            if !port.can_write {
-                return Err(ApiError::new(
-                    ErrorCode::ScopeDenied,
-                    "This plugin did not ask to change drawings (permissions.write in plugin.toml).",
-                ));
-            }
+            may_write(port)?;
             if args.operations.len() > ENTITIES_MAX {
                 return Err(ApiError::new(
                     ErrorCode::PayloadTooLarge,
@@ -133,14 +136,32 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
         }
         ops::EXT_SET => {
             let args: ExtSetArgs = arguments(request)?;
-            if !port.can_write {
-                return Err(ApiError::new(
-                    ErrorCode::ScopeDenied,
-                    "This plugin did not ask to change drawings (permissions.write in plugin.toml).",
-                ));
-            }
+            may_write(port)?;
             let target = args.target()?;
-            port.step(args.call_id, What::ExtSet(target, args.value))
+            data_ops::check_type(args.object_type.as_deref())?;
+            if let Some(refs) = &args.refs {
+                data_ops::check_refs(refs)?;
+            }
+            let change = ExtChange {
+                value: args.value,
+                object_type: args.object_type,
+                refs: args.refs,
+            };
+            port.step(args.call_id, What::ExtSet(target, change))
+        }
+        data_ops::FIND => {
+            let args: FindArgs = arguments(request)?;
+            data_ops::check_type(args.object_type.as_deref())?;
+            port.step(args.call_id, What::Find(args.object_type, args.offset))
+        }
+        data_ops::DRAWING_GET => {
+            let args: DrawingGetArgs = arguments(request)?;
+            port.step(args.call_id, What::DrawingGet)
+        }
+        data_ops::DRAWING_SET => {
+            let args: DrawingSetArgs = arguments(request)?;
+            may_write(port)?;
+            port.step(args.call_id, What::DrawingSet(args.value))
         }
         ops::FORM => {
             let args: FormArgs = arguments(request)?;

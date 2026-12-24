@@ -131,7 +131,7 @@ fn record_change(
         .map(|o| (change(&o.entity), o.attrs.clone()))
         .collect();
     let before = tx.document().objects().len();
-    tx.perform(AddCopies::new(name, copies));
+    tx.add_copies_of(sources.clone(), sources.len(), copies);
     let added: Vec<EntityId> = (tx.document().objects().iter().skip(before))
         .map(|o| o.id)
         .collect();

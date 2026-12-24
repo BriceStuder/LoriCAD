@@ -8,10 +8,14 @@ version = "0.1.0"
 api = 1
 entry = "main.py"
 author = "LoriCAD project"
-description = "The reference plugin for plugin objects, in development: PIDLINE draws a process line and keeps its data on it. More of a P&ID comes with each stage."
+description = "The reference plugin for plugin objects, in development: PIDLINE draws a numbered process line with a flow arrow, PIDTAG makes an existing line one, PIDLIST lists them, PIDINFO says what an object is and PIDVALVE places a numbered valve from its own block. More of a P&ID comes with each stage."
 licence = "GPL-3.0-or-later"
 repository = "https://github.com/OpenEngineeringSoftware/LoriCAD"
 categories = ["example", "piping"]
 
 [permissions]
 write = true
+
+# Its own blocks, brought into a drawing the first time a command inserts one.
+[content]
+blocks = "blocks/"

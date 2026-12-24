@@ -4,12 +4,22 @@ The reference plugin for plugin objects: a P&ID line and, in later stages, a val
 on it. It is built up stage by stage with plugin objects themselves (`docs/ROADMAP.md`, item 17), so
 at any time it shows what a plugin can do with them, and each stage's exit test runs against it.
 
-It is not yet a P&ID tool. Today it adds one command:
+It is not yet a P&ID tool. Today it adds five commands:
 
-- `PIDLINE`: asks for a start and an end point, draws a polyline between them and keeps the line's
-  data on it (`kind`, `service`, `size`), in one undo step.
+- `PIDLINE`: asks for a start and an end point, draws a polyline between them with a
+  flow arrow in its middle, and makes it a P&ID line, numbered `L-1`, `L-2`... from a counter kept in
+  the drawing, in one undo step.
+- `PIDTAG`: asks for an existing line or polyline and makes it a P&ID line with the next number,
+  then says how many the drawing has.
+- `PIDLIST`: lists the drawing's P&ID lines by number.
+- `PIDINFO`: asks for a line or an arrow and says which line it is and how many arrows it has. The
+  line and its arrow refer to each other, and still do after both are copied.
+- `PIDVALVE`: asks for a point and a size and places a gate valve, numbered `V-1`, `V-2`..., from
+  the plugin's own block (`blocks/PID_VALVE.lcblock`) with its `TAG` and `SIZE` attributes filled in.
+  The block comes into the drawing with the first valve; edit it in the Block Editor like any block.
 
-The polyline is an ordinary LoriCAD object: move it, stretch it or edit it as any other. The data
-goes with it and is saved in the drawing.
+A P&ID line is an ordinary LoriCAD object: move it, stretch it or edit it as any other. Its data
+(`tag`, `service`, `size`, with the type `line`) goes with it and is saved in the drawing. A valve is
+an ordinary block reference with the type `valve`.
 
 Switch it on in **Settings > Plugins**.

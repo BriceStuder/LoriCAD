@@ -58,9 +58,16 @@ loricad.run()                        # always the last line
 - Everything added with `cmd.add_*` goes into the drawing as one undo step when the function returns.
   An exception, or Esc at a prompt, leaves the drawing as it was.
 - Ask with `get_point`, `get_distance`, `get_angle` (radians), `get_number`, `get_string`,
-  `get_keyword`, or several answers at once with `cmd.form`.
+  `get_keyword`, `get_object` (a click on an object, optionally of some `kinds` such as
+  `["line", "polyline"]`), or several answers at once with `cmd.form`.
 - Draw with `add_line`, `add_circle`, `add_polyline`, `add_rectangle`, or `add` for a ready-made entity.
   Extra keyword arguments (`color`, `layer_id`, `linetype`, `lineweight`) are the object's attributes.
+- Place a block with `add_block(name, at, scale=1.0, rotation=0.0, values={"TAG": "V-1"})`, the
+  values being its attributes by tag. The block can be one the drawing has, or your own: put
+  `[content] blocks = "blocks/"` in `plugin.toml` and a `<name>.lcblock` file (saved with WBLOCK,
+  named after its block) in that folder, and it is brought into the drawing the first time it is
+  used. A block the drawing already has of that name is always used instead. Give your block its
+  units: at scale 1 it then keeps its true size in a drawing in other units, as with INSERT.
 - Each `add_*` returns a `Ref`: a name for the new object until the command ends (it has no id
   before then). Change objects with `patch`, `replace` and `delete`, and keep your own data on one
   with `set_data` (read it with `get_data`); each takes an id or a `Ref`, so you can draw an object
@@ -68,8 +75,21 @@ loricad.run()                        # always the last line
 
   ```python
   line = cmd.add_polyline([start, end])
-  cmd.set_data(line, {"service": "cooling water"})
+  cmd.set_data(line, {"service": "cooling water"}, type="line")
   ```
+
+  `type` is your name for what the object is (letters, digits, `_` or `-`); left out, the object
+  keeps the type it has. `cmd.find(type="line")` lists every object carrying your data (of that
+  type), with this command's own changes, and `cmd.drawing_data()` and `set_drawing_data(value)`
+  keep one entry of your own on the drawing itself, such as a numbering counter. The `pid` plugin
+  (`plugins/pid/`) uses all of these.
+- To link objects, name them in `refs`, not inside the value:
+  `cmd.set_data(line, {...}, refs={"arrows": [arrow1, arrow2]})`, each an id or a `Ref`, and read
+  them with `cmd.get_refs(line)`. A copy gets all of the original's data, and LoriCAD keeps its
+  references right: objects copied together refer to each other's copies, and a paste in another
+  drawing drops a reference to anything that was not pasted with it. An id inside the value would
+  still name the original, or in another drawing some other object. An erased object is left out of
+  what you read, so use `refs.get("arrows", [])`.
 - `loricad.data_dir()` is a folder you may write to, kept across updates. `loricad.plugin_dir()` is
   your own read-only package.
 
