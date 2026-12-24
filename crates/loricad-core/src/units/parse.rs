@@ -69,7 +69,7 @@ fn inches_value(text: &str) -> Option<f64> {
     };
     let (top, bottom) = fraction.split_once('/')?;
     let (top, bottom) = (number(top)?, number(bottom)?);
-    (whole >= 0.0 && top >= 0.0 && bottom > 0.0).then(|| whole + top / bottom)
+    (whole >= 0.0 && top >= 0.0 && bottom > 0.0).then_some(whole + top / bottom)
 }
 
 /// A typed angle, as radians counter-clockwise from east.
