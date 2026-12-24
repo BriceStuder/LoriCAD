@@ -22,6 +22,7 @@ use loricad_commands::{Answer, Cancelled, Editor, NumberOptions, PointOptions};
 use loricad_core::{Attributes, Entity, EntityId, Point, VertexGrip};
 use loricad_ui::key;
 
+use crate::defaults::EditorDefaults;
 use crate::state::AppState;
 use crate::viewport_frames::{as_turned, record_scale, record_turn};
 
@@ -396,17 +397,19 @@ fn edit_grips(ed: &mut Editor, hits: &[GripHit], units_per_pixel: f64) -> Result
             })
             .map(|(h, _)| h.id)
             .collect();
-        let level = ed.transaction(name, move |tx| {
+        let shown = ed.defaults().zones_shown.get();
+        let (level, followed) = ed.transaction(name, move |tx| {
             // A viewport turned or scaled takes its view along, and an
             // outline with it.
             let ids: Vec<EntityId> = changes.iter().map(|(h, _)| h.id).collect();
             match given {
                 Given::Angle(angle) => {
-                    return Ok(record_turn(tx, name, &ids, (base, angle), copy));
+                    let level = record_turn(tx, name, &ids, (base, angle), copy);
+                    return Ok((level, Vec::new()));
                 }
                 Given::Factor(factor) => {
-                    record_scale(tx, &ids, (base, factor), copy);
-                    return Ok(Vec::new());
+                    let followed = record_scale(tx, &ids, (base, factor), copy, shown);
+                    return Ok((Vec::new(), followed));
                 }
                 Given::At(_) => {}
             }
@@ -424,8 +427,9 @@ fn edit_grips(ed: &mut Editor, hits: &[GripHit], units_per_pixel: f64) -> Result
                     tx.modify(h.id, move |_| made);
                 }
             }
-            Ok(Vec::new())
+            Ok((Vec::new(), Vec::new()))
         })?;
+        followed.into_iter().for_each(|line| ed.say(line));
         if !copy {
             // Picked by the outline they no longer have.
             ed.select(level);
