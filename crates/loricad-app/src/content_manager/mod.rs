@@ -381,3 +381,5 @@ mod import_tests;
 mod multi_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod xref_tests;
