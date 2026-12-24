@@ -1,6 +1,9 @@
-//! What a DXF header sets on the drawing when it is read.
+//! What a DXF header sets on the drawing when it is read, and the variables
+//! both writers put in it.
 
 use loricad_core::Document;
+
+use super::write::Out;
 
 /// What reading a header found that the user should be told.
 pub(super) struct Applied {
@@ -29,6 +32,16 @@ pub(super) fn apply<'a>(
         tilted,
         measurement_corrected,
     }
+}
+
+/// Write the variables that R12 and R2000 share: the point style, what FILLET
+/// and CHAMFER remember, the current layer and the Model tab's coordinate
+/// system.
+pub(super) fn write(out: &mut Out, document: &Document) {
+    super::point_style::write_header(out, document);
+    super::modify_settings::write_header(out, document);
+    super::current_layer::write_header(out, document);
+    super::ccs::write_header(out, document);
 }
 
 /// `$INSBASE`, `$VISRETAIN` and `$XCLIPFRAME`, which an external-reference

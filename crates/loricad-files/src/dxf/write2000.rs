@@ -325,9 +325,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
     out.pair(3, "ANSI_1252");
     out.pair(9, "$LTSCALE");
     out.pair(40, finite(document.linetype_scale())?);
-    super::point_style::write_header(&mut out, document);
-    super::modify_settings::write_header(&mut out, document);
-    super::ccs::write_header(&mut out, document);
+    super::header::write(&mut out, document);
     out.pair(9, "$INSBASE");
     match extras {
         Some(b) => out.point3(10, finite(b.insbase.x)?, finite(b.insbase.y)?, 0.0),

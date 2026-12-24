@@ -413,6 +413,13 @@ Rules that follow:
     are left out or approximated and the notes say so; names R12 does not allow are changed
     (`write/r12_names.rs`). The copy never replaces the open drawing's own file.
   - In both, rectangles are written as closed polylines.
+  - *The current layer* is the header's `$CLAYER` (`dxf/current_layer.rs`), in both. It is
+    written with the name its LAYER record has in the same file (`dxf_layer_name`, after R12's
+    renaming), and as layer 0 when the current layer is frozen. The reader sets it last
+    (`dxf/read/header.rs`), once layers and external references are known; layer 0 stays current
+    when the name is missing, unknown, frozen or a reference's bound layer. Pasting, attaching and
+    inserting a file leave the drawing's own current layer alone. The current colour, linetype
+    and lineweight (`$CECOLOR`, `$CELTYPE`, `$CELWEIGHT`) are neither written nor read (issue #721).
   - *Tests:* the writer's output is parsed by an independent library (`dxf`, a
     dev-dependency) and, in `tests/fixtures`, a DXF made by `ezdxf` checks the
     reader while `check_export.py` has `ezdxf` audit our output. Neither is
