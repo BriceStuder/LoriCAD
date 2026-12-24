@@ -17,9 +17,13 @@ fn titled(command: &str) -> String {
 }
 
 impl LoriCADApp {
-    /// A picked plugin item does what its ribbon button does.
+    /// A picked plugin item does what its ribbon button does, on the object
+    /// selected when there is just one.
     pub(super) fn run_plugin_item(&mut self, name: &str) {
-        self.run(&format!("{}{name}", crate::plugins::ribbon::PREFIX));
+        if let Some(command) = self.state.automation.plugin_hub.find(name) {
+            let on = self.state.one_selected();
+            self.state.start_plugin_command_on(command, on);
+        }
     }
 
     /// The plugin rows for the selection as it is now, starting with a rule,

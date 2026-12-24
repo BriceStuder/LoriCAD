@@ -287,6 +287,7 @@ fn utilities() -> Panel {
         ],
         extra: vec![
             item("inquiry.id", "ID Point", icons::INQUIRY_ID),
+            item("inquiry.list", "List", icons::INQUIRY_LIST),
             item("tool.select", "Select", icons::TOOL_SELECT),
             item(
                 "select.window_polygon",

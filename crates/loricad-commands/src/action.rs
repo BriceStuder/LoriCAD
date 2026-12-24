@@ -1,4 +1,4 @@
-use loricad_core::{Attributes, Document, Entity, EntityId, LayoutId, Object, PathMove};
+use loricad_core::{Attributes, Document, Entity, EntityId, ExtCopy, LayoutId, Object, PathMove};
 
 use crate::Changes;
 
@@ -14,6 +14,15 @@ pub trait Action {
     /// What the last `apply` changed. It stays valid after `revert`, so undo
     /// can report the same change inverted.
     fn changes(&self) -> Changes;
+    /// The objects the last `apply` made as copies that carry plugin data:
+    /// the original's id in this drawing, if it has one, and the copy's.
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        Vec::new()
+    }
+    /// The entries of plugin data the user changed, by object and owner.
+    fn data_changed(&self) -> Vec<(EntityId, String)> {
+        Vec::new()
+    }
     /// The drawing moved to another folder: pass each saved reference path
     /// this action keeps through `moved`, so that undoing or redoing it does
     /// not bring back a path that leads nowhere from there.
@@ -32,6 +41,12 @@ impl Action for Box<dyn Action> {
     }
     fn changes(&self) -> Changes {
         (**self).changes()
+    }
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        (**self).copied()
+    }
+    fn data_changed(&self) -> Vec<(EntityId, String)> {
+        (**self).data_changed()
     }
     fn move_reference_paths(&mut self, moved: &PathMove) {
         (**self).move_reference_paths(moved);
@@ -268,6 +283,8 @@ pub struct AddCopies {
     originals: Vec<EntityId>,
     groups: Option<Vec<loricad_core::ObjectGroup>>,
     groups_changed: bool,
+    /// The plugin data the copies get from their originals.
+    ext: Option<Vec<ExtCopy>>,
     /// Decided the first time the action runs.
     space: Option<Option<LayoutId>>,
 }
@@ -282,11 +299,12 @@ impl AddCopies {
             originals: Vec::new(),
             groups: None,
             groups_changed: false,
+            ext: None,
         }
     }
 
-    /// Carry groups whose every member was copied, using this parallel list
-    /// of source ids.
+    /// Carry plugin data, and groups whose every member was copied, using
+    /// this parallel list of source ids.
     pub fn with_sources(mut self, originals: Vec<EntityId>) -> Self {
         self.originals = originals;
         self
@@ -316,6 +334,18 @@ impl Action for AddCopies {
             .zip(&self.copies)
             .map(|(id, (entity, attrs))| Object::new(*id, entity.clone(), attrs.clone(), layout));
         doc.push_many(objects.collect());
+        let pairs = || {
+            self.originals
+                .iter()
+                .copied()
+                .zip(self.added.iter().copied())
+        };
+        if self.ext.is_none() {
+            self.ext = Some(doc.ext_for_copies(&pairs().collect::<Vec<_>>()));
+        }
+        if let Some(ext) = &self.ext {
+            doc.put_ext(ext);
+        }
         if !self.originals.is_empty() && !doc.groups().is_empty() {
             let ids = self
                 .originals
@@ -334,6 +364,9 @@ impl Action for AddCopies {
     }
 
     fn revert(&mut self, doc: &mut Document) {
+        if let Some(ext) = &self.ext {
+            doc.take_ext(ext);
+        }
         doc.remove_many(&self.added);
         if let Some(groups) = self.groups.take() {
             doc.set_groups(groups);
@@ -345,6 +378,19 @@ impl Action for AddCopies {
             groups: self.groups_changed,
             ..Changes::added(self.added.clone())
         }
+    }
+
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        if self.ext.as_ref().is_none_or(Vec::is_empty) {
+            return Vec::new();
+        }
+        let copies = self.added.iter().copied();
+        self.originals
+            .iter()
+            .copied()
+            .map(Some)
+            .zip(copies)
+            .collect()
     }
 }
 

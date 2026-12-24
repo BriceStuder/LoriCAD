@@ -115,7 +115,9 @@ impl AppState {
         self.abort_command();
         let root = file.root();
         let title = display_name(path);
-        let session = Session::with_document(file.drawing().clone());
+        let mut drawing = file.drawing().clone();
+        drawing.new_objects_by_layer();
+        let session = Session::with_document(drawing);
         let doc = self.install_document(title.clone(), session);
         let read_only = access.is_read_only();
         doc.path = Some(path.to_owned());

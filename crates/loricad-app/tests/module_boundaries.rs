@@ -79,6 +79,7 @@ const EDITOR_ONLY: &[&str] = &[
     "library_add_cmd.rs",
     "library_insert_cmd.rs",
     "line_modes.rs",
+    "list_cmd.rs",
     "match_props.rs",
     "measure_cmd.rs",
     "mleader_cmd.rs",

@@ -24,8 +24,13 @@ __all__ = [
     "Command",
     "Connection",
     "Event",
+    "Found",
     "LoriCADError",
+    "Picked",
     "Point",
+    "Ref",
+    "Review",
+    "Reviewed",
     "call",
     "command",
     "connect",
@@ -45,6 +50,7 @@ __all__ = [
     "value",
     "on",
     "plugin_dir",
+    "review",
     "run",
     "selection",
     "separator",
@@ -91,6 +97,12 @@ SCOPES = {
     "plugin.subscribe": _READ,
     "plugin.ext_get": _READ,
     "plugin.ext_set": _READ,
+    "plugin.find": _READ,
+    "plugin.reviews": _READ,
+    "plugin.review_page": _READ,
+    "plugin.refuse": _READ,
+    "plugin.drawing_get": _READ,
+    "plugin.drawing_set": _READ,
     "plugin.panel_set": _READ,
     "plugin.panel_remove": _READ,
     "plugin.panel_show": _READ,
@@ -268,17 +280,223 @@ def _wire(point):
     return {"x": float(x), "y": float(y)}
 
 
-class Command:
+class _Run:
+    """What a command and a review share: reading and keeping the plugin's
+    data, and changing the drawing. Every change is held until the function
+    returns, and then made at once. ``document_id`` is the drawing."""
+
+    def __init__(self, connection, call):
+        self._connection = connection
+        self._id = call["call_id"]
+        self.document_id = call.get("document_id")
+        self._refs = 0
+
+    def entities(self, ids):
+        """The objects ``ids`` as they are now, before the changes
+        this function makes: a dict of what ``entities()`` gives, by id. One that is not in
+        the drawing is left out."""
+        ids = [str(i) for i in ids]
+        found = {}
+        for start in range(0, len(ids), 1000):
+            arguments = {"document_id": self.document_id, "ids": ids[start : start + 1000]}
+            for entity in self._connection.call("entities.get", arguments)["entities"]:
+                if entity is not None:
+                    found[entity["id"]] = entity
+        return found
+
+    def say(self, text):
+        """Print a line on the command line."""
+        self._connection.call("plugin.say", {"call_id": self._id, "text": str(text)})
+
+    def get_data(self, target):
+        """What this plugin keeps on an object: ``target`` is an id from
+        ``entities()``, or the ``Ref`` an ``add`` of this command returned. Any
+        JSON value, or ``None`` when there is nothing. Data is the plugin's own,
+        saved in the drawing's file, and goes with the object. A change made
+        earlier in this command is seen."""
+        arguments = {"call_id": self._id}
+        arguments.update(_target(target))
+        return self._connection.call("plugin.ext_get", arguments)["value"]
+
+    def get_type(self, target):
+        """The type this plugin gave an object with ``set_data``, or ``None``."""
+        arguments = {"call_id": self._id}
+        arguments.update(_target(target))
+        return self._connection.call("plugin.ext_get", arguments)["type"]
+
+    def get_refs(self, target):
+        """The objects this plugin's data on ``target`` (an id or a ``Ref``)
+        refers to: a dict of lists by the names ``set_data`` gave them, each
+        object an id or a ``Ref``. An object that was erased is left out, and
+        so is a list left empty (use ``refs.get("arrows", [])``)."""
+        arguments = {"call_id": self._id}
+        arguments.update(_target(target))
+        return _refs(self._connection.call("plugin.ext_get", arguments)["refs"])
+
+    def is_read_only(self, target):
+        """Whether a newer version of this plugin wrote the data on ``target``
+        (its type's ``data_version`` is above the one this ``plugin.toml``
+        declares): it can be read, and ``set_data`` refuses to change it."""
+        arguments = {"call_id": self._id}
+        arguments.update(_target(target))
+        return self._connection.call("plugin.ext_get", arguments)["read_only"]
+
+    def set_data(self, target, value, type=None, refs=None):
+        """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on an
+        object: an id, or the ``Ref`` an ``add`` of this command returned, so
+        an object can be tagged in the command that draws it. ``type`` is the
+        plugin's name for what the object is (``"valve"``: letters, digits,
+        ``_`` or ``-``), which ``find`` looks for; left out, the object keeps
+        the type it has. ``refs`` names the objects this one refers to, in
+        lists: ``refs={"arrows": [arrow1, arrow2], "tag": [label]}``, each an
+        id or a ``Ref``. LoriCAD keeps them right when objects are copied
+        together (the copies refer to each other) or pasted in another
+        drawing, which it cannot do for ids inside ``value``; left out, the
+        object keeps the references it has, and ``{}`` forgets them. It is
+        saved with the drawing, with the rest of this
+        command's changes as one undo step. The data gets the ``data_version``
+        that ``plugin.toml`` declares for its type; data with a higher one is
+        read-only (``is_read_only``). Needs write permission."""
+        arguments = {"call_id": self._id, "value": value}
+        if type is not None:
+            arguments["type"] = type
+        if refs is not None:
+            arguments["refs"] = {name: [_target(t) for t in targets] for name, targets in refs.items()}
+        arguments.update(_target(target))
+        self._connection.call("plugin.ext_set", arguments)
+
+    def find(self, type=None, unreviewed=False):
+        """Every object carrying this plugin's data (of ``type``, if given),
+        as the drawing will be when this command finishes: a list of
+        ``Found`` (``target``: an id, or the ``Ref`` of an object this command
+        added; ``type``; ``value``; ``refs``, as ``get_refs`` gives them;
+        ``unreviewed``; ``data_version`` and ``read_only``). With ``unreviewed=True``, only those edited while this
+        plugin was not there to review the edit, or was too late. The mark goes
+        when ``set_data`` keeps something on the object, so set its data again
+        once it is put right."""
+        found = []
+        offset = 0
+        while offset is not None:
+            arguments = {"call_id": self._id, "offset": offset}
+            if type is not None:
+                arguments["type"] = type
+            if unreviewed:
+                arguments["unreviewed"] = True
+            page = self._connection.call("plugin.find", arguments)
+            for item in page["objects"]:
+                refs = _refs(item["refs"])
+                one = Found(_named(item), item["type"], item["value"], refs, item["unreviewed"])
+                one.data_version = item["data_version"]
+                one.read_only = item["read_only"]
+                found.append(one)
+            offset = page["next"]
+        return found
+
+    def drawing_data(self):
+        """What this plugin keeps on the drawing itself (a counter, a table),
+        or ``None``. A change made earlier in this command is seen."""
+        return self._connection.call("plugin.drawing_get", {"call_id": self._id})["value"]
+
+    def set_drawing_data(self, value):
+        """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on the
+        drawing, saved with it and undone with this command's other changes.
+        Needs write permission."""
+        self._connection.call("plugin.drawing_set", {"call_id": self._id, "value": value})
+
+    def _edit(self, operations):
+        self._connection.call("plugin.edit", {"call_id": self._id, "operations": operations})
+
+    def add(self, *entities):
+        """Add entities, each a dict as ``entities.apply_batch`` takes:
+        ``{"geometry": {"type": "line", ...}, "attributes": {...}}``. Returns a
+        list with a ``Ref`` for each, to tag, change or delete it later in this
+        command."""
+        refs = []
+        operations = []
+        for entity in entities:
+            self._refs += 1
+            ref = Ref("r%d" % self._refs)
+            refs.append(ref)
+            operations.append({"op": "add", "client_ref": ref.name, "entity": entity})
+        self._edit(operations)
+        return refs
+
+    def patch(self, target, geometry=None, **attributes):
+        """Change some fields of an object (an id or a ``Ref``): ``geometry``
+        is a dict of the fields to change with the object's ``type`` (as
+        ``entities.apply_batch`` takes it, for example ``{"type": "line",
+        "end": (5, 0)}``), and keyword arguments are attributes (``color``,
+        ``layer_id``...). Of a block reference, ``insertion``, ``rotation``
+        and attribute ``values`` can be changed: ``{"type": "insert",
+        "values": {"SIZE": "DN80"}}``."""
+        patch = {}
+        if geometry is not None:
+            patch["geometry"] = _points(geometry)
+        if attributes:
+            patch["attributes"] = attributes
+        self._edit([{"op": "patch", "target": _target(target), "patch": patch}])
+
+    def replace(self, target, entity):
+        """Put a new entity (a dict as ``add`` takes) in place of an object
+        (an id or a ``Ref``); its kind may change."""
+        self._edit([{"op": "replace", "target": _target(target), "entity": entity}])
+
+    def delete(self, target):
+        """Erase an object (an id or a ``Ref``) when the command finishes."""
+        self._edit([{"op": "delete", "target": _target(target)}])
+
+    def add_line(self, start, end, **attributes):
+        """Add a line; returns its ``Ref``."""
+        return self.add(_entity({"type": "line", "start": _wire(start), "end": _wire(end)}, attributes))[0]
+
+    def add_circle(self, center, radius, **attributes):
+        """Add a circle; returns its ``Ref``."""
+        geometry = {"type": "circle", "center": _wire(center), "radius": radius}
+        return self.add(_entity(geometry, attributes))[0]
+
+    def add_polyline(self, points, closed=False, **attributes):
+        """Add a polyline; returns its ``Ref``."""
+        geometry = {"type": "polyline", "points": [_wire(p) for p in points], "closed": closed}
+        return self.add(_entity(geometry, attributes))[0]
+
+    def add_block(self, name, at, scale=1.0, rotation=0.0, values=None, **attributes):
+        """Insert block ``name`` at ``at``: one the drawing has or, if it has
+        none of that name, one of this plugin's own (the ``.lcblock`` files in
+        the folder ``[content] blocks`` names in ``plugin.toml``), brought
+        into the drawing with this command. ``scale`` 1 is the block's true
+        size: a block in millimetres is converted in a drawing in inches, as
+        INSERT does (no units on either: no change). ``rotation`` is radians;
+        ``values`` gives attribute values by tag (``{"TAG": "V-1"}``), the
+        rest keeping their defaults. Returns its ``Ref``."""
+        geometry = {"type": "insert", "block": name, "insertion": _wire(at), "scale": scale, "rotation": rotation}
+        if values:
+            geometry["values"] = {str(k): str(v) for k, v in values.items()}
+        return self.add(_entity(geometry, attributes))[0]
+
+    def add_rectangle(self, corner, opposite, **attributes):
+        """Add a rectangle; returns its ``Ref``."""
+        geometry = {"type": "rectangle", "min": _wire(corner), "max": _wire(opposite)}
+        return self.add(_entity(geometry, attributes))[0]
+
+
+class Command(_Run):
     """One run of a command: what the function receives. It asks the user
     through the ``get_*`` methods (each waits for the answer) and adds to the
     drawing with ``add``; everything added is put in the drawing as one undo
     step when the function returns, and nothing is kept if it is cancelled or
-    raises."""
+    raises.
 
-    def __init__(self, connection, call_id):
-        self._connection = connection
-        self._id = call_id
-        self._refs = 0
+    ``picked`` is the object the command was started on: a ``Picked`` when the
+    user double-clicked one of a type whose ``double_click`` in ``plugin.toml``
+    names this command, or picked it from the right-click menu with one object
+    selected; otherwise ``None``."""
+
+    def __init__(self, connection, call):
+        super().__init__(connection, call)
+        self.picked = None
+        on = call.get("picked")
+        if on is not None:
+            self.picked = Picked(on["entity_id"], Point(on["point"]["x"], on["point"]["y"]), on["kind"])
 
     def _ask(self, kind, message, **extra):
         arguments = {"call_id": self._id, "kind": kind, "message": message}
@@ -315,6 +533,25 @@ class Command:
         """Ask the user to pick one of ``keywords``; returns the chosen one."""
         return self._ask("keyword", message, keywords=list(keywords), default=default)["keyword"]
 
+    def get_object(self, message, kinds=None, keywords=None):
+        """Ask the user to click an object. ``kinds`` limits it to some kinds
+        (``"line"``, ``"polyline"``, ``"block_reference"``...; any by
+        default): a click on another kind says so and asks again. Returns a
+        ``Picked`` (``entity_id``, ``point`` clicked, ``kind``), the keyword
+        when one of ``keywords`` is answered, or ``None`` for Enter."""
+        answer = self._ask(
+            "object",
+            message,
+            kinds=list(kinds) if kinds else None,
+            keywords=list(keywords) if keywords else None,
+        )
+        if "keyword" in answer:
+            return answer["keyword"]
+        if answer.get("entity_id") is None:
+            return None
+        point = Point(answer["point"]["x"], answer["point"]["y"])
+        return Picked(answer["entity_id"], point, answer["kind"])
+
     def form(self, title, items, buttons=None):
         """Show a form and wait for the user to answer it. ``items`` are the
         panel items (``checkbox``, ``text_input``, ``number``, ``slider``,
@@ -330,88 +567,114 @@ class Command:
         )
         return reply["button"], reply["values"]
 
-    def say(self, text):
-        """Print a line on the command line."""
-        self._connection.call("plugin.say", {"call_id": self._id, "text": str(text)})
 
-    def get_data(self, target):
-        """What this plugin keeps on an object: ``target`` is an id from
-        ``entities()``, or the ``Ref`` an ``add`` of this command returned. Any
-        JSON value, or ``None`` when there is nothing. Data is the plugin's own,
-        saved in the drawing's file, and goes with the object. A change made
-        earlier in this command is seen."""
-        arguments = {"call_id": self._id}
-        arguments.update(_target(target))
-        return self._connection.call("plugin.ext_get", arguments)["value"]
+class Review(_Run):
+    """An edit to objects carrying this plugin's data, for the function
+    ``@loricad.review`` registers. The edit is in the drawing already;
+    ``command`` is the name of its undo step (``"Stretch"``). What it did is in
+    these lists of ``Reviewed``:
 
-    def set_data(self, target, value):
-        """Keep ``value`` (any JSON, up to 64 KiB; ``None`` forgets it) on an
-        object: an id, or the ``Ref`` an ``add`` of this command returned, so
-        an object can be tagged in the command that draws it. It is saved with
-        the drawing, with the rest of this command's changes as one undo step.
-        Needs write permission."""
-        arguments = {"call_id": self._id, "value": value}
-        arguments.update(_target(target))
-        self._connection.call("plugin.ext_set", arguments)
+    ``changed``   objects whose geometry or properties are different now
+    ``erased``    objects that are gone, with their last ``value`` and ``refs``
+    ``copied``    copies, which have their original's data (``source``)
+    ``replaced``  objects that took the place of ``source``, which is gone (the
+                  items of an array that was laid out again)
+    ``data_changed``  objects whose data the user changed in the Properties
+                  panel (``[[object.field]]`` in ``plugin.toml``); ``value``
+                  is the new data
 
-    def _edit(self, operations):
-        self._connection.call("plugin.edit", {"call_id": self._id, "operations": operations})
+    Change what has to follow with the same methods a command has (``patch``,
+    ``set_data``, ``add_line``...): it becomes part of the same undo step. Or
+    ``refuse`` the edit. A review cannot ask the user anything."""
 
-    def add(self, *entities):
-        """Add entities, each a dict as ``entities.apply_batch`` takes:
-        ``{"geometry": {"type": "line", ...}, "attributes": {...}}``. Returns a
-        list with a ``Ref`` for each, to tag, change or delete it later in this
-        command."""
-        refs = []
-        operations = []
-        for entity in entities:
-            self._refs += 1
-            ref = Ref("r%d" % self._refs)
-            refs.append(ref)
-            operations.append({"op": "add", "client_ref": ref.name, "entity": entity})
-        self._edit(operations)
-        return refs
+    def __init__(self, connection, review):
+        super().__init__(connection, review)
+        self.command = review["command"]
+        self.changed = []
+        self.erased = []
+        self.copied = []
+        self.replaced = []
+        self.data_changed = []
+        lists = {
+            "changed": self.changed,
+            "erased": self.erased,
+            "copied": self.copied,
+            "replaced": self.replaced,
+            "data_changed": self.data_changed,
+        }
+        offset = 0
+        while offset is not None:
+            page = connection.call("plugin.review_page", {"call_id": self._id, "offset": offset})
+            for item in page["objects"]:
+                # An effect a later LoriCAD adds is not one this knows.
+                if item["effect"] in lists:
+                    lists[item["effect"]].append(Reviewed(item))
+            offset = page["next"]
 
-    def patch(self, target, geometry=None, **attributes):
-        """Change some fields of an object (an id or a ``Ref``): ``geometry``
-        is a dict of the fields to change with the object's ``type`` (as
-        ``entities.apply_batch`` takes it, for example ``{"type": "line",
-        "end": (5, 0)}``), and keyword arguments are attributes (``color``,
-        ``layer_id``...)."""
-        patch = {}
-        if geometry is not None:
-            patch["geometry"] = _points(geometry)
-        if attributes:
-            patch["attributes"] = attributes
-        self._edit([{"op": "patch", "target": _target(target), "patch": patch}])
+    def refuse(self, message):
+        """Take the edit back and tell the user why (up to 300 characters).
+        The function ends here: this raises ``Cancelled``. Needs write
+        permission."""
+        self._connection.call("plugin.refuse", {"call_id": self._id, "message": str(message)})
+        raise Cancelled("cancelled", "the edit was refused")
 
-    def replace(self, target, entity):
-        """Put a new entity (a dict as ``add`` takes) in place of an object
-        (an id or a ``Ref``); its kind may change."""
-        self._edit([{"op": "replace", "target": _target(target), "entity": entity}])
 
-    def delete(self, target):
-        """Erase an object (an id or a ``Ref``) when the command finishes."""
-        self._edit([{"op": "delete", "target": _target(target)}])
+class Reviewed:
+    """What an edit did to one object: its ``entity_id``, the ``type``,
+    ``value`` and ``refs`` this plugin keeps on it, and the ``source`` it is a
+    copy of or stands in for (``None`` when there is none in this drawing).
+    ``data_version`` is the version the data is in, and ``read_only`` whether
+    that is newer than this plugin's, which then must leave it alone."""
 
-    def add_line(self, start, end, **attributes):
-        """Add a line; returns its ``Ref``."""
-        return self.add(_entity({"type": "line", "start": _wire(start), "end": _wire(end)}, attributes))[0]
+    __slots__ = ("entity_id", "source", "type", "value", "refs", "data_version", "read_only")
 
-    def add_circle(self, center, radius, **attributes):
-        """Add a circle; returns its ``Ref``."""
-        geometry = {"type": "circle", "center": _wire(center), "radius": radius}
-        return self.add(_entity(geometry, attributes))[0]
+    def __init__(self, item):
+        self.entity_id = item["entity_id"]
+        self.source = item["from"]
+        self.type = item["type"]
+        self.value = item["value"]
+        self.refs = _refs(item["refs"])
+        self.data_version = item["data_version"]
+        self.read_only = item["read_only"]
 
-    def add_polyline(self, points, closed=False, **attributes):
-        """Add a polyline; returns its ``Ref``."""
-        geometry = {"type": "polyline", "points": [_wire(p) for p in points], "closed": closed}
-        return self.add(_entity(geometry, attributes))[0]
+    def __repr__(self):
+        return "Reviewed(%r, %r, %r)" % (self.entity_id, self.type, self.value)
 
-    def add_rectangle(self, corner, opposite, **attributes):
-        """Add a rectangle; returns its ``Ref``."""
-        geometry = {"type": "rectangle", "min": _wire(corner), "max": _wire(opposite)}
-        return self.add(_entity(geometry, attributes))[0]
+
+class Picked:
+    """An object the user clicked: its id, the point clicked and its kind."""
+
+    __slots__ = ("entity_id", "point", "kind")
+
+    def __init__(self, entity_id, point, kind):
+        self.entity_id = entity_id
+        self.point = point
+        self.kind = kind
+
+    def __repr__(self):
+        return "Picked(%r, %r, %r)" % (self.entity_id, self.point, self.kind)
+
+
+class Found:
+    """An object ``find`` returned: ``target`` (an id, or a ``Ref``), the
+    ``type`` the plugin gave it, the ``value`` it keeps on it, the ``refs`` of
+    that value (lists of objects by name) and whether it is ``unreviewed``.
+    ``data_version`` is the version the data is in, and ``read_only`` whether
+    that is newer than this plugin's."""
+
+    __slots__ = ("target", "type", "value", "refs", "unreviewed", "data_version", "read_only")
+
+    def __init__(self, target, type, value, refs, unreviewed=False):
+        self.target = target
+        self.type = type
+        self.value = value
+        self.refs = refs
+        self.unreviewed = unreviewed
+        self.data_version = 1
+        self.read_only = False
+
+    def __repr__(self):
+        return "Found(%r, %r, %r)" % (self.target, self.type, self.value)
 
 
 class Ref:
@@ -438,6 +701,15 @@ def _target(target):
     if isinstance(target, Ref):
         return {"client_ref": target.name}
     return {"entity_id": str(target)}
+
+
+def _named(item):
+    """The other way round: an id, or a ``Ref``."""
+    return Ref(item["client_ref"]) if "client_ref" in item else item["entity_id"]
+
+
+def _refs(lists):
+    return {name: [_named(item) for item in items] for name, items in lists.items()}
 
 
 def _is_pair(value):
@@ -500,8 +772,11 @@ def on(name):
     The events are ``document.opened`` (title), ``document.closed``,
     ``document.activated``, ``document.saved`` (the drawing had unsaved
     changes and has none), ``selection.changed`` (count), ``command.started``
-    and ``command.ended`` (name). Each carries ``document_id`` where it is
-    about a drawing. The plugin must have read permission. Handlers run one at
+    and ``command.ended`` (name), and ``objects.undone`` (``ids``: undo or redo
+    touched these objects carrying this plugin's data, which are not reviewed;
+    ``more`` when there are others). Each carries ``document_id`` where it is
+    about a drawing. The plugin must have read permission, but for
+    ``objects.undone``. Handlers run one at
     a time, on the plugin's one thread, so an event that happens while a
     command is running is heard when the command's function returns.
     """
@@ -693,12 +968,57 @@ def command(name, label=None):
     return register
 
 
+_reviewers = []
+
+
+def review(function):
+    """Call the function when an edit touches objects carrying this plugin's
+    data, with a ``Review``::
+
+        @loricad.review
+        def check(review):
+            for pipe in review.changed:
+                ...
+
+    It hears of every command, grip, palette and automation edit, but not of
+    this plugin's own, nor of undo and redo. The user's command waits for the
+    function to return, so do only what the edit needs. Edits made while the
+    plugin is not running leave a mark: ``cmd.find(unreviewed=True)``."""
+    _reviewers.append(function)
+    return function
+
+
+def _run_review(connection, raw):
+    try:
+        edit = Review(connection, raw)
+        for reviewer in _reviewers:
+            reviewer(edit)
+    except Cancelled:
+        return  # refused, or the edit was cancelled or overtaken by another
+    except Exception as error:  # a plugin's bug must not stop the plugin
+        traceback.print_exc(file=sys.stderr)
+        _finish(connection, raw["call_id"], error=str(error) or type(error).__name__)
+        return
+    _finish(connection, raw["call_id"])
+
+
+def _finish(connection, call_id, **arguments):
+    """End a command or a review. LoriCAD has told the user of anything that went wrong."""
+    try:
+        connection.call("plugin.finish", {"call_id": call_id, **arguments})
+    except LoriCADError as error:
+        if error.code == "instance_gone":
+            raise
+        if error.code not in ("cancelled", "stale_revision"):
+            print(error, file=sys.stderr)
+
+
 def _run_call(connection, call):
     entry = _commands.get(call["command"].upper())
     if entry is None:
         connection.call("plugin.finish", {"call_id": call["call_id"], "error": "unknown command"})
         return
-    cmd = Command(connection, call["call_id"])
+    cmd = Command(connection, call)
     try:
         entry[1](cmd)
     except Cancelled:
@@ -710,10 +1030,7 @@ def _run_call(connection, call):
         except Cancelled:
             pass
         return
-    try:
-        connection.call("plugin.finish", {"call_id": call["call_id"]})
-    except Cancelled:
-        pass
+    _finish(connection, call["call_id"])
 
 
 def _run_event(raw):
@@ -732,6 +1049,8 @@ def run():
         connection.call("plugin.register_command", {"name": name, "label": label})
     if _handlers:
         connection.call("plugin.subscribe", {"events": sorted(_handlers)})
+    if _reviewers:
+        connection.call("plugin.reviews", {"on": True})
     while True:
         try:
             reply = connection.call("plugin.next_call", {"wait_ms": 20000})
@@ -741,5 +1060,7 @@ def run():
             raise
         if reply.get("call"):
             _run_call(connection, reply["call"])
+        elif reply.get("review"):
+            _run_review(connection, reply["review"])
         elif reply.get("event"):
             _run_event(reply["event"])

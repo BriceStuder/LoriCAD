@@ -4,8 +4,9 @@
 use loricad_commands::{
     AddLayer, ModifyAttributes, ModifyLayers, RemoveLayer, SetCurrentLayer, SetNewObjectStyle,
 };
-use loricad_core::{Attr, Color, EntityKind, Layer, LayerId, LinetypeId, Lineweight};
+use loricad_core::{Attr, Color, Layer, LayerId, LinetypeId, Lineweight};
 
+use crate::object_group::{takes, Group};
 use crate::state::AppState;
 use loricad_commands::Wording;
 use loricad_ui::key;
@@ -327,13 +328,14 @@ impl AppState {
     /// Change the layer, colour, linetype or lineweight of the selected
     /// objects (one undo step). `kind` limits it to one kind of entity (the
     /// Properties type filter).
-    pub fn set_attrs(&mut self, edit: &AttrEdit, kind: Option<EntityKind>) {
+    pub fn set_attrs(&mut self, edit: &AttrEdit, kind: Option<Group>) {
+        let catalogue = &self.automation.plugin_objects;
         let doc = &self.docs[self.active];
         let document = doc.session.document();
         let picked = doc.selection.iter().copied();
         let changes: Vec<_> = (crate::viewport_frames::as_shown(document, picked).into_iter())
             .filter_map(|id| document.object(id))
-            .filter(|o| kind.is_none_or(|k| o.entity.kind() == k))
+            .filter(|o| takes(kind, catalogue, document, o))
             .filter_map(|o| {
                 let mut attrs = o.attrs.clone();
                 match edit {
@@ -525,7 +527,10 @@ mod tests {
         });
         state.select_all();
         let red = Attr::Set(Color::Rgb(255, 0, 0));
-        state.set_attrs(&AttrEdit::Color(red.clone()), Some(EntityKind::Line));
+        state.set_attrs(
+            &AttrEdit::Color(red.clone()),
+            Some(loricad_core::EntityKind::Line.into()),
+        );
         let doc = &state.session().document();
         assert_eq!(doc.objects()[0].attrs.color, Attr::ByLayer);
         assert_eq!(doc.objects()[1].attrs.color, red);

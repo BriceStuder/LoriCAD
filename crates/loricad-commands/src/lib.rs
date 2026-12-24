@@ -14,7 +14,7 @@ mod table_style_action;
 pub use table_style_action::SetTableStyles;
 mod ext_action;
 mod group_action;
-pub use ext_action::SetExt;
+pub use ext_action::{CopyExt, SetDrawingExt, SetExt};
 pub use group_action::SetGroups;
 mod layer_state_action;
 pub use layer_state_action::SetLayerStates;
@@ -42,6 +42,7 @@ mod properties_action;
 mod raster_action;
 mod registry;
 mod reply;
+mod review;
 mod runner;
 mod session;
 mod sysvar;
@@ -86,8 +87,9 @@ pub use raster_action::{SetRasterDefinitions, SetRasterSettings};
 pub use registry::{
     always, never, AutomationPolicy, Command, CommandEffect, ExecuteError, Registry, RegistryError,
 };
+pub use review::{Effect, EffectKind, Effects, Reviewer, Reviews, StepReview, Verdict};
 pub use runner::{run_scripted, Outcome, Runner, Transcript};
-pub use session::{CheckedError, HistoryError, Session};
+pub use session::{AmendError, CheckedError, HistoryError, Session};
 pub use sysvar::{Kind, SysVar, SysVarError, SysVarTable, TableError, Value};
 pub use text_style_action::SetTextStyles;
 pub use transaction::Transaction;

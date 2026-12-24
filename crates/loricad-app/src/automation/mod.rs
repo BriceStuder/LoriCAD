@@ -54,6 +54,8 @@ mod host;
 mod host_tests;
 mod idempotency;
 #[cfg(test)]
+mod insert_batch_tests;
+#[cfg(test)]
 mod key_tests;
 mod layer_mutate;
 mod mutate;

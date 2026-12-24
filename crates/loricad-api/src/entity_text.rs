@@ -50,3 +50,16 @@ pub(crate) fn attachment_name(a: MTextAttachment) -> &'static str {
         MTextAttachment::BottomRight => "bottom_right",
     }
 }
+
+/// The attachment a wire name stands for (`"top_left"`...).
+pub(crate) fn attachment_of(name: &str) -> Result<MTextAttachment, crate::ApiError> {
+    (1..=9)
+        .filter_map(MTextAttachment::from_code)
+        .find(|a| attachment_name(*a) == name)
+        .ok_or_else(|| {
+            crate::ApiError::new(
+                crate::ErrorCode::InvalidGeometry,
+                format!("unknown attachment {name:?}, e.g. \"top_left\""),
+            )
+        })
+}

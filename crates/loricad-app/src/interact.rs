@@ -38,7 +38,10 @@ impl AppState {
         self.end_sysvar_prompt();
         self.automation.command_serial += 1;
         let pickset = self.docs[self.active].selection.iter().copied().collect();
+        let drawing = self.docs[self.active].uid;
         let context = Context::default()
+            .with(Arc::new(crate::plugins::Drawing(drawing)))
+            .with(Arc::new(self.automation.plugin_objects.clone()))
             .with(Arc::clone(self.defaults()))
             .with(Arc::new(self.group_selection.clone()))
             .with(Arc::new(crate::space_unit::LayoutsInMm(
@@ -46,7 +49,11 @@ impl AppState {
             )))
             .with(Arc::clone(&self.block_requests))
             .with(Arc::new(self.field_context()))
-            .with(Arc::new(self.io.command_waker()));
+            .with(Arc::new(self.io.command_waker()))
+            .with(Arc::new(crate::plugins::review_commands(
+                &self.automation.plugin_hub,
+                drawing,
+            )));
         let context = self.with_xref_context(context);
         self.runner = Some(Runner::start_with(name, pickset, context, command));
         self.run_doc = self.active;
@@ -137,7 +144,13 @@ impl AppState {
             return self.cancel_command();
         }
         let doc = &mut self.docs[self.run_doc];
-        runner.poll_for(&mut doc.session, patience);
+        if doc.session.awaits_review() {
+            // The plugin asks for one thing after another: a frame for each
+            // would add up.
+            runner.poll_briskly(&mut doc.session);
+        } else {
+            runner.poll_for(&mut doc.session, patience);
+        }
         doc.prune_selection();
         let said = runner.take_said();
         let selections = runner.take_selection_changes();

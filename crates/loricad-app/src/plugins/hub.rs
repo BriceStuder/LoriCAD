@@ -45,6 +45,10 @@ pub struct Hub {
     ribbon_tabs: Mutex<Vec<(String, String, bool)>>,
     /// The aliases and shortcuts the plugins that are on may use.
     bindings: Mutex<super::Bindings>,
+    /// The plugins that are running.
+    running: Mutex<Vec<Arc<Port>>>,
+    /// The connections plugins made, with whose each is.
+    grants: Mutex<Vec<(u64, String)>>,
     /// Plugins that asked to hear about events.
     listeners: Mutex<Vec<Arc<Port>>>,
     /// Text the ribbon needs for the rest of the run, kept once each however
@@ -196,8 +200,36 @@ impl Hub {
         bindings.shortcuts.clone()
     }
 
+    fn ports(&self) -> std::sync::MutexGuard<'_, Vec<Arc<Port>>> {
+        self.running.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// A plugin's program was started.
+    pub fn add_port(&self, port: &Arc<Port>) {
+        self.ports().push(Arc::clone(port));
+    }
+
+    /// The running plugin `id`.
+    pub fn port(&self, id: &str) -> Option<Arc<Port>> {
+        self.ports().iter().find(|p| p.id == id).cloned()
+    }
+
+    /// The plugin `id` made the connection `grant`.
+    pub fn note_grant(&self, grant: u64, id: &str) {
+        let mut grants = self.grants.lock().unwrap_or_else(|e| e.into_inner());
+        grants.push((grant, id.to_owned()));
+    }
+
+    /// The plugin that made the connection `grant`, if one did.
+    pub fn plugin_of(&self, grant: u64) -> Option<String> {
+        let grants = self.grants.lock().unwrap_or_else(|e| e.into_inner());
+        let found = grants.iter().find(|(g, _)| *g == grant);
+        found.map(|(_, id)| id.clone())
+    }
+
     /// A plugin stopped: its commands go, and it hears nothing more.
     pub fn remove_port(&self, id: &str) {
+        self.ports().retain(|p| p.id != id);
         self.lock().retain(|c| c.port.id != id);
         self.listeners().retain(|p| p.id != id);
         self.panel_list().retain(|p| p.port.id != id);
@@ -219,7 +251,8 @@ impl Hub {
     /// Only a plugin that may read is told about drawings, and only the
     /// events there are.
     pub fn subscribe(&self, port: &Arc<Port>, names: &[String]) -> Result<(), ApiError> {
-        if !port.can_read {
+        // Undo of its own objects is no news about the drawing.
+        if !port.can_read && names.iter().any(|n| n != "objects.undone") {
             return Err(ApiError::new(
                 ErrorCode::ScopeDenied,
                 "This plugin did not ask to read drawings (permissions.read in plugin.toml), so it cannot hear about them.",

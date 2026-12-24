@@ -58,7 +58,7 @@ fn line(name: &str, a: (f64, f64), b: (f64, f64)) -> Value {
         "type": "line", "start": {"x": a.0, "y": a.1}, "end": {"x": b.0, "y": b.1}}}})
 }
 
-fn near(a: f64, b: f64) -> bool {
+pub(super) fn near(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-9
 }
 
@@ -412,4 +412,34 @@ fn a_tangent_arc_can_leave_the_start_of_a_line() {
     });
     let c = centre.unwrap();
     assert!(near(c.x, 0.0) && near(c.y, -5.0), "{c:?}");
+}
+
+#[test]
+fn copies_and_arrays_carry_plugin_data_with_references_between_the_copies() {
+    use loricad_core::ExtEntry;
+    let mut state = AppState::new();
+    let ops = json!([circle("a", 0.0, 0.0, 1.0), circle("b", 5.0, 0.0, 1.0)]);
+    let made = draw(&mut state, ops);
+    let (a, b) = (made["a"].clone(), made["b"].clone());
+    let ids: Vec<_> = (state.session().document().objects().iter())
+        .map(|o| o.id)
+        .collect();
+    let entry = ExtEntry {
+        refs: [("other".to_owned(), vec![ids[1]])].into(),
+        ..ExtEntry::untyped("{}")
+    };
+    state.perform(loricad_commands::SetExt::new(ids[0], "pid", Some(entry)));
+    let steps = json!([
+        {"op": "move", "targets": [a, b], "dx": 0.0, "dy": 9.0, "copy_as": "m"},
+        {"op": "rect_array", "targets": [a, b], "columns": 3, "rows": 1,
+         "column_spacing": 20.0, "row_spacing": 0.0, "ref_prefix": "k"},
+    ]);
+    construct(&mut state, steps).unwrap();
+    let doc = state.session().document();
+    let all: Vec<_> = doc.objects().iter().map(|o| o.id).collect();
+    assert_eq!(all.len(), 8);
+    for pair in all.chunks(2) {
+        let refs = &doc.ext_entry(pair[0], "pid").expect("copied").refs;
+        assert_eq!(refs["other"], [pair[1]]);
+    }
 }

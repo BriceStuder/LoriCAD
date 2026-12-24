@@ -1,13 +1,16 @@
 //! A clipped viewport and its outline are one window to the user: the
 //! outline is what is picked (the viewport itself cannot be), and MOVE,
-//! COPY, STRETCH and the grips take the viewport along, view and all. An
-//! unclipped viewport is an object like any other and needs nothing here.
+//! COPY, ROTATE, SCALE, STRETCH and the grips take the viewport along, view and
+//! all. An unclipped viewport is an object like any other and needs nothing
+//! here until it is turned to a slant: a viewport's own frame is always
+//! level, so it is then given an outline (`record_turn`).
 //! Reshaping or erasing the outline is `loricad_commands`'
 //! `viewport_outlines`.
 
 use loricad_commands::{AddCopies, Cancelled, Editor, Transaction};
 use loricad_core::document::viewports::relinked_outlines;
-use loricad_core::{Document, EntityId, Object};
+use loricad_core::layout::clip::level_rectangle;
+use loricad_core::{Document, Entity, EntityId, Object, Point, Viewport};
 
 /// The viewports clipped by an outline among `ids`.
 pub(crate) fn clipped_by(doc: &Document, ids: &[EntityId]) -> Vec<EntityId> {
@@ -89,6 +92,129 @@ pub(crate) fn relink(tx: &mut Transaction<'_>, sources: &[EntityId], copies: &[E
         .collect();
     for (id, entity) in relinked_outlines(tx.document(), copies, &pairs) {
         tx.modify(id, move |_| entity);
+    }
+}
+
+/// What `entity` looks like turned, to show while the angle is asked: a
+/// viewport is its border, at a slant.
+pub(crate) fn as_turned(entity: &Entity, about: Point, angle: f64) -> Entity {
+    let border = match entity {
+        Entity::Viewport(v) => v.border(),
+        _ => None,
+    };
+    border.as_ref().unwrap_or(entity).rotated(about, angle)
+}
+
+/// Record the objects `ids`, or copies of them, each made over by `change`,
+/// clipped viewports going with their outlines. Returns the objects as they
+/// were and, in the same order, the ids of those changed or added.
+fn record_change(
+    tx: &mut Transaction<'_>,
+    ids: &[EntityId],
+    copy: bool,
+    change: impl Fn(&Entity) -> Entity,
+) -> (Vec<Object>, Vec<EntityId>) {
+    let mut seen = std::collections::HashSet::new();
+    let objects: Vec<Object> = (with_clipped(tx.document(), ids.to_vec()).into_iter())
+        .filter(|id| seen.insert(*id))
+        .filter_map(|id| tx.document().object(id).cloned())
+        .collect();
+    let sources: Vec<EntityId> = objects.iter().map(|o| o.id).collect();
+    if !copy {
+        for o in &objects {
+            tx.modify(o.id, |_| change(&o.entity));
+        }
+        return (objects, sources);
+    }
+    let copies = (objects.iter())
+        .map(|o| (change(&o.entity), o.attrs.clone()))
+        .collect();
+    let before = tx.document().objects().len();
+    tx.add_copies_of(sources.clone(), sources.len(), copies);
+    let added: Vec<EntityId> = (tx.document().objects().iter().skip(before))
+        .map(|o| o.id)
+        .collect();
+    relink(tx, &sources, &added);
+    (objects, added)
+}
+
+/// Record the objects `ids`, or copies of them, scaled by `factor` about
+/// `base`: a viewport's view with its window, clipped or not.
+pub(crate) fn record_scale(
+    tx: &mut Transaction<'_>,
+    ids: &[EntityId],
+    (base, factor): (Point, f64),
+    copy: bool,
+) {
+    record_change(tx, ids, copy, |e| e.scaled(base, factor));
+}
+
+/// Record the objects `ids`, or copies of them, turned by `angle` about
+/// `about`, clipped viewports going with their outlines. A window turned to
+/// a slant gets an outline, on its own layer; one whose outline is a level
+/// rectangle again goes without. Returns the viewports that lost theirs,
+/// which are then picked themselves.
+pub(crate) fn record_turn(
+    tx: &mut Transaction<'_>,
+    name: &str,
+    ids: &[EntityId],
+    (about, angle): (Point, f64),
+    copy: bool,
+) -> Vec<EntityId> {
+    let (objects, turned) = record_change(tx, ids, copy, |e| e.rotated(about, angle));
+    let mut level = Vec::new();
+    for (o, &id) in objects.iter().zip(&turned) {
+        let Entity::Viewport(was) = &o.entity else {
+            continue;
+        };
+        if let Some(border) = was.border() {
+            // A quarter turn leaves the border a rectangle.
+            let border = border.rotated(about, angle);
+            if level_rectangle(&border).is_none() {
+                give_outline(tx, name, id, border);
+            }
+        } else if drop_level_outline(tx, id, &turned) {
+            level.push(id);
+        }
+    }
+    level
+}
+
+/// Clip the viewport `id` by `border`, added to its sheet with its layer,
+/// colour and linetype.
+fn give_outline(tx: &mut Transaction<'_>, name: &str, id: EntityId, border: Entity) {
+    let Some(viewport) = tx.document().object(id).cloned() else {
+        return;
+    };
+    let add = AddCopies::new(name, vec![(border, viewport.attrs)]);
+    tx.perform(add.in_layout(viewport.layout));
+    let outline = tx.document().objects().last().map(|o| o.id);
+    tx.modify(id, |e| with_clip(e, outline));
+}
+
+/// Make the viewport `id` a plain rectangle when its outline, one of the
+/// objects just turned, is a level rectangle; whether it was.
+fn drop_level_outline(tx: &mut Transaction<'_>, id: EntityId, turned: &[EntityId]) -> bool {
+    let doc = tx.document();
+    let found = (doc.viewport(id))
+        .and_then(|v| v.clip.filter(|c| turned.contains(c)).map(|c| (v, c)))
+        .and_then(|(v, c)| Some((v.framed_by(level_rectangle(doc.get(c)?)?)?, c)));
+    let Some((framed, outline)) = found else {
+        return false;
+    };
+    tx.modify(id, |_| with_clip(&Entity::Viewport(Box::new(framed)), None));
+    tx.remove(vec![outline]);
+    true
+}
+
+/// The viewport `entity` clipped by `clip`.
+fn with_clip(entity: &Entity, clip: Option<EntityId>) -> Entity {
+    match entity {
+        Entity::Viewport(v) => Entity::Viewport(Box::new(Viewport {
+            clip,
+            ..(**v).clone()
+        })),
+        _ => entity.clone(),
     }
 }
 

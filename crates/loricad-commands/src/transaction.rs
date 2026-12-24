@@ -2,7 +2,7 @@ use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 use loricad_core::{Attributes, Document, Entity, EntityId, PathMove};
 
-use crate::{Action, AddCopies, AddEntity, Changes, ModifyEntities, RemoveEntities};
+use crate::{Action, AddCopies, AddEntity, Changes, CopyExt, ModifyEntities, RemoveEntities};
 
 /// Several actions that undo and redo as one step.
 pub(crate) struct Batch {
@@ -29,6 +29,14 @@ impl Action for Batch {
 
     fn changes(&self) -> Changes {
         Changes::merged(self.actions.iter().map(|a| a.changes()))
+    }
+
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        self.actions.iter().flat_map(|a| a.copied()).collect()
+    }
+
+    fn data_changed(&self) -> Vec<(EntityId, String)> {
+        self.actions.iter().flat_map(|a| a.data_changed()).collect()
     }
 
     fn move_reference_paths(&mut self, moved: &PathMove) {
@@ -85,6 +93,35 @@ impl<'a> Transaction<'a> {
     /// copies of existing objects are.
     pub fn add_with(&mut self, copies: Vec<(Entity, Attributes)>) {
         self.perform(AddCopies::new("Add", copies));
+    }
+
+    /// As [`add_with`](Self::add_with), for copies of the objects `from`, a
+    /// parallel list: each gets its original's plugin data. Every `each`
+    /// objects were copied together (an item of an array), so references in
+    /// that data go between their copies.
+    pub fn add_copies_of(
+        &mut self,
+        from: Vec<EntityId>,
+        each: usize,
+        copies: Vec<(Entity, Attributes)>,
+    ) {
+        let before = self.document.objects().len();
+        self.add_with(copies);
+        if !self.document.has_ext() {
+            return;
+        }
+        let pairs: Vec<(EntityId, EntityId)> = (from.into_iter())
+            .zip(self.document.objects().iter().skip(before).map(|o| o.id))
+            .collect();
+        self.copy_ext(pairs.chunks(each.max(1)).map(<[_]>::to_vec).collect());
+    }
+
+    /// Give copies, already added, the plugin data of their originals: runs of
+    /// (original, copy) pairs, each copied together.
+    pub fn copy_ext(&mut self, runs: Vec<Vec<(EntityId, EntityId)>>) {
+        if self.document.has_ext() {
+            self.perform(CopyExt::new(runs));
+        }
     }
 
     /// Replace the geometry of object `id` with what `change` makes of it.

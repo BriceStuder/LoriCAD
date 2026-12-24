@@ -9,22 +9,28 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::sync::Arc;
 use std::time::Duration;
 
+use loricad_api::ids::WireId;
+use loricad_api::plugin_data_ops::kinds_of;
 use loricad_api::plugin_ops::{FormArgs, PromptArgs, PromptKind};
 use loricad_api::{ApiError, ErrorCode};
-use loricad_commands::{Cancelled, Editor, Options};
+use loricad_commands::{Answer, Cancelled, Editor, Options, Picked};
 use loricad_core::Point;
+use loricad_ui::key;
 use serde_json::{json, Value};
 
-use super::call_edits::{commit, Pending};
+use super::call_edits::{commit, Into, Pending};
 use super::form;
 use super::hub::Registered;
-use super::port::{Port, Step, What};
+use super::port::{PickedObject, Port, Step, What};
 
 /// How often a command waiting on its plugin looks to see it was cancelled.
 const LOOK: Duration = Duration::from_millis(250);
 
+/// The uid of the drawing a command was started in, in its context.
+pub struct Drawing(pub u64);
+
 /// Ends the call when the command thread does, however it ends.
-struct Ending<'a>(&'a Port, u64);
+pub(super) struct Ending<'a>(pub(super) &'a Port, pub(super) u64);
 
 impl Drop for Ending<'_> {
     fn drop(&mut self) {
@@ -32,15 +38,21 @@ impl Drop for Ending<'_> {
     }
 }
 
-/// Run `command` of a plugin as the active command.
-pub fn run(ed: &mut Editor, command: Registered) -> Result<(), Cancelled> {
+/// Run `command` of a plugin as the active command, on the object `picked` if
+/// it was started on one.
+pub fn run(
+    ed: &mut Editor,
+    command: Registered,
+    picked: Option<PickedObject>,
+) -> Result<(), Cancelled> {
     let port = Arc::clone(&command.port);
-    let Some((call_id, steps)) = port.begin(&command.name) else {
+    let drawing = ed.context().get::<Drawing>().map_or(0, |d| d.0);
+    let Some((call_id, steps)) = port.begin(drawing, &command.name, picked) else {
         ed.say("The plugin is not running.");
         return Ok(());
     };
     let _ending = Ending(&port, call_id);
-    let mut pending = Pending::default();
+    let mut pending = Pending::new(&command.port);
     loop {
         match steps.recv_timeout(LOOK) {
             Ok(step) => {
@@ -81,26 +93,6 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
                 Flow::Done(Err(Cancelled))
             }
         },
-        What::Add(list) => {
-            let result = pending.add(ed, list);
-            let count = pending.added();
-            let _ = reply.send(result.map(|()| json!({ "pending": count })));
-            Flow::Go
-        }
-        What::Edit(ops) => {
-            let result = pending.edit(ed, ops);
-            let count = pending.added();
-            let _ = reply.send(result.map(|()| json!({ "pending": count })));
-            Flow::Go
-        }
-        What::ExtGet(target) => {
-            let _ = reply.send(pending.ext_get(ed, &command.port.id, target));
-            Flow::Go
-        }
-        What::ExtSet(target, value) => {
-            let _ = reply.send(pending.ext_set(ed, target, value).map(|()| json!({})));
-            Flow::Go
-        }
         What::Form(args) => match form(ed, &command.port, args) {
             Ok(value) => {
                 let _ = reply.send(Ok(value));
@@ -111,11 +103,6 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
                 Flow::Done(Err(Cancelled))
             }
         },
-        What::Say(text) => {
-            ed.say(text);
-            let _ = reply.send(Ok(json!({})));
-            Flow::Go
-        }
         What::Finish(Some(error)) => {
             ed.say(format!("{label}: {error}"));
             let _ = reply.send(Ok(json!({ "added": 0 })));
@@ -123,10 +110,65 @@ fn serve(ed: &mut Editor, step: Step, pending: &mut Pending, command: &Registere
         }
         What::Finish(None) => {
             let count = pending.added();
-            let done = commit(ed, label, &command.port.id, std::mem::take(pending));
+            let held = std::mem::take(pending);
+            let done = commit(ed, Into::Step(label), &command.port.id, held);
+            if let Some(error) = done
+                .as_ref()
+                .err()
+                .filter(|e| e.code != ErrorCode::Cancelled)
+            {
+                ed.say(format!("{label}: {}", error.message));
+            }
             let _ = reply.send(done.map(|ids| json!({ "added": count, "ids": ids })));
             Flow::Done(Ok(()))
         }
+        other => {
+            let _ = reply.send(hold(ed, pending, &command.port.id, other));
+            Flow::Go
+        }
+    }
+}
+
+/// Answer what a command and a review alike may ask: reading and holding
+/// changes, and saying something.
+pub(super) fn hold(
+    ed: &Editor,
+    pending: &mut Pending,
+    owner: &str,
+    what: What,
+) -> Result<Value, ApiError> {
+    match what {
+        What::Add(list) => {
+            pending.add(ed, list)?;
+            Ok(json!({ "pending": pending.added() }))
+        }
+        What::Edit(ops) => {
+            pending.edit(ed, ops)?;
+            Ok(json!({ "pending": pending.added() }))
+        }
+        What::ExtGet(target) => pending.ext_get(ed, owner, target),
+        What::ExtSet(target, change) => {
+            pending.ext_set(ed, owner, target, change)?;
+            Ok(json!({}))
+        }
+        What::Find(wanted) => pending.find(ed, owner, wanted),
+        What::DrawingGet => pending.drawing_get(ed, owner),
+        What::DrawingSet(value) => {
+            pending.drawing_set(value)?;
+            Ok(json!({}))
+        }
+        What::Say(text) => {
+            ed.say(text);
+            Ok(json!({}))
+        }
+        What::ReviewPage(_) | What::Refuse(_) => Err(ApiError::new(
+            ErrorCode::InvalidArguments,
+            "That is for reviewing an edit; this is a command.",
+        )),
+        What::Prompt(_) | What::Form(_) | What::Finish(_) => Err(ApiError::new(
+            ErrorCode::InvalidArguments,
+            "A review cannot ask the user anything: the user is waiting for it.",
+        )),
     }
 }
 
@@ -195,6 +237,37 @@ fn prompt(ed: &Editor, args: &PromptArgs) -> Result<Value, Cancelled> {
             }
             options.default = text.map(str::to_owned);
             Ok(json!({ "keyword": ed.get_keyword(options)? }))
+        }
+        PromptKind::Object => object(ed, args),
+    }
+}
+
+/// Ask for an object of one of the prompt's kinds (any, when it names none),
+/// asking again after a pick of another kind. Enter answers `entity_id: null`.
+fn object(ed: &Editor, args: &PromptArgs) -> Result<Value, Cancelled> {
+    // The kinds were checked when the request arrived.
+    let kinds = kinds_of(&args.kinds).unwrap_or_default();
+    loop {
+        let mut options = Options::<Picked>::new(&args.message);
+        for word in &args.keywords {
+            options = options.keyword(word.clone(), word.clone());
+        }
+        let picked = match ed.ask_object(options)? {
+            Answer::Value(picked) => picked,
+            Answer::Keyword(word) => return Ok(json!({ "keyword": word })),
+            Answer::Enter => return Ok(json!({ "entity_id": null })),
+        };
+        let id = picked.id;
+        let kind = ed.read(move |doc| doc.object(id).map(|o| o.entity.kind()))?;
+        match kind {
+            Some(kind) if kinds.is_empty() || kinds.contains(&kind) => {
+                return Ok(json!({
+                    "entity_id": WireId(id.0),
+                    "point": { "x": picked.at.x, "y": picked.at.y },
+                    "kind": kind.wire_name(),
+                }));
+            }
+            _ => ed.say(key!("That kind of object cannot be selected here.")),
         }
     }
 }

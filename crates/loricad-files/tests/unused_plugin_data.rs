@@ -3,12 +3,12 @@
 //! exist. Each fixture is written as it was read, and again after plugin data
 //! was kept on an object and taken off again; both writes must be the same,
 //! byte for byte, in every format we write. Later stages add here the paths
-//! they make (references, types, the unreviewed mark): each must leave no trace
+//! they make (the unreviewed mark): each must leave no trace
 //! on a drawing that ends up without plugin data.
 
 use std::path::{Path, PathBuf};
 
-use loricad_core::Document;
+use loricad_core::{Document, ExtEntry};
 
 const FIXTURES: [&str; 6] = [
     "ezdxf_attributes.dxf",
@@ -42,9 +42,17 @@ fn data_kept_and_taken_off_again_leaves_no_trace_in_any_file() {
             .document;
         let mut touched = plain.clone();
         let first = touched.objects()[0].id;
-        touched.set_ext(first, "guard.plugin", Some(r#"{"n":1}"#.into()));
+        let typed = ExtEntry {
+            data: r#"{"n":1}"#.into(),
+            object_type: Some("guarded".into()),
+            refs: [("self".to_owned(), vec![first])].into(),
+            data_version: 2,
+        };
+        touched.set_ext(first, "guard.plugin", Some(typed));
+        touched.set_drawing_ext("guard.plugin", Some(r#"{"next":2}"#.into()));
         assert!(touched.has_ext());
         touched.set_ext(first, "guard.plugin", None);
+        touched.set_drawing_ext("guard.plugin", None);
         for extension in FORMATS {
             let before = written(dir.path(), &format!("{name}.plain"), &plain, extension);
             let after = written(dir.path(), &format!("{name}.touched"), &touched, extension);

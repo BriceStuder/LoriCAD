@@ -172,10 +172,11 @@ mod tests {
                 serde_json::to_string_pretty(&tools).unwrap_or_default(),
             );
         }
-        // An alarm for bloat, raised when a tool is added on purpose (30 tools
-        // now); the remedy for a real squeeze is in docs/ARCHITECTURE.md.
+        // An alarm for bloat, raised on purpose when a tool or a writable
+        // kind is added (30 tools; raised to 67 KB for block references); the
+        // remedy for a real squeeze is in docs/ARCHITECTURE.md.
         assert!(
-            size < 66_000,
+            size < 67_000,
             "tools/list is {size} bytes; biggest schema {biggest:?}"
         );
     }

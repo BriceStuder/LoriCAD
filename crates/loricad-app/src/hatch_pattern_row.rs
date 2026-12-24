@@ -8,7 +8,7 @@
 use eframe::egui::{self, Align2, FontId, Sense, Ui};
 use loricad_commands::ModifyEntities;
 use loricad_core::hatch::{HatchFill, HatchPattern, PatternType};
-use loricad_core::{Entity, EntityKind};
+use loricad_core::Entity;
 use loricad_ui::i18n::tr;
 use loricad_ui::{icons, key, Theme};
 use rust_i18n::t;
@@ -17,6 +17,7 @@ use crate::attr_rows::VARIES;
 use crate::hatch_choices::{entries, Entry};
 use crate::hatch_gradient::GradientMemory;
 use crate::hatch_memory::{note_used, pattern_def, FillChoice};
+use crate::object_group::{takes, Group};
 use crate::properties_ui::{row_frame, Edit};
 use crate::state::AppState;
 use loricad_commands::Wording;
@@ -50,7 +51,7 @@ pub fn show(
     theme: &Theme,
     entities: &[&Entity],
     state: &AppState,
-    kind: Option<EntityKind>,
+    kind: Option<Group>,
 ) -> Option<Edit> {
     let name = shared_name(entities)?;
     let library = &state.defaults().library;
@@ -108,24 +109,27 @@ impl AppState {
     /// Gives the selected hatches of a named pattern (of kind `kind`, when
     /// the panel is narrowed to one) the pattern `name`, keeping their angle,
     /// scale and origin.
-    pub fn set_hatch_pattern(&mut self, name: &str, kind: Option<EntityKind>) {
+    pub fn set_hatch_pattern(&mut self, name: &str, kind: Option<Group>) {
         self.interrupt_command();
         let defaults = self.defaults().clone();
         let library = &defaults.library;
         let Some(def) = pattern_def(library, name) else {
             return;
         };
+        let catalogue = &self.automation.plugin_objects;
         let doc = &mut self.docs[self.active];
         let metric = doc.session.document().units().metric();
         let def = def.for_drawing(metric);
         let mut changes = Vec::new();
         for &id in &doc.selection {
-            let Some(Entity::Hatch(h)) = doc.session.document().get(id) else {
+            let document = doc.session.document();
+            let object = document.object(id);
+            let Some(object) = object.filter(|o| takes(kind, catalogue, document, o)) else {
                 continue;
             };
-            if kind.is_some_and(|k| k != EntityKind::Hatch) {
+            let Entity::Hatch(h) = &object.entity else {
                 continue;
-            }
+            };
             let HatchFill::Pattern(p) = &h.fill else {
                 continue;
             };

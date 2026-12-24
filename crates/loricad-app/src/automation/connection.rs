@@ -147,7 +147,11 @@ fn handshake<S: Read + Write>(socket: &Socket, stream: &mut S, frame: &[u8]) -> 
         );
     };
     let (grant_id, scopes) = match &socket.plugin {
-        Some(plugin) => socket.link.register_plugin(&plugin.name, &plugin.scopes)?,
+        Some(plugin) => {
+            let made = socket.link.register_plugin(&plugin.name, &plugin.scopes)?;
+            plugin.hub.note_grant(made.0, &plugin.port.id);
+            made
+        }
         None => socket.link.register(&hello.client_name, false)?,
     };
     let reply = HelloReply {

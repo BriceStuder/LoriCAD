@@ -78,6 +78,9 @@ pub const EVENTS: &[&str] = &[
     "panel.closed",
     // { item }: a status bar item of the plugin that has no command was clicked
     "status.clicked",
+    // { document_id, ids, more }: undo or redo touched objects carrying the
+    // plugin's own data (they are not reviewed; `more` when there are others)
+    "objects.undone",
 ];
 /// Events kept for a plugin that is busy; the oldest go first.
 pub const EVENTS_QUEUE_MAX: usize = 256;
@@ -275,6 +278,8 @@ pub enum PromptKind {
     Number,
     String,
     Keyword,
+    /// An object, clicked; `kinds` limits which.
+    Object,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -289,6 +294,10 @@ pub struct PromptArgs {
     /// The words that may be answered (a keyword prompt).
     #[serde(default)]
     pub keywords: Vec<String>,
+    /// The kinds of object an object prompt takes, by wire name; empty takes
+    /// any (see `plugin_data_ops::kinds_of`).
+    #[serde(default)]
+    pub kinds: Vec<String>,
     /// Used when the user presses Enter: a number, a string, a keyword or a
     /// point, to suit the kind.
     #[serde(default)]
@@ -332,6 +341,13 @@ pub struct ExtSetArgs {
     /// removes what the plugin kept.
     #[serde(default)]
     pub value: Option<serde_json::Value>,
+    /// The plugin's name for what the object is; left out, the object keeps
+    /// the type it has (see `plugin_data_ops::check_type`).
+    #[serde(default, rename = "type")]
+    pub object_type: Option<String>,
+    /// The objects it refers to; left out, it keeps the references it has.
+    #[serde(default)]
+    pub refs: Option<crate::plugin_data_ops::RefLists>,
 }
 
 impl ExtSetArgs {

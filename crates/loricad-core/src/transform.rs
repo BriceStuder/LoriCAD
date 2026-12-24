@@ -40,7 +40,7 @@ impl Point {
 }
 
 /// Whether `angle` is a whole number of quarter turns (within rounding).
-fn is_quarter_turn(angle: f64) -> bool {
+pub(crate) fn is_quarter_turn(angle: f64) -> bool {
     let turns = angle / std::f64::consts::FRAC_PI_2;
     (turns - turns.round()).abs() < 1e-9
 }
@@ -162,9 +162,7 @@ impl Entity {
             Entity::MLeader(m) => Entity::MLeader(Box::new(m.rotated(center, angle))),
             Entity::Leader(l) => Entity::Leader(Box::new(l.rotated(center, angle))),
             Entity::Table(t) => Entity::Table(Box::new(t.rotated(center, angle))),
-            Entity::Viewport(v) => {
-                Entity::Viewport(Box::new(v.reshaped(|p| p.rotated(center, angle))))
-            }
+            Entity::Viewport(v) => Entity::Viewport(Box::new(v.rotated(center, angle))),
             Entity::Insert(i) => Entity::Insert(Box::new(i.rotated(center, angle))),
             Entity::AttributeDefinition(d) => {
                 Entity::AttributeDefinition(Box::new(d.rotated(center, angle)))
@@ -366,9 +364,7 @@ impl Entity {
             Entity::MLeader(m) => Entity::MLeader(Box::new(m.scaled(base, factor))),
             Entity::Leader(l) => Entity::Leader(Box::new(l.scaled(base, factor))),
             Entity::Table(t) => Entity::Table(Box::new(t.scaled(base, factor))),
-            Entity::Viewport(v) => {
-                Entity::Viewport(Box::new(v.reshaped(|p| p.scaled(base, factor))))
-            }
+            Entity::Viewport(v) => Entity::Viewport(Box::new(v.scaled(base, factor))),
             Entity::Insert(i) => Entity::Insert(Box::new(i.scaled(base, factor))),
             Entity::AttributeDefinition(d) => {
                 Entity::AttributeDefinition(Box::new(d.scaled(base, factor)))

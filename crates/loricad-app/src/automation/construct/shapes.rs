@@ -68,7 +68,7 @@ impl Run {
             bulges: Vec::new(),
             widths: Vec::new(),
         };
-        self.add(tx, client_ref, entity, attrs, None)
+        self.add(tx, client_ref, entity, attrs, None).map(drop)
     }
 
     pub(super) fn line(
@@ -87,6 +87,7 @@ impl Run {
         }
         let attrs = on_layer(tx, tx.document().new_object_attributes(), layer)?;
         self.add(tx, client_ref, Entity::Line { start, end }, attrs, None)
+            .map(drop)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -117,6 +118,7 @@ impl Run {
             })?;
         let attrs = on_layer(tx, source.attrs, layer)?;
         self.add(tx, client_ref, made, attrs, source.layout)
+            .map(drop)
     }
 
     /// Offset's copy, on `layer` when one is named (else the source's).

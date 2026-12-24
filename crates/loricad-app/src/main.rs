@@ -1,8 +1,7 @@
 // A Windows release build is a windowed program: without this, double-clicking it
-// opens a console window beside it, and closing that window ends the app. A debug
-// build keeps its console. (`loricad-mcp` stays a console program: it talks over
-// standard input and output.) Panics are recorded in `crash.log` instead; see
-// `crash_log`.
+// opens a console window whose closing ends the app. A debug build keeps its console.
+// (`loricad-mcp` stays a console program: it talks over standard input and output.)
+// Panics are recorded in `crash.log` instead; see `crash_log`.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 // The translations in `locales/`, shared by the whole program (see `language`).
@@ -64,14 +63,14 @@ use cmd::{
     edges, edges_options, edges_sweep, ellipse_cmd, explode, field_cmd, field_dialog_cmd,
     field_prompt, group_cmd, hatch_areas, hatch_cmd, hatch_edit, hatch_fill_cmd, image_clip_cmd,
     join, layer_isolate, layer_state_cmd, layer_switch, layout_cmd, leader_cmd, lengthen,
-    library_add_cmd, library_insert_cmd, line_modes, match_props, measure_cmd, mleader_align_cmd,
-    mleader_cmd, mleader_edit_cmd, modify, mtext, offset, overkill_cmd, overkill_line, pedit_cmd,
-    pedit_curve, pedit_join, pedit_vertex, plot_line, plot_line_said, plot_line_scale, point_cmd,
-    polygon_cmd, polyline_arc, polyline_cmd, purge_cmd, purge_line, rect_variants, rectangle,
-    scale_rotate, single_line_text_cmd, space_unit, spell_cmd, spell_scope, spline_cmd, stretch,
-    table_cmd, table_edit_cmd, table_merge_cmd, table_shape_cmd, text_edit_cmd, viewport_frames,
-    vpclip_cmd, vpscale_cmd, xbind_cmd, xclip_cmd, xline_cmd, xref_apply, zone_scale_cmd,
-    zone_size,
+    library_add_cmd, library_insert_cmd, line_modes, list_cmd, match_props, measure_cmd,
+    mleader_align_cmd, mleader_cmd, mleader_edit_cmd, modify, mtext, offset, overkill_cmd,
+    overkill_line, pedit_cmd, pedit_curve, pedit_join, pedit_vertex, plot_line, plot_line_said,
+    plot_line_scale, point_cmd, polygon_cmd, polyline_arc, polyline_cmd, purge_cmd, purge_line,
+    rect_variants, rectangle, scale_rotate, single_line_text_cmd, space_unit, spell_cmd,
+    spell_scope, spline_cmd, stretch, table_cmd, table_edit_cmd, table_merge_cmd, table_shape_cmd,
+    text_edit_cmd, viewport_frames, vpclip_cmd, vpscale_cmd, xbind_cmd, xclip_cmd, xline_cmd,
+    xref_apply, zone_scale_cmd, zone_size,
 };
 mod array_commands;
 mod array_grip_menu;
@@ -177,6 +176,7 @@ mod mtext_editor;
 mod nav_gizmo;
 mod no_console;
 mod object_answer;
+mod object_group;
 mod object_styles;
 mod once_input;
 mod option_language;
@@ -192,6 +192,7 @@ mod plot_run;
 mod plot_state;
 mod plot_target;
 mod plot_zoom;
+mod plugin_rows;
 mod plugins;
 mod point_vars;
 mod pointer_state;
@@ -285,6 +286,8 @@ mod why_language;
 mod window_memory;
 mod xref_cmd;
 mod xref_defaults;
+#[cfg(test)]
+mod xref_kind_tests;
 mod xref_load;
 mod xref_missing;
 mod xref_open;

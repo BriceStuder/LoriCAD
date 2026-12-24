@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use loricad_core::{Absorbed, Document, LayoutId, Placement, TransferWarning};
+use loricad_core::{Absorbed, Document, EntityId, LayoutId, Placement, TransferWarning};
 
 use crate::{Action, Changes};
 
@@ -20,6 +20,7 @@ pub struct PasteDrawing {
     layout: Option<Option<LayoutId>>,
     done: Option<Absorbed>,
     sink: Option<WarningSink>,
+    own: bool,
 }
 
 impl PasteDrawing {
@@ -31,7 +32,15 @@ impl PasteDrawing {
             layout: None,
             done: None,
             sink: None,
+            own: false,
         }
+    }
+
+    /// Whether `source` was copied from the drawing it is pasted in, where a
+    /// reference in plugin data to an object left out still means it.
+    pub fn from_same_drawing(mut self, own: bool) -> Self {
+        self.own = own;
+        self
     }
 
     /// Put the warnings of the first run in `sink`.
@@ -51,7 +60,11 @@ impl Action for PasteDrawing {
             Some(done) => doc.reabsorb(done),
             None => {
                 let layout = *self.layout.get_or_insert(doc.active_layout());
-                let absorbed = doc.absorb(&self.source, &self.placement, layout);
+                let absorbed = if self.own {
+                    doc.absorb_own(&self.source, &self.placement, layout)
+                } else {
+                    doc.absorb(&self.source, &self.placement, layout)
+                };
                 if let Some(Ok(mut sink)) = self.sink.as_ref().map(|s| s.lock()) {
                     sink.extend(absorbed.warnings.iter().cloned());
                 }
@@ -78,6 +91,14 @@ impl Action for PasteDrawing {
             groups: self.done.as_ref().is_some_and(Absorbed::has_groups),
             ..Changes::default()
         }
+    }
+
+    /// The originals' ids mean nothing in another drawing.
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        let pairs = self.done.iter().flat_map(Absorbed::pairs);
+        pairs
+            .map(|(from, copy)| (self.own.then_some(*from), *copy))
+            .collect()
     }
 }
 
