@@ -4,12 +4,12 @@
 
 use loricad_core::{Entity, EntityId, Point, Viewport};
 
+use super::plain;
 use crate::scale_rotate::scale_objects;
 use crate::state::AppState;
 use crate::viewport_follow_tests::{
     clipped_by, close, entity, p, replace_first, round, seen, viewports,
 };
-use crate::viewport_turn_tests::plain;
 
 fn answer(state: &mut AppState, answers: &[&str]) {
     for answer in answers {
