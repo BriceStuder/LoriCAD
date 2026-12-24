@@ -294,5 +294,7 @@ mod forms;
 mod gears;
 // Changing and tagging objects: plugin.edit and references.
 mod edits;
+// A plugin's types, find, drawing-level data and the object prompt.
+mod data;
 // The bundled P&ID reference plugin, a stage at a time.
 mod pid;

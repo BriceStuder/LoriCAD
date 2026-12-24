@@ -39,7 +39,7 @@ pub mod divide;
 pub mod document;
 mod ext_data;
 mod groups;
-pub use ext_data::{EXT_OWNER_MAX, EXT_VALUE_MAX};
+pub use ext_data::{is_ext_type, ExtEntry, EXT_OWNER_MAX, EXT_TYPE_MAX, EXT_VALUE_MAX};
 pub use groups::{group_key, ObjectGroup};
 mod wording;
 pub use wording::{plural, ValidationError};

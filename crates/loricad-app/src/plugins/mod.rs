@@ -6,6 +6,7 @@
 mod binding_decl;
 mod bindings;
 mod call;
+mod call_data;
 mod call_edits;
 #[cfg(test)]
 mod command_tests;

@@ -2107,7 +2107,7 @@ changes. Ribbon texts need `&'static str`; they are now kept once through
 `Hub::keep_text`, so a rebuild no longer leaks a copy.
 
 Stage 6d (`loricad-core/src/ext_data.rs`, `loricad-commands/src/ext_action.rs`,
-`loricad-files/src/native/groups.rs`, `plugins/call.rs`): **extension data**.
+`loricad-files/src/native/ext.rs`, `plugins/call.rs`): **extension data**.
 A plugin keeps any JSON (up to 64 KiB, as text) on an object, under its own
 plugin id: `Document` holds an `ExtTable` keyed by (object, owner), read with
 `ext_get` and written with `set_ext`, and the core never looks inside. A plugin
@@ -2166,7 +2166,7 @@ What the app must keep true so the API is cheap to add later:
 6. The wire format is versioned from the first release, and plugins declare
    which API version they target in a manifest.
 
-### Plugin objects (designed 22-12-2026; stage 1 built)
+### Plugin objects (designed 22-12-2026; stages 1 and 2 built)
 
 What lets a plugin make its own kinds of object, as AutoCAD verticals do (a
 P&ID line, a valve symbol). The stages are `docs/ROADMAP.md`, "Plugin objects";
@@ -2197,6 +2197,33 @@ sends `add` as `plugin.edit`. The reference plugin `plugins/pid/` has
 taken off; the two must be equal byte for byte (and each fixture is checked to
 write the same twice, so the comparison means something). Later stages add
 their paths to it.
+
+Stage 2 (`plugins/call_data.rs`, `loricad-api/src/plugin_data_ops.rs`,
+`loricad-files/src/native/ext.rs`): an entry is an `ExtEntry` (the data and
+an optional type, a plain word checked by `loricad_core::is_ext_type` so that
+`"<plugin>:<type>"` can name it later), and the `ExtTable` also keeps one
+entry per owner on the drawing (`drawing_ext`, `set_drawing_ext`; undone by
+`SetDrawingExt`, which reports `Changes::plugin_data`, a change that asks for
+no repaint). `.lcad` writes the type as an entry's optional `type` and the
+drawing's entries as an optional `drawing_ext` list beside `ext`, both left
+out when empty; a type that is not a plain word is dropped on reading and its
+data kept. `plugin.ext_set` takes an optional `type` (left out, the object
+keeps its type) and `plugin.ext_get` answers it beside the value.
+`plugin.find` lists the plugin's objects, of a type if asked, as the drawing
+will be when the command finishes (its held data, deletes and added objects,
+by `client_ref`, included): objects in the drawing by id, then those the
+command added in the order it first tagged them, in pages of at most 1,000
+objects and 4 MiB of
+data (`FIND_PAGE_MAX`, `FIND_PAGE_BYTES`) by offset; the SDK's `find` reads
+every page. `plugin.drawing_get` and `plugin.drawing_set` read and hold the
+drawing entry with the command's other changes (setting it needs write
+permission; nothing is recorded when it ends as it began). The object prompt
+is `plugin.prompt` with kind `object` and optional `kinds` (wire names, checked
+when the request arrives): `Editor::ask_object`, asked again after a pick of
+another kind, answering the id, the point clicked and the kind, a keyword, or
+`entity_id: null` for Enter. In Python: `get_object`, `set_data(..., type=)`,
+`get_type`, `find`, `drawing_data` and `set_drawing_data`. `pid` numbers its
+lines from a drawing counter and adds `PIDTAG` and `PIDLIST`.
 
 **Rules every stage keeps.**
 

@@ -1,7 +1,8 @@
-//! What a plugin keeps on an object comes back from a native file, and a
-//! file without any is unchanged (there is no field for it).
+//! What a plugin keeps on an object or on the drawing comes back from a
+//! native file, and a file without any is unchanged (there is no field for
+//! it).
 
-use loricad_core::{Document, Entity, Point};
+use loricad_core::{Document, Entity, ExtEntry, Point};
 
 fn line(doc: &mut Document, x: f64) -> loricad_core::EntityId {
     doc.add(Entity::Line {
@@ -14,16 +15,22 @@ fn line(doc: &mut Document, x: f64) -> loricad_core::EntityId {
 fn extension_data_survives_the_native_format_and_only_for_objects_that_remain() {
     let mut doc = Document::default();
     let (a, b) = (line(&mut doc, 0.0), line(&mut doc, 1.0));
-    doc.set_ext(a, "acme.tags", Some(r#"{"part":"A-1"}"#.into()));
-    doc.set_ext(a, "other", Some("2".into()));
-    doc.set_ext(b, "acme.tags", Some("gone".into()));
+    let valve = ExtEntry {
+        data: r#"{"part":"A-1"}"#.into(),
+        object_type: Some("valve".into()),
+    };
+    doc.set_ext(a, "acme.tags", Some(valve.clone()));
+    doc.set_ext(a, "other", Some(ExtEntry::untyped("2")));
+    doc.set_ext(b, "acme.tags", Some(ExtEntry::untyped("gone")));
+    doc.set_drawing_ext("acme.tags", Some(r#"{"next":4}"#.into()));
     doc.remove(b);
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir.path().join("ext.lcad");
     loricad_files::save(&path, &doc).expect("saves");
     let back = loricad_files::load(&path).expect("loads").document;
-    assert_eq!(back.ext_get(a, "acme.tags"), Some(r#"{"part":"A-1"}"#));
-    assert_eq!(back.ext_get(a, "other"), Some("2"));
+    assert_eq!(back.ext_entry(a, "acme.tags"), Some(&valve));
+    assert_eq!(back.ext_entry(a, "other"), Some(&ExtEntry::untyped("2")));
+    assert_eq!(back.drawing_ext("acme.tags"), Some(r#"{"next":4}"#));
     assert_eq!(
         back.ext_entries().len(),
         2,
@@ -40,8 +47,24 @@ fn a_drawing_without_extension_data_writes_no_field_for_it() {
     loricad_files::save(&path, &doc).expect("saves");
     let text = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
     assert!(
-        !text.contains("\"ext\""),
+        !text.contains("\"ext\"") && !text.contains("drawing_ext"),
         "{}",
         &text[..text.len().min(200)]
     );
+}
+
+#[test]
+fn a_type_that_is_not_a_plain_word_is_dropped_and_the_data_kept() {
+    let mut doc = Document::default();
+    let a = line(&mut doc, 0.0);
+    let odd = ExtEntry {
+        data: "1".into(),
+        object_type: Some("pid:valve".into()),
+    };
+    doc.set_ext(a, "acme", Some(odd));
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("odd.lcad");
+    loricad_files::save(&path, &doc).expect("saves");
+    let back = loricad_files::load(&path).expect("loads").document;
+    assert_eq!(back.ext_entry(a, "acme"), Some(&ExtEntry::untyped("1")));
 }

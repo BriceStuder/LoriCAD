@@ -1,23 +1,24 @@
 //! What a plugin command asks to change, held until the plugin says it is
 //! done: entities from `plugin.add`, the batch operations of `plugin.edit`
-//! (add with a `client_ref`, patch, replace, delete) and the data it keeps on
-//! objects. Each step is checked as it arrives, so a mistake is the plugin's to
+//! (add with a `client_ref`, patch, replace, delete) and the data it keeps
+//! (`call_data.rs`). Each step is checked as it arrives, so a mistake is the plugin's to
 //! hear about at once, and a step that fails changes nothing that is held.
 //! [`commit`] then makes them all one undo step, in the order they were asked.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
 use loricad_api::convert::{attributes_from, entity_from_new, is_writable, patch_entity};
 use loricad_api::ids::WireId;
-use loricad_api::plugin_ops::{ENTITIES_MAX, EXT_SETS_MAX};
+use loricad_api::plugin_ops::ENTITIES_MAX;
 use loricad_api::write::{NewEntity, NewGeometry, Operation, Target};
 use loricad_api::{ApiError, ErrorCode};
-use loricad_commands::{Cancelled, Editor, SetExt};
-use loricad_core::{Document, EntityId, EXT_VALUE_MAX};
-use serde_json::{json, Value};
+use loricad_commands::{Cancelled, Editor};
+use loricad_core::{Document, EntityId};
+use serde_json::Value;
 
-use crate::automation::{add_new_entity, resolve_target, run_operation, Targets};
+use super::call_data::HeldData;
+use crate::automation::{add_new_entity, run_operation, Targets};
 
 fn cancelled() -> ApiError {
     ApiError::new(ErrorCode::Cancelled, "The user cancelled the command.")
@@ -41,9 +42,10 @@ enum Held {
 #[derive(Default)]
 pub(super) struct Pending {
     edits: Vec<Held>,
-    /// Extension data to keep (`Some`) or forget (`None`), in the order asked.
-    sets: Vec<(Target, Option<String>)>,
+    data: HeldData,
     targets: Targets,
+    /// Objects of the drawing a held operation deletes.
+    deleted: BTreeSet<u64>,
     added: usize,
 }
 
@@ -81,6 +83,12 @@ impl Pending {
             })
             .map_err(|Cancelled| cancelled())??;
         self.targets = targets;
+        self.deleted.extend(ops.iter().filter_map(|op| match op {
+            Operation::Delete {
+                target: Target::Id { entity_id },
+            } => Some(entity_id.0),
+            _ => None,
+        }));
         self.added += ops
             .iter()
             .filter(|op| matches!(op, Operation::Add { .. }))
@@ -89,31 +97,18 @@ impl Pending {
         Ok(())
     }
 
-    /// What the plugin keeps on the object: the last thing it asked to keep in
-    /// this command, else what the drawing has. `null` when there is none.
+    /// What the plugin keeps on the object, with its type: the last thing it
+    /// asked to keep in this command, else what the drawing has.
     pub(super) fn ext_get(
         &self,
         ed: &Editor,
         owner: &str,
         target: Target,
     ) -> Result<Value, ApiError> {
-        let held = self.sets.iter().rev().find(|(t, _)| *t == target);
-        let text = match (held, &target) {
-            (Some((_, value)), _) => value.clone(),
-            (None, Target::Ref { client_ref }) => {
-                self.live(client_ref)?;
-                None
-            }
-            (None, Target::Id { entity_id }) => {
-                let (id, owner) = (EntityId(entity_id.0), owner.to_owned());
-                ed.read(move |doc| doc.ext_get(id, &owner).map(str::to_owned))
-                    .map_err(|Cancelled| cancelled())?
-            }
-        };
-        let value = text
-            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-            .unwrap_or(Value::Null);
-        Ok(json!({ "value": value }))
+        if let Target::Ref { client_ref } = &target {
+            self.live(client_ref)?;
+        }
+        self.data.get(ed, owner, target)
     }
 
     /// Check a change to what the plugin keeps on an object, and hold it.
@@ -122,28 +117,8 @@ impl Pending {
         ed: &Editor,
         target: Target,
         value: Option<Value>,
+        object_type: Option<String>,
     ) -> Result<(), ApiError> {
-        if self.sets.len() >= EXT_SETS_MAX {
-            return Err(ApiError::new(
-                ErrorCode::PayloadTooLarge,
-                format!("A command may change the data of at most {EXT_SETS_MAX} objects."),
-            ));
-        }
-        let text = match value {
-            None | Some(Value::Null) => None,
-            Some(value) => {
-                let text = value.to_string();
-                if text.len() > EXT_VALUE_MAX {
-                    return Err(ApiError::new(
-                        ErrorCode::PayloadTooLarge,
-                        format!(
-                            "What a plugin keeps on an object is at most {EXT_VALUE_MAX} bytes."
-                        ),
-                    ));
-                }
-                Some(text)
-            }
-        };
         match &target {
             Target::Ref { client_ref } => self.live(client_ref)?,
             Target::Id { entity_id } => {
@@ -159,8 +134,27 @@ impl Pending {
                 }
             }
         }
-        self.sets.push((target, text));
-        Ok(())
+        self.data.set(target, value, object_type)
+    }
+
+    /// A page of the objects carrying the plugin's data.
+    pub(super) fn find(
+        &self,
+        ed: &Editor,
+        owner: &str,
+        object_type: Option<String>,
+        offset: usize,
+    ) -> Result<Value, ApiError> {
+        self.data
+            .find(ed, owner, &self.targets, &self.deleted, object_type, offset)
+    }
+
+    pub(super) fn drawing_get(&self, ed: &Editor, owner: &str) -> Result<Value, ApiError> {
+        self.data.drawing_get(ed, owner)
+    }
+
+    pub(super) fn drawing_set(&mut self, value: Option<Value>) -> Result<(), ApiError> {
+        self.data.drawing_set(value)
     }
 
     /// `client_ref` names an object this command added and has not deleted.
@@ -233,8 +227,8 @@ pub(super) fn commit(
     owner: &str,
     pending: Pending,
 ) -> Result<BTreeMap<String, WireId>, ApiError> {
-    let Pending { edits, sets, .. } = pending;
-    if edits.is_empty() && sets.is_empty() {
+    let Pending { edits, data, .. } = pending;
+    if edits.is_empty() && data.is_empty() {
         return Ok(BTreeMap::new());
     }
     let owner = owner.to_owned();
@@ -251,13 +245,7 @@ pub(super) fn commit(
                     Held::Op(op) => run_operation(tx, op, &mut added)?,
                 }
             }
-            for (target, value) in sets {
-                let id = resolve_target(&target, &added)?;
-                // An object the command deleted after tagging keeps nothing.
-                if tx.document().contains(id) {
-                    tx.perform(SetExt::new(id, &owner, value));
-                }
-            }
+            data.apply(tx, &owner, &added)?;
             Ok(added)
         };
         run().map_err(|error| {
