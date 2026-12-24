@@ -55,11 +55,15 @@ impl LoriCADApp {
             return;
         };
         let document = self.state.session().document();
-        let names: Vec<String> = document.blocks().iter().map(|b| b.name.clone()).collect();
+        let names: Vec<String> = document.own_blocks().map(|b| b.name.clone()).collect();
         let in_use = !draft.name.trim().is_empty()
             && names
                 .iter()
                 .any(|n| n.eq_ignore_ascii_case(draft.name.trim()));
+        // The name of an external reference is taken, and not by a block.
+        let is_xref = document
+            .block_named(&draft.name)
+            .is_some_and(|b| document.is_xref_block(b.id));
         let problem = draft.problem();
         let (mut open, mut pressed) = (true, None);
         let mut cancel = false;
@@ -76,6 +80,12 @@ impl LoriCADApp {
                     ui.colored_label(
                         ui.visuals().warn_fg_color,
                         t!("A block with this name exists: OK will ask before redefining it."),
+                    );
+                }
+                if is_xref {
+                    ui.colored_label(
+                        ui.visuals().error_fg_color,
+                        tr(crate::block_cmd::NAME_OF_XREF),
                     );
                 }
                 ui.add_space(4.0);
@@ -124,7 +134,7 @@ impl LoriCADApp {
                             widgets::secondary_button(ui, theme, &t!("Help"));
                         });
                         cancel = widgets::secondary_button(ui, theme, &t!("Cancel")).clicked();
-                        ui.add_enabled_ui(problem.is_none(), |ui| {
+                        ui.add_enabled_ui(problem.is_none() && !is_xref, |ui| {
                             if widgets::primary_button(ui, theme, &t!("OK")).clicked() {
                                 pressed = Some(BlockDialogButton::Ok);
                             }
