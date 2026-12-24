@@ -65,6 +65,9 @@ pub(super) struct Bar {
     pub search: &'static str,
     /// The Import button's tip and what it asks for, if the kind imports.
     pub import: Option<(&'static str, Action)>,
+    /// The button that opens the kind's own manager from This drawing: its
+    /// icon, its tip and what it asks for.
+    pub manager: Option<(char, &'static str, Action)>,
     /// The kind can be shown as thumbnails.
     pub pictures: bool,
 }
@@ -99,10 +102,13 @@ impl Shelves {
     }
 
     pub(super) fn bar(&self) -> Bar {
-        with_shelf!(self, K, _place, _snap => Bar {
+        with_shelf!(self, K, place, _snap => Bar {
             search: K::WORDS.search,
             import: K::pick_file()
                 .map(|_| (K::WORDS.import_tip, K::act(ShelfAction::PickFile))),
+            manager: K::MANAGER
+                .filter(|_| *place == ShelfPlace::Drawing)
+                .map(|(_, tip)| (K::WORDS.icon, tip, K::act(ShelfAction::OpenManager))),
             pictures: K::PICTURES,
         })
     }
