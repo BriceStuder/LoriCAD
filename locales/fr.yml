@@ -2476,6 +2476,8 @@
 # Raster images
 "Raster image": "Image raster"
 "A block cannot hold a raster image.": "Un bloc ne peut pas contenir d'image raster."
+"A block cannot hold an external reference. Leave it out of the selection.": "Un bloc ne peut pas contenir de référence externe. Retirez-la de la sélection."
+"Block \"%{name}\" holds an external reference: it cannot be taken out of this drawing.": "Le bloc « %{name} » contient une référence externe : il ne peut pas être sorti de ce dessin."
 
 # Raster tab
 "Raster": "Raster"
