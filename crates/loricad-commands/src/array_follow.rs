@@ -66,10 +66,10 @@ fn relay(tx: &mut Transaction, record: ArrayRecord) {
     if sources.len() != record.sources.len() || items.len() > MAX_ITEMS {
         return;
     }
-    let items: Vec<_> = with_overrides(items, &record.overrides)
-        .into_iter()
-        .flatten()
-        .collect();
+    let items = with_overrides(items, &record.overrides);
+    let live = (1..items.len()).filter(|i| items[*i].is_some());
+    let data = record.data_sources(live);
+    let items: Vec<_> = items.into_iter().flatten().collect();
     let copies: Vec<(Entity, Attributes)> = items
         .iter()
         .skip(1)
@@ -85,7 +85,7 @@ fn relay(tx: &mut Transaction, record: ArrayRecord) {
     }
     tx.remove(record.items.clone());
     let before = tx.document().objects().len();
-    tx.add_with(copies);
+    tx.add_copies_of(data, record.sources.len(), copies);
     let made: Vec<_> = tx.document().objects()[before..]
         .iter()
         .map(|o| o.id)

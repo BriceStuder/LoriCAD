@@ -75,7 +75,9 @@ pub(super) fn entities(
     let candidates: Vec<&Object> = objects_in(document, space, args.bounds.as_ref())?;
     let matching = |o: &&Object| {
         layer.is_none_or(|l| o.attrs.layer == l)
-            && kinds.as_ref().is_none_or(|k| k.contains(&o.entity.kind()))
+            && kinds
+                .as_ref()
+                .is_none_or(|k| k.contains(&o.entity.kind().wire_kind()))
     };
 
     let limit = page_size(args.limit);

@@ -14,7 +14,7 @@ mod table_style_action;
 pub use table_style_action::SetTableStyles;
 mod ext_action;
 mod group_action;
-pub use ext_action::SetExt;
+pub use ext_action::{CopyExt, SetDrawingExt, SetExt};
 pub use group_action::SetGroups;
 mod layer_state_action;
 pub use layer_state_action::SetLayerStates;

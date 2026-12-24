@@ -1,4 +1,4 @@
-use loricad_core::{Attributes, Document, Entity, EntityId, LayoutId, Object, PathMove};
+use loricad_core::{Attributes, Document, Entity, EntityId, ExtCopy, LayoutId, Object, PathMove};
 
 use crate::Changes;
 
@@ -268,6 +268,8 @@ pub struct AddCopies {
     originals: Vec<EntityId>,
     groups: Option<Vec<loricad_core::ObjectGroup>>,
     groups_changed: bool,
+    /// The plugin data the copies get from their originals.
+    ext: Option<Vec<ExtCopy>>,
     /// Decided the first time the action runs.
     space: Option<Option<LayoutId>>,
 }
@@ -282,11 +284,12 @@ impl AddCopies {
             originals: Vec::new(),
             groups: None,
             groups_changed: false,
+            ext: None,
         }
     }
 
-    /// Carry groups whose every member was copied, using this parallel list
-    /// of source ids.
+    /// Carry plugin data, and groups whose every member was copied, using
+    /// this parallel list of source ids.
     pub fn with_sources(mut self, originals: Vec<EntityId>) -> Self {
         self.originals = originals;
         self
@@ -316,6 +319,18 @@ impl Action for AddCopies {
             .zip(&self.copies)
             .map(|(id, (entity, attrs))| Object::new(*id, entity.clone(), attrs.clone(), layout));
         doc.push_many(objects.collect());
+        let pairs = || {
+            self.originals
+                .iter()
+                .copied()
+                .zip(self.added.iter().copied())
+        };
+        if self.ext.is_none() {
+            self.ext = Some(doc.ext_for_copies(&pairs().collect::<Vec<_>>()));
+        }
+        if let Some(ext) = &self.ext {
+            doc.put_ext(ext);
+        }
         if !self.originals.is_empty() && !doc.groups().is_empty() {
             let ids = self
                 .originals
@@ -334,6 +349,9 @@ impl Action for AddCopies {
     }
 
     fn revert(&mut self, doc: &mut Document) {
+        if let Some(ext) = &self.ext {
+            doc.take_ext(ext);
+        }
         doc.remove_many(&self.added);
         if let Some(groups) = self.groups.take() {
             doc.set_groups(groups);

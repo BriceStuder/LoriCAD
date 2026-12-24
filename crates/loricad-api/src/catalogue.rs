@@ -324,7 +324,7 @@ const DEFS: &[ToolDef] = &[
     ToolDef {
         effect: Effect::Destructive,
         name: "loricad_entities_apply_batch",
-        description: "Add, patch, replace and delete entities in one atomic, undoable step. Pass the revision you last read as expected_revision; on stale_revision, re-read and rebuild the batch. Writable kinds: line, circle, arc, rectangle, polyline, ellipse, mtext, and hatch (add only, after its boundary shapes). Layer and colour go in an entity's attributes (layer_id, colour), on add or in a patch. Needs the user's Allow changes switch.",
+        description: "Add, patch, replace and delete entities in one atomic, undoable step. Pass the revision you last read as expected_revision; on stale_revision, re-read and rebuild the batch. Writable kinds: line, circle, arc, rectangle, polyline, ellipse, mtext, insert (a block reference; not patched), and hatch (add only, after its boundary shapes). Layer and colour go in an entity's attributes (layer_id, colour), on add or in a patch. Needs the user's Allow changes switch.",
         operation: ops::ENTITIES_APPLY_BATCH,
         schema: schema_of::<BatchArgs>,
     },

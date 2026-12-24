@@ -128,7 +128,7 @@ pub(crate) fn record_turn(
             .map(|o| (o.entity.rotated(about, angle), o.attrs.clone()))
             .collect();
         let before = tx.document().objects().len();
-        tx.perform(AddCopies::new(name, copies));
+        tx.add_copies_of(sources.clone(), sources.len(), copies);
         let added: Vec<EntityId> = (tx.document().objects().iter().skip(before))
             .map(|o| o.id)
             .collect();

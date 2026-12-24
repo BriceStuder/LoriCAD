@@ -11,7 +11,8 @@
 //!
 //! `kinds` are the names the automation wire uses (`line`, `circle`,
 //! `block_reference`...); an item with `kinds` only shows while something is
-//! selected. The menu is built in `app/context_menu.rs` and `menu.rs` says which
+//! selected. An external reference counts as a `block_reference` here, as it
+//! does on that wire. The menu is built in `app/context_menu.rs` and `menu.rs` says which
 //! items show.
 
 use loricad_api::plugin_ops::LABEL_MAX;
@@ -120,9 +121,11 @@ pub fn shows(when: When, kinds: &[String], selected: &[EntityKind]) -> bool {
     };
     let by_kind = kinds.is_empty()
         || (any
-            && selected
-                .iter()
-                .all(|k| kinds.iter().any(|w| EntityKind::from_wire(w) == Some(*k))));
+            && selected.iter().all(|k| {
+                kinds
+                    .iter()
+                    .any(|w| EntityKind::from_wire(w) == Some(k.wire_kind()))
+            }));
     by_when && by_kind
 }
 

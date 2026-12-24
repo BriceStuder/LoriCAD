@@ -85,6 +85,13 @@ impl Document {
         self.new_lineweight = lineweight;
     }
 
+    /// Set the current colour, linetype and lineweight back to ByLayer. Every
+    /// opened drawing starts so, whatever its file says: a colour left set by
+    /// whoever saved it would make new objects ignore their layer.
+    pub fn new_objects_by_layer(&mut self) {
+        self.set_new_object_style(Attr::ByLayer, Attr::ByLayer, Attr::ByLayer);
+    }
+
     pub fn allocate_layer_id(&mut self) -> LayerId {
         let id = LayerId(self.next_layer_id);
         self.next_layer_id = after(self.next_layer_id);

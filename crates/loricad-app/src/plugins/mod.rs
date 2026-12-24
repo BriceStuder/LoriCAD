@@ -5,8 +5,11 @@
 
 mod binding_decl;
 mod bindings;
+mod blocks;
 mod call;
+mod call_data;
 mod call_edits;
+mod call_refs;
 #[cfg(test)]
 mod command_tests;
 mod conn;

@@ -406,13 +406,13 @@ fn edit_grips(ed: &mut Editor, hits: &[GripHit], units_per_pixel: f64) -> Result
             // and view along.
             let ids = moved;
             let frames = crate::viewport_frames::record_shift(tx, name, &ids, shift, copy);
-            for (h, made) in changes {
-                if frames.contains(&h.id) {
-                    continue;
-                }
-                if copy {
-                    tx.add_with(vec![(made, h.attrs)]);
-                } else {
+            let changes = changes.into_iter().filter(|(h, _)| !frames.contains(&h.id));
+            if copy {
+                let (from, copies): (Vec<EntityId>, Vec<_>) =
+                    changes.map(|(h, made)| (h.id, (made, h.attrs))).unzip();
+                tx.add_copies_of(from.clone(), from.len(), copies);
+            } else {
+                for (h, made) in changes {
                     tx.modify(h.id, move |_| made);
                 }
             }

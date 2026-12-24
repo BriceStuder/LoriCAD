@@ -15,6 +15,8 @@ use loricad_api::write::{NewEntity, Operation, Target};
 use loricad_api::{ApiError, ErrorCode};
 use serde_json::Value;
 
+use super::call_data::ExtChange;
+
 /// The user ran one of the plugin's commands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Call {
@@ -44,8 +46,14 @@ pub enum What {
     Edit(Vec<Operation>),
     /// What this plugin keeps on an object, or on one this command added.
     ExtGet(Target),
-    /// Keep (or, with `None`, forget) it, when the command finishes.
-    ExtSet(Target, Option<Value>),
+    /// Change it when the command finishes.
+    ExtSet(Target, ExtChange),
+    /// A page of the objects carrying the plugin's data: of a type, from an
+    /// offset.
+    Find(Option<String>, usize),
+    /// What the plugin keeps on the drawing, and keeping it.
+    DrawingGet,
+    DrawingSet(Option<Value>),
     Say(String),
     /// Show a form and wait for the user to answer it.
     Form(loricad_api::plugin_ops::FormArgs),
@@ -77,6 +85,8 @@ pub struct Port {
     pub can_write: bool,
     /// It may read drawings, so it may hear about them.
     pub can_read: bool,
+    /// The folder of its own blocks (`[content] blocks`), if it has one.
+    pub blocks: Option<std::path::PathBuf>,
     /// The form the plugin has open, if any.
     pub form: super::form::FormSlot,
     state: Mutex<State>,
@@ -99,6 +109,7 @@ impl Port {
             name: name.to_owned(),
             can_write,
             can_read: false,
+            blocks: None,
             form: super::form::FormSlot::default(),
             state: Mutex::default(),
             wake: Condvar::new(),
@@ -108,6 +119,12 @@ impl Port {
     /// The same port, for a plugin that may read.
     pub fn reading(mut self, can_read: bool) -> Port {
         self.can_read = can_read;
+        self
+    }
+
+    /// The same port, for a plugin with a folder of blocks.
+    pub fn with_blocks(mut self, blocks: Option<std::path::PathBuf>) -> Port {
+        self.blocks = blocks;
         self
     }
 

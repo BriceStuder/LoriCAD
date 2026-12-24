@@ -287,6 +287,8 @@ mod why_language;
 mod window_memory;
 mod xref_cmd;
 mod xref_defaults;
+#[cfg(test)]
+mod xref_kind_tests;
 mod xref_load;
 mod xref_missing;
 mod xref_open;

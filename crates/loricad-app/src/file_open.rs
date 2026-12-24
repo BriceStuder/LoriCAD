@@ -214,6 +214,7 @@ impl AppState {
         }
         self.abort_command();
         self.refresh_loaded(&mut loaded.document, path);
+        loaded.document.new_objects_by_layer();
         let title = display_name(path);
         let read_only = access.is_read_only();
         for warning in &loaded.warnings {

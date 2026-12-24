@@ -240,7 +240,7 @@ impl crate::state::AppState {
                 Entity::Insert(insert) => Some(insert.block.id),
                 _ => None,
             };
-            (std::mem::discriminant(&o.entity), block, o.attrs.layer)
+            (o.entity.kind(), block, o.attrs.layer)
         };
         let wanted: Vec<_> = doc
             .selection
