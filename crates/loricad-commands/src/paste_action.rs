@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use loricad_core::{Absorbed, Document, EntityId, LayoutId, Placement, TransferWarning};
+use loricad_core::{Absorbed, Document, EntityId, LayoutId, PathMove, Placement, TransferWarning};
 
 use crate::{Action, Changes};
 
@@ -89,6 +89,7 @@ impl Action for PasteDrawing {
             text_styles: true,
             mleader_styles: true,
             groups: self.done.as_ref().is_some_and(Absorbed::has_groups),
+            rasters: self.done.as_ref().is_some_and(Absorbed::has_rasters),
             ..Changes::default()
         }
     }
@@ -99,6 +100,12 @@ impl Action for PasteDrawing {
         pairs
             .map(|(from, copy)| (self.own.then_some(*from), *copy))
             .collect()
+    }
+
+    fn move_reference_paths(&mut self, moved: &PathMove) {
+        if let Some(done) = &mut self.done {
+            done.move_reference_paths(moved);
+        }
     }
 }
 

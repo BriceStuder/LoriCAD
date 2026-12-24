@@ -294,6 +294,7 @@ impl Merge<'_> {
                 t.text_style = self.text_style(t.text_style);
                 Entity::Table(t)
             }
+            Entity::Image(i) => Entity::Image(Box::new(self.image(i))),
             other => other.clone(),
         }
     }
