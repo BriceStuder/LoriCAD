@@ -12,6 +12,10 @@ use crate::properties::Field;
 use crate::state::AppState;
 use crate::stretch::stretch_objects;
 
+// ROTATE's, here as `main.rs` is at its size limit.
+#[path = "viewport_turn_tests.rs"]
+mod turned;
+
 pub(crate) fn p(x: f64, y: f64) -> Point {
     Point::new(x, y)
 }
