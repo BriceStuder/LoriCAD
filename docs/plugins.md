@@ -90,6 +90,29 @@ loricad.run()                        # always the last line
   drawing drops a reference to anything that was not pasted with it. An id inside the value would
   still name the original, or in another drawing some other object. An erased object is left out of
   what you read, so use `refs.get("arrows", [])`.
+- To keep your objects right when the user edits them, review the edits:
+
+  ```python
+  @loricad.review
+  def follow(review):
+      for pipe in review.changed + review.copied + review.replaced:
+          ...                        # pipe.entity_id, .type, .value, .refs, .source
+      for pipe in review.erased:     # their last value and refs
+          ...
+  ```
+
+  LoriCAD calls it after any edit (a command, a grip, Properties, an MCP client) to objects
+  carrying your data, with the edit already in the drawing. `review.entities(ids)` gives them as
+  they are now. What you change, with the methods a command has, joins the user's undo step;
+  `review.refuse("Why")` takes the edit back. The user's command waits for you, so do only what the
+  edit needs; you cannot ask the user anything. Your own edits are not reviewed, nor are undo and
+  redo (`@loricad.on("objects.undone")` tells you, for state you keep outside the drawing).
+- A copy has the original's data, number included: give it another in `review.copied`. An item of an
+  array that was laid out again is in `review.replaced`: it is the same thing with a new id.
+- An edit you could not review (your plugin was off, failed, or the user edited again first) leaves a
+  mark. `cmd.find(unreviewed=True)` lists those objects; put them right and call `set_data` on each,
+  which clears the mark. `PIDCHECK` in `plugins/pid/` shows this. An edit made in another program
+  leaves none.
 - `loricad.data_dir()` is a folder you may write to, kept across updates. `loricad.plugin_dir()` is
   your own read-only package.
 

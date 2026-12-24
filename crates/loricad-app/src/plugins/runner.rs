@@ -275,6 +275,7 @@ fn launch(
             scopes.contains(&loricad_api::Scope::DrawingWrite),
         )
         .reading(scopes.contains(&loricad_api::Scope::DrawingRead))
+        .in_instance(core.instance_id())
         .with_blocks(
             (!manifest.content.blocks.is_empty())
                 .then(|| plugin.dir.join(&manifest.content.blocks)),
@@ -330,6 +331,7 @@ fn launch(
     if let Some(err) = child.stderr.take() {
         watch(err, &log);
     }
+    hub.add_port(&port);
     Ok(Live {
         id: plugin.id.clone(),
         hub: Arc::clone(hub),

@@ -1,13 +1,13 @@
 //! Asking for dialogs: the Attribute Definition dialog, the Enhanced
-//! Attribute Editor, the attribute values of a block being inserted and the
-//! Block Definition dialog.
+//! Attribute Editor, the attribute values of a block being inserted, the
+//! Block Definition dialog and OVERKILL's.
 
 use loricad_core::block::attribute_draft::{DefinitionDraft, EditorDraft};
 use loricad_core::block::block_draft::BlockDraft;
 use loricad_core::block::values_draft::ValuesDraft;
 use loricad_core::block::{DataField, FieldDraft};
 
-use loricad_core::key;
+use loricad_core::{key, overkill};
 
 use super::{Cancelled, Editor, Options, Prompt, Reply, Wants};
 use crate::{BlockDialogButton, ValuesButton};
@@ -109,6 +109,21 @@ impl Editor {
         prompt.block_dialog = Some(Box::new(draft));
         match self.ask(prompt)? {
             Reply::BlockDialog(draft, button) => Ok((button, *draft)),
+            _ => Err(Cancelled),
+        }
+    }
+
+    /// Open the OVERKILL dialog on `settings` and wait for OK. Cancel is
+    /// `Err(Cancelled)`.
+    pub fn ask_overkill(
+        &self,
+        settings: overkill::Settings,
+    ) -> Result<overkill::Settings, Cancelled> {
+        let options = Options::<()>::new(key!("Object Comparison Settings"));
+        let mut prompt = Prompt::new(Wants::OverkillDialog, &options, None);
+        prompt.overkill = Some(settings);
+        match self.ask(prompt)? {
+            Reply::Overkill(settings) => Ok(settings),
             _ => Err(Cancelled),
         }
     }

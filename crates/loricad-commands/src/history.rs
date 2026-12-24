@@ -14,6 +14,10 @@ pub struct Step {
 /// An action with the number it was given when first performed. Undoing and
 /// redoing it keeps the number, so "where the history is" can be compared.
 struct Entry {
+    /// Identifies the step for as long as it exists.
+    token: u64,
+    /// Identifies what the step holds: another once it is amended, so that
+    /// a drawing saved before then counts as changed since.
     serial: u64,
     provenance: Provenance,
     action: Box<dyn Action>,
@@ -65,6 +69,7 @@ impl History {
         self.redo_stack.clear();
         self.last_serial += 1;
         self.undo_stack.push(Entry {
+            token: self.last_serial,
             serial: self.last_serial,
             provenance,
             action,
@@ -127,10 +132,60 @@ impl History {
 
     fn info(entry: &Entry) -> StepInfo {
         StepInfo {
-            token: entry.serial,
+            token: entry.token,
             name: entry.action.name(),
             provenance: entry.provenance,
         }
+    }
+
+    /// The token of the newest step ever recorded.
+    pub(crate) fn last_token(&self) -> u64 {
+        self.last_serial
+    }
+
+    /// The steps recorded after `token` that have not been undone, oldest
+    /// first, with what each did.
+    pub(crate) fn after(&self, token: u64) -> Vec<(StepInfo, &dyn Action)> {
+        let newer = self.undo_stack.iter().rev().take_while(|e| e.token > token);
+        let mut steps: Vec<_> = newer.map(|e| (Self::info(e), &*e.action)).collect();
+        steps.reverse();
+        steps
+    }
+
+    /// What the step undo would revert, and redo would apply, changed.
+    pub(crate) fn undo_changes(&self) -> Option<Changes> {
+        self.undo_stack.last().map(|e| e.action.changes())
+    }
+
+    pub(crate) fn redo_changes(&self) -> Option<Changes> {
+        self.redo_stack.last().map(|e| e.action.changes())
+    }
+
+    /// Whether `token` is the last thing that happened: at the top, with
+    /// nothing undone from above it.
+    pub(crate) fn is_latest(&self, token: u64) -> bool {
+        self.redo_stack.is_empty() && self.undo_stack.last().is_some_and(|e| e.token == token)
+    }
+
+    /// Make `action`, already applied, part of the top step.
+    pub(crate) fn amend(&mut self, action: Box<dyn Action>) -> Changes {
+        let changes = action.changes();
+        if let Some(mut top) = self.undo_stack.pop() {
+            self.last_serial += 1;
+            top.serial = self.last_serial;
+            let name = top.action.name();
+            let actions = vec![top.action, action];
+            top.action = Box::new(crate::transaction::Batch { name, actions });
+            self.undo_stack.push(top);
+        }
+        changes
+    }
+
+    /// Revert the top step and forget it: there is nothing to redo.
+    pub(crate) fn withdraw(&mut self, doc: &mut Document) -> Option<Changes> {
+        let mut entry = self.undo_stack.pop()?;
+        entry.action.revert(doc);
+        Some(entry.action.changes().inverted())
     }
 
     pub fn can_undo(&self) -> bool {

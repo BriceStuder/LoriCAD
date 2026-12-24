@@ -21,4 +21,6 @@ pub struct AutomationState {
     pub(crate) command_ends: Vec<(u64, Outcome)>,
     /// The commands the running plugins have registered.
     pub(crate) plugin_hub: std::sync::Arc<crate::plugins::Hub>,
+    /// Edits plugins are being asked about in the background.
+    pub(crate) plugin_reviews: Vec<crate::plugins::Reviewing>,
 }

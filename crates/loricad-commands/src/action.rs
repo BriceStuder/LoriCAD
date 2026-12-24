@@ -14,6 +14,11 @@ pub trait Action {
     /// What the last `apply` changed. It stays valid after `revert`, so undo
     /// can report the same change inverted.
     fn changes(&self) -> Changes;
+    /// The objects the last `apply` made as copies that carry plugin data:
+    /// the original's id in this drawing, if it has one, and the copy's.
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        Vec::new()
+    }
     /// The drawing moved to another folder: pass each saved reference path
     /// this action keeps through `moved`, so that undoing or redoing it does
     /// not bring back a path that leads nowhere from there.
@@ -32,6 +37,9 @@ impl Action for Box<dyn Action> {
     }
     fn changes(&self) -> Changes {
         (**self).changes()
+    }
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        (**self).copied()
     }
     fn move_reference_paths(&mut self, moved: &PathMove) {
         (**self).move_reference_paths(moved);
@@ -363,6 +371,19 @@ impl Action for AddCopies {
             groups: self.groups_changed,
             ..Changes::added(self.added.clone())
         }
+    }
+
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        if self.ext.as_ref().is_none_or(Vec::is_empty) {
+            return Vec::new();
+        }
+        let copies = self.added.iter().copied();
+        self.originals
+            .iter()
+            .copied()
+            .map(Some)
+            .zip(copies)
+            .collect()
     }
 }
 

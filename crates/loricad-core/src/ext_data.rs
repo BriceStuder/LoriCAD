@@ -4,7 +4,7 @@
 //! never reads either; they are kept, saved and undone like the rest, and an
 //! object's data goes with the object it belongs to.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Document, EntityId, ExtRefs};
 
@@ -51,6 +51,8 @@ pub(crate) struct ExtTable {
     entries: BTreeMap<(EntityId, String), ExtEntry>,
     /// On the drawing, by owner.
     drawing: BTreeMap<String, String>,
+    /// Entries whose object was edited without the owner looking at it.
+    unreviewed: BTreeSet<(EntityId, String)>,
 }
 
 impl ExtTable {
@@ -118,6 +120,31 @@ impl Document {
     /// Whether any object has extension data.
     pub fn has_ext(&self) -> bool {
         !self.ext.entries.is_empty()
+    }
+
+    /// Note that the object of `owner`'s entry on `id` was edited without the
+    /// owner reviewing the edit. Says whether that is news. The mark is no
+    /// part of the undo history: undoing leaves it, which only makes the
+    /// owner look once too often.
+    pub fn mark_unreviewed(&mut self, id: EntityId, owner: &str) -> bool {
+        self.ext_entry(id, owner).is_some() && self.ext.unreviewed.insert((id, owner.to_owned()))
+    }
+
+    /// The owner has seen to its entry on `id`.
+    pub fn clear_unreviewed(&mut self, id: EntityId, owner: &str) {
+        self.ext.unreviewed.remove(&(id, owner.to_owned()));
+    }
+
+    /// Whether `owner`'s entry on `id` carries that mark.
+    pub fn is_unreviewed(&self, id: EntityId, owner: &str) -> bool {
+        !self.ext.unreviewed.is_empty()
+            && self.ext_entry(id, owner).is_some()
+            && self.ext.unreviewed.contains(&(id, owner.to_owned()))
+    }
+
+    /// What each owner keeps on `id`, in the drawing or erased.
+    pub fn ext_on(&self, id: EntityId) -> impl Iterator<Item = (&str, &ExtEntry)> {
+        self.ext.on(id)
     }
 
     /// What `owner` keeps on the drawing.

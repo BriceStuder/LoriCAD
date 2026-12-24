@@ -78,6 +78,9 @@ pub const EVENTS: &[&str] = &[
     "panel.closed",
     // { item }: a status bar item of the plugin that has no command was clicked
     "status.clicked",
+    // { document_id, ids, more }: undo or redo touched objects carrying the
+    // plugin's own data (they are not reviewed; `more` when there are others)
+    "objects.undone",
 ];
 /// Events kept for a plugin that is busy; the oldest go first.
 pub const EVENTS_QUEUE_MAX: usize = 256;

@@ -31,7 +31,7 @@ pub fn may_fire(id: &str, s: &AppState) -> bool {
     }
 }
 
-fn erase_objects(ed: &mut Editor) -> Result<(), Cancelled> {
+pub(crate) fn erase_objects(ed: &mut Editor) -> Result<(), Cancelled> {
     // Erasing a clipped viewport's outline erases the viewport
     // (`loricad_commands`' `viewport_outlines`).
     let ids = ed.pickset_or_select(key!("Select objects"))?;

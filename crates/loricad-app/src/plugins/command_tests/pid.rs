@@ -58,7 +58,7 @@ impl Rig {
         let limit = Instant::now() + Duration::from_secs(30);
         while self.state.command_running() {
             assert!(Instant::now() < limit, "the command did not end");
-            self.state.pump_command();
+            self.tick();
             if let Some(ask) = self.state.waiting() {
                 asked.push(ask.message.clone());
                 match answers.get(asked.len() - 1) {
@@ -77,7 +77,7 @@ impl Rig {
         asked
     }
 
-    fn said(&self) -> Vec<String> {
+    pub(super) fn said(&self) -> Vec<String> {
         self.state.cmdline.shown_log().collect()
     }
 }
@@ -240,14 +240,8 @@ fn stage_4_a_copied_line_and_arrow_refer_to_each_other_and_a_paste_drops_what_st
     let (line, arrow) = last_pair(&rig);
 
     // COPY both: the copies are a pair of their own.
-    rig.state.select_ids([line, arrow], false);
-    rig.state.start_command("COPY", crate::modify::copy_objects);
-    rig.state.settle_command();
-    for input in ["0,0", "0,20"] {
-        rig.state.cmd_submit(input);
-        rig.state.settle_command();
-    }
-    rig.state.cancel_command();
+    rig.select_only(&[line, arrow]);
+    rig.run("COPY", crate::modify::copy_objects, &["0,0", "0,20"]);
     let (line2, arrow2) = last_pair(&rig);
     assert!(line2 != line && arrow2 != arrow);
     rig.type_command("PIDINFO");
@@ -255,7 +249,7 @@ fn stage_4_a_copied_line_and_arrow_refer_to_each_other_and_a_paste_drops_what_st
     assert!(rig
         .said()
         .iter()
-        .any(|l| l.contains("Line L-1 with 1 flow arrow.")));
+        .any(|l| l.contains("Line L-2 with 1 flow arrow.")));
 
     // Erased, the arrow is not counted; undo brings it back.
     rig.state
@@ -265,7 +259,7 @@ fn stage_4_a_copied_line_and_arrow_refer_to_each_other_and_a_paste_drops_what_st
     assert!(rig
         .said()
         .iter()
-        .any(|l| l.contains("Line L-1 with 0 flow arrows.")));
+        .any(|l| l.contains("Line L-2 with 0 flow arrows.")));
     rig.state.undo();
     last_pair(&rig);
 
@@ -282,4 +276,95 @@ fn stage_4_a_copied_line_and_arrow_refer_to_each_other_and_a_paste_drops_what_st
         .said()
         .iter()
         .any(|l| l.contains("A flow arrow whose line is gone.")));
+}
+
+/// The corners of a polyline.
+fn points_of(rig: &Rig, id: EntityId) -> Vec<Point> {
+    match rig.state.session().document().get(id) {
+        Some(Entity::Polyline { points, .. }) => points.clone(),
+        other => panic!("a polyline: {other:?}"),
+    }
+}
+
+/// The arrow of `line` is in the middle of it (level, `x0` to `x1`).
+fn assert_in_the_middle(rig: &Rig, arrow: EntityId, x0: f64, x1: f64) {
+    let points = points_of(rig, arrow);
+    let middle = (points[0].x + points[1].x) / 2.0;
+    assert!((middle - (x0 + x1) / 2.0).abs() < 1e-9, "{points:?}");
+}
+
+fn tag_of(rig: &Rig, id: EntityId) -> String {
+    let doc = rig.state.session().document();
+    let data: serde_json::Value = serde_json::from_str(doc.ext_get(id, "plug").unwrap()).unwrap();
+    data["tag"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn stage_5_the_arrow_follows_a_stretch_copies_are_numbered_and_an_erase_takes_the_arrow() {
+    let Some(mut rig) = pid_rig("pid5") else {
+        return;
+    };
+    rig.type_command("PIDLINE");
+    rig.answer(&[
+        Pick::At(Point::new(0.0, 0.0)),
+        Pick::At(Point::new(40.0, 0.0)),
+    ]);
+    let (line, arrow) = last_pair(&rig);
+    let stretch = crate::cmd::stretch::stretch_objects;
+    rig.run("STRETCH", stretch, &["35,-5", "45,5", "40,0", "80,0"]);
+    assert_eq!(points_of(&rig, line)[1], Point::new(80.0, 0.0));
+    assert_in_the_middle(&rig, arrow, 0.0, 80.0);
+    rig.state.undo();
+    assert_eq!(points_of(&rig, line)[1], Point::new(40.0, 0.0));
+    assert_in_the_middle(&rig, arrow, 0.0, 40.0);
+
+    // Copied without its arrow, a line gets one of its own and a number.
+    rig.select_only(&[line]);
+    rig.run("COPY", crate::modify::copy_objects, &["0,0", "0,20"]);
+    let (copy, own) = last_pair(&rig);
+    assert_eq!(
+        (tag_of(&rig, line), tag_of(&rig, copy)),
+        ("L-1".into(), "L-2".into())
+    );
+    assert!(own != arrow && points_of(&rig, own)[0].y == 20.0);
+    assert_eq!(
+        refs_of(rig.state.session().document(), line)["arrows"],
+        [arrow]
+    );
+
+    // Erased, it takes that arrow and no other; one undo brings both back.
+    rig.select_only(&[copy]);
+    rig.run("ERASE", crate::erase::erase_objects, &[]);
+    assert_eq!(rig.entities().len(), 2);
+    rig.state.undo();
+    assert_eq!(rig.entities().len(), 4);
+
+    // With the plugin off nothing follows. PIDCHECK sees to it later.
+    rig.runner.stop("plug");
+    rig.select_only(&[line, arrow]);
+    rig.run("COPY", crate::modify::copy_objects, &["0,0", "0,40"]);
+    rig.run("STRETCH", stretch, &["35,-5", "45,5", "40,0", "80,0"]);
+    let (third, _) = last_pair(&rig);
+    assert_eq!(tag_of(&rig, third), "L-1");
+    assert_in_the_middle(&rig, arrow, 0.0, 40.0);
+    rig.restart();
+    rig.type_command("PIDCHECK");
+    rig.answer(&[]);
+    assert!(
+        rig.said()
+            .iter()
+            .any(|l| l.contains("Checked 2 P&ID lines.")),
+        "{:?}",
+        rig.said()
+    );
+    assert_in_the_middle(&rig, arrow, 0.0, 80.0);
+    let doc = rig.state.session().document();
+    let marked = doc
+        .objects()
+        .iter()
+        .filter(|o| doc.is_unreviewed(o.id, "plug"));
+    assert_eq!(marked.count(), 0);
+    let mut tags: Vec<String> = [line, copy, third].map(|id| tag_of(&rig, id)).into();
+    tags.sort();
+    assert_eq!(tags, ["L-1", "L-2", "L-3"]);
 }

@@ -24,6 +24,13 @@ each other (`set_data(..., refs=...)`). LoriCAD keeps references right when
 objects are copied: a line copied with its arrow gives a pair that refer to
 each other, which an id written inside the data could not do. PIDINFO follows
 them, from a line to its arrows or from an arrow to its line.
+
+Stage 5: LoriCAD tells the plugin what each edit did to its objects, and waits
+(`@loricad.review`). When a line is stretched its arrow goes to the middle
+again; a copied line gets the next number and, if it was copied without its
+arrow, one of its own; an erased line takes its arrow with it. All of it is
+part of the user's own undo step. Edits made while the plugin is off leave a
+mark on the objects, and PIDCHECK puts those right.
 """
 
 import math
@@ -48,16 +55,18 @@ def next_number(cmd, key="next_line"):
 
 
 def tag(cmd, target, arrows=()):
-    """Make `target` a P&ID line with the next number; returns its tag."""
+    """Make `target` a P&ID line with the next number, and no other data;
+    returns its tag."""
     name = "L-%d" % next_number(cmd)
     data = {"tag": name, "service": "", "size": ""}
     cmd.set_data(target, data, type=LINE, refs={"arrows": arrows})
     return name
 
 
-def add_arrow(cmd, start, end):
-    """A flow arrow (a triangle) in the middle of the run from `start` to
-    `end`; None when they are the same point. Short runs get a smaller one."""
+def arrow_shape(start, end):
+    """The corners of a flow arrow (a triangle) in the middle of the run from
+    `start` to `end`; None when they are the same point. Short runs get a
+    smaller one."""
     dx, dy = end[0] - start[0], end[1] - start[1]
     run = math.hypot(dx, dy)
     if run == 0:
@@ -70,7 +79,12 @@ def add_arrow(cmd, start, end):
     tail = (x - ux * length / 2, y - uy * length / 2)
     left = (tail[0] - uy * half, tail[1] + ux * half)
     right = (tail[0] + uy * half, tail[1] - ux * half)
-    return cmd.add_polyline([tip, left, right], closed=True)
+    return [tip, left, right]
+
+
+def add_arrow(cmd, start, end):
+    shape = arrow_shape(start, end)
+    return cmd.add_polyline(shape, closed=True) if shape else None
 
 
 def lines(cmd):
@@ -139,6 +153,114 @@ def pid_valve(cmd):
     name = "V-%d" % next_number(cmd, "next_valve")
     valve = cmd.add_block(VALVE_BLOCK, at, values={"TAG": name, "SIZE": size})
     cmd.set_data(valve, {"tag": name, "size": size}, type=VALVE)
+
+
+def longest_run(entity):
+    """The ends of the longest straight run of a line or polyline."""
+    geometry = entity["geometry"]
+    if geometry["type"] == "line":
+        ends = [geometry["start"], geometry["end"]]
+        bulges = []
+    elif geometry["type"] == "polyline":
+        ends = geometry["points"] + (geometry["points"][:1] if geometry["closed"] else [])
+        bulges = geometry["bulges"]
+    else:
+        return None
+    points = [(p["x"], p["y"]) for p in ends]
+    runs = [
+        (a, b)
+        for i, (a, b) in enumerate(zip(points, points[1:]))
+        if not (i < len(bulges) and bulges[i])
+    ]
+    return max(runs, key=lambda run: math.dist(*run), default=None)
+
+
+def same_shape(entity, shape):
+    points = entity["geometry"].get("points", [])
+    return len(points) == len(shape) and all(
+        math.dist((p["x"], p["y"]), q) < 1e-9 for p, q in zip(points, shape)
+    )
+
+
+def put_right(run, lines, copies=()):
+    """Put the arrow of each of `lines` (ids) in the middle of its longest
+    run, and give each of those in `copies` the next number. `run` is a command
+    or a review: both read and change the drawing the same way."""
+    own, wants_arrow = {}, set()
+    for line in lines:
+        arrows = run.get_refs(line).get("arrows", [])
+        if arrows:
+            wants_arrow.add(line)
+        # A line copied without its arrow still refers to the original's.
+        own[line] = [a for a in arrows if run.get_refs(a).get("line") == [line]]
+    drawn = run.entities(list(own) + [a for arrows in own.values() for a in arrows])
+    for line, arrows in own.items():
+        if line not in drawn:
+            continue
+        ends = longest_run(drawn[line])
+        shape = arrow_shape(*ends) if ends else None
+        if arrows and shape:
+            if not same_shape(drawn[arrows[0]], shape):
+                run.patch(arrows[0], {"type": "polyline", "points": shape})
+        elif shape and line in wants_arrow:
+            arrows = [run.add_polyline(shape, closed=True)]
+            run.set_data(arrows[0], {}, type=ARROW, refs={"line": [line]})
+        if line in copies:
+            tag(run, line, arrows)
+        else:
+            # Setting the data says this line has been seen to.
+            run.set_data(line, run.get_data(line), refs={"arrows": arrows})
+        for arrow in arrows[:1]:
+            if arrow in drawn:
+                run.set_data(arrow, {})
+
+
+@loricad.review
+def follow(review):
+    """Keep lines and arrows together after the user's edits."""
+    here = review.changed + review.copied + review.replaced
+    lines = [o.entity_id for o in here if o.type == LINE]
+    copies = {o.entity_id for o in review.copied if o.type == LINE}
+    for arrow in (o for o in here if o.type == ARROW):
+        for line in arrow.refs.get("line", []):
+            if line in lines:
+                continue
+            if arrow in review.copied:
+                # Copied without its line: an ordinary triangle from now on.
+                review.set_data(arrow.entity_id, None)
+            else:
+                lines.append(line)
+    put_right(review, lines, copies)
+    for line in (o for o in review.erased if o.type == LINE):
+        for arrow in line.refs.get("arrows", []):
+            if review.get_refs(arrow).get("line", []) == []:
+                review.delete(arrow)
+
+
+@loricad.command("PIDCHECK", "Check the P&ID")
+def pid_check(cmd):
+    """See to what was edited while the plugin was not running."""
+    marked = cmd.find(unreviewed=True)
+    lines = [f.target for f in marked if f.type == LINE]
+    for arrow in (f for f in marked if f.type == ARROW):
+        on = arrow.refs.get("line", [])
+        if not on:
+            cmd.delete(arrow.target)
+        elif on[0] not in lines:
+            lines.append(on[0])
+    for valve in (f for f in marked if f.type == VALVE):
+        cmd.set_data(valve.target, valve.value)  # nothing of it has to follow
+    # Two lines with one number: the later was copied.
+    seen = {f.value["tag"] for f in cmd.find(type=LINE) if f.target not in lines}
+    copies = set()
+    for line in lines:
+        name = cmd.get_data(line)["tag"]
+        if name in seen:
+            copies.add(line)
+        seen.add(name)
+    put_right(cmd, lines, copies)
+    count = len(lines)
+    cmd.say("Checked %d P&ID line%s." % (count, "" if count == 1 else "s"))
 
 
 loricad.run()

@@ -25,6 +25,8 @@ pub mod package;
 pub mod page;
 mod page_row;
 mod port;
+mod review;
+mod review_watch;
 pub mod ribbon;
 mod ribbon_decl;
 mod runner;
@@ -35,7 +37,7 @@ pub mod venv;
 pub use bindings::{
     resolve as resolve_bindings, wanted as wanted_bindings, Bindings, Taken, Wanted,
 };
-pub use call::run as run_command;
+pub use call::{run as run_command, Drawing};
 pub(crate) use conn::handle as handle_operation;
 pub use discover::{bundled_dir, discover, user_dir, Plugin, Source};
 pub use hub::Hub;
@@ -44,4 +46,6 @@ pub use hub::Registered;
 pub use launch::Env;
 pub use manifest::{Manifest, Permissions, API_VERSION};
 pub(crate) use port::Port;
+pub(crate) use review::for_commands as review_commands;
+pub(crate) use review_watch::Reviewing;
 pub use runner::{Runner, Status};

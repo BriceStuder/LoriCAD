@@ -15,6 +15,7 @@ use loricad_core::{Document, EntityId, ExtEntry, EXT_VALUE_MAX};
 use serde_json::{json, Value};
 
 use super::call_refs::{resolved, size, Alive, Entry};
+use super::port::Wanted;
 use crate::automation::resolve_target;
 
 fn cancelled() -> ApiError {
@@ -95,7 +96,7 @@ fn as_text(value: Option<Value>, what: &str) -> Result<Option<String>, ApiError>
     }
 }
 
-fn parsed(text: &str) -> Value {
+pub(super) fn parsed(text: &str) -> Value {
     serde_json::from_str(text).unwrap_or(Value::Null)
 }
 
@@ -189,8 +190,8 @@ impl HeldData {
         Ok(())
     }
 
-    /// One page of the objects carrying the plugin's data (of `object_type`,
-    /// if given) as the drawing will be when the command finishes: objects
+    /// One page of the objects carrying the plugin's data (of a type, or
+    /// unreviewed, if so wanted) as the drawing will be when the command finishes: objects
     /// in the drawing by id, then those this command added, in the order it
     /// first tagged them.
     pub(super) fn find(
@@ -198,8 +199,7 @@ impl HeldData {
         ed: &Editor,
         owner: &str,
         alive: &Alive,
-        object_type: Option<String>,
-        offset: usize,
+        wanted: Wanted,
     ) -> Result<Value, ApiError> {
         let mut first: HashMap<&str, usize> = HashMap::new();
         let held: BTreeSet<Found> = self
@@ -222,14 +222,20 @@ impl HeldData {
             })
             .collect();
         let who = owner.to_owned();
-        type Kept = (Vec<(u64, Option<String>, usize)>, HashMap<u64, Entry>);
+        type Listed = (u64, Option<String>, usize, bool);
+        type Kept = (Vec<Listed>, HashMap<u64, Entry>);
         let (kept, before): Kept = ed
             .read(move |doc| {
                 let kept = doc
                     .ext_entries_of(&who)
                     .map(|(id, e)| {
                         let size = size(e.data.len(), e.refs.values().map(Vec::len));
-                        (id.0, e.object_type.clone(), size)
+                        (
+                            id.0,
+                            e.object_type.clone(),
+                            size,
+                            doc.is_unreviewed(id, &who),
+                        )
                     })
                     .collect();
                 let before = held_ids
@@ -242,10 +248,11 @@ impl HeldData {
                 (kept, before)
             })
             .map_err(|Cancelled| cancelled())?;
-        let mut all: Vec<(Found, Option<String>, Source)> = Vec::new();
-        for (id, kind, len) in kept {
+        // An object whose data this command sets is seen to by that.
+        let mut all: Vec<(Found, Option<String>, Source, bool)> = Vec::new();
+        for (id, kind, len, unreviewed) in kept {
             if !held.contains(&Found::Id(id)) {
-                all.push((Found::Id(id), kind, Source::Drawing(len)));
+                all.push((Found::Id(id), kind, Source::Drawing(len), unreviewed));
             }
         }
         for key in held {
@@ -265,11 +272,13 @@ impl HeldData {
                 Found::Ref(..) => continue,
             };
             if let Some(entry) = self.over(&target, start) {
-                all.push((key, entry.object_type.clone(), Source::Held(entry)));
+                all.push((key, entry.object_type.clone(), Source::Held(entry), false));
             }
         }
-        all.retain(|(key, kind, _)| {
-            let wanted = object_type.is_none() || *kind == object_type;
+        let offset = wanted.offset;
+        all.retain(|(key, kind, _, unreviewed)| {
+            let of_type = wanted.object_type.is_none() || *kind == wanted.object_type;
+            let wanted = of_type && (*unreviewed || !wanted.unreviewed);
             let there = !matches!(key, Found::Id(id) if alive.deleted.contains(id));
             wanted && there
         });
@@ -287,9 +296,9 @@ impl HeldData {
             bytes += len;
             page.push(item);
         }
-        let wanted: Vec<EntityId> = page
+        let to_read: Vec<EntityId> = page
             .iter()
-            .filter_map(|(key, _, source)| match (key, source) {
+            .filter_map(|(key, _, source, _)| match (key, source) {
                 (Found::Id(id), Source::Drawing(_)) => Some(EntityId(*id)),
                 _ => None,
             })
@@ -297,7 +306,7 @@ impl HeldData {
         let who = owner.to_owned();
         let read: HashMap<u64, Entry> = ed
             .read(move |doc| {
-                wanted
+                to_read
                     .iter()
                     .filter_map(|id| Some((id.0, Entry::of(doc, doc.ext_entry(*id, &who)?))))
                     .collect()
@@ -305,7 +314,7 @@ impl HeldData {
             .map_err(|Cancelled| cancelled())?;
         let objects: Vec<Value> = page
             .iter()
-            .map(|(key, kind, source)| {
+            .map(|(key, kind, source, unreviewed)| {
                 let entry = match (key, source) {
                     (_, Source::Held(entry)) => Some(entry),
                     (Found::Id(id), Source::Drawing(_)) => read.get(id),
@@ -313,6 +322,7 @@ impl HeldData {
                 };
                 let mut item = json!({
                     "type": kind,
+                    "unreviewed": unreviewed,
                     "value": entry.map_or(Value::Null, |e| parsed(&e.data)),
                     "refs": entry.map_or_else(|| json!({}), |e| alive.refs(&e.refs)),
                 });

@@ -35,6 +35,9 @@ pub struct FindArgs {
     /// Only the objects the plugin gave this type.
     #[serde(default, rename = "type")]
     pub object_type: Option<String>,
+    /// Only the objects edited without the plugin reviewing the edit.
+    #[serde(default)]
+    pub unreviewed: bool,
     /// Where the page starts: the `next` of the page before.
     #[serde(default)]
     pub offset: usize,
@@ -139,5 +142,6 @@ mod tests {
             serde_json::from_value(serde_json::json!({"call_id": 1, "type": "line"})).unwrap();
         assert_eq!(args.object_type.as_deref(), Some("line"));
         assert_eq!(args.offset, 0);
+        assert!(!args.unreviewed);
     }
 }

@@ -1,6 +1,6 @@
 use std::sync::mpsc::{channel, Receiver, Sender};
 
-use loricad_core::{key, overkill, Document, EntityId, Point};
+use loricad_core::{Document, EntityId, Point};
 
 use crate::prompt::{
     Answer, Cancelled, Hint, NumberOrPoint, Options, Picked, Prompt, Reply, Swept, Wants,
@@ -57,6 +57,7 @@ mod image_asks;
 mod modify_settings;
 mod mtext_asks;
 mod number_asks;
+mod review;
 mod spell_ask;
 mod steps;
 mod sweep_ask;
@@ -148,12 +149,16 @@ impl Editor {
 
     /// Edit the drawing as one undo step named `name`. If the closure returns
     /// an error, every edit it made is reverted and nothing is recorded.
+    ///
+    /// When the edit touches objects carrying a plugin's data, that plugin is
+    /// asked about it before this returns ([`Reviews`](crate::Reviews)). It may add to the
+    /// step, or refuse it: then the step is reverted and this is `Cancelled`.
     pub fn transaction<T: Send + 'static>(
         &self,
         name: &'static str,
         edit: impl FnOnce(&mut Transaction) -> Result<T, Cancelled> + Send + 'static,
     ) -> Result<T, Cancelled> {
-        self.run(move |session| session.transaction(name, edit))?
+        self.transaction_by(name, None, edit)
     }
 
     fn run<R: Send + 'static>(
@@ -357,21 +362,6 @@ impl Editor {
                 _ => None,
             },
         )
-    }
-
-    /// Open the OVERKILL dialog on `settings` and wait for OK. Cancel is
-    /// `Err(Cancelled)`.
-    pub fn ask_overkill(
-        &self,
-        settings: overkill::Settings,
-    ) -> Result<overkill::Settings, Cancelled> {
-        let options = Options::<()>::new(key!("Object Comparison Settings"));
-        let mut prompt = Prompt::new(Wants::OverkillDialog, &options, None);
-        prompt.overkill = Some(settings);
-        match self.ask(prompt)? {
-            Reply::Overkill(settings) => Ok(settings),
-            _ => Err(Cancelled),
-        }
     }
 
     /// Like `ask_point`, for commands with no keywords: Enter with no default

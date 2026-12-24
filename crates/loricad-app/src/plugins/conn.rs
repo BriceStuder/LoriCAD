@@ -11,13 +11,16 @@ use loricad_api::plugin_ops::{
     PanelRemoveArgs, PanelSetArgs, PromptArgs, RegisterArgs, RibbonVisibleArgs, SayArgs,
     StatusRemoveArgs, StatusSetArgs, SubscribeArgs, ENTITIES_MAX, NEXT_CALL_WAIT_MAX_MS,
 };
+use loricad_api::plugin_review_ops::{
+    self as review_ops, RefuseArgs, ReviewPageArgs, ReviewsArgs, REFUSAL_MAX,
+};
 use loricad_api::{ApiError, ErrorCode, Request, Response};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
 use super::call_data::ExtChange;
 use super::hub::Hub;
-use super::port::{Next, Port, What};
+use super::port::{Next, Port, Wanted, What};
 
 fn arguments<T: DeserializeOwned>(request: &Request) -> Result<T, ApiError> {
     serde_json::from_value(request.arguments.clone()).map_err(|e| {
@@ -46,6 +49,48 @@ fn may_write(port: &Port) -> Result<(), ApiError> {
     ))
 }
 
+/// The next thing the plugin is wanted for, or nothing after the wait.
+fn next_call(port: &Port, request: &Request) -> Result<Value, ApiError> {
+    let args: NextCallArgs = arguments(request)?;
+    let wait = args.wait_ms.unwrap_or(NEXT_CALL_WAIT_MAX_MS);
+    let wait = Duration::from_millis(wait.min(NEXT_CALL_WAIT_MAX_MS));
+    Ok(match port.next(wait) {
+        Some(Next::Review(review)) => {
+            let document = crate::automation::document_id(&port.instance, review.document);
+            json!({ "call": null, "review": {
+                "call_id": review.call_id,
+                "document_id": document,
+                "command": review.step,
+            } })
+        }
+        Some(Next::Call(call)) => {
+            let document = crate::automation::document_id(&port.instance, call.document);
+            json!({ "call": {
+                "call_id": call.call_id,
+                "document_id": document,
+                "command": call.command,
+            } })
+        }
+        Some(Next::Event(event)) => {
+            json!({ "call": null, "event": { "name": event.name, "data": event.data } })
+        }
+        None => json!({ "call": null }),
+    })
+}
+
+fn refuse(port: &Port, request: &Request) -> Result<Value, ApiError> {
+    let args: RefuseArgs = arguments(request)?;
+    may_write(port)?;
+    let message = args.message.trim();
+    if message.is_empty() || message.chars().count() > REFUSAL_MAX {
+        return Err(ApiError::new(
+            ErrorCode::InvalidArguments,
+            format!("The reason for a refusal is 1 to {REFUSAL_MAX} characters."),
+        ));
+    }
+    port.step(args.call_id, What::Refuse(message.to_owned()))
+}
+
 fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError> {
     match request.operation.as_str() {
         ops::REGISTER_COMMAND => {
@@ -53,20 +98,7 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
             let name = hub.register(port, &args.name, &args.label)?;
             Ok(json!({ "name": name }))
         }
-        ops::NEXT_CALL => {
-            let args: NextCallArgs = arguments(request)?;
-            let wait = args.wait_ms.unwrap_or(NEXT_CALL_WAIT_MAX_MS);
-            let wait = Duration::from_millis(wait.min(NEXT_CALL_WAIT_MAX_MS));
-            Ok(match port.next(wait) {
-                Some(Next::Call(call)) => {
-                    json!({ "call": { "call_id": call.call_id, "command": call.command } })
-                }
-                Some(Next::Event(event)) => {
-                    json!({ "call": null, "event": { "name": event.name, "data": event.data } })
-                }
-                None => json!({ "call": null }),
-            })
-        }
+        ops::NEXT_CALL => next_call(port, request),
         ops::PANEL_SET => {
             let args: PanelSetArgs = arguments(request)?;
             hub.panel_set(port, args)?;
@@ -152,7 +184,12 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
         data_ops::FIND => {
             let args: FindArgs = arguments(request)?;
             data_ops::check_type(args.object_type.as_deref())?;
-            port.step(args.call_id, What::Find(args.object_type, args.offset))
+            let wanted = Wanted {
+                object_type: args.object_type,
+                unreviewed: args.unreviewed,
+                offset: args.offset,
+            };
+            port.step(args.call_id, What::Find(wanted))
         }
         data_ops::DRAWING_GET => {
             let args: DrawingGetArgs = arguments(request)?;
@@ -163,6 +200,16 @@ fn run(port: &Arc<Port>, hub: &Hub, request: &Request) -> Result<Value, ApiError
             may_write(port)?;
             port.step(args.call_id, What::DrawingSet(args.value))
         }
+        review_ops::REVIEWS => {
+            let args: ReviewsArgs = arguments(request)?;
+            port.set_reviewing(args.on);
+            Ok(json!({}))
+        }
+        review_ops::REVIEW_PAGE => {
+            let args: ReviewPageArgs = arguments(request)?;
+            port.step(args.call_id, What::ReviewPage(args.offset))
+        }
+        review_ops::REFUSE => refuse(port, request),
         ops::FORM => {
             let args: FormArgs = arguments(request)?;
             let args = super::form::check(args)?;

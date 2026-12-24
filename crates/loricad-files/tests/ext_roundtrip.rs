@@ -46,6 +46,22 @@ fn extension_data_survives_the_native_format_and_only_for_objects_that_remain() 
 }
 
 #[test]
+fn the_unreviewed_mark_is_saved_for_the_objects_that_have_it() {
+    let mut doc = Document::default();
+    let (a, b) = (line(&mut doc, 0.0), line(&mut doc, 1.0));
+    for id in [a, b] {
+        doc.set_ext(id, "acme", Some(ExtEntry::untyped("1")));
+    }
+    doc.mark_unreviewed(a, "acme");
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("marked.lcad");
+    loricad_files::save(&path, &doc).expect("saves");
+    let back = loricad_files::load(&path).expect("loads").document;
+    assert!(back.is_unreviewed(a, "acme"));
+    assert!(!back.is_unreviewed(b, "acme"));
+}
+
+#[test]
 fn a_drawing_without_extension_data_writes_no_field_for_it() {
     let mut doc = Document::default();
     line(&mut doc, 0.0);

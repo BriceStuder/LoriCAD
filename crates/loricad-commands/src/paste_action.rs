@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use loricad_core::{Absorbed, Document, LayoutId, Placement, TransferWarning};
+use loricad_core::{Absorbed, Document, EntityId, LayoutId, Placement, TransferWarning};
 
 use crate::{Action, Changes};
 
@@ -91,6 +91,14 @@ impl Action for PasteDrawing {
             groups: self.done.as_ref().is_some_and(Absorbed::has_groups),
             ..Changes::default()
         }
+    }
+
+    /// The originals' ids mean nothing in another drawing.
+    fn copied(&self) -> Vec<(Option<EntityId>, EntityId)> {
+        let pairs = self.done.iter().flat_map(Absorbed::pairs);
+        pairs
+            .map(|(from, copy)| (self.own.then_some(*from), *copy))
+            .collect()
     }
 }
 
