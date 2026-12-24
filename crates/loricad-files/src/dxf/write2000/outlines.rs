@@ -149,6 +149,31 @@ mod tests {
     }
 
     #[test]
+    fn a_clipped_viewport_in_a_group_keeps_the_handle_its_outline_names() {
+        let mut doc = drawing();
+        let layout = doc.layouts()[0].id;
+        let (id, clip) = {
+            let (id, vp) = doc.viewports(layout)[0];
+            (id, vp.clip.unwrap())
+        };
+        let mut group = loricad_core::ObjectGroup::new("Window".into(), false);
+        group.entities = vec![id, clip];
+        doc.set_groups(vec![group]);
+        let written = crate::dxf::write2000::write(&doc).unwrap();
+        let pairs = pairs(&written.bytes);
+        let viewports = all(&pairs, "VIEWPORT");
+        let vp = viewports.iter().find(|v| value(v, 340).is_some()).unwrap();
+        let handle = value(vp, 5).unwrap();
+        let outline = all(&pairs, "LWPOLYLINE")
+            .into_iter()
+            .find(|o| value(o, 5) == value(vp, 340))
+            .expect("the outline is written under the handle the viewport names");
+        assert!(outline.contains(&(330, handle.to_owned())));
+        let group = all(&pairs, "GROUP")[0];
+        assert!(group.contains(&(340, handle.to_owned())));
+    }
+
+    #[test]
     fn a_clipped_viewport_comes_back_with_its_outline() {
         let written = crate::dxf::write2000::write(&drawing()).unwrap();
         let loaded = crate::dxf::read::read(&written.bytes).unwrap();

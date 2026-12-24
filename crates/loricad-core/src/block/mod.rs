@@ -166,6 +166,14 @@ impl BlockDef {
             })
     }
 
+    /// Whether it holds an external reference, directly or through other
+    /// blocks.
+    pub fn holds_xref(&self) -> bool {
+        self.entities
+            .iter()
+            .any(|e| matches!(&e.entity, Entity::Insert(i) if i.is_xref || i.block.holds_xref()))
+    }
+
     /// Whether any object in it, at any depth, sits on `layer`.
     pub fn uses_layer(&self, layer: LayerId) -> bool {
         self.entities.iter().any(|e| {

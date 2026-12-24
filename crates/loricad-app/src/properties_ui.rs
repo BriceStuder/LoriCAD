@@ -2,10 +2,12 @@
 //! then collapsible sections of `label | value` rows separated by hairlines.
 //! Values look like plain text until hovered or focused.
 
+use std::collections::BTreeMap;
+
 use eframe::egui::{self, Align2, FontId, Rect, Sense, Stroke, Ui};
 use loricad_core::{Entity, EntityKind, Object};
 use loricad_ui::i18n::tr;
-use loricad_ui::{icons, key, menu, Theme};
+use loricad_ui::{icons, menu, Theme};
 use rust_i18n::t;
 
 use crate::attr_rows;
@@ -61,6 +63,15 @@ pub fn show(ui: &mut Ui, theme: &Theme, state: &AppState) -> Option<Edit> {
 /// An entry in the selector: `None` is "All".
 type Choice = Option<EntityKind>;
 
+/// How many of the selected objects are of each kind, in the selector's order.
+pub(crate) fn kind_counts(selected: &[&Object]) -> BTreeMap<EntityKind, usize> {
+    let mut counts = BTreeMap::new();
+    for o in selected {
+        *counts.entry(o.entity.kind()).or_insert(0) += 1;
+    }
+    counts
+}
+
 fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> Option<Edit> {
     let document = state.docs[state.active].session.document();
     if selected.is_empty() {
@@ -70,10 +81,7 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
     if let Some(array) = crate::array_rows::body(ui, theme, state, selected) {
         return array;
     }
-    let mut counts = std::collections::BTreeMap::new();
-    for o in selected {
-        *counts.entry(o.entity.kind()).or_insert(0usize) += 1;
-    }
+    let counts = kind_counts(selected);
 
     // The selector narrows the panel to one kind, as in AutoCAD. A filter
     // whose kind is no longer selected falls away.
@@ -83,7 +91,7 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
     let mixed = counts.len() > 1;
 
     let all: Vec<&Entity> = selected.iter().map(|o| &o.entity).collect();
-    let name = |k: EntityKind| tr(kind_name(document, &all, k));
+    let name = |k: EntityKind| tr(properties::title(k, &all));
     let title = |kind: Choice| match kind {
         Some(k) => format!("{} ({})", name(k), counts[&k]),
         None if mixed => t!("All (%{count})", count = selected.len()).into_owned(),
@@ -198,21 +206,6 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
         }
     }
     edit
-}
-
-/// The panel's name for the selected objects of `kind`. An attached xref is
-/// an insert underneath, but it is never called a block reference: its name
-/// is "External reference".
-fn kind_name(document: &loricad_core::Document, all: &[&Entity], kind: EntityKind) -> &'static str {
-    let xrefs = kind == EntityKind::Insert
-        && all.iter().all(|e| match e {
-            Entity::Insert(i) => i.is_xref || document.is_xref_block(i.block.id),
-            _ => true,
-        });
-    match xrefs {
-        true => key!("External reference"),
-        false => properties::title(kind, all),
-    }
 }
 
 /// The selection summary at the top, drawn like AutoCAD's object selector.

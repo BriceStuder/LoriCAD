@@ -7,9 +7,30 @@ use loricad_core::mtext::MTextAttachment;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Memory {
     pub height: f64,
+    /// The height last typed in a scale zone, where it is one on paper.
+    pub paper_height: f64,
     pub attachment: MTextAttachment,
     /// TEXTEDIT keeps asking for texts (Multiple) rather than ending after one.
     pub multiple: bool,
+}
+
+impl Memory {
+    /// The height last typed: on paper (in a scale zone), or in the drawing.
+    pub fn height_typed(&self, on_paper: bool) -> f64 {
+        if on_paper {
+            self.paper_height
+        } else {
+            self.height
+        }
+    }
+
+    pub fn remember_height(&mut self, height: f64, on_paper: bool) {
+        if on_paper {
+            self.paper_height = height;
+        } else {
+            self.height = height;
+        }
+    }
 }
 
 impl Default for Memory {
@@ -20,11 +41,13 @@ impl Default for Memory {
 
 const DEFAULT: Memory = Memory {
     height: 2.5,
+    paper_height: 2.5,
     attachment: MTextAttachment::TopLeft,
     multiple: true,
 };
 
 const HEIGHT_KEY: &str = "text_height";
+const PAPER_HEIGHT_KEY: &str = "text_paper_height";
 const ATTACHMENT_KEY: &str = "text_attachment";
 const MULTIPLE_KEY: &str = "text_edit_multiple";
 
@@ -33,15 +56,18 @@ const MULTIPLE_KEY: &str = "text_edit_multiple";
 pub fn load(storage: Option<&dyn eframe::Storage>) -> Memory {
     let mut m = DEFAULT;
     let Some(storage) = storage else { return m };
-    let height = storage
-        .get_string(HEIGHT_KEY)
-        .and_then(|v| v.parse::<f64>().ok())
-        .filter(|h| h.is_finite() && *h > 0.0);
+    let height = |key| {
+        storage
+            .get_string(key)
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|h| h.is_finite() && *h > 0.0)
+    };
     let attachment = storage
         .get_string(ATTACHMENT_KEY)
         .and_then(|v| v.parse::<i64>().ok())
         .and_then(MTextAttachment::from_code);
-    m.height = height.unwrap_or(m.height);
+    m.height = height(HEIGHT_KEY).unwrap_or(m.height);
+    m.paper_height = height(PAPER_HEIGHT_KEY).unwrap_or(m.paper_height);
     m.attachment = attachment.unwrap_or(m.attachment);
     m.multiple = storage
         .get_string(MULTIPLE_KEY)
@@ -52,6 +78,7 @@ pub fn load(storage: Option<&dyn eframe::Storage>) -> Memory {
 
 pub fn save(m: &Memory, storage: &mut dyn eframe::Storage) {
     storage.set_string(HEIGHT_KEY, m.height.to_string());
+    storage.set_string(PAPER_HEIGHT_KEY, m.paper_height.to_string());
     storage.set_string(ATTACHMENT_KEY, m.attachment.code().to_string());
     storage.set_string(MULTIPLE_KEY, m.multiple.to_string());
 }
@@ -85,6 +112,7 @@ mod tests {
     fn the_settings_survive_a_restart_and_bad_saved_values_are_ignored() {
         let kept = Memory {
             height: 7.5,
+            paper_height: 3.5,
             attachment: MTextAttachment::BottomRight,
             multiple: false,
         };

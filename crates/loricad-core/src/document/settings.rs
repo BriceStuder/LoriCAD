@@ -1,7 +1,7 @@
 //! The drawing's own settings: its units and the dimension style.
 
 use super::Document;
-use crate::dimension::DimStyle;
+use crate::dimension::{DimStyle, Dimension};
 use crate::drawing_properties::DrawingProperties;
 use crate::units::Units;
 use crate::{Entity, EntityId};
@@ -92,18 +92,22 @@ impl Document {
 
     /// The dimensions made in the style called `old_name`, each as it would
     /// be with `new` instead (the way AutoCAD updates dimensions when their
-    /// style changes). Dimensions already as `new` are left out.
+    /// style changes). One sized by a scale zone keeps that zone's scale.
+    /// Dimensions already as `new` are left out.
     pub fn restyled_dimensions(&self, old_name: &str, new: &DimStyle) -> Vec<(EntityId, Entity)> {
         let new = new.clone().sanitized();
         self.objects()
             .iter()
             .filter_map(|o| match &o.entity {
-                Entity::Dimension(d)
-                    if d.style.name.eq_ignore_ascii_case(old_name) && d.style != new =>
-                {
-                    let mut changed = (**d).clone();
-                    changed.style = new.clone();
-                    Some((o.id, Entity::Dimension(Box::new(changed))))
+                Entity::Dimension(d) if d.style.name.eq_ignore_ascii_case(old_name) => {
+                    let style = new.clone().at_scale(o.attrs.annotation_scale);
+                    (d.style != style).then(|| {
+                        let changed = Dimension {
+                            style,
+                            ..(**d).clone()
+                        };
+                        (o.id, Entity::Dimension(Box::new(changed)))
+                    })
                 }
                 _ => None,
             })
@@ -114,7 +118,7 @@ impl Document {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Dimension, Point};
+    use crate::Point;
 
     fn dimension(style: &DimStyle) -> Entity {
         Entity::Dimension(Box::new(Dimension::aligned(

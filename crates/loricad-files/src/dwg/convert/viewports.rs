@@ -44,6 +44,7 @@ pub(super) fn entity(
         ccs,
         twist,
         clip: None,
+        given_scale: None,
     })))
 }
 

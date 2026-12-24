@@ -22,6 +22,7 @@ enum Menu {
     /// The drafting settings.
     Settings,
     ObjectSnap,
+    ScaleZones,
 }
 
 /// Status bar buttons, left to right: icon, command id, tooltip, menu.
@@ -48,7 +49,7 @@ const MODE_TOGGLES: &[(char, &str, &str, Menu)] = &[
         icons::STATUS_SCALE_ZONES,
         "view.scale_zones",
         key!("Scale zones: what the layouts' viewports show, in the Model tab"),
-        Menu::None,
+        Menu::ScaleZones,
     ),
     (
         icons::STATUS_ORTHO,
@@ -199,10 +200,18 @@ impl LoriCADApp {
             };
             // Lit in neutral grey, not the theme's accent, which is green.
             let lit = ui.painter().add(egui::Shape::Noop);
-            let tip = if menu == Menu::Settings {
-                format!("{}\n{}", tr(tip), t!("Right-click: drafting settings"))
-            } else {
-                tr(tip).to_string()
+            let tip = match menu {
+                Menu::Settings => {
+                    format!("{}\n{}", tr(tip), t!("Right-click: drafting settings"))
+                }
+                Menu::ScaleZones => {
+                    format!(
+                        "{}\n{}",
+                        tr(tip),
+                        t!("Right-click: automatic sizing and fitting")
+                    )
+                }
+                _ => tr(tip).to_string(),
             };
             let response = ui
                 .add(
@@ -225,6 +234,7 @@ impl LoriCADApp {
             }
             match menu {
                 Menu::ObjectSnap => self.snap_mode_menu(ui, &response, &mut clicked),
+                Menu::ScaleZones => self.scale_zone_menu(ui, &response, &mut clicked),
                 Menu::Settings if response.secondary_clicked() => self.open_drafting_settings(),
                 _ => {}
             }
@@ -232,15 +242,82 @@ impl LoriCADApp {
         clicked
     }
 
-    /// The object snap modes, opened by a right-click on the button and
-    /// shown above it, as the status bar is at the bottom of the window.
+    /// The object snap modes, opened by a right-click on the button.
     fn snap_mode_menu(
         &mut self,
         ui: &egui::Ui,
         anchor: &egui::Response,
         clicked: &mut Option<&'static str>,
     ) {
-        let id = egui::Id::unique("snap_mode_menu");
+        self.menu_above(ui, "snap_mode_menu", 220.0, anchor, |app, ui| {
+            let mut done = false;
+            for &(icon, label, mode) in SNAP_MENU {
+                let on = app.registry.is_checked(mode, &app.state);
+                if snap_row(ui, &app.theme, icon, &tr(label), on) {
+                    *clicked = Some(mode);
+                    done = true;
+                }
+            }
+            ui.separator();
+            if ui.button(t!("Object Snap Settings...")).clicked() {
+                app.open_drafting_settings();
+                done = true;
+            }
+            done
+        });
+    }
+
+    /// Whether the drawing's annotations take their size from the zones,
+    /// opened by a right-click on their button, and the command that fits
+    /// those already drawn. It stays open when ticked, to show what it did,
+    /// and cannot be while the zones are hidden.
+    fn scale_zone_menu(
+        &mut self,
+        ui: &egui::Ui,
+        anchor: &egui::Response,
+        clicked: &mut Option<&'static str>,
+    ) {
+        const SIZING: &str = "view.zone_sizing";
+        self.menu_above(ui, "scale_zone_menu", 230.0, anchor, |app, ui| {
+            ui.set_min_height(ROW_HEIGHT);
+            let mut on = app.registry.is_checked(SIZING, &app.state);
+            let enabled = app.registry.is_enabled(SIZING, &app.state);
+            let label = t!("Automatic sizing");
+            let row = ui
+                .add_enabled(enabled, egui::Checkbox::new(&mut on, label))
+                .on_hover_text(t!(
+                    "Text, dimensions and leaders take their size from the zone they are begun in. Saved in the drawing."
+                ))
+                .on_disabled_hover_text(t!("Show the scale zones first."));
+            if row.clicked() {
+                *clicked = Some(SIZING);
+            }
+            let here = enabled && app.state.space().layout().is_none();
+            let fit = ui
+                .add_enabled(here, egui::Button::new(t!("Fit annotations to their zone")))
+                .on_hover_text(t!(
+                    "Select text, dimensions and leaders: each takes the scale of the zone it is in and keeps its size on paper (ZONESCALE)."
+                ))
+                .on_disabled_hover_text(t!("Show the scale zones first, in the Model tab."));
+            if fit.clicked() {
+                *clicked = Some("annotate.zone_scale");
+            }
+            fit.clicked()
+        });
+    }
+
+    /// A menu a right-click on `anchor` opens and closes, shown above it, as
+    /// the status bar is at the bottom of the window. `rows` says whether to
+    /// close it.
+    fn menu_above(
+        &mut self,
+        ui: &egui::Ui,
+        id: &'static str,
+        width: f32,
+        anchor: &egui::Response,
+        rows: impl FnOnce(&mut Self, &mut egui::Ui) -> bool,
+    ) {
+        let id = egui::Id::unique(id);
         let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
         if anchor.secondary_clicked() {
             open = !open;
@@ -256,20 +333,9 @@ impl LoriCADApp {
                         .fill(self.theme.colors.panel_raised)
                         .inner_margin(egui::Margin::same(2))
                         .show(ui, |ui| {
-                            ui.set_width(220.0);
+                            ui.set_width(width);
                             ui.spacing_mut().item_spacing.y = 0.0;
-                            for &(icon, label, mode) in SNAP_MENU {
-                                let on = self.registry.is_checked(mode, &self.state);
-                                if snap_row(ui, &self.theme, icon, &tr(label), on) {
-                                    *clicked = Some(mode);
-                                    done = true;
-                                }
-                            }
-                            ui.separator();
-                            if ui.button(t!("Object Snap Settings...")).clicked() {
-                                self.open_drafting_settings();
-                                done = true;
-                            }
+                            done = rows(self, ui);
                         });
                 });
             let outside = ui.input(|i| {

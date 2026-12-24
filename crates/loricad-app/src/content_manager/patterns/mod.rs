@@ -11,7 +11,6 @@ use loricad_content::library::{fold, Library};
 use loricad_core::hatch::{builtin, PatternDef};
 
 use loricad_ui::key;
-use rust_i18n::t;
 
 use super::picks::Picks;
 use super::Env;
@@ -46,19 +45,6 @@ pub enum PatternPlace {
 }
 
 impl PatternPlace {
-    /// The heading of the contents pane.
-    fn title(&self) -> String {
-        match self {
-            Self::Mine(path) if path.is_empty() => t!("My patterns").into_owned(),
-            Self::Mine(path) => format!("{} / {}", t!("My patterns"), path.replace('/', " / ")),
-            Self::Drawing => t!("Patterns of this drawing").into_owned(),
-            Self::BuiltIn => t!("Built-in patterns").into_owned(),
-            Self::Favourites => t!("Favourite patterns").into_owned(),
-            Self::Recent => t!("Patterns used recently").into_owned(),
-            Self::Trash => t!("Patterns in the Trash").into_owned(),
-        }
-    }
-
     /// What the contents pane says when the place is empty (an English key).
     fn empty_text(&self) -> &'static str {
         match self {

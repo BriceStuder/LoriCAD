@@ -150,8 +150,7 @@ impl Snapshot {
                 snap.folder_items = read.folder_items;
                 snap.drawing = env
                     .document
-                    .blocks()
-                    .iter()
+                    .own_blocks()
                     .filter(|b| has_words(&b.name, &words))
                     .map(|b| DrawingBlock {
                         id: b.id,
@@ -172,6 +171,18 @@ impl Snapshot {
         }
         snap.stamp = env.library.stamp();
         snap
+    }
+
+    /// The drawing's blocks among `chosen`.
+    pub fn drawing_blocks(&self, chosen: &[Selected]) -> Vec<&DrawingBlock> {
+        let blocks = self.drawing.iter();
+        blocks
+            .filter(|b| {
+                chosen
+                    .iter()
+                    .any(|c| matches!(c, Selected::Drawing(name) if *name == b.name))
+            })
+            .collect()
     }
 
     /// "12 blocks" under the contents.

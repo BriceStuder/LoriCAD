@@ -12,13 +12,32 @@ use loricad_ui::key;
 use crate::text::plural;
 use loricad_commands::Wording;
 
+/// Why the selected objects cannot become a block. An external reference is
+/// only placed in the drawing itself: a block that held one could not be
+/// saved, and in a file of its own it would lose the drawing it comes from.
+pub(crate) const XREF_SELECTED: &str =
+    key!("A block cannot hold an external reference. Leave it out of the selection.");
+
+/// Why a block cannot be made under the name of an external reference.
+pub(crate) const NAME_OF_XREF: &str = key!("An external reference cannot be replaced by a block.");
+
+/// Whether `name` is that of an external reference, which BLOCK must not
+/// redefine.
+pub(crate) fn is_xref_name(ed: &Editor, name: &str) -> Result<bool, Cancelled> {
+    let name = name.to_owned();
+    ed.read(move |doc| {
+        doc.block_named(&name)
+            .is_some_and(|b| doc.is_xref_block(b.id))
+    })
+}
+
 /// The block names with how often each is inserted, for the `?` option.
 pub(crate) fn list_blocks(doc: &Document) -> Vec<String> {
-    if doc.blocks().is_empty() {
+    if doc.own_blocks().next().is_none() {
         return vec![key!("No blocks are defined in this drawing.").to_owned()];
     }
     let mut lines = vec![key!("Defined blocks:").to_owned()];
-    for block in doc.blocks().iter().filter(|b| doc.xref(b.id).is_none()) {
+    for block in doc.own_blocks() {
         let uses = doc.block_references(block.id).len();
         lines.push(format!(
             "  \"{}\": {}",
@@ -71,6 +90,10 @@ pub fn define_block(ed: &mut Editor) -> Result<(), Cancelled> {
         };
         if let Some(why) = block_name_problem(&name) {
             ed.say(why);
+            continue;
+        }
+        if is_xref_name(ed, &name)? {
+            ed.say(NAME_OF_XREF);
             continue;
         }
         let lookup = name.clone();
@@ -167,6 +190,9 @@ pub(crate) fn make_block(ed: &Editor, made: Made) -> Result<Option<BlockId>, Can
             next += 1;
             id
         });
+        if def.holds_xref() {
+            return Ok(Err(XREF_SELECTED.to_owned()));
+        }
         let count = def.entities.len();
         let change = match doc.redefined_blocks(def) {
             Ok(change) => change,
@@ -213,3 +239,7 @@ pub(crate) fn make_block(ed: &Editor, made: Made) -> Result<Option<BlockId>, Can
 #[cfg(test)]
 #[path = "block_cmd_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "block_xref_tests.rs"]
+mod xref_tests;

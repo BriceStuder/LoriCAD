@@ -52,6 +52,11 @@ fn text_style(ids: &Ids, document: &Document, style: &loricad_core::DimStyle) ->
 
 /// The block a real dimension names: its picture, owned by `record`.
 pub(super) fn block_pieces(object: &Object) -> Vec<Object> {
+    // The dimension keeps its scale zone's scale, not the text in its picture.
+    let attrs = loricad_core::Attributes {
+        annotation_scale: None,
+        ..object.attrs.clone()
+    };
     object
         .dimension_picture()
         .unwrap_or_default()
@@ -60,7 +65,7 @@ pub(super) fn block_pieces(object: &Object) -> Vec<Object> {
             Object::new(
                 loricad_core::EntityId(0),
                 piece.clone(),
-                object.attrs.clone(),
+                attrs.clone(),
                 None,
             )
         })

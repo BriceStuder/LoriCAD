@@ -191,19 +191,22 @@ fn dimensions_in(ed: &Editor, ids: Vec<EntityId>) -> Result<Vec<EntityId>, Cance
 }
 
 /// Replace the style of each dimension with `next(its style, the drawing's
-/// style of the same name)`, as one undo step.
+/// style of the same name, the scale of the scale zone that sized it)`, as one
+/// undo step.
 fn restyle(
     ed: &Editor,
     ids: Vec<EntityId>,
-    next: impl Fn(&DimStyle, Option<&DimStyle>) -> DimStyle + Send + 'static,
+    next: impl Fn(&DimStyle, Option<&DimStyle>, Option<f64>) -> DimStyle + Send + 'static,
 ) -> Result<(), Cancelled> {
     let changed = ed.transaction("Dimension override", move |tx| {
         let mut changed = 0usize;
         for id in ids {
-            let replacement = match tx.document().get(id) {
+            let object = tx.document().object(id);
+            let zone = object.and_then(|o| o.attrs.annotation_scale);
+            let replacement = match object.map(|o| &o.entity) {
                 Some(Entity::Dimension(d)) => {
                     let named = tx.document().dim_style_named(&d.style.name);
-                    let style = next(&d.style, named).sanitized();
+                    let style = next(&d.style, named, zone).sanitized();
                     (style != d.style).then(|| {
                         let mut d = (**d).clone();
                         d.style = style;
@@ -227,6 +230,16 @@ fn restyle(
     Ok(())
 }
 
+/// DIMOVERRIDE's Clear: the dimensions go back to their style, and one a scale
+/// zone sized to that zone's scale.
+fn clear_overrides(ed: &mut Editor) -> Result<(), Cancelled> {
+    let ids = ed.pickset_or_select(key!("Select objects"))?;
+    let ids = dimensions_in(ed, ids)?;
+    restyle(ed, ids, |own, named, zone| {
+        named.unwrap_or(own).clone().at_scale(zone)
+    })
+}
+
 /// DIMOVERRIDE: variable names and values until Enter, then the dimensions
 /// they apply to; or Clear, which puts dimensions back to their style's own
 /// values.
@@ -238,19 +251,9 @@ pub fn dim_override(ed: &mut Editor) -> Result<(), Cancelled> {
             .keyword("Clear overrides", "C")
             .allow_empty();
         match ed.ask_string(options)? {
-            Answer::Keyword(_) => {
-                let ids = ed.pickset_or_select(key!("Select objects"))?;
-                let ids = dimensions_in(ed, ids)?;
-                return restyle(ed, ids, |own, named| {
-                    named.cloned().unwrap_or_else(|| own.clone())
-                });
-            }
+            Answer::Keyword(_) => return clear_overrides(ed),
             Answer::Value(name) if name.trim().eq_ignore_ascii_case("C") => {
-                let ids = ed.pickset_or_select(key!("Select objects"))?;
-                let ids = dimensions_in(ed, ids)?;
-                return restyle(ed, ids, |own, named| {
-                    named.cloned().unwrap_or_else(|| own.clone())
-                });
+                return clear_overrides(ed);
             }
             Answer::Value(name) => {
                 let value = match ed.ask_string(Options::<String>::worded(
@@ -273,7 +276,7 @@ pub fn dim_override(ed: &mut Editor) -> Result<(), Cancelled> {
     }
     let ids = ed.pickset_or_select(key!("Select objects"))?;
     let ids = dimensions_in(ed, ids)?;
-    restyle(ed, ids, move |own, _| {
+    restyle(ed, ids, move |own, _, _| {
         let mut style = own.clone();
         for (name, value) in &changes {
             let _ = set_variable(&mut style, name, value);
@@ -287,7 +290,7 @@ pub fn dim_update(ed: &mut Editor) -> Result<(), Cancelled> {
     let current = ed.read(|doc| doc.dim_style().clone())?;
     let ids = ed.pickset_or_select(key!("Select objects"))?;
     let ids = dimensions_in(ed, ids)?;
-    restyle(ed, ids, move |_, _| current.clone())
+    restyle(ed, ids, move |_, _, zone| current.clone().at_scale(zone))
 }
 
 #[cfg(test)]

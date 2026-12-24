@@ -14,6 +14,6 @@ impl Editor {
         cell: (usize, usize),
         text: MText,
     ) -> Result<Option<MText>, Cancelled> {
-        self.edit_mtext_prompt(Some(id), text, true, Some(cell))
+        self.edit_mtext_prompt(Some(id), text, true, Some(cell), None)
     }
 }

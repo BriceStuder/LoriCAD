@@ -18,6 +18,8 @@ pub(super) struct Counts {
     pub jogged_radii: usize,
     /// Image definitions, and the images that show them.
     pub images: (usize, usize),
+    /// Scales of the annotation scale list.
+    pub scales: usize,
 }
 
 /// The section. Files from 2004 on say how many objects each class has
@@ -98,6 +100,16 @@ pub(super) fn section(version: Version, counts: &Counts) -> Out {
             0,
         ));
     }
+    if counts.scales > 0 {
+        all.push((
+            "SCALE",
+            "AcDbScale",
+            "ObjectDBX Classes",
+            1153,
+            counts.scales,
+            0,
+        ));
+    }
     for (name, class, count) in [
         ("ARC_DIMENSION", "AcDbArcDimension", counts.arc_lengths),
         (
@@ -159,6 +171,7 @@ mod tests {
             arc_lengths: 0,
             jogged_radii: 0,
             images: (0, 0),
+            scales: 0,
         };
         for (version, expected) in [
             (Version::R2000, 0),

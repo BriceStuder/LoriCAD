@@ -9,6 +9,7 @@ use super::contents::{tile, Picture};
 use super::list::{empty_state, list_header, list_row, list_widths};
 use super::picks::{batch_buttons, opened, Choice};
 use super::snapshot::{DrawingBlock, Snapshot};
+use super::unit_menu::change_unit_menu;
 use super::{Editing, Env, Selected, View, Window};
 use crate::block_export::Exported;
 use loricad_ui::{key, Theme};
@@ -38,6 +39,7 @@ fn interactions(
             actions.push(batch_action(what));
             ui.close();
         }
+        change_unit_menu(ui, snap, &chosen, actions);
     });
 }
 

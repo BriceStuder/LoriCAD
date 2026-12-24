@@ -1,6 +1,7 @@
 //! Organising: rename, describe, tag, move, folders, favourites, recents
 //! (specification 10.4). A block's id never changes.
 
+use loricad_core::InsertUnits;
 use rusqlite::{params, Transaction};
 
 use super::capture::{check_description, check_name, check_tags};
@@ -52,6 +53,22 @@ impl Library {
         let mut file = db::read_file(&self.conn, id)?;
         file.set_tags(tags)?;
         self.edit(true, |tx, _| db::update_block(tx, &Columns::of(&file)?))
+    }
+
+    /// Puts several blocks, and the blocks they nest, in `unit`: all of them
+    /// or (on an error) none.
+    pub fn set_units(&mut self, ids: &[BlockUuid], unit: InsertUnits) -> Result<(), LibraryError> {
+        let mut files = Vec::with_capacity(ids.len());
+        for id in ids {
+            let mut file = db::read_file(&self.conn, *id)?;
+            file.set_unit(unit)?;
+            files.push(Columns::of(&file)?);
+        }
+        self.edit(true, |tx, _| {
+            files
+                .iter()
+                .try_for_each(|columns| db::update_block(tx, columns))
+        })
     }
 
     /// Puts a block in `folder` (`""` for the top level), making the folder if

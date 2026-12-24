@@ -129,7 +129,8 @@ impl AppState {
         let (mut recovered, mut failed) = (0, 0);
         for item in &orphan.items {
             match loricad_files::load(&item.file) {
-                Ok(loaded) => {
+                Ok(mut loaded) => {
+                    loaded.document.new_objects_by_layer();
                     let session = Session::recovered(loaded.document);
                     let doc = self.install_document(item.title.clone(), session);
                     doc.recovery_origin.clone_from(&item.original);
@@ -209,9 +210,10 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    use loricad_core::{Entity, Point};
+    use loricad_core::{Attr, Color, Entity, Point};
 
     use super::*;
+    use crate::layers::AttrEdit;
 
     struct Scratch(PathBuf);
 
@@ -360,6 +362,25 @@ mod tests {
         let mut other = AppState::new();
         other.start_recovery(&root.0);
         assert!(other.autosave.pending.is_empty());
+    }
+
+    #[test]
+    fn a_recovered_drawing_starts_by_layer() {
+        let root = Scratch::new("bylayer");
+        {
+            let mut crashed = AppState::new();
+            crashed.start_recovery(&root.0);
+            draw(&mut crashed);
+            crashed.set_new_object_style(&AttrEdit::Color(Attr::Set(Color::Rgb(255, 0, 0))));
+            crashed.autosave();
+            recovery_crash(crashed.autosave.session.take().unwrap());
+        }
+        let mut state = AppState::new();
+        state.start_recovery(&root.0);
+        state.recover_session(0);
+        let document = state.session().document();
+        assert_eq!(document.len(), 1);
+        assert_eq!(document.new_object_style().0, &Attr::ByLayer);
     }
 
     #[test]

@@ -51,10 +51,12 @@ pub enum Action {
     RenameBlock(BlockUuid, String),
     /// Rename a block of the drawing, which the app does.
     RenameDrawingBlock(BlockId, String),
-    /// Put a block of the drawing in another unit, which the app does.
-    SetDrawingBlockUnit(BlockId, loricad_core::InsertUnits),
+    /// Put blocks of the drawing in another unit, which the app does.
+    SetDrawingBlockUnits(Vec<BlockId>, loricad_core::InsertUnits),
     SetDescription(BlockUuid, String),
     SetTags(BlockUuid, Vec<String>),
+    /// Put blocks of the library in another unit.
+    SetUnits(Vec<BlockUuid>, loricad_core::InsertUnits),
     Move(Vec<BlockUuid>, String),
     Favourite(Vec<BlockUuid>, bool),
     Delete(Vec<BlockUuid>),
@@ -151,8 +153,8 @@ impl Window {
                 Action::RenameDrawingBlock(id, name) => {
                     requests.push(Request::RenameDrawingBlock(id, name))
                 }
-                Action::SetDrawingBlockUnit(id, unit) => {
-                    requests.push(Request::SetDrawingBlockUnit(id, unit))
+                Action::SetDrawingBlockUnits(ids, unit) => {
+                    requests.push(Request::SetDrawingBlockUnits(ids, unit))
                 }
                 Action::RunImport => self.run_import(env),
                 Action::CancelImport => self.import = None,
@@ -234,6 +236,12 @@ impl Window {
             Action::SetTags(id, tags) => {
                 lib.set_tags(id, tags)?;
                 t!("Tags saved.").into_owned()
+            }
+            Action::SetUnits(ids, unit) => {
+                lib.set_units(&ids, unit)?;
+                let first = ids.first().and_then(|id| lib.block(*id));
+                let name = first.as_ref().map_or("", |b| b.name.as_str());
+                super::unit_menu::library_text(ids.len(), name, unit)
             }
             Action::Move(ids, to) => {
                 lib.move_blocks(&ids, &to)?;

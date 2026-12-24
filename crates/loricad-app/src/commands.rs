@@ -17,7 +17,7 @@ use crate::edges::{extend_objects, trim_objects};
 use crate::ellipse_cmd::draw_ellipse;
 use crate::explode::explode_objects;
 use crate::join::join_objects;
-use crate::layout_cmd::{layout_command, vplayer, vpscale};
+use crate::layout_cmd::{layout_command, vplayer};
 use crate::leader_cmd::draw_leader;
 use crate::lengthen::lengthen_objects;
 use crate::match_props::match_properties;
@@ -37,6 +37,7 @@ use crate::selection::{crossing_polygon, fence, window_polygon};
 use crate::spline_cmd::draw_spline;
 use crate::state::AppState;
 use crate::stretch::stretch_objects;
+use crate::vpscale_cmd::vpscale;
 use crate::{hatch_cmd::hatch_objects, hatch_edit::hatch_edit, hatch_fill_cmd::gradient_objects};
 use loricad_ui::key;
 
@@ -244,7 +245,7 @@ fn all() -> Vec<Command<AppState>> {
         editor_command!("block.purge_all", "-PURGE", "-PURGE", purge_prompt),
         // The Block Editor (`block_editor.rs`).
         cmd("block.edit", "Edit Block", |s| s.bedit())
-            .when(|s| !s.in_block_editor() && !s.session().document().blocks().is_empty())
+            .when(|s| !s.in_block_editor() && s.session().document().own_blocks().next().is_some())
             .checked(|s| s.is_running("BEDIT"))
             .transparent(),
         cmd("block.save", "Save Block", |s| {

@@ -49,6 +49,7 @@ impl Default for Document {
             linetype_scale: 1.0,
             point_style: PointStyle::default(),
             modify_settings: Default::default(),
+            zone_sizing: None,
             arrays: Vec::new(),
             groups: Default::default(),
             ext: Default::default(),

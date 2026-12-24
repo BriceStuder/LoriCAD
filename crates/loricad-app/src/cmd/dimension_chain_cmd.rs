@@ -10,21 +10,26 @@ use loricad_core::{Dimension, Entity, Point};
 use loricad_ui::key;
 
 use crate::dimension_cmd::pick;
-use crate::draw::add;
+use crate::draw::add_sized;
 
 /// The dimension chained from, and which of its extension lines the next
 /// one starts at.
 #[derive(Clone)]
 struct Base {
     dimension: Dimension,
+    /// The scale zone's scale it was made at, which those chained from it keep
+    /// with its style, wherever they end.
+    paper_unit: Option<f64>,
     from_second: bool,
 }
 
 /// The newest linear or aligned dimension in the drawing.
-fn newest(ed: &Editor) -> Result<Option<Dimension>, Cancelled> {
+fn newest(ed: &Editor) -> Result<Option<(Dimension, Option<f64>)>, Cancelled> {
     ed.read(|doc| {
         doc.objects().iter().rev().find_map(|o| match &o.entity {
-            Entity::Dimension(d) if d.origin(false).is_some() => Some((**d).clone()),
+            Entity::Dimension(d) if d.origin(false).is_some() => {
+                Some(((**d).clone(), o.attrs.annotation_scale))
+            }
             _ => None,
         })
     })
@@ -40,8 +45,10 @@ fn select(ed: &mut Editor) -> Result<Base, Cancelled> {
         match entity {
             Entity::Dimension(d) if d.origin(false).is_some() => {
                 let from_second = d.nearer_origin_is_second(picked.at);
+                let attrs = ed.read(move |doc| doc.object(picked.id).map(|o| o.attrs.clone()))?;
                 return Ok(Base {
                     dimension: *d,
+                    paper_unit: attrs.and_then(|a| a.annotation_scale),
                     from_second,
                 });
             }
@@ -52,8 +59,9 @@ fn select(ed: &mut Editor) -> Result<Base, Cancelled> {
 
 fn chain(ed: &mut Editor, baseline: bool) -> Result<(), Cancelled> {
     let mut base = match newest(ed)? {
-        Some(dimension) => Base {
+        Some((dimension, paper_unit)) => Base {
             dimension,
+            paper_unit,
             // A baseline grows from the first line, a continued one from
             // the second.
             from_second: !baseline,
@@ -90,14 +98,15 @@ fn chain(ed: &mut Editor, baseline: bool) -> Result<(), Cancelled> {
                     ed.say(key!("Those points make no dimension."));
                     continue;
                 };
-                add(
-                    ed,
+                let (entity, paper_unit) = (
                     Entity::Dimension(Box::new(dimension.clone())),
-                    "Dimension",
-                )?;
+                    from.paper_unit,
+                );
+                add_sized(ed, entity, "Dimension", paper_unit)?;
                 earlier.push(from);
                 base = Base {
                     dimension,
+                    paper_unit,
                     from_second: !baseline,
                 };
             }
