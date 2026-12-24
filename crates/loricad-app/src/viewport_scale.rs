@@ -5,7 +5,7 @@
 //! (`Document::viewport_real_size`).
 
 use loricad_canvas::Space;
-use loricad_commands::{ModifyEntities, Wording};
+use loricad_commands::Wording;
 use loricad_core::{read_scale, same_scale, scale_label, InsertUnits, LayoutId, ViewportId};
 use loricad_ui::key;
 
@@ -136,11 +136,15 @@ impl AppState {
         let document = self.session().document();
         let stored = scale * document.viewport_real_size(target.layout);
         let changed: Vec<_> = (target.unlocked.iter())
-            .filter(|id| (document.viewport(**id)).is_some_and(|v| !same_scale(v.scale, stored)))
-            .filter_map(|id| Some((*id, with_viewport(document, *id, |v| v.scale = stored)?)))
+            .filter(|id| {
+                (document.viewport(**id))
+                    .is_some_and(|v| v.given_scale.is_some() || !same_scale(v.scale, stored))
+            })
+            .filter_map(|id| Some((*id, with_viewport(document, *id, |v| v.give_scale(stored))?)))
             .collect();
         if !changed.is_empty() {
-            self.perform(ModifyEntities::new("Viewport scale", changed));
+            self.interrupt_command();
+            self.modify_rescaling("Viewport scale", changed);
         }
         self.set_message(Wording::new(
             key!("Viewport scale set to %{scale}"),

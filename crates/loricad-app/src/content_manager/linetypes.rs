@@ -29,10 +29,6 @@ impl ShelfKind for Linetypes {
     const WORDS: Words = Words {
         heading: key!("Linetypes"),
         mine: key!("My linetypes"),
-        built_in: key!("Built-in linetypes"),
-        favourites: key!("Favourite linetypes"),
-        recent: key!("Linetypes loaded recently"),
-        trash: key!("Linetypes in the Trash"),
         empty_mine: key!("Nothing here yet. Add linetypes from a .lin file with Import."),
         empty_favourites: key!("No favourites yet: pick a linetype and choose Favourite."),
         empty_recent: key!("No linetype loaded yet: the linetypes you load come here."),
@@ -51,7 +47,6 @@ impl ShelfKind for Linetypes {
         tick: key!("Tick the linetypes to import."),
         imported: key!("Imported %{count} linetypes into %{into}."),
         moved_to_mine: key!("Moved to My linetypes."),
-        drawing: key!("Linetypes of this drawing"),
         empty_drawing: key!("This drawing has no linetype but Continuous."),
         built_in_same: key!("The built-in linetype of this name."),
         built_in_differs: key!("Its pattern differs from the built-in linetype of this name."),

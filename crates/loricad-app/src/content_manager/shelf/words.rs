@@ -9,10 +9,6 @@ pub struct Words {
     /// The kind's tab.
     pub heading: &'static str,
     pub mine: &'static str,
-    pub built_in: &'static str,
-    pub favourites: &'static str,
-    pub recent: &'static str,
-    pub trash: &'static str,
     pub empty_mine: &'static str,
     pub empty_favourites: &'static str,
     pub empty_recent: &'static str,
@@ -33,8 +29,6 @@ pub struct Words {
     /// With `%{count}` and `%{into}`.
     pub imported: &'static str,
     pub moved_to_mine: &'static str,
-    /// The heading of This drawing's contents.
-    pub drawing: &'static str,
     pub empty_drawing: &'static str,
     /// How a definition of the drawing stands against the built-in one of
     /// its name, then against the library's, when they differ.

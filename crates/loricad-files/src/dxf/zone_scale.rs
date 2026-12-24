@@ -13,18 +13,26 @@ use super::write2000::hex;
 use crate::FileError;
 
 /// The marker naming the scale inside the application's data.
-const ZONE_SCALE: &str = "ZoneScale";
+pub(super) const ZONE_SCALE: &str = "ZoneScale";
+/// The marker naming the scale a viewport was given, paper units to a drawing
+/// unit, on one zoomed since.
+pub(super) const GIVEN_SCALE: &str = "GivenScale";
 /// The key of the drawing's switch in the named object dictionary, and the
 /// text that tells its record from any other.
 pub(super) const SIZING_KEY: &str = "LORICAD_ZONE_SIZING";
 const SIZING_TAG: &str = "loricad.zone_sizing";
 
-fn scale_of(entity: &Entity, attrs: &Attributes) -> Option<f64> {
-    attrs.annotation_scale.filter(|_| is_annotation(entity))
+/// The scale to write with an object, after the marker that names it.
+fn scale_of(entity: &Entity, attrs: &Attributes) -> Option<(&'static str, f64)> {
+    match entity {
+        Entity::Viewport(v) => Some((GIVEN_SCALE, v.given_scale?)),
+        _ if is_annotation(entity) => Some((ZONE_SCALE, attrs.annotation_scale?)),
+        _ => None,
+    }
 }
 
 /// Whether an annotation, in a block or loose in the drawing, was sized by a
-/// zone (and so the APPID is needed).
+/// zone, or a viewport zoomed off its scale (and so the APPID is needed).
 pub(super) fn any(document: &Document) -> bool {
     let children = document.blocks().iter().flat_map(|b| &b.entities);
     let sized = |e: &Entity, a: &Attributes| scale_of(e, a).is_some();
@@ -33,25 +41,25 @@ pub(super) fn any(document: &Document) -> bool {
         || children.into_iter().any(|c| sized(&c.entity, &c.attrs))
 }
 
-/// The annotation's XDATA, last in its record; nothing for other objects and
-/// for one no zone sized.
+/// The annotation's or viewport's XDATA, last in its record; nothing for
+/// other objects and for one with no scale to keep.
 pub(super) fn write(out: &mut Out, entity: &Entity, attrs: &Attributes) -> Result<(), FileError> {
-    if let Some(scale) = scale_of(entity, attrs) {
+    if let Some((marker, scale)) = scale_of(entity, attrs) {
         out.pair(1001, APP);
-        out.pair(1000, ZONE_SCALE);
+        out.pair(1000, marker);
         out.pair(1040, finite(scale)?);
     }
     Ok(())
 }
 
-/// The scale in an entity's `groups` (`code`, `value` pairs, its XDATA among
-/// them).
-pub(super) fn read<'a>(groups: impl Iterator<Item = (i32, &'a str)>) -> Option<f64> {
+/// The scale named by `marker` in an entity's `groups` (`code`, `value` pairs,
+/// its XDATA among them).
+pub(super) fn read<'a>(groups: impl Iterator<Item = (i32, &'a str)>, marker: &str) -> Option<f64> {
     let mut section = groups
         .skip_while(|&(code, value)| !(code == 1001 && value.trim() == APP))
         .skip(1)
         .take_while(|&(code, _)| code != 1001)
-        .skip_while(|&(code, value)| !(code == 1000 && value.trim() == ZONE_SCALE));
+        .skip_while(|&(code, value)| !(code == 1000 && value.trim() == marker));
     section.next()?;
     let (code, value) = section.next()?;
     let scale: f64 = value.trim().parse().ok()?;
@@ -179,6 +187,25 @@ mod tests {
     }
 
     #[test]
+    fn a_viewport_keeps_the_scale_it_was_given_before_it_was_zoomed() {
+        for given in [None, Some(0.02)] {
+            let mut doc = Document::default();
+            let (layout, first) = doc.add_new_layout("Plan", 297.0, 210.0);
+            let mut vp = doc.viewport(first).unwrap().clone();
+            (vp.scale, vp.given_scale) = (0.0229, given);
+            doc.replace(first, Entity::Viewport(Box::new(vp)));
+            let bytes = write_dxf(&doc).unwrap().bytes;
+            let named = String::from_utf8_lossy(&bytes).contains(GIVEN_SCALE);
+            assert_eq!(named, given.is_some());
+            let back = read_dxf(&bytes).unwrap().document;
+            assert!(doc.layout(layout).is_some());
+            let (_, _, vp) = back.all_viewports().next().unwrap();
+            assert_eq!(vp.given_scale, given);
+            assert!((vp.scale - 0.0229).abs() < 1e-12);
+        }
+    }
+
+    #[test]
     fn the_drawings_switch_survives_and_is_left_out_when_never_chosen() {
         for on in [None, Some(true), Some(false)] {
             let mut doc = Document::default();
@@ -193,11 +220,11 @@ mod tests {
     #[test]
     fn a_scale_that_is_not_ours_or_not_usable_is_none() {
         let ours = |value| [(1001, APP), (1000, ZONE_SCALE), (1040, value)];
-        assert_eq!(read(ours("50.0").into_iter()), Some(50.0));
-        assert_eq!(read(ours("0").into_iter()), None);
-        assert_eq!(read(ours("x").into_iter()), None);
+        assert_eq!(read(ours("50.0").into_iter(), ZONE_SCALE), Some(50.0));
+        assert_eq!(read(ours("0").into_iter(), ZONE_SCALE), None);
+        assert_eq!(read(ours("x").into_iter(), ZONE_SCALE), None);
         let other = [(1001, "OTHER"), (1000, ZONE_SCALE), (1040, "50.0")];
-        assert_eq!(read(other.into_iter()), None);
-        assert_eq!(read([(40, "2.5")].into_iter()), None);
+        assert_eq!(read(other.into_iter(), ZONE_SCALE), None);
+        assert_eq!(read([(40, "2.5")].into_iter(), ZONE_SCALE), None);
     }
 }

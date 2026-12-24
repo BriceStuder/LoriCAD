@@ -6,6 +6,7 @@ use loricad_core::{Document, EntityId, LayerId, LayoutId, ModifySettings, Viewpo
 mod active_zone;
 mod moved;
 mod opened;
+mod viewed;
 
 use crate::transaction::Batch;
 use crate::{Action, Changes, History, ModifyEntities, Provenance, Step, StepInfo, Transaction};
@@ -154,20 +155,6 @@ impl Session {
         if in_model && self.document.model_twist().to_bits() != twist.to_bits() {
             self.document_mut().set_model_twist(twist);
         }
-    }
-
-    /// Store layouts changed by panning or zooming a viewport. The drawing
-    /// differs afterwards (the revision moves) but, like AutoCAD's zoom, it is
-    /// not an undo step.
-    pub fn store_viewport_view(
-        &mut self,
-        id: loricad_core::ViewportId,
-        viewport: loricad_core::Viewport,
-    ) {
-        let entity = loricad_core::Entity::Viewport(Box::new(viewport));
-        self.document_mut().replace(id, entity);
-        self.revision += 1;
-        self.dirty.merge(loricad_core::dirty::Dirty::everything());
     }
 
     /// Change what the modify commands remember (`FILLETRAD`...). Like a

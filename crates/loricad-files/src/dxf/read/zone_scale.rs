@@ -9,7 +9,12 @@ fn pairs(record: &Record) -> impl Iterator<Item = (i32, &str)> {
 
 /// The scale the annotation `record` was sized for.
 pub(super) fn annotation_scale(record: &Record) -> Option<f64> {
-    zone_scale::read(pairs(record))
+    zone_scale::read(pairs(record), zone_scale::ZONE_SCALE)
+}
+
+/// The scale the viewport `record` was given before it was zoomed.
+pub(super) fn given_scale(record: &Record) -> Option<f64> {
+    zone_scale::read(pairs(record), zone_scale::GIVEN_SCALE)
 }
 
 impl Importer {
