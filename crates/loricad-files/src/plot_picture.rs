@@ -290,7 +290,7 @@ mod writer_tests {
             ]],
             rgb: [0, 0, 0],
             after: 0,
-            paper: false,
+            role: loricad_core::plot::FillRole::Ink,
         });
         let under = rgba_part(&sheet, [0.0, 0.0, 30.0, 30.0], 30, 30).unwrap();
         assert_eq!(

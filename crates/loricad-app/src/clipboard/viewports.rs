@@ -1,5 +1,6 @@
-//! Layout viewports among what is pasted: only a sheet takes them, as
-//! separate objects (`loricad-core/src/document/transplant/viewports.rs`).
+//! What of a copy can be pasted where. Only a sheet takes layout viewports,
+//! as separate objects (`loricad-core/src/document/transplant/viewports.rs`),
+//! and a block takes no picture.
 
 use loricad_ui::key;
 
@@ -14,17 +15,25 @@ impl Clipboard {
     }
 
     /// What of this can be pasted `how`, on a layout's sheet or not, and why
-    /// its viewports were left out if they were. Nothing may remain.
-    pub(super) fn fitting(self, how: Paste, sheet: bool) -> (Clipboard, Option<&'static str>) {
+    /// the rest was left out. Nothing may remain.
+    pub(super) fn fitting(mut self, how: Paste, sheet: bool) -> (Clipboard, Vec<&'static str>) {
+        let mut left_out = Vec::new();
         let why = match (how, sheet) {
             (Paste::Block, _) => key!("Viewports not pasted: a block cannot hold them."),
             (_, false) => key!("Viewports not pasted: only a layout's sheet can hold them."),
-            _ => return (self, None),
+            _ => return (self, left_out),
         };
-        match self.drawing.without_viewports() {
-            Some(drawing) => (Clipboard { drawing, ..self }, Some(why)),
-            None => (self, None),
+        if let Some(drawing) = self.drawing.without_viewports() {
+            self.drawing = drawing;
+            left_out.push(why);
         }
+        if how == Paste::Block {
+            if let Some(drawing) = self.without_images() {
+                self.drawing = drawing;
+                left_out.push(key!("Images not pasted: a block cannot hold them."));
+            }
+        }
+        (self, left_out)
     }
 }
 

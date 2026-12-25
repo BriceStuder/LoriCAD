@@ -9,12 +9,14 @@
 use eframe::egui;
 use loricad_ui::widgets;
 
-use super::page_setup_dialog::boxes::{options_box, paper_box, plot_box, Placed};
+use super::page_setup_dialog::boxes::{options_boxes, paper_box, plot_box, Placed};
 use super::{plot_start, LoriCADApp};
 use crate::plot_controls::control_state;
 use crate::plot_job::{PlotDialog, Printers, Target};
 use crate::plot_zoom::{self, Zoom};
 use rust_i18n::t;
+
+mod texture;
 
 const WIDTH: f32 = 1040.0;
 const LEFT: f32 = 340.0;
@@ -50,6 +52,7 @@ impl LoriCADApp {
             // Closed: the next one opens on the whole page.
             self.state.command_dialogs.plot_zoom = Default::default();
             plot_start::forget(ctx);
+            texture::forget(ctx);
             return;
         };
         if dialog.picking.is_some() {
@@ -107,7 +110,7 @@ impl LoriCADApp {
                                 action = Some(Action::PickWindow);
                             }
                             ui.add_space(6.0);
-                            options_box(ui, theme, &mut dialog.draft, false);
+                            options_boxes(ui, theme, &mut dialog.draft);
                         });
                         ui.add_space(GAP);
                         ui.vertical(|ui| {
@@ -184,38 +187,25 @@ impl LoriCADApp {
     }
 }
 
-/// The preview as a texture, uploaded again only when the picture changed.
+/// The preview as a texture.
 fn preview_texture(ctx: &egui::Context, dialog: &PlotDialog) -> Option<egui::TextureHandle> {
     let preview = dialog.preview.as_ref()?;
-    let id = egui::Id::unique("plot_preview_texture");
-    let kept: Option<(u64, egui::TextureHandle)> = ctx.data(|d| d.get_temp(id));
-    if let Some((serial, texture)) = kept {
-        if serial == dialog.preview_serial {
-            return Some(texture);
-        }
-    }
-    let image = egui::ColorImage::from_rgba_unmultiplied(preview.size, &preview.rgba);
-    let texture = ctx.load_texture("plot_preview", image, egui::TextureOptions::LINEAR);
-    ctx.data_mut(|d| d.insert_temp(id, (dialog.preview_serial, texture.clone())));
-    Some(texture)
+    let of = (dialog.preview_serial, &preview.sheet);
+    let (size, rgba) = (preview.size, &preview.rgba);
+    Some(texture::of(ctx, texture::PAGE, of, size, rgba))
 }
 
-/// The sharp picture of the part in view as a texture, uploaded again only
-/// when it changed; none unless it is of the preview's sheet.
+/// The sharp picture of the part in view as a texture; none unless it is of
+/// the preview's sheet.
 fn detail_texture(
     ctx: &egui::Context,
     zoom: &Zoom,
     preview: &crate::plot_job::PlotPreview,
 ) -> Option<(egui::Rect, egui::TextureHandle)> {
     let detail = zoom.detail_of(&preview.sheet)?;
-    let id = egui::Id::unique("plot_preview_detail_texture");
-    let kept: Option<(u64, egui::TextureHandle)> = ctx.data(|d| d.get_temp(id));
-    if let Some((_, texture)) = kept.filter(|(serial, _)| *serial == zoom.serial) {
-        return Some((detail.part, texture));
-    }
-    let image = egui::ColorImage::from_rgba_unmultiplied(detail.size, &detail.rgba);
-    let texture = ctx.load_texture("plot_preview_detail", image, egui::TextureOptions::LINEAR);
-    ctx.data_mut(|d| d.insert_temp(id, (zoom.serial, texture.clone())));
+    let of = (zoom.serial, &detail.sheet);
+    let (size, rgba) = (detail.size, &detail.rgba);
+    let texture = texture::of(ctx, texture::DETAIL, of, size, rgba);
     Some((detail.part, texture))
 }
 

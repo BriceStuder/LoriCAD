@@ -1924,7 +1924,6 @@
 "There is no layout called \"%{answer}\".": "Non esiste alcun layout chiamato \"%{answer}\"."
 "There is no output device called \"%{answer}\".": "Non esiste alcun dispositivo di output chiamato \"%{answer}\"."
 "That plot area is not available: use Extents, Limits, Window or Layout.": "Quell'area di stampa non è disponibile: usa Estensioni, Limiti, Finestra o Layout."
-"Plot styles are not applied yet: the layout's style table and plot-style options are left as they are.": "Gli stili di stampa non sono ancora applicati: la tabella stili e le opzioni di stile di stampa del layout restano invariate."
 "Defined blocks:": "Blocchi definiti:"
 "No blocks are defined in this drawing.": "Nessun blocco è definito in questo disegno."
 "This drawing has no blocks. Make one with BLOCK first.": "Questo disegno non ha blocchi. Creane prima uno con BLOCCO."

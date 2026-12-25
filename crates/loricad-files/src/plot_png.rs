@@ -237,7 +237,7 @@ fn encode(pixmap: &Pixmap) -> Result<Vec<u8>, PngError> {
 
 #[cfg(test)]
 mod tests {
-    use loricad_core::plot::{PlotFill, PlotPath};
+    use loricad_core::plot::{FillRole, PlotFill, PlotPath};
     use loricad_core::Point;
 
     use super::*;
@@ -336,7 +336,7 @@ mod tests {
         ];
         let fill = PlotFill {
             after: usize::MAX,
-            paper: false,
+            role: FillRole::Ink,
             contours: vec![square, hole],
             rgb: [0, 0, 255],
         };

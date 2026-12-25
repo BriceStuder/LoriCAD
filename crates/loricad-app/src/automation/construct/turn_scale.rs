@@ -1,5 +1,6 @@
 //! The rotate and scale steps of `entities.construct` done in place: a
-//! viewport's outline takes the viewport along, view and all.
+//! viewport's outline takes the viewport along, view and all, and scaled, the
+//! annotations of its scale zone too.
 
 use loricad_api::{ApiError, ErrorCode};
 use loricad_commands::Transaction;
@@ -18,6 +19,13 @@ pub(super) fn scaled(entity: &Entity, base: Point, factor: f64) -> Result<Entity
 }
 
 impl Run {
+    pub(super) fn new(zones_shown: bool) -> Self {
+        Self {
+            zones_shown,
+            ..Self::default()
+        }
+    }
+
     /// Turn the targets by `angle` about `center`.
     pub(super) fn turn(
         &self,
@@ -46,7 +54,8 @@ impl Run {
             scaled(&source.entity, base, factor)?;
         }
         let ids: Vec<EntityId> = sources.iter().map(|s| s.id).collect();
-        record_scale(tx, &ids, (base, factor), false);
+        // Those that followed are among the changes the reply lists.
+        record_scale(tx, &ids, (base, factor), false, self.zones_shown);
         Ok(())
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::aci::aci_rgb;
 use crate::mtext::BackgroundFill;
-use crate::plot::{PlotFill, PlotSheet};
+use crate::plot::{FillRole, PlotFill, PlotSheet};
 use crate::text::{glyph_outline, TextColor};
 use crate::{Bounds, Color, Document, MText, Point, TextStyle};
 
@@ -10,22 +10,26 @@ use crate::{Bounds, Color, Document, MText, Point, TextStyle};
 pub(crate) struct Fill {
     pub contours: Vec<Vec<Point>>,
     pub rgb: [u8; 3],
-    /// A mask in the window's colour (see `PlotFill::paper`).
-    pub paper: bool,
+    pub role: FillRole,
 }
 
 impl PlotSheet {
     pub(crate) fn push_fill(&mut self, contours: Vec<Vec<Point>>, rgb: [u8; 3]) {
-        self.push_text_fill(contours, rgb, false);
+        self.push_text_fill(contours, rgb, FillRole::Ink);
     }
 
-    pub(crate) fn push_text_fill(&mut self, contours: Vec<Vec<Point>>, rgb: [u8; 3], paper: bool) {
+    pub(crate) fn push_text_fill(
+        &mut self,
+        contours: Vec<Vec<Point>>,
+        rgb: [u8; 3],
+        role: FillRole,
+    ) {
         let after = self.paths.len();
         self.fills.push(PlotFill {
             contours,
             rgb,
             after,
-            paper,
+            role,
         });
     }
 }
@@ -69,7 +73,10 @@ pub(crate) fn fills(
                 BackgroundFill::Color(Color::Foreground) => object_rgb,
                 BackgroundFill::Color(Color::Rgb(r, g, b)) => [r, g, b],
             },
-            paper: fill == BackgroundFill::Window,
+            role: match fill {
+                BackgroundFill::Window => FillRole::Paper,
+                BackgroundFill::Color(_) => FillRole::Backdrop,
+            },
         });
     }
     // Words in the mask's colour stay out of its fill: wound the other way,
@@ -84,7 +91,7 @@ pub(crate) fn fills(
             _ => out.push(Fill {
                 contours,
                 rgb,
-                paper: false,
+                role: FillRole::Ink,
             }),
         }
     };
@@ -302,18 +309,22 @@ mod tests {
         let style = crate::TextStyleId::STANDARD;
         let mut text = MText::new(Point::new(0.0, 0.0), 3.0, "135", style);
         let yellow = BackgroundFill::Color(Color::Rgb(255, 255, 0));
-        for (fill, rgb, paper) in [
-            (BackgroundFill::Window, [255; 3], true),
-            (yellow, [255, 255, 0], false),
+        for (fill, rgb, role) in [
+            (BackgroundFill::Window, [255; 3], FillRole::Paper),
+            (yellow, [255, 255, 0], FillRole::Backdrop),
             // The words' own colour: still two fills, or they would be holes.
-            (BackgroundFill::Color(Color::Foreground), [0, 0, 0], false),
+            (
+                BackgroundFill::Color(Color::Foreground),
+                [0, 0, 0],
+                FillRole::Backdrop,
+            ),
         ] {
             text.background = Some(crate::mtext::MTextBackground { fill, scale: 1.1 });
             let fills = fills(&document, &text, 0.01, [0, 0, 0]);
             assert_eq!(fills.len(), 2);
             assert_eq!(fills[0].contours.len(), 1, "the mask alone");
-            assert_eq!((fills[0].rgb, fills[0].paper), (rgb, paper));
-            assert_eq!((fills[1].rgb, fills[1].paper), ([0, 0, 0], false));
+            assert_eq!((fills[0].rgb, fills[0].role), (rgb, role));
+            assert_eq!((fills[1].rgb, fills[1].role), ([0, 0, 0], FillRole::Ink));
         }
     }
 }

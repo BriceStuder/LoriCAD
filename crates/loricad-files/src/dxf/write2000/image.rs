@@ -74,6 +74,11 @@ fn file_point(p: Point, height: f64) -> Point {
     Point::new(p.x - 0.5, height - 0.5 - p.y)
 }
 
+/// The bit of group 70 that shows an image not square with the screen, always
+/// written: this app shows a picture at any angle, and without the bit AutoCAD
+/// leaves a turned one as an empty frame.
+const SHOW_WHEN_TURNED: i32 = 2;
+
 /// What follows an `IMAGE`'s head.
 pub(super) fn entity(
     out: &mut Out,
@@ -109,7 +114,7 @@ pub(super) fn entity(
     out.pair(
         70,
         i32::from(image.show)
-            | (i32::from(image.show_when_not_aligned) << 1)
+            | SHOW_WHEN_TURNED
             | (i32::from(switch) << 2)
             | (i32::from(image.transparency) << 3),
     );

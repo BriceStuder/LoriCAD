@@ -3,7 +3,7 @@
 //! rotation). The geometry is generated over the area, with curves as fine as
 //! the final scale needs, and then placed on the paper like a layout's.
 
-use super::{add_viewed, settings, PlotError, PlotSheet, TOLERANCE_MM};
+use super::{add_viewed, settings, styles, PlotError, PlotSheet, TOLERANCE_MM};
 use crate::plot_plan::{validate_plot, within_limits, PlotValidationError};
 use crate::{Bounds, Document, PlotArea, Point};
 
@@ -11,7 +11,7 @@ use crate::{Bounds, Document, PlotArea, Point};
 pub(super) fn plot_model(document: &Document) -> Result<PlotSheet, PlotError> {
     let plot = document.model_plot();
     validate_plot(plot).map_err(PlotError::Invalid)?;
-    let sheet = settings::apply(model_sheet(document)?, plot)?;
+    let sheet = styles::coloured(settings::apply(model_sheet(document)?, plot)?, plot);
     if within_limits(&sheet) {
         Ok(sheet)
     } else {

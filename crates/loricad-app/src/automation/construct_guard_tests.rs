@@ -316,3 +316,49 @@ fn scale_takes_a_viewport_and_its_view_along_with_its_outline() {
     state.undo();
     assert_eq!(viewports(&state, layout)[0], before);
 }
+
+#[test]
+fn a_viewport_scaled_takes_the_texts_of_its_zone_along() {
+    use crate::viewport_follow_tests::{clipped_by, round, viewports};
+    for shown in [true, false] {
+        let (mut state, layout, _, outline) = clipped_by(round);
+        state.show_scale_zones(shown);
+        state.set_zone_sizing(true);
+        let vp = viewports(&state, layout)[0].clone();
+        let mut document = state.session().document().clone();
+        let unit = document.scale_zones()[0].paper_unit;
+        let text = document.allocate_id();
+        let attrs = loricad_core::Attributes {
+            annotation_scale: Some(unit),
+            ..loricad_core::Attributes::on_layer(loricad_core::LayerId::DEFAULT)
+        };
+        let entity = Entity::Text(Box::new(loricad_core::SingleLineText::new(
+            vp.view_center,
+            2.5 * unit,
+            "A",
+            loricad_core::TextStyleId::STANDARD,
+        )));
+        document.push(loricad_core::Object::new(text, entity, attrs, None));
+        state.docs[state.active].session = loricad_commands::Session::with_document(document);
+        let made = construct(
+            &mut state,
+            json!([{"op": "scale", "targets": [outline.0.to_string()],
+                    "base": {"x": 0, "y": 0}, "factor": 2}]),
+        )
+        .unwrap();
+        let height = |state: &AppState| match state.session().document().get(text) {
+            Some(Entity::Text(t)) => t.placement.height,
+            other => panic!("a text, not {other:?}"),
+        };
+        let factor = if shown { 0.5 } else { 1.0 };
+        assert!(near(height(&state), 2.5 * unit * factor), "{shown}");
+        let listed = made["changes"].to_string();
+        assert_eq!(
+            listed.contains(&format!("\"{}\"", text.0)),
+            shown,
+            "{listed}"
+        );
+        state.undo();
+        assert!(near(height(&state), 2.5 * unit));
+    }
+}
