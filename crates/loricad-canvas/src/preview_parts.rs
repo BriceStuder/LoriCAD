@@ -3,7 +3,7 @@
 //! drawing, with some of them in a colour of their own: the attribute value
 //! being typed in the insert dialog stands out this way.
 
-use loricad_core::plot::PlotFill;
+use loricad_core::plot::{FillRole, PlotFill};
 use loricad_core::plot_model::plot_objects;
 use loricad_core::{Bounds, Document, Object};
 
@@ -37,7 +37,11 @@ pub fn render_marked(
         p
     }));
     sheet.fills.extend(over.fills.into_iter().map(|f| PlotFill {
-        rgb: if f.paper { f.rgb } else { mark },
+        rgb: if f.role == FillRole::Paper {
+            f.rgb
+        } else {
+            mark
+        },
         after: f.after + before,
         ..f
     }));

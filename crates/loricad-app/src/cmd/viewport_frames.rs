@@ -7,10 +7,12 @@
 //! Reshaping or erasing the outline is `loricad_commands`'
 //! `viewport_outlines`.
 
-use loricad_commands::{AddCopies, Cancelled, Editor, Transaction};
+use loricad_commands::{AddCopies, Cancelled, Editor, Transaction, Wording};
 use loricad_core::document::viewports::relinked_outlines;
 use loricad_core::layout::clip::level_rectangle;
-use loricad_core::{Document, Entity, EntityId, Object, Point, Viewport};
+use loricad_core::{same_scale, Document, Entity, EntityId, Object, Point, Viewport};
+
+use crate::zone_follow;
 
 /// The viewports clipped by an outline among `ids`.
 pub(crate) fn clipped_by(doc: &Document, ids: &[EntityId]) -> Vec<EntityId> {
@@ -139,14 +141,45 @@ fn record_change(
 }
 
 /// Record the objects `ids`, or copies of them, scaled by `factor` about
-/// `base`: a viewport's view with its window, clipped or not.
+/// `base`: a viewport's view with its window, clipped or not. The annotations
+/// of the viewports follow their new scale; returns what to say of those. A
+/// copy is a new viewport and gives no other a scale, so nothing follows it.
 pub(crate) fn record_scale(
     tx: &mut Transaction<'_>,
     ids: &[EntityId],
     (base, factor): (Point, f64),
     copy: bool,
-) {
-    record_change(tx, ids, copy, |e| e.scaled(base, factor));
+    zones_shown: bool,
+) -> Vec<Wording> {
+    if copy {
+        record_change(tx, ids, copy, |e| e.scaled(base, factor));
+        return Vec::new();
+    }
+    let doc = tx.document();
+    let mut seen = std::collections::HashSet::new();
+    let mut ids = with_clipped(doc, ids.to_vec());
+    ids.retain(|id| seen.insert(*id));
+    let viewports: Vec<(EntityId, Entity)> = (ids.iter())
+        .filter_map(|id| {
+            let was = doc.viewport(*id)?;
+            let mut now = was.scaled(base, factor);
+            if !same_scale(was.scale, now.scale) {
+                now.give_scale(now.scale);
+            }
+            Some((*id, Entity::Viewport(Box::new(now))))
+        })
+        .collect();
+    ids.retain(|id| viewports.iter().all(|(v, _)| v != id));
+    let said = if viewports.is_empty() {
+        Vec::new()
+    } else {
+        zone_follow::modify(tx, "Scale", viewports, zones_shown)
+    };
+    // From what they are by now: an annotation among them may have followed.
+    for id in ids {
+        tx.modify(id, |e| e.scaled(base, factor));
+    }
+    said
 }
 
 /// Record the objects `ids`, or copies of them, turned by `angle` about

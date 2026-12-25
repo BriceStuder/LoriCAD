@@ -65,7 +65,7 @@ impl MovedHost {
 
 /// `saved` as a path to join to a folder, when it is relative to the drawing.
 /// A path from another system that starts at a drive or a root is not.
-fn relative_path(saved: &str) -> Option<PathBuf> {
+pub(super) fn relative_path(saved: &str) -> Option<PathBuf> {
     let saved = saved.trim();
     let drive = saved.as_bytes().get(1) == Some(&b':');
     if drive || saved.starts_with(['/', '\\']) || path_problem(saved).is_some() {
@@ -81,7 +81,7 @@ fn relative_path(saved: &str) -> Option<PathBuf> {
 
 /// `path` with `.` and `..` worked out from its spelling alone, so that a
 /// missing file has one too. `None` when it climbs above the root.
-fn without_dots(path: &Path) -> Option<PathBuf> {
+pub(super) fn without_dots(path: &Path) -> Option<PathBuf> {
     let mut out = PathBuf::new();
     for component in path.components() {
         match component {
@@ -100,7 +100,7 @@ fn without_dots(path: &Path) -> Option<PathBuf> {
 
 /// A folder without the `\\?\` Windows puts on a canonical path, which would
 /// make one drive look like two.
-fn plain(folder: &Path) -> PathBuf {
+pub(super) fn plain(folder: &Path) -> PathBuf {
     let text = folder.to_string_lossy();
     match (text.strip_prefix(r"\\?\UNC\"), text.strip_prefix(r"\\?\")) {
         (Some(share), _) => PathBuf::from(format!(r"\\{share}")),

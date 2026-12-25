@@ -45,8 +45,8 @@ pub use template::{
     is_template, template_filter, template_path, TemplateFormat, TEMPLATE_EXTENSION,
 };
 pub use xref::{
-    classify, format_saved_path, plan_xref, read_source, resolve, stamp, MovedHost, XrefLimits,
-    XrefLoadError, XrefPathError, XrefPlanError, XrefSource,
+    classify, format_saved_path, full_saved_path, plan_xref, read_source, resolve, stamp,
+    CarriedPaths, MovedHost, XrefLimits, XrefLoadError, XrefPathError, XrefPlanError, XrefSource,
 };
 
 /// "1 object", "2 objects": a count and a noun for a warning

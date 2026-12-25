@@ -97,6 +97,7 @@ const EDITOR_ONLY: &[&str] = &[
     "plot_line.rs",
     "plot_line_said.rs",
     "plot_line_scale.rs",
+    "plot_line_styles.rs",
     "point_cmd.rs",
     "polygon_cmd.rs",
     "table_cmd.rs",

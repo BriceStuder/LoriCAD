@@ -1,39 +1,16 @@
-//! The groups of controls that hold settings no plot applies yet. They are
+//! The group of controls that hold settings no plot applies yet. It is
 //! shown disabled in Page Setup (and not at all in the Plot dialog) with the
 //! stored values kept.
 
 use eframe::egui;
-use loricad_core::{plot_settings::flags, ShadePlotMode, ShadeResolution};
+use loricad_core::{ShadePlotMode, ShadeResolution};
 use loricad_ui::widgets;
 
-use super::flag_checkbox;
 use crate::layouts::PageDraft;
 use crate::plot_controls::control_state;
 use loricad_ui::i18n::tr;
 use loricad_ui::key;
 use rust_i18n::t;
-
-pub(in crate::app) fn style_box(
-    ui: &mut egui::Ui,
-    theme: &loricad_ui::Theme,
-    draft: &mut PageDraft,
-) {
-    widgets::group_box(ui, theme, &t!("Plot style table (pen assignments)"), |ui| {
-        let editable = super::controls_of(draft).can_edit_styles;
-        ui.add_enabled_ui(editable, |ui| {
-            widgets::text_field(ui, theme, &mut draft.plot.style_sheet, &t!("None"));
-            flag_checkbox(
-                ui,
-                draft,
-                flags::SHOW_PLOT_STYLES,
-                &t!("Display plot styles"),
-            );
-        });
-        ui.small(t!(
-            "Plot style tables are not applied yet; any stored name is kept."
-        ));
-    });
-}
 
 pub(in crate::app) fn shade_box(
     ui: &mut egui::Ui,

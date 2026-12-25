@@ -34,6 +34,7 @@ pub fn construct(
             format!("A request has from 1 to {STEPS_MAX} steps."),
         ));
     }
+    let zones_shown = state.settings.show_scale_zones;
     run_edit(
         state,
         instance,
@@ -45,7 +46,7 @@ pub fn construct(
         },
         |_| Ok(()),
         |tx| {
-            let mut run = Run::default();
+            let mut run = Run::new(zones_shown);
             for (index, step) in args.steps.iter().enumerate() {
                 run.step(tx, step).map_err(|e| e.detail("step", index))?;
             }
@@ -58,6 +59,8 @@ pub fn construct(
 #[derive(Default)]
 struct Run {
     made: HashMap<String, EntityId>,
+    /// Whether the scale zones are shown, so annotations follow a viewport.
+    zones_shown: bool,
 }
 
 impl Run {

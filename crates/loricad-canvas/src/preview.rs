@@ -8,7 +8,7 @@
 //! other colours as they are. Every line is one pixel wide whatever its
 //! lineweight.
 
-use loricad_core::plot::{Painted, PlotError, PlotSheet};
+use loricad_core::plot::{FillRole, Painted, PlotError, PlotSheet};
 use loricad_core::plot_model::plot_region;
 use loricad_core::{Bounds, Document, Point};
 
@@ -250,7 +250,7 @@ pub fn render_sheet_in(sheet: &PlotSheet, palette: Palette) -> Preview {
                     .iter()
                     .map(|c| c.iter().map(to_px).collect())
                     .collect();
-                let rgb = if fill.paper {
+                let rgb = if fill.role == FillRole::Paper {
                     palette.background()
                 } else {
                     palette.show(fill.rgb)

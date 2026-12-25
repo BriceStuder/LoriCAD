@@ -30,7 +30,7 @@ impl DynamicParameter {
         };
         let (vx, vy) = (end.x - start.x, end.y - start.y);
         let length = vx.hypot(vy);
-        (length.is_finite() && length > EPS).then(|| Axis {
+        (length.is_finite() && length > EPS).then_some(Axis {
             start: *start,
             dir: (vx / length, vy / length),
             length,

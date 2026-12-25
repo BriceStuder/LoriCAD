@@ -32,7 +32,7 @@ fn heading(chain: &[P], last: bool) -> Option<P> {
         let d = (tip.0 - p.0, tip.1 - p.1);
         let length = d.0.hypot(d.1);
         if length >= REACH || k == n - 1 {
-            return (length > 0.0).then(|| (d.0 / length, d.1 / length));
+            return (length > 0.0).then_some((d.0 / length, d.1 / length));
         }
     }
     None

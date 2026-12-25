@@ -8,6 +8,7 @@ pub(crate) const NOT_A_PAPER: &str = key!("\"%{answer}\" is not a paper size.");
 pub(crate) const NOT_A_SCALE: &str = key!("\"%{answer}\" is not a scale; try 1:50, 2:1 or Fit.");
 pub(crate) const NOT_AN_OFFSET: &str = key!("\"%{answer}\" is not an offset; type x,y.");
 pub(crate) const NO_LAYOUT: &str = key!("There is no layout called \"%{answer}\".");
+pub(crate) const NO_STYLE_TABLE: &str = key!("There is no plot style table called \"%{answer}\".");
 pub(crate) const NO_DEVICE: &str = key!("There is no output device called \"%{answer}\".");
 
 /// Says `text` about the typed `answer` (its field `%{answer}`).
