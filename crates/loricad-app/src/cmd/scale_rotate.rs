@@ -9,6 +9,7 @@ use loricad_core::{Entity, Point};
 use loricad_ui::key;
 
 use crate::array_carry::carry_arrays;
+use crate::defaults::EditorDefaults;
 use crate::modify::entities_of;
 use crate::units_state::angle_message;
 use crate::viewport_frames::{as_turned, record_scale, record_turn};
@@ -75,7 +76,8 @@ fn reference_factor(ed: &Editor, base: Point, originals: &[Entity]) -> Result<f6
 /// SCALE: enlarge or shrink objects about a base point by a typed factor, by
 /// the distance from the base point to a picked point (relative to 1), or by
 /// a reference length and a new one. Copy keeps the originals. A layout
-/// viewport's view scales with it.
+/// viewport's view scales with it, and the annotations of its scale zone
+/// follow.
 pub fn scale_objects(ed: &mut Editor) -> Result<(), Cancelled> {
     let ids = ed.pickset_or_select(key!("Select objects"))?;
     let originals = entities_of(ed, &ids)?;
@@ -114,19 +116,21 @@ pub fn scale_objects(ed: &mut Editor) -> Result<(), Cancelled> {
         ed.say(key!("Requires a positive value."));
     };
     let count = crate::text::objects(originals.len());
-    ed.transaction("Scale", move |tx| {
-        record_scale(tx, &ids, (base, factor), copy);
+    let shown = ed.defaults().zones_shown.get();
+    let followed = ed.transaction("Scale", move |tx| {
+        let followed = record_scale(tx, &ids, (base, factor), copy, shown);
         if !copy {
             let about = base;
             carry_arrays(tx, &ids, Motion::Scale { about, factor });
         }
-        Ok(())
+        Ok(followed)
     })?;
     let said = Wording::new(key!("Scaled %{objects} by %{factor}"), &[]);
     ed.say(
         said.part("objects", count)
             .part("factor", Wording::plain(factor.to_string())),
     );
+    followed.into_iter().for_each(|line| ed.say(line));
     Ok(())
 }
 

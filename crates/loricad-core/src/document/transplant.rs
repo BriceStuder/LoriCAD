@@ -3,8 +3,8 @@
 //! [`Document::extract`] makes a small drawing of some objects and every
 //! table they might need. [`Document::absorb`] brings such a drawing's
 //! objects into another one, matching layers, text styles, multileader and
-//! dimension styles, linetypes and blocks by name and copying the ones the
-//! target lacks. What the target already has by a name wins, as in
+//! dimension styles, linetypes and blocks by name, image definitions by file
+//! (in `rasters.rs`), and copying the ones the target lacks. What the target already has by a name wins, as in
 //! AutoCAD. The change can be undone and redone exactly with
 //! [`Document::unabsorb`] and [`Document::reabsorb`].
 //! [`Document::extract_with_viewports`] (in `viewports.rs`) also takes layout
@@ -102,6 +102,8 @@ pub struct Absorbed {
     ext: Vec<crate::ExtCopy>,
     /// Each object of the source with the one made of it.
     pairs: Vec<(EntityId, EntityId)>,
+    /// The image definitions, when pictures brought some.
+    rasters: Option<RasterChange>,
     /// What did not carry over exactly, once each.
     pub warnings: Vec<TransferWarning>,
 }
@@ -187,6 +189,7 @@ impl Document {
             .map(|o| Object::new(o.id, o.entity.clone(), o.attrs.clone(), on))
             .collect();
         out.push_many(objects);
+        out.take_raster_defs(self);
         if !self.groups().is_empty() {
             let ids = out.objects().iter().map(|o| (o.id, o.id)).collect();
             let groups = self.remap_groups(&ids, &out);
@@ -237,6 +240,7 @@ impl Document {
         };
         let source = bare.as_ref().unwrap_or(source);
         let before = self.tables();
+        let rasters = self.raster_table();
         let mut merge = Merge {
             dst: self,
             src: source,
@@ -322,6 +326,7 @@ impl Document {
             copies,
             ext,
             pairs,
+            rasters: RasterChange::since(rasters, self),
             warnings,
         }
     }
@@ -333,11 +338,17 @@ impl Document {
         self.remove_many(&ids);
         self.prune_groups(&ids);
         self.restore_tables(&absorbed.before);
+        if let Some(change) = &absorbed.rasters {
+            change.undo(self);
+        }
     }
 
     /// Do again what `unabsorb` took back.
     pub fn reabsorb(&mut self, absorbed: &Absorbed) {
         self.restore_tables(&absorbed.after);
+        if let Some(change) = &absorbed.rasters {
+            change.redo(self);
+        }
         self.push_many(absorbed.objects.clone());
         self.put_ext(&absorbed.ext);
         if !absorbed.copies.is_empty() {
@@ -365,6 +376,8 @@ mod library_many;
 pub use library::{BlockClash, BlockNameClash, BringError, Brought, LibraryPlacement, Placed};
 mod merge;
 use merge::Merge;
+mod rasters;
+use rasters::RasterChange;
 mod viewports;
 
 #[cfg(test)]

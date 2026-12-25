@@ -15,6 +15,8 @@ use crate::{Attributes, DimKind, Document, Entity, EntityId, LayerId, Object, Po
 pub struct ZoneFollowing {
     /// Those that follow, at their new size and scale.
     pub resized: Vec<(EntityId, Entity, Attributes)>,
+    /// How many of them take each new scale, as it reads on the paper.
+    pub scales: Vec<(f64, usize)>,
     /// Those another viewport still shows at their scale, sheet by sheet.
     pub held: Vec<Held>,
     /// How many are on a locked layer.
@@ -100,8 +102,12 @@ impl Document {
                 Some((self.sight(layout, id, old)?, after))
             })
             .collect();
-        let after: Vec<Sight> = (self.all_viewports())
-            .filter_map(|(layout, id, old)| self.sight(layout, id, new(id).unwrap_or(old)))
+        // Each viewport as it will be, with what it was if it changes.
+        let after: Vec<(Option<Sight>, Sight)> = (self.all_viewports())
+            .filter_map(|(layout, id, old)| match new(id) {
+                Some(new) => Some((self.sight(layout, id, old), self.sight(layout, id, new)?)),
+                None => Some((None, self.sight(layout, id, old)?)),
+            })
             .collect();
         let tips = self.leader_tips();
         for object in self.objects().iter().filter(|o| o.layout.is_none()) {
@@ -119,13 +125,19 @@ impl Document {
             let Some((_, to)) = follows else {
                 continue;
             };
-            let holder = (after.iter()).find(|s| s.is_at(unit) && s.shows(p, layer));
-            if let Some(holder) = holder {
+            // A viewport that only now comes to that scale does not hold it:
+            // of a 1:50 and a 1:100 enlarged together, the second takes its
+            // own annotations to 1:50 and leaves the first one's to it.
+            let holder = after.iter().find(|(was, s)| {
+                s.is_at(unit) && s.shows(p, layer) && was.as_ref().is_none_or(|w| w.is_at(unit))
+            });
+            if let Some((_, holder)) = holder {
                 out.hold(&holder.zone, holder.read_at(unit));
             } else if self.layer(layer).is_some_and(|l| l.locked) {
                 out.locked += 1;
             } else if let Some(next) = resized(object, unit, to.zone.paper_unit) {
                 out.resized.push(next);
+                out.count(to.zone.scale);
             } else {
                 out.fixed += 1;
             }
@@ -158,6 +170,13 @@ impl Document {
 }
 
 impl ZoneFollowing {
+    fn count(&mut self, scale: f64) {
+        match self.scales.iter_mut().find(|(s, _)| same_unit(*s, scale)) {
+            Some((_, count)) => *count += 1,
+            None => self.scales.push((scale, 1)),
+        }
+    }
+
     fn hold(&mut self, zone: &ScaleZone, scale: f64) {
         let layout = zone.layouts.first().cloned().unwrap_or_default();
         let same = |h: &&mut Held| h.layout == layout && same_unit(h.scale, scale);
