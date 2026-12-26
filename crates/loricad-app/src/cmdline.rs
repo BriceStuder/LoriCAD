@@ -40,7 +40,8 @@ pub struct CommandLine {
     pub resize: Option<bool>,
     /// Panel share remembered while collapsed.
     pub saved_split: Option<f32>,
-    /// The last drawing or editing command, repeated by Enter when idle.
+    /// The last drawing or editing command, repeated by Enter when idle. A
+    /// plugin's has the id of its ribbon button (`plugin:NAME`).
     pub last_command: Option<&'static str>,
     /// Commands run lately, newest first, for the context menu's Recent Input.
     pub recent: Vec<&'static str>,

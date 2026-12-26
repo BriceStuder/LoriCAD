@@ -1313,6 +1313,7 @@
 "Start with a letter or a hyphen followed by a letter. Use letters, numbers or underscores after that.": "Bir harfle veya ardından harf gelen bir tireyle başlayın. Sonrasında harf, rakam veya alt çizgi kullanın."
 "This name is reserved for a command or system variable.": "Bu ad bir komut veya sistem değişkeni için ayrılmıştır."
 "Unknown command. Enter a full command name.": "Bilinmeyen komut. Komutun tam adını girin."
+"The command %{name} is not available: its plugin is not running.": "%{name} komutu kullanılamıyor: eklentisi çalışmıyor."
 "This alias already runs %{command}.": "Bu kısayol zaten %{command} komutunu çalıştırıyor."
 "Edit Existing Alias": "Mevcut Kısayolu Düzenle"
 "Update Alias": "Kısayolu Güncelle"
