@@ -93,22 +93,19 @@ impl View {
                 Entity::MText(text) => {
                     self.paint_mtext(painter, rect, style, document, text, line, false, false);
                 }
-                Entity::Dimension(_) => {
+                // In its own linetype, as the GPU and a plot draw it.
+                _ => {
                     let stroke = Stroke::new(self.line_px(document, piece), line);
                     let grounds = Some((style.background, style.entity));
                     self.stroke_object(painter, rect, document, piece, stroke, grounds);
-                }
-                entity => {
-                    let stroke = Stroke::new(self.line_px(document, piece), line);
-                    self.stroke_entity(painter, rect, entity, stroke);
                 }
             }
         }
     }
 
     /// Stroke one piece of a selected or hovered block reference in the
-    /// highlight's colour, its words over their mask when `grounds` (the
-    /// window's colour and the foreground) are given.
+    /// highlight's colour and its own linetype, its words over their mask when
+    /// `grounds` (the window's colour and the foreground) are given.
     pub(super) fn stroke_piece(
         &self,
         painter: &egui::Painter,
@@ -119,13 +116,10 @@ impl View {
         grounds: Option<(egui::Color32, egui::Color32)>,
     ) {
         match &piece.entity {
-            Entity::Dimension(_) => {
-                self.stroke_object(painter, rect, document, piece, stroke, grounds);
-            }
             Entity::MText(text) => {
                 self.stroke_words(painter, rect, document, text, stroke, grounds);
             }
-            entity => self.stroke_entity(painter, rect, entity, stroke),
+            _ => self.stroke_object(painter, rect, document, piece, stroke, grounds),
         }
     }
 
@@ -246,5 +240,65 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn style() -> CanvasStyle {
+        let white = egui::Color32::WHITE;
+        CanvasStyle {
+            background: white,
+            surround: white,
+            grid_minor: white,
+            grid_major: white,
+            axis_x: white,
+            axis_y: white,
+            entity: white,
+            hover: white,
+            selected: white,
+            selected_glow: white,
+            snap: white,
+            window: white,
+            crossing: white,
+            crosshair: white,
+        }
+    }
+
+    /// How many shapes `paint` gives egui.
+    fn shapes(paint: impl Fn(&egui::Painter)) -> usize {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_pass(egui::RawInput::default(), |ctx| {
+            paint(&ctx.layer_painter(egui::LayerId::background()));
+        });
+        out.textures_delta.clear();
+        out.shapes.len()
+    }
+
+    /// Plain, and selected or hovered, a piece is cut into the same dashes as
+    /// the object it was made from.
+    #[test]
+    fn a_piece_is_drawn_in_its_linetype() {
+        let mut document = Document::default();
+        let mut attrs = loricad_core::Attributes::on_layer(LayerId::DEFAULT);
+        attrs.linetype = loricad_core::Attr::Set(loricad_core::LinetypeId::CENTER);
+        document.add_with(line((-150.0, 0.0), (150.0, 0.0)), attrs);
+        document.add(line((-150.0, 9.0), (150.0, 9.0)));
+        let mut view = View::default();
+        view.camera.center = Point::new(0.0, 0.0);
+        view.camera.zoom = 1.0;
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 400.0));
+        let (style, stroke) = (style(), Stroke::new(1.0, egui::Color32::RED));
+        let count = |piece: &loricad_core::Object| {
+            let pieces = (EntityId(1), std::slice::from_ref(piece));
+            [
+                shapes(|p| view.stroke_object(p, rect, &document, piece, stroke, None)),
+                shapes(|p| {
+                    view.paint_insert_pieces(p, rect, &style, &document, pieces, &[], None);
+                }),
+                shapes(|p| view.stroke_piece(p, rect, &document, piece, stroke, None)),
+            ]
+        };
+        let [alone, plain, lit] = count(&document.objects()[0]);
+        assert!(alone > 5, "{alone} dashes");
+        assert_eq!((plain, lit), (alone, alone));
+        assert_eq!(count(&document.objects()[1]), [1; 3], "a solid line is one");
     }
 }

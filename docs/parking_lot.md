@@ -450,7 +450,7 @@ The table, dashed drawing, scales, DXF/DWG patterns and the Linetype Manager are
 - **Defaults for new objects:** `CELTSCALE` and `PLINEGEN` (today new objects have scale 1 and generation off).
 - **ByBlock leftovers:** ByBlock in the DXF/DWG layer and style tables, MLEADER styles that apply it, dimensions' own colour/linetype/lineweight, and `CECOLOR`/`CELTYPE`/`CELWEIGHT` taking ByBlock.
 - **Complex linetypes:** text and shape elements are dropped (drawn as plain dashes with a warning). Keeping them for a round trip needs a decoration on each pattern element (`ComplexDecoration`, raw flags) and DXF groups 74/75/340/46/50/44/45/9; drawing them needs the text and shape engines. DWG decodes the complex flag but not the extra fields.
-- **Not yet dashed:** block contents, dimensions and hatch outlines draw solid (`HPLINETYPE` governs hatches in AutoCAD).
+- **Not yet dashed:** dimensions and hatch outlines draw solid (`HPLINETYPE` governs hatches in AutoCAD).
 - **Scale rules:** `PSLTSCALE` and `MSLTSCALE` (need annotative scales); DWG polyline Linetype Generation flag (LWPOLYLINE flag 256) is not decoded.
 - **Fitting arithmetic:** how end dashes take up slack, and how a closed shape is phased, is our own choice meeting AutoCAD's documented rules. Lock it down with AutoCAD fixtures at several lengths (lines, arcs, circles, closed polylines), as the guide's acceptance tests describe.
 - **Performance:** dashes are rebuilt every paint; cache per object if a large dashed drawing feels slow (the hatch cache is the model).
