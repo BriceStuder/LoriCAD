@@ -63,8 +63,11 @@ pub(super) fn write_definition(
         "",
         |out, h| {
             for child in &def.entities {
+                // Nothing but an image is looked up under its id.
+                let id = ids.images.in_block(def.id, child);
+                let id = id.unwrap_or(NO_OBJECT);
                 for entity in pieces(&child.entity) {
-                    let object = Object::new(NO_OBJECT, entity, child.attrs.clone(), None);
+                    let object = Object::new(id, entity, child.attrs.clone(), None);
                     write_object(out, h, ids, document, &object, record, false)?;
                 }
             }

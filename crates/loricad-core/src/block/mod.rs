@@ -29,6 +29,7 @@ mod attribute_text_options;
 mod attribute_world;
 pub mod block_draft;
 mod budget;
+mod definition_fields;
 pub mod dynamic;
 mod dynamic_apply;
 mod dynamic_check;
@@ -345,6 +346,8 @@ mod dynamic_visibility_tests;
 mod dynamic_xy_tests;
 #[cfg(test)]
 mod expansion_tests;
+#[cfg(test)]
+mod image_tests;
 #[cfg(test)]
 mod rename_tests;
 #[cfg(test)]
