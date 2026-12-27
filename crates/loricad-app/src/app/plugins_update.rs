@@ -177,13 +177,28 @@ impl LoriCADApp {
 }
 
 impl crate::state::AppState {
+    /// Run the plugin command `name` from a button, a shortcut or Enter. It
+    /// may be gone since it was last run: its plugin was switched off, removed
+    /// or ended.
+    pub(crate) fn run_plugin_command(&mut self, name: &str) {
+        match self.automation.plugin_hub.find(name) {
+            Some(command) => self.start_plugin_command(command),
+            None => self.cmdline.say(rust_i18n::t!(
+                "The command %{name} is not available: its plugin is not running.",
+                name = name
+            )),
+        }
+    }
+
     /// The user typed the name of a command a plugin registered: run it as
     /// the active command, which asks and draws through the plugin.
     pub(crate) fn start_plugin_command(&mut self, command: crate::plugins::Registered) {
         self.start_plugin_command_on(command, None);
     }
 
-    /// The same, for the object `picked` when it was started on one.
+    /// The same, for the object `picked` when it was started on one. Enter then
+    /// repeats the command without that object, as if its name was typed: the
+    /// next one is for another object, and this one may be gone by then.
     pub(crate) fn start_plugin_command_on(
         &mut self,
         command: crate::plugins::Registered,
@@ -193,7 +208,14 @@ impl crate::state::AppState {
             self.cmdline.say("Open a drawing first.");
             return;
         }
+        let id = format!("{}{}", crate::plugins::ribbon::PREFIX, command.name);
+        let id = self.automation.plugin_hub.keep_text(&id);
+        // As `note_run` does for a built-in command. A plugin's is never run
+        // inside another: it takes the place of the one running.
         self.cmdline.echo_command(&command.name);
+        self.cmdline.last_command = Some(id);
+        self.cmdline.note_recent(id);
+        self.cmdline.note_typed(&command.name);
         let name = command.name.clone();
         self.start_command(&name, move |ed| {
             crate::plugins::run_command(ed, command, picked)

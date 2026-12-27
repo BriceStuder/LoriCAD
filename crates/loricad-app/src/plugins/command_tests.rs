@@ -365,6 +365,8 @@ write = true
 mod more;
 // Forms.
 mod forms;
+// Enter runs a plugin's command again.
+mod repeats;
 // The bundled gears plugin.
 mod gears;
 // Changing and tagging objects: plugin.edit and references.

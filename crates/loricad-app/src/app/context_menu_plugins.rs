@@ -4,6 +4,7 @@
 //! until the plugin has registered the command.
 
 use super::{Action, Kind, LoriCADApp, Row};
+use crate::plugins::ribbon::PREFIX;
 
 /// A command name read as a label: `RAYS` is "Rays".
 fn titled(command: &str) -> String {
@@ -17,9 +18,28 @@ fn titled(command: &str) -> String {
 }
 
 impl LoriCADApp {
+    /// What Repeat and Recent Input call the command `id`: a plugin's by the
+    /// name it is typed by.
+    pub(in crate::app) fn name_in_menu(&self, id: &str, locale: &str) -> Option<String> {
+        if let Some(name) = id.strip_prefix(PREFIX) {
+            return Some(name.to_owned());
+        }
+        let command = self.registry.get(id)?;
+        Some(super::names::shown(id, command.label, locale))
+    }
+
+    /// Whether the row for the command `id` is live: a plugin's while the
+    /// plugin that registered it is running.
+    pub(in crate::app) fn can_run_from_menu(&self, id: &str) -> bool {
+        match id.strip_prefix(PREFIX) {
+            Some(name) => self.state.automation.plugin_hub.find(name).is_some(),
+            None => self.registry.is_enabled(id, &self.state),
+        }
+    }
+
     /// A picked plugin item does what its ribbon button does, on the object
     /// selected when there is just one.
-    pub(super) fn run_plugin_item(&mut self, name: &str) {
+    pub(in crate::app) fn run_plugin_item(&mut self, name: &str) {
         if let Some(command) = self.state.automation.plugin_hub.find(name) {
             let on = self.state.one_selected();
             self.state.start_plugin_command_on(command, on);

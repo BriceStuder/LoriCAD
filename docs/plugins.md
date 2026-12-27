@@ -143,7 +143,8 @@ loricad.run()                        # always the last line
   are selected: `kinds = ["pid:valve"]`. A command started by a double-click, or from the
   right-click menu with one object selected, has the object in `cmd.picked` (otherwise `None`, and it
   may be of any kind the menu item allows), so start it with
-  `picked = cmd.picked or cmd.get_object("Select a valve")`.
+  `picked = cmd.picked or cmd.get_object("Select a valve")`. When the user repeats the command with
+  Enter or Repeat, `cmd.picked` is `None`, so it asks for the next object.
 - Raise `data_version` when the shape of your data changes. An older version of your plugin can then
   read the newer data and not change it: skip what is `read_only` in a review or `find` (or ask
   `cmd.is_read_only(id)`), since `set_data` on it fails. Older data is yours to bring up to date: its

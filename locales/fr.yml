@@ -1415,6 +1415,7 @@
 # Ligne de commande : écho d'une commande lancée, nom inconnu
 "Command: %{name}": "Commande : %{name}"
 "Unknown command \"%{name}\".": "Commande inconnue « %{name} »."
+"The command %{name} is not available: its plugin is not running.": "La commande %{name} n'est pas disponible : son plugin n'est pas en marche."
 
 # Noms de commandes (étape 6) : le nom, puis les alias, séparés par des virgules.
 # Taper le nom anglais avec _ devant marche toujours (_LINE, _L).

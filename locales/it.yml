@@ -1357,6 +1357,7 @@
 # Command line: echo of a launched command, unknown name
 "Command: %{name}": "Comando: %{name}"
 "Unknown command \"%{name}\".": "Comando sconosciuto \"%{name}\"."
+"The command %{name} is not available: its plugin is not running.": "Il comando %{name} non è disponibile: il suo plugin non è in esecuzione."
 
 # Command names (step 6): the name, then the aliases, separated by commas.
 "$LINE": "LINEA, L"

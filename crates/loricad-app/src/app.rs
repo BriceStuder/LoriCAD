@@ -300,9 +300,7 @@ impl LoriCADApp {
         use loricad_commands::ExecuteError;
         if let Some(name) = id.strip_prefix(crate::plugins::ribbon::PREFIX) {
             // A plugin's button does what typing its name does.
-            if let Some(command) = self.state.automation.plugin_hub.find(name) {
-                self.state.start_plugin_command(command);
-            }
+            self.state.run_plugin_command(name);
             return;
         }
         let transparent = self.state.command_running();

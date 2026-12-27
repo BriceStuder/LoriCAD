@@ -23,7 +23,7 @@ const ICON_COLUMN: f32 = 28.0;
 /// What a row does when it is picked.
 #[derive(Clone, Copy)]
 enum Action {
-    /// A registered command.
+    /// A registered command, or a plugin's as `plugin:NAME`.
     Run(&'static str),
     SelectSimilar,
     DeselectAll,
@@ -89,11 +89,7 @@ impl LoriCADApp {
         // Only viewports selected on the sheet: what applies to them.
         let framed = selected && self.state.only_viewports_selected();
         let locale = rust_i18n::locale();
-        let label_of = |id: &str| {
-            self.registry
-                .get(id)
-                .map(|c| names::shown(id, c.label, &locale))
-        };
+        let label_of = |id: &str| self.name_in_menu(id, &locale);
         let repeat = match self.state.cmdline.last_command.and_then(label_of) {
             Some(label) => Row::new(
                 Some(icons::CONTEXT_REPEAT),
@@ -345,9 +341,7 @@ impl LoriCADApp {
                                 continue;
                             }
                             let enabled = match row.kind {
-                                Kind::Item(Action::Run(id)) => {
-                                    self.registry.is_enabled(id, &self.state)
-                                }
+                                Kind::Item(Action::Run(id)) => self.can_run_from_menu(id),
                                 Kind::Item(Action::Plugin(name)) => {
                                     self.state.automation.plugin_hub.find(name).is_some()
                                 }
