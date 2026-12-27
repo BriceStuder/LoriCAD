@@ -116,8 +116,7 @@ fn sheets(document: &Document) -> (Cow<'_, [Layout]>, Option<Viewport>) {
     }
 }
 
-/// The text as ASCII bytes, with non-ASCII characters as `\U+XXXX`.
-use encode::ascii;
+use encode::encoded;
 
 /// The nearest lineweight AutoCAD accepts (hundredths of a millimetre).
 fn weight_code(weight: Lineweight) -> i32 {
@@ -367,7 +366,7 @@ pub fn write_with(document: &Document, extras: Option<&BlockExtras>) -> Result<E
 
     let notes = notes::notes(document);
     Ok(Encoded {
-        bytes: ascii(&out.text),
+        bytes: encoded(&out.text, ids.version),
         notes,
     })
 }
