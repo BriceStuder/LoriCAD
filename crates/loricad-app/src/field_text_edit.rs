@@ -103,7 +103,7 @@ fn draw(
     let edit = if look == Look::Lines {
         egui::TextEdit::multiline(&mut buffer).desired_rows(3)
     } else {
-        egui::TextEdit::singleline(&mut buffer)
+        egui::TextEdit::singleline(&mut buffer).align(egui::Align2::LEFT_CENTER)
     };
     let mut edit = edit.id(id).desired_width(width).layouter(&mut layouter);
     if in_cell {

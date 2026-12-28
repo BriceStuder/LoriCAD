@@ -169,8 +169,17 @@ impl Form {
         let theme = look.theme;
         let row = &mut self.draft.rows[i];
         let tag = t!("Tag: %{tag}", tag = row.tag);
+        let field_height = ui.spacing().interact_size.y;
         ui.vertical(|ui| {
             ui.set_width(look.label_width);
+            // Level with the value: centred in its field, or the first line
+            // of a multiline box, below the box's margin.
+            let line = ui.text_style_height(&egui::TextStyle::Body);
+            ui.add_space(if row.multiline {
+                ui.spacing().button_padding.y
+            } else {
+                ((field_height - line) / 2.0).max(0.0)
+            });
             ui.add(egui::Label::new(row.prompt.as_str()).wrap())
         })
         .inner
@@ -190,12 +199,11 @@ impl Form {
         let tall = if row.multiline {
             ui.available_height()
         } else {
-            0.0
+            field_height
         };
         let edited = ui
-            // A multiline box starts at the top of its row, as its prompt
-            // does: asked for no height, it would start halfway down and
-            // run over the next row.
+            // Asked for its height: with none, a box would start halfway
+            // down its row and run over the next one.
             .allocate_ui(egui::vec2(width, tall), |ui| {
                 ui.set_min_width(width);
                 ui.add_enabled_ui(!row.constant, |ui| {
