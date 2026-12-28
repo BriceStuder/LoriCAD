@@ -93,3 +93,52 @@ fn a_field_takes_text_after_it_and_goes_whole_with_backspace() {
     frame_with_windows(&mut app, &ctx, key(Key::Backspace), 0.10);
     assert_eq!(runs(&app), [], "one Backspace takes the whole field");
 }
+
+/// The middle height of each text the form draws, by text, once settled.
+fn text_heights(app: &mut LoriCADApp) -> std::collections::HashMap<String, f32> {
+    let mut form = app.state.command_dialogs.values.take().expect("open");
+    let ctx = egui::Context::default();
+    app.theme.apply(&ctx);
+    let mut heights = std::collections::HashMap::new();
+    for _ in 0..4 {
+        let output = ctx.run_ui(RawInput::default(), |ui| {
+            form.show(ui, &app.theme, app.state.session().document());
+        });
+        heights = output
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) => Some((
+                    t.galley.text().to_owned(),
+                    t.pos.y + t.galley.size().y / 2.0,
+                )),
+                _ => None,
+            })
+            .collect();
+        output.drop_without_applying_deltas();
+    }
+    heights
+}
+
+#[test]
+fn a_prompt_is_level_with_its_value() {
+    for multiline in [false, true] {
+        let (mut app, _) = inserting(&[]);
+        let form = app.state.command_dialogs.values.as_mut().expect("open");
+        form.draft.rows[0].multiline = multiline;
+        let prompt = form.draft.rows[0].prompt.clone();
+        let heights = text_heights(&mut app);
+        let (label, value) = (heights[&prompt], heights["n/a"]);
+        assert!(
+            (label - value).abs() <= 1.0,
+            "multiline {multiline}: prompt at {label}, value at {value}"
+        );
+        if !multiline {
+            let number = heights["+1"];
+            assert!(
+                (number - value).abs() <= 1.0,
+                "+1 at {number}, value at {value}"
+            );
+        }
+    }
+}
