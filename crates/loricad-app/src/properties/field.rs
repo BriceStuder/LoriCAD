@@ -17,7 +17,8 @@ pub enum Field {
     /// Where an arc starts and ends, in degrees counter-clockwise from east.
     StartAngle,
     EndAngle,
-    /// The two ends of an arc, and how far it turns between them, in degrees.
+    /// The two ends of an arc or elliptical arc, and how far an arc turns
+    /// between them, in degrees.
     StartX,
     StartY,
     EndX,
