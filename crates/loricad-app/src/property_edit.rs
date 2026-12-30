@@ -33,6 +33,11 @@ pub enum Edit {
         value: String,
         kind: Option<Group>,
     },
+    /// A text, a mode or the width of the selected attribute definitions.
+    Definition {
+        edit: loricad_core::block::definition_edit::DefinitionEdit,
+        kind: Option<Group>,
+    },
     /// A parameter of the selected dynamic block references, as a length in
     /// drawing units.
     /// A field of the parameter or action picked in the Block Editor.
@@ -77,6 +82,7 @@ impl AppState {
             Edit::Attr { edit, kind } => self.set_attrs(&edit, kind),
             Edit::Style { edit, kind } => self.set_object_style(&edit, kind),
             Edit::Attribute { tag, value, kind } => self.set_attribute_value(&tag, &value, kind),
+            Edit::Definition { edit, kind } => self.edit_attribute_definitions(&edit, kind),
             Edit::Schema(edit) => self.apply_schema_edit(edit),
             Edit::Dynamic {
                 parameter,

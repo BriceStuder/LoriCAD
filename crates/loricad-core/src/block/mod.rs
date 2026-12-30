@@ -29,6 +29,7 @@ mod attribute_text_options;
 mod attribute_world;
 pub mod block_draft;
 mod budget;
+pub mod definition_edit;
 mod definition_fields;
 pub mod dynamic;
 mod dynamic_apply;
