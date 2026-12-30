@@ -261,3 +261,57 @@ fn the_tab_is_wanted_while_hatch_runs() {
     state.cancel();
     assert!(!state.hatching());
 }
+
+/// The hatches of the drawing, with their places in the drawing order.
+fn hatches(state: &AppState) -> Vec<(usize, loricad_core::HatchEntity)> {
+    let objects = state.session().document().objects().iter().enumerate();
+    objects
+        .filter_map(|(at, o)| match &o.entity {
+            Entity::Hatch(h) => Some((at, (**h).clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn separate_hatches_make_one_for_each_boundary_in_one_undo_step() {
+    let mut state = AppState::new();
+    for (min, max) in [(0.0, 10.0), (4.0, 6.0), (20.0, 30.0)] {
+        state.add_entity(square(min, max));
+    }
+    state.select_all();
+    state.start_command(HATCH, hatch_objects);
+    state.settle_command();
+    make(&mut state, HatchTabEdit::Separate(true));
+    assert_eq!(state.hatch_shown().unwrap().separate, Some(true));
+    make(&mut state, HatchTabEdit::Close);
+    let made = hatches(&state);
+    let areas: Vec<f64> = made.iter().map(|(_, h)| h.area(1e-6).unwrap()).collect();
+    assert_eq!(areas, [96.0, 100.0], "the small square is an island");
+    assert!(made.iter().all(|(_, h)| h.associative));
+    // Each just behind its own boundary: hatch, two squares, hatch, square.
+    assert_eq!([made[0].0, made[1].0], [0, 3]);
+    state.undo();
+    assert!(hatches(&state).is_empty());
+}
+
+#[test]
+fn an_island_picked_after_the_area_around_it_is_a_hatch_beside_it() {
+    let mut state = AppState::new();
+    state.add_entity(square(0.0, 10.0));
+    state.add_entity(square(4.0, 6.0));
+    state.defaults().hatch.change(|m| m.separate = true);
+    state.start_command(HATCH, hatch_objects);
+    state.settle_command();
+    for at in [1.0, 5.0] {
+        state.answer_point(Point::new(at, at));
+        state.settle_command();
+    }
+    make(&mut state, HatchTabEdit::Close);
+    let mut areas: Vec<f64> = hatches(&state)
+        .iter()
+        .map(|(_, h)| h.area(1e-6).unwrap())
+        .collect();
+    areas.sort_by(f64::total_cmp);
+    assert_eq!(areas, [4.0, 96.0]);
+}

@@ -362,3 +362,38 @@ fn hatch_started_from_the_editor_gives_back_the_tab_under_both() {
     assert_eq!(tab_after_hatch(0, 0, &editor, &creation, &mut before), last);
     assert_eq!(tab_after_hatch(last, 5, &creation, &normal, &mut before), 0);
 }
+
+#[test]
+fn a_hatch_of_two_areas_is_taken_apart_in_its_place() {
+    let mut state = AppState::new();
+    state.add_entity(square(0.0, 10.0));
+    state.add_entity(square(20.0, 30.0));
+    state.select_all();
+    state.start_command("Hatch", hatch_objects);
+    state.settle_command();
+    state.answer_enter();
+    state.settle_command();
+    state.click_select(None, false);
+    let id = state.session().document().objects()[0].id;
+    state.select_ids([id], false);
+    assert!((area(&state, id) - 200.0).abs() < 1e-6);
+    let registry = build_registry();
+    registry.execute("hatch.separate", &mut state).unwrap();
+    state.settle_command();
+    assert!(!state.command_running());
+    let picked: Vec<EntityId> = state.selection().iter().copied().collect();
+    assert_eq!(picked.len(), 2, "both selected");
+    let objects = state.session().document().objects();
+    for at in 0..2 {
+        assert!(picked.contains(&objects[at].id), "behind the squares");
+        assert_eq!(objects[at].attrs, objects[0].attrs);
+    }
+    for id in picked {
+        assert!((area(&state, id) - 100.0).abs() < 1e-6);
+        assert!(hatch(&state, id).associative);
+    }
+    assert!(!registry.is_enabled("hatch.separate", &state));
+    state.undo();
+    assert!((area(&state, id) - 200.0).abs() < 1e-6, "one undo step");
+    assert_eq!(state.session().document().objects().len(), 3);
+}

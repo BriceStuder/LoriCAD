@@ -18,7 +18,8 @@ use loricad_commands::{Prompt as Ask, Reply};
 use loricad_core::hatch::HatchStyle;
 
 use crate::hatch_cmd::{
-    ANGLE, CHANGE, PATTERN, PICK, PICK_MORE, SCALE, SELECT, SELECTING, SELECTING_MORE, SPACING,
+    ANGLE, CHANGE, PATTERN, PICK, PICK_MORE, SCALE, SELECT, SELECTING, SELECTING_MORE, SEPARATE,
+    SPACING,
 };
 use crate::hatch_fill_cmd::{FIRST, ONE, SECOND, TINT, TWO};
 use crate::hatch_gradient::rgb_text;
@@ -50,6 +51,8 @@ pub enum HatchTabEdit {
     Double(bool),
     Style(HatchStyle),
     Associative(bool),
+    /// Make a hatch of each area; for hatches already made, take them apart.
+    Separate(bool),
     /// Ask for the pattern's origin on the drawing.
     Origin,
     /// A gradient's colours: one colour and a tint, or two colours.
@@ -133,6 +136,7 @@ fn steps(edit: HatchTabEdit, stage: Stage) -> Vec<Step> {
         (E::Spacing(v), _) => vec![Keyword("Spacing"), Value(SPACING, Reply::Number(v))],
         (E::Double(on), _) => vec![Keyword("Double"), Keyword(yes_no(on))],
         (E::Associative(on), _) => vec![Keyword("Associativity"), Keyword(yes_no(on))],
+        (E::Separate(on), _) => vec![Keyword(SEPARATE), Keyword(yes_no(on))],
         (E::Style(style), _) => vec![Keyword("Style"), Keyword(style.label())],
         (E::Origin, _) => vec![Keyword("Origin")],
         (E::Colors { one, colors, tint }, _) => {

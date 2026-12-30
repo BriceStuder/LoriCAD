@@ -325,6 +325,12 @@ fn options(ui: &mut Ui, theme: &Theme, id: Id, shown: &Shown) -> Option<HatchTab
     if check(&mut row, place, &mut associative, &t!("Associative")) {
         edit = Some(HatchTabEdit::Associative(associative));
     }
+    if let Some(mut separate) = shown.separate {
+        let place = row_rect(ui.max_rect(), 2, 0.0, ui.max_rect().width());
+        if check(ui, place, &mut separate, &t!("Separate hatches")) {
+            edit = Some(HatchTabEdit::Separate(separate));
+        }
+    }
     label(ui, theme, 1, &t!("Islands"));
     let width = ui.max_rect().width() - LABEL_W;
     let place = row_rect(ui.max_rect(), 1, LABEL_W, width);
