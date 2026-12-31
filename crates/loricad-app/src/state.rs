@@ -274,18 +274,8 @@ impl AppState {
             match properties::with_object_value(document, object, field, new) {
                 Some(next) if next != *old => changes.push((id, next)),
                 Some(_) => {}
-                None if properties::is_level(field) => {
-                    self.set_message(key!(
-                        "Brightness, contrast and fade must be between 0 and 100."
-                    ));
-                    return;
-                }
                 None => {
-                    let said = match field {
-                        Field::Oblique => key!("%{label} must be between -85 and 85 degrees"),
-                        _ => key!("%{label} must be a number above zero"),
-                    };
-                    let said = Wording::new(said, &[]);
+                    let said = Wording::new(properties::refused(field), &[]);
                     self.set_message(said.part("label", Wording::plain(label)));
                     return;
                 }
