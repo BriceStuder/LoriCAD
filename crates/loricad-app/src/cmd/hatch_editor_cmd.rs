@@ -1,11 +1,11 @@
 //! What the Hatch Editor tab's buttons ask on the drawing for the hatches
 //! selected (`hatch_tab/editor.rs`): more areas for one hatch, chosen as HATCH's
-//! are, and a new origin for the patterns of all of them. Both run under
-//! HATCHEDIT's name, and Enter (or the point) makes one undo step.
+//! are, a new origin for the patterns of all of them, and Separate, which asks
+//! nothing. They run under HATCHEDIT's name and make one undo step.
 
-use loricad_commands::{Cancelled, Editor, PointOptions};
+use loricad_commands::{Cancelled, Editor, Place, PointOptions, ReorderObjects, Wording};
 use loricad_core::hatch::{HatchFill, HatchLoop};
-use loricad_core::{Entity, EntityId, HatchEntity, Point};
+use loricad_core::{Attributes, Entity, EntityId, HatchEntity, Point};
 use loricad_ui::key;
 
 use crate::hatch_areas::{from_point, Area, Areas};
@@ -70,7 +70,7 @@ pub fn add_areas(ed: &mut Editor, id: EntityId, objects: bool) -> Result<(), Can
     loop {
         let added = areas.len() > 1;
         let new = with_areas(&hatch, &areas);
-        match ask(ed, mode, Some(&new), false, added, None)? {
+        match ask(ed, mode, std::slice::from_ref(&new), false, added, None)? {
             Got::Point(at) => {
                 if new.contains(at, check_tolerance(&new)) {
                     ed.say(key!("That area is already part of the hatch."));
@@ -123,5 +123,55 @@ pub fn set_origin(ed: &mut Editor, ids: Vec<EntityId>) -> Result<(), Cancelled> 
         Ok(())
     })?;
     ed.say(key!("Hatch changed."));
+    Ok(())
+}
+
+/// Make a hatch of each outer boundary of the hatches `ids`, with its
+/// islands. The new ones have the layer, the colour and the place in the
+/// drawing order of the one they come from, and are selected with it.
+pub fn separate(ed: &mut Editor, ids: Vec<EntityId>) -> Result<(), Cancelled> {
+    let parts = ed.read(
+        move |doc| -> Vec<(EntityId, Attributes, Vec<HatchEntity>)> {
+            ids.iter()
+                .filter_map(|&id| {
+                    let object = doc.object(id)?;
+                    let Entity::Hatch(h) = &object.entity else {
+                        return None;
+                    };
+                    let parts = h.separated(check_tolerance(h));
+                    (parts.len() > 1).then(|| (id, object.attrs.clone(), parts))
+                })
+                .collect()
+        },
+    )?;
+    if parts.is_empty() {
+        ed.say(key!("Nothing to separate: each hatch has one area."));
+        return Ok(());
+    }
+    let count = parts.iter().map(|(.., parts)| parts.len()).sum();
+    let made = ed.transaction(STEP, move |tx| {
+        let mut made = Vec::new();
+        for (id, attrs, parts) in parts {
+            let mut entities = parts.into_iter().map(|h| Entity::Hatch(Box::new(h)));
+            let Some(first) = entities.next() else {
+                continue;
+            };
+            tx.modify(id, |_| first);
+            let copies: Vec<_> = entities.map(|e| (e, attrs.clone())).collect();
+            let before = tx.document().objects().len();
+            tx.add_copies_of(vec![id; copies.len()], 1, copies);
+            let added = tx.document().objects().iter().skip(before);
+            let added: Vec<EntityId> = added.map(|o| o.id).collect();
+            tx.perform(ReorderObjects::new(added.clone(), Place::Under(id)));
+            made.extend(added);
+        }
+        Ok(made)
+    })?;
+    ed.select(made);
+    ed.say(Wording::count(
+        count,
+        key!("Hatch made."),
+        key!("%{count} hatches made."),
+    ));
     Ok(())
 }

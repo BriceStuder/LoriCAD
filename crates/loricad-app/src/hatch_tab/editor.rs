@@ -16,7 +16,7 @@ use loricad_ui::key;
 use crate::content_library::LibraryHandle;
 use crate::hatch_cmd::{PICK, SELECT};
 use crate::hatch_edit::{edited, read_settings};
-use crate::hatch_editor_cmd::{add_areas, set_origin, STEP};
+use crate::hatch_editor_cmd::{add_areas, separate, set_origin, STEP};
 use crate::hatch_gradient::GradientMemory;
 use crate::hatch_memory::{note_used, FillChoice, Memory};
 use crate::hatch_tab::{HatchTabEdit, Stage};
@@ -41,6 +41,8 @@ pub struct Shown {
     /// Whether Associative can be changed: a hatch that follows no object
     /// does not know which to follow.
     pub associable: bool,
+    /// The Separate hatches switch, for the hatches HATCH is to make.
+    pub separate: Option<bool>,
 }
 
 impl Shown {
@@ -51,6 +53,7 @@ impl Shown {
             fill_varies: false,
             mixed: false,
             associable,
+            separate: None,
         }
     }
 
@@ -113,7 +116,12 @@ impl Reading<'_> {
                 let next = edited(h, &settings, self.ccs, self.metric, self.library).ok()?;
                 Some(Entity::Hatch(Box::new(next)))
             }
-            E::Associative(true) | E::PickPoints | E::SelectObjects | E::Origin | E::Close => None,
+            E::Separate(_)
+            | E::Associative(true)
+            | E::PickPoints
+            | E::SelectObjects
+            | E::Origin
+            | E::Close => None,
         }
     }
 
@@ -184,7 +192,11 @@ impl AppState {
     pub fn hatch_shown(&self) -> Option<Shown> {
         let base = self.defaults().hatch.get();
         if self.hatching() {
-            return Some(Shown::new(base, true));
+            let separate = Some(base.separate);
+            return Some(Shown {
+                separate,
+                ..Shown::new(base, true)
+            });
         }
         let hatches = self.selected_hatches()?;
         let ccs = self.session().document().ccs();
@@ -212,6 +224,14 @@ impl AppState {
         }
         self.hatch_stage() != Stage::Other
             || (!self.command_running() && self.selected_hatches().is_some_and(|h| h.len() == 1))
+    }
+
+    /// Whether a hatch selected has several boundaries, which may be areas to
+    /// take apart (or islands: only the command looks).
+    pub fn hatch_separable(&self) -> bool {
+        let several = |h: &HatchEntity| h.loops.len() > 1;
+        let hatches = self.selected_hatches();
+        !self.command_running() && hatches.is_some_and(|all| all.iter().any(|(.., h)| several(h)))
     }
 
     /// Whether a hatch selected has a pattern, which has an origin.
@@ -243,6 +263,9 @@ impl AppState {
             HatchTabEdit::Close => self.click_select(None, false),
             HatchTabEdit::Origin => {
                 self.start_command(HATCHEDIT, move |ed| set_origin(ed, ids));
+            }
+            HatchTabEdit::Separate(_) => {
+                self.start_command(HATCHEDIT, move |ed| separate(ed, ids));
             }
             HatchTabEdit::PickPoints | HatchTabEdit::SelectObjects => {
                 let objects = edit == HatchTabEdit::SelectObjects;

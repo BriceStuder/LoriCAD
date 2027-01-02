@@ -87,6 +87,7 @@ pub const TABLE: &[(&str, AutomationPolicy, CommandEffect)] = &[
     ("hatch.pick_points", Denied, Ui),
     ("hatch.select", Denied, Ui),
     ("hatch.set_origin", Denied, Ui),
+    ("hatch.separate", Denied, Ui),
     ("hatch.finish", Denied, Ui),
     ("annotate.mtext", InteractiveInApp, Mutation),
     ("annotate.text", InteractiveInApp, Mutation),

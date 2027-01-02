@@ -7,7 +7,8 @@
 //! answer HATCH's prompts (`hatch_tab.rs`).
 //!
 //! The Hatch Editor tab, shown while hatches and nothing else are selected, is
-//! the same tab under another title (`hatch_tab/editor.rs`).
+//! the same tab under another title (`hatch_tab/editor.rs`), with a Separate button
+//! where creation has a switch.
 
 use loricad_commands::Command;
 use loricad_ui::icons;
@@ -51,6 +52,14 @@ const OPTIONS_W: f32 = 150.0;
 
 pub(super) fn tab(kind: HatchTab) -> Tab {
     let slot = |id, width| Column::Slot { id, width };
+    let mut options = vec![slot(OPTIONS, OPTIONS_W)];
+    if kind == HatchTab::Editor {
+        options.push(Column::Large(Item::new(
+            "hatch.separate",
+            "Separate",
+            icons::GROUP_UNGROUP,
+        )));
+    }
     Tab {
         title: kind.title(),
         panels: vec![
@@ -86,7 +95,7 @@ pub(super) fn tab(kind: HatchTab) -> Tab {
             },
             Panel {
                 title: "Options",
-                columns: vec![slot(OPTIONS, OPTIONS_W)],
+                columns: options,
                 ..Default::default()
             },
             Panel {
@@ -177,6 +186,10 @@ pub fn commands() -> Vec<Command<AppState>> {
             s.hatch_tab(HatchTabEdit::Origin)
         })
         .when(|s| s.hatch_tab_ready() && s.hatch_origin_applies()),
+        button("hatch.separate", "Separate", |s| {
+            s.hatch_tab(HatchTabEdit::Separate(true))
+        })
+        .when(AppState::hatch_separable),
         button("hatch.finish", "Finish", |s| {
             s.hatch_tab(HatchTabEdit::Close)
         })
