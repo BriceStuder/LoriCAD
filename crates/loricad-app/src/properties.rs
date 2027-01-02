@@ -5,6 +5,7 @@
 mod ellipse;
 mod field;
 mod hatch;
+mod image;
 mod infinite;
 mod mleader;
 mod oblong;
@@ -18,8 +19,10 @@ mod unit;
 mod viewport;
 
 pub use field::Field;
-pub use paper::{can_edit, object_rows, shared_object_value, with_object_value};
+pub use image::is_level;
+pub use paper::{can_edit, object_rows, object_value, shared_object_value, with_object_value};
 pub use shared::{common_rows, title, total, total_label};
+pub use text::places_text;
 pub use unit::{format, parse, shown_per, unit_name, Unit};
 
 use loricad_core::{arc, Entity, Point};
@@ -134,9 +137,7 @@ pub fn rows(entity: &Entity) -> &'static [Row] {
         Entity::Insert(_) => INSERT,
         Entity::AttributeDefinition(_) => text::ATTRIBUTE_DEFINITION,
         Entity::Hatch(h) => hatch::rows(h),
-        // Its placement is edited with grips and the move, rotate and scale
-        // commands; rows for its display settings come with its commands.
-        Entity::Image(_) => &[],
+        Entity::Image(i) => image::rows(i),
         Entity::Table(_) => table::ROWS,
         Entity::Viewport(v) => viewport::rows(v),
     }
@@ -158,13 +159,15 @@ pub fn value(entity: &Entity, field: Field) -> f64 {
         Entity::Spline(s) => spline::value(s, field),
         Entity::Hatch(h) => hatch::value(h, field),
         Entity::Table(t) => table::value(t, field),
-        Entity::Image(_) => f64::NAN,
+        Entity::Image(i) => image::value(i, field),
         Entity::Viewport(v) => viewport::value(v, field),
         Entity::AttributeDefinition(d) => match field {
             Field::X1 => d.text.position.x,
             Field::Y1 => d.text.position.y,
             Field::Angle => d.text.rotation.to_degrees(),
             Field::Height => d.text.height,
+            Field::WidthFactor => d.text.width_factor,
+            Field::Oblique => d.text.oblique.to_degrees(),
             Field::Backward | Field::UpsideDown => text::flag(d.text.generation_flags, field),
             _ => f64::NAN,
         },
@@ -189,6 +192,8 @@ pub fn value(entity: &Entity, field: Field) -> f64 {
             Field::Y1 => t.placement.position.y,
             Field::Angle => t.placement.rotation.to_degrees(),
             Field::Height => t.placement.height,
+            Field::WidthFactor => t.placement.width_factor,
+            Field::Oblique => t.placement.oblique.to_degrees(),
             Field::Backward | Field::UpsideDown => text::flag(t.placement.generation_flags, field),
             _ => f64::NAN,
         },
@@ -348,6 +353,8 @@ pub fn with_value(entity: &Entity, field: Field, new: f64) -> Option<Entity> {
             Field::Y1 => d.text.position.y = new,
             Field::Angle => d.text.rotation = arc::normalize(new.to_radians()),
             Field::Height if positive => d.text.height = new,
+            Field::WidthFactor if positive => d.text.width_factor = new,
+            Field::Oblique => d.text.oblique = text::oblique(new)?,
             Field::Backward | Field::UpsideDown => {
                 d.text.generation_flags = text::with_flag(d.text.generation_flags, field, new)
             }
@@ -365,9 +372,10 @@ pub fn with_value(entity: &Entity, field: Field, new: f64) -> Option<Entity> {
         },
         Entity::Ellipse(e) => *e = ellipse::with_value(e, field, new)?,
         Entity::Hatch(h) => **h = hatch::with_value(h, field, new)?,
+        Entity::Image(i) => **i = image::with_value(i, field, new)?,
         Entity::Table(t) => return table::with_value(t, field, new),
         Entity::Polyline { .. } => return polyline::with_value(entity, field, new),
-        Entity::Dimension(_) | Entity::Spline(_) | Entity::Image(_) => return None,
+        Entity::Dimension(_) | Entity::Spline(_) => return None,
     }
     Some(out)
 }

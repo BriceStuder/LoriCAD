@@ -95,6 +95,9 @@ pub enum Field {
     /// Text's own Backwards and Upside down flags (DXF group 71).
     Backward,
     UpsideDown,
+    /// Single-line text's own width factor and slant (degrees).
+    WidthFactor,
+    Oblique,
     /// A table's row and column counts and its text height.
     Rows,
     Columns,
@@ -105,4 +108,10 @@ pub enum Field {
     Locked,
     Shown,
     Clipped,
+    /// A picture's levels, from 0 to 100, and whether the background of a
+    /// black-and-white one is clear (its size is `Width`, `Height`, `Scale`).
+    Brightness,
+    Contrast,
+    Fade,
+    Transparency,
 }
