@@ -22,6 +22,7 @@ pub(crate) use flag_cell::flag_cell;
 pub(crate) use text_cell::text_cell;
 use value_row::{total_row, value_row};
 
+mod definition_rows;
 mod flag_cell;
 mod text_cell;
 mod value_row;
@@ -162,6 +163,17 @@ fn body(ui: &mut Ui, theme: &Theme, state: &AppState, selected: &[&Object]) -> O
                     kind: filter,
                 });
             }
+        }
+    }
+    if let Some(definitions) = definition_rows::definitions(&shown) {
+        let changed = section(ui, theme, &t!("Attribute"), |ui| {
+            definition_rows::show(ui, theme, document.units(), &definitions)
+        });
+        if let Some(change) = changed {
+            edit = Some(Edit::Definition {
+                edit: change,
+                kind: filter,
+            });
         }
     }
     // The style of dimensions or of text, when that is all that is shown.
